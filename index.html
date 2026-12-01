@@ -301,7 +301,33 @@ document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible')finishPhotoPickerReturn();
 });
  let ocrScriptPromise=null;
+let paddleOcrEnginePromise=null;
 let ocrCandidateResults=[];
+async function loadPaddleOcrEngine(){
+ if(!paddleOcrEnginePromise){
+  paddleOcrEnginePromise=(async()=>{
+   const mod=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
+   if(!mod||!mod.PaddleOCR)throw new Error('PaddleOCR.jsを読み込めません');
+   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',ortOptions:{backend:'wasm'}});
+  })();
+ }
+ return paddleOcrEnginePromise;
+}
+function paddleResultToCandidate(result,label){
+ const items=(result?.items||[]).filter(x=>x&&typeof x.text==='string'&&x.text.trim());
+ const normalized=items.map(x=>{
+  const poly=Array.isArray(x.poly)?x.poly:[];
+  const points=poly.map(p=>Array.isArray(p)?p:(p&&Number.isFinite(p.x)?[p.x,p.y]:null)).filter(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1]));
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const bbox=points.length?{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}:null;
+  return {text:x.text.trim(),score:Number(x.score)||0,bbox};
+ }).sort((a,b)=>(a.bbox?.y0??0)-(b.bbox?.y0??0)||(a.bbox?.x0??0)-(b.bbox?.x0??0));
+ const text=normalized.map(x=>x.text).join('\n');
+ const words=normalized.filter(x=>x.bbox).map(x=>({text:x.text,bbox:x.bbox}));
+ const confidence=normalized.length?normalized.reduce((n,x)=>n+x.score,0)/normalized.length*100:0;
+ return {text,confidence:Math.round(confidence),label,data:{words},score:0};
+}
+
 let currentOcrGeometryData=null;
 function selectOcrVariant(){
  const select=document.getElementById('ocrVariant');
@@ -400,6 +426,27 @@ async function readReportPhoto(){
   // 日本語帳票の見出し認識を優先するため、日本語専用モデルでも同じ画像補正を試す。
   await worker.reinitialize('jpn');
   await runLanguageSet('日本語専用');
+  // もう一つの独立した日本語OCRで照合する。初期化・推論に失敗しても従来OCRは保持する。
+  if(type==='sales'){
+   try{
+    status.textContent='別方式の日本語OCRを準備しています…（初回はモデルの読み込みに時間がかかります）';
+    const paddle=await loadPaddleOcrEngine();
+    for(const idx of [0,1]){
+     status.textContent='別方式の日本語OCRで照合中… '+(idx+1)+'/2';
+     const [paddleResult]=await paddle.predict(canvases[idx]);
+     const item=paddleResultToCandidate(paddleResult,'PaddleOCR・'+labels[idx]);
+     const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
+     const digits=(item.text.match(/[0-9０-９]/g)||[]).length;
+     const penalty=hasMojibake(item.text)?45:0;
+     item.score=hits*45+Math.min(digits,40)*0.35+Math.min(item.text.length,500)*0.01+item.confidence*0.15-penalty;
+     if(item.text)ocrCandidateResults.push(item);
+     if(item.text&&item.score>bestScore){recognized=item.text;confidence=item.confidence;bestScore=item.score;bestOcrData=item.data;}
+    }
+   }catch(paddleError){
+    console.warn('PaddleOCR fallback:',paddleError);
+    status.textContent='追加OCRは利用できませんでした。標準OCRの結果を使用します。';
+   }
+  }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
