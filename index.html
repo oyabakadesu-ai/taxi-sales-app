@@ -25,7 +25,7 @@ textarea{min-height:68px;resize:vertical}.formgrid{display:grid;grid-template-co
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}th{color:#61717a;font-weight:600}
 .muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
-footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
+footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.original-photo{display:block;max-width:100%;max-height:72vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -86,7 +86,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel hidden" id="photo">
  <h2>📷 4種類の帳票を読み取り・保存</h2>
- <p class="muted">昨日のサンプルに合わせて帳票ごとに整理します。写真は読み取り後に保存せず、文字と確認済みデータだけを端末内に保存します。</p>
+ <p class="muted">写真の原本を端末内に保存し、見た目そのままで確認できます。OCRは集計用の補助として使い、原本の表や手書き訂正は写真で確認します。</p>
  <label for="documentType">帳票の種類</label>
  <select id="documentType" onchange="updateDocumentHelp()">
   <option value="sales">営業日報（売上・営業回数など）</option>
@@ -98,7 +98,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
  <label for="reportPhoto">帳票の写真（撮影または写真を選択）</label>
  <input id="reportPhoto" type="file" accept="image/*" capture="environment">
- <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" style="display:block;max-width:100%;max-height:360px;margin:auto;border-radius:10px"></div>
+ <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
  <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
  <label for="ocrText">読み取った文字（修正できます）</label>
@@ -107,7 +107,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div id="documentPreview" class="muted" style="margin-top:12px"></div>
  <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
  <p id="documentSaveStatus" class="muted" role="status"></p>
- <div id="savedDocuments" style="margin-top:16px"></div>
+ <div id="savedDocuments" style="margin-top:16px"></div>\n <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
  <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
@@ -358,17 +358,32 @@ function applyDocumentToEntry(){
  if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
  show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。原本と照合してから保存してください。';
 }
-function saveDocument(){
+async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
  if(!currentDocumentData)return;
- const docs=getSavedDocuments(),d={...currentDocumentData,id:Date.now(),savedAt:new Date().toISOString()};
- docs.push(d);setSavedDocuments(docs);
- document.getElementById('documentSaveStatus').textContent='帳票データをこの端末に保存しました。写真は保存していません。';
- renderSavedDocuments();
+ const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
+ try{
+  if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
+  docs.push(d);setSavedDocuments(docs);
+  document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  renderSavedDocuments();
+ }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
 }
+async function viewSavedPhoto(id){
+ try{
+  const blob=await getOriginalPhoto(id);if(!blob){alert('原本写真が見つかりません。');return}
+  if(savedPhotoUrl)URL.revokeObjectURL(savedPhotoUrl);
+  savedPhotoUrl=URL.createObjectURL(blob);
+  const img=document.getElementById('savedPhotoImage');img.src=savedPhotoUrl;img.style.maxHeight='72vh';
+  document.getElementById('savedPhotoViewer').classList.remove('hidden');
+  document.getElementById('savedPhotoViewer').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){alert('原本写真を開けませんでした。')}
+}
+function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'72vh':'none'}
+function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
 function renderSavedDocuments(){
  const docs=getSavedDocuments().slice().reverse();
- document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>原本</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
