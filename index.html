@@ -39,7 +39,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
  <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
  <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
  <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
- <div class="card metric"><small>乗車回数</small><strong id="rideCount">0回</strong><em>対象期間</em></div>
  <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
  <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
 </section>
@@ -79,7 +78,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
   <div><label>営業時間（自動計算）</label><div id="entryBusinessHours" style="padding:11px;border:1px solid #cbd6dd;border-radius:9px;background:#f5f8fa;min-height:44px">—</div></div>
   <div><label for="sales">給与対象営収（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
   <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
-  <div><label for="rides">乗車回数</label><input id="rides" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="dispatch">迎車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
  </div>
  <label for="memo">メモ</label><textarea id="memo" placeholder="気づいたことなど"></textarea>
@@ -158,8 +156,7 @@ function refresh(){
  document.getElementById('workCount').textContent=rs.length+'回';
  document.getElementById('shiftCount').textContent=rs.filter(r=>r.shift==='日勤').length+' / '+rs.filter(r=>r.shift==='夜勤').length;
  document.getElementById('operatingCount').textContent=rs.reduce((a,r)=>a+Number(r.operatingCount||0),0)+'回';
- document.getElementById('rideCount').textContent=rs.reduce((a,r)=>a+Number(r.rides||0),0)+'回';
- const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
+  const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
  document.getElementById('averageSales').textContent=yen(rs.length?Math.round(total/rs.length):0);
  const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length,g=workGoals();
  document.getElementById('workTargetLabel').textContent='目標 '+g.work+'回';
@@ -1012,7 +1009,6 @@ function analyzeDocumentText(){
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
-  parsed.rides=parsed.operatingCount; // この営業日報では乗車回数は営業回数と同じ
   parsed.dispatch=summary.dispatch;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
@@ -1045,14 +1041,14 @@ function analyzeDocumentText(){
 }
 function updateParsedField(field,value){
  if(!currentDocumentData)return;
- const numericFields=['operatingCount','dispatch','totalRevenue','sales','rides'];
+ const numericFields=['operatingCount','dispatch','totalRevenue','sales'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
- const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',rides:'number'};
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
+ const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
   const value=d[field]===null||d[field]===undefined?'':String(d[field]);
@@ -1062,7 +1058,7 @@ function renderDocumentPreview(d){
  let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  if(d.type==='sales'){
-  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales','rides'].forEach(field=>html+=editRow(field));
+  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales'].forEach(field=>html+=editRow(field));
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
   html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
   html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
@@ -1155,21 +1151,21 @@ document.getElementById('ocrText').addEventListener('input',()=>{currentDocument
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','operating','rides','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';updateEntryBusinessHours()}
+function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
- const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),rides:Number(document.getElementById('rides').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
+ const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),rides:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
  const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return;r.id=records[i].id;records[i]=r}else records.push(r);
  records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();
 }
 function renderRecords(){
  const el=document.getElementById('recordList');if(!records.length){el.textContent='まだ日報がありません。';return}
- el.innerHTML='<table><thead><tr><th>日付</th><th>区分</th><th>始業</th><th>終業</th><th>営業時間</th><th>売上</th><th>営業</th><th>乗車</th><th>操作</th></tr></thead><tbody>'+records.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${r.shift}</td><td>${r.startTime||'—'}</td><td>${r.endTime||'—'}</td><td>${formatDuration(durationMinutes(r.startTime,r.endTime))}</td><td>${yen(r.sales)}</td><td>${Number(r.operatingCount||0)}回</td><td>${r.rides}回</td><td><button class="danger" style="padding:7px" onclick="removeRecord(${r.id})">削除</button></td></tr>`).join('')+'</tbody></table><p class="muted">修正する場合は同じ日付で再登録すると上書きできます。</p>';
+ el.innerHTML='<table><thead><tr><th>日付</th><th>区分</th><th>始業</th><th>終業</th><th>営業時間</th><th>売上</th><th>営業</th><th>迎車</th><th>操作</th></tr></thead><tbody>'+records.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${r.shift}</td><td>${r.startTime||'—'}</td><td>${r.endTime||'—'}</td><td>${formatDuration(durationMinutes(r.startTime,r.endTime))}</td><td>${yen(r.sales)}</td><td>${Number(r.operatingCount||0)}回</td><td>${Number(r.dispatch||0)}回</td><td><button class="danger" style="padding:7px" onclick="removeRecord(${r.id})">削除</button></td></tr>`).join('')+'</tbody></table><p class="muted">修正する場合は同じ日付で再登録すると上書きできます。</p>';
 }
 function removeRecord(id){if(!confirm('この日報を削除しますか？'))return;records=records.filter(r=>r.id!==id);persist();refresh()}
 function exportCsv(){
  if(!records.length){alert('書き出す日報がありません');return}
- const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','乗車回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.rides,r.dispatch,r.memo])];
+ const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.dispatch,r.memo])];
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
