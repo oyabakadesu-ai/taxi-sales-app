@@ -225,14 +225,29 @@ const documentHelpText={
  handwritten:'手書き営業チェック表：配車欄の記号とチェック項目を原文のまま残します。売上集計には使いません。'
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
-document.getElementById('reportPhoto').addEventListener('change',e=>{
- const file=e.target.files&&e.target.files[0];
- currentPhotoFile=file||null;
+const reportPhotoInput=document.getElementById('reportPhoto');
+function handleReportPhotoSelection(){
+ const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+ if(!file){
+  // Androidの写真ピッカーからChromeへ戻る際、filesの反映が遅れる場合に備える。
+  const status=document.getElementById('ocrStatus');
+  status.textContent='写真の受け取りを確認しています…';
+  setTimeout(()=>{
+   const delayedFile=reportPhotoInput.files&&reportPhotoInput.files[0];
+   if(delayedFile){handleReportPhotoFile(delayedFile);return}
+   if(!currentPhotoFile)status.textContent='写真一覧から戻っても画像が届きませんでした。「閲覧」から写真ファイルを選ぶと読み込めます。';
+  },700);
+  return;
+ }
+ handleReportPhotoFile(file);
+}
+function handleReportPhotoFile(file){
+ if(currentPhotoFile===file && reportPhotoUrl)return;
+ currentPhotoFile=file;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
  btn.disabled=true;
- if(!file){wrap.classList.add('hidden');status.textContent='写真が選択されていません。';return}
  // Androidの共有/ファイルプロバイダーではMIME typeが空の場合があるため、
  // 明確に画像以外と分かる場合だけ拒否し、実際に画像として開けるかで判定する。
  if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
@@ -245,9 +260,17 @@ document.getElementById('reportPhoto').addEventListener('change',e=>{
  };
  img.onerror=()=>{
   currentPhotoFile=null;btn.disabled=true;
-  status.textContent='写真を開けませんでした。Googleフォトから共有するか、別の画像を選んでください。';
+  status.textContent='写真データは受け取りましたが表示できません。別の画像を選んでください。';
  };
  img.src=reportPhotoUrl;
+}
+reportPhotoInput.addEventListener('change',handleReportPhotoSelection);
+reportPhotoInput.addEventListener('input',handleReportPhotoSelection);
+window.addEventListener('focus',()=>{
+ setTimeout(()=>{
+  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+  if(file)handleReportPhotoFile(file);
+ },500);
 });
 let ocrScriptPromise=null;
 let ocrCandidateResults=[];
