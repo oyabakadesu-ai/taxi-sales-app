@@ -355,6 +355,32 @@ function findLabeledTime(text,labels){
  }
  return '';
 }
+function numbersAfterLabel(lines,label){
+ for(let i=0;i<lines.length;i++){
+  const line=normalizeOcrDigits(lines[i]).replace(/[，,]/g,'');
+  const m=label.exec(line);if(!m)continue;
+  const tail=line.slice(m.index+m[0].length);
+  let nums=tail.match(/\d+/g)||[];
+  if(nums.length)return nums.map(Number);
+  const next=normalizeOcrDigits(lines[i+1]||'').replace(/[，,]/g,'');
+  if(next && !/(総営収|給与対象営収)/.test(next)){
+   nums=next.match(/\d+/g)||[];
+   if(nums.length)return nums.map(Number);
+  }
+ }
+ return [];
+}
+function extractSalesSummary(lines){
+ // 営業日報表面：総営収の直後1つ目=営業回数、2つ目=総営収。
+ // 給与対象営収の直後の数字=売上として扱う。
+ const gross=numbersAfterLabel(lines,/総営収/);
+ const salary=numbersAfterLabel(lines,/給与対象営収/);
+ return {
+  operatingCount:gross.length>=1?gross[0]:null,
+  totalRevenue:gross.length>=2?gross[1]:null,
+  sales:salary.length>=1?salary[0]:null
+ };
+}
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
@@ -364,8 +390,10 @@ function analyzeDocumentText(){
  if(type==='sales'){
   parsed.startTime=findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
   parsed.endTime=findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
-  parsed.sales=findLabeledNumber(lines,[/売上(?:高|額)?/,/営収/,/税込(?:売上)?/,/総収入/,/営業収入/]);
-  parsed.operatingCount=findLabeledNumber(lines,[/営業回数/,/営業件数/,/総回数/,/営業数/]);
+  const summary=extractSalesSummary(lines);
+  parsed.sales=summary.sales;
+  parsed.operatingCount=summary.operatingCount;
+  parsed.totalRevenue=summary.totalRevenue;
   parsed.rides=findLabeledNumber(lines,[/乗車回数/,/乗車件数/,/ご乗車/]);
   parsed.dispatch=findLabeledNumber(lines,[/配車回数/,/配車件数/]);
  }else if(type==='detail'){
@@ -401,7 +429,7 @@ function renderDocumentPreview(d){
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  html+=row('営業日',d.date);
- if(d.type==='sales'){html+=row('売上（円）',d.sales);html+=row('営業回数',d.operatingCount);html+=row('乗車回数',d.rides);html+=row('配車回数',d.dispatch)}
+ if(d.type==='sales'){html+=row('営業回数（総営収の横・1つ目）',d.operatingCount);html+=row('総営収（総営収の横・2つ目）',d.totalRevenue);html+=row('売上（給与対象営収の横）',d.sales);html+=row('乗車回数',d.rides);html+=row('配車回数',d.dispatch)}
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
   html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
