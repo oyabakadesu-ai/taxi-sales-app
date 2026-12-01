@@ -306,7 +306,7 @@ function extractDocDate(t){
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
- const lines=t.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
  if(type==='sales'){
@@ -316,25 +316,25 @@ function analyzeDocumentText(){
   parsed.dispatch=findLabeledNumber(lines,[/配車回数/,/配車件数/]);
  }else if(type==='detail'){
   parsed.rows=lines.map((line,index)=>{
-   const times=line.match(/(?:[01]?\\d|2[0-3])[:：][0-5]\\d/g)||[];
-   const withoutTimes=line.replace(/(?:[01]?\\d|2[0-3])[:：][0-5]\\d/g,' ');
-   const amounts=withoutTimes.replace(/[，,]/g,'').match(/(?:¥|￥)?\\s*\\d{2,}/g)||[];
-   const fare=amounts.length?Number(amounts[amounts.length-1].replace(/[^\\d]/g,'')):null;
+   const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
+   const withoutTimes=line.replace(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g,' ');
+   const amounts=withoutTimes.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*\d{2,}/g)||[];
+   const fare=amounts.length?Number(amounts[amounts.length-1].replace(/[^\d]/g,'')):null;
    const paymentMatch=line.match(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/);
-   let placeText=withoutTimes.replace(/(?:¥|￥)?\\s*\\d{2,}/g,' ').replace(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/g,' ').replace(/\\s+/g,' ').trim();
-   const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\\s*(.+?)(?:まで|着)?$/);
+   let placeText=withoutTimes.replace(/(?:¥|￥)?\s*\d{2,}/g,' ').replace(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/g,' ').replace(/\s+/g,' ').trim();
+   const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\s*(.+?)(?:まで|着)?$/);
    return {lineNo:index+1,times,boardTime:times[0]||'',alightTime:times[1]||'',fare,paymentMethod:paymentMatch?paymentMatch[0]:'',boardPlace:sep?sep[1]:'',alightPlace:sep?sep[2]:'',placeText,rawLine:line};
   }).filter(x=>x.times.length>0||x.fare!==null||x.paymentMethod||x.placeText.length>0);
   parsed.lines=lines;
  }else if(type==='driver'){
   parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
-  parsed.departureTime=(t.match(/(?:出庫|出発)[^\\n\\r]{0,12}((?:[01]?\\d|2[0-3])[:：][0-5]\\d)/)||[])[1]||'';
+  parsed.departureTime=(t.match(/(?:出庫|出発)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
   parsed.distance=findLabeledNumber(lines,[/走行距離/,/走行キロ/,/走行km/,/総走行/]);
-  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\\n\\r]{0,12}((?:[01]?\\d|2[0-3])[:：][0-5]\\d)/)||[])[1]||'';
+  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
  }else if(type==='handwritten'){
   parsed.dispatchMarks=[];
   lines.forEach(line=>{
-   const m=line.match(/(?:配車|配車区分)[^\\n:：]*[:：]?\\s*([GＧツUＵ本]+)/);
+   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツUＵ本]+)/);
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
