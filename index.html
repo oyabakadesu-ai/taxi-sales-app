@@ -480,12 +480,14 @@ function extractAmountNearLabel(text,label){
 function extractIndexCountsByGeometry(data){
  const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1)&&Number.isFinite(w.bbox.y0)&&Number.isFinite(w.bbox.y1));
  if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
- const items=words.map(w=>({text:normalizeOcrDigits(w.text).replace(/[\\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.text);
+ // Tesseractが見出し1行全体を1つのwordとして返す場合があるため、
+ // 単語の中央ではなく、word内の文字位置から各見出しの列中心を推定する。
+ const items=words.map(w=>({text:normalizeOcrDigits(w.text),compact:normalizeOcrDigits(w.text).replace(/[\\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.compact);
  const heights=items.map(w=>w.h).sort((a,b)=>a-b);
  const lineHeight=heights[Math.floor(heights.length/2)]||12;
- const tolerance=Math.max(6,lineHeight*.7);
+ const tolerance=Math.max(6,lineHeight*.75);
  const groups=[];
- for(const w of items.slice().sort((a,b)=>a.y-b.y||a.x-b.x)){
+ for(const w of items.slice().sort((a,b)=>a.y-b.y||a.x-a.x)){
   let g=groups.filter(x=>Math.abs(x.y-w.y)<=tolerance).sort((a,b)=>Math.abs(a.y-w.y)-Math.abs(b.y-w.y))[0];
   if(!g){g={y:w.y,words:[]};groups.push(g)}
   g.words.push(w);g.y=g.words.reduce((n,x)=>n+x.y,0)/g.words.length;
@@ -493,28 +495,54 @@ function extractIndexCountsByGeometry(data){
  groups.sort((a,b)=>a.y-b.y);
  const findCenter=(labels)=>{
   for(const g of groups){
-   const ws=g.words.slice().sort((a,b)=>a.x-b.x),joined=ws.map(w=>w.text).join('');
+   const ws=g.words.slice().sort((a,b)=>a.x0-b.x0);
+   const joined=ws.map(w=>w.compact).join('');
    for(const label of labels){
     const at=joined.indexOf(label);if(at<0)continue;
-    let pos=0,first=null,last=null;
-    for(const w of ws){const next=pos+w.text.length;if(next>at&&first===null)first=w;if(pos<at+label.length&&next>=at+label.length)last=w;pos=next}
-    if(first&&last)return {x:(first.x+last.x)/2,y:g.y};
+    let pos=0,first=null,last=null,firstOffset=0,lastEnd=0;
+    for(const w of ws){
+     const next=pos+w.compact.length;
+     if(next>at&&first===null){first=w;firstOffset=at-pos}
+     if(pos<at+label.length&&next>=at+label.length){last=w;lastEnd=at+label.length-pos}
+     pos=next;
+    }
+    if(first&&last){
+     const fw=Math.max(1,first.compact.length),lw=Math.max(1,last.compact.length);
+     const xStart=first.x0+(firstOffset/fw)*(first.x1-first.x0);
+     const xEnd=last.x0+(lastEnd/lw)*(last.x1-last.x0);
+     return {x:(xStart+xEnd)/2,y:g.y};
+    }
    }
   }
   return null;
  };
  const operating=findCenter(['営業回数']);
  const dispatch=findCenter(['迎車回数','配車回数']);
- const diffWords=items.filter(w=>w.text.includes('差引'));
+ const diffWords=items.filter(w=>w.compact.includes('差引'));
  if(!operating||!dispatch||!diffWords.length)return {operatingCount:null,dispatch:null,reason:'指数表の見出しまたは差引行を特定できません'};
  const diff=diffWords.sort((a,b)=>Math.abs(a.y-(operating.y+dispatch.y)/2)-Math.abs(b.y-(operating.y+dispatch.y)/2))[0];
- // 「差引」の文字と数字が別々のOCR行に分かれる場合もあるため、同じ高さの帯から数値を集める。
- const band=items.filter(w=>Math.abs(w.y-diff.y)<=Math.max(tolerance*2,lineHeight*1.5));
- const nums=band.filter(w=>/^\\d{1,3}$/.test(w.text)).map(w=>({value:Number(w.text),x:w.x,y:w.y})).filter(w=>Number.isInteger(w.value)&&w.value>=0&&w.value<=999);
- const nearest=(x)=>nums.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]||null;
- const a=nearest(operating.x),b=nearest(dispatch.x);
- if(!a||!b||a===b)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
- return {operatingCount:a.value,dispatch:b.value,reason:'指数表の見出し位置と差引行の数字位置から抽出'};
+ // 数字が1つのOCR wordにまとまったケースも、word内の位置を使って分割する。
+ const band=items.filter(w=>Math.abs(w.y-diff.y)<=Math.max(tolerance*2,lineHeight*1.8));
+ const nums=[];
+ for(const w of band){
+  const re=/\\d+(?:[.,]\\d+)?/g;let m;
+  while((m=re.exec(w.text))!==null){
+   if(/[.,]/.test(m[0]))continue;
+   const value=Number(m[0]);
+   if(!Number.isInteger(value)||value<0||value>999)continue;
+   const x=w.x0+((m.index+m[0].length/2)/Math.max(1,w.text.length))*(w.x1-w.x0);
+   nums.push({value,x,y:w.y});
+  }
+ }
+ if(nums.length<2)return {operatingCount:null,dispatch:null,reason:'差引行の数字を2列以上検出できません'};
+ let best=null;
+ for(const a of nums)for(const b of nums){
+  if(a===b)continue;
+  const score=Math.abs(a.x-operating.x)+Math.abs(b.x-dispatch.x);
+  if(!best||score<best.score)best={a,b,score};
+ }
+ if(!best)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
+ return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
 }
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
