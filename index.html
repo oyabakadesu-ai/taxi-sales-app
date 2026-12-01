@@ -539,38 +539,34 @@ function findLabeledTime(text,labels){
  return '';
 }
 function extractAmountNearLabel(text,label){
- // 金額はラベルと同じ行に明確な桁区切り付きで印字された場合だけ自動採用する。
- // 別行を数行たどる方式は「現収 14,700」など隣の項目を誤取得するため廃止。
- const lines=String(text||'').split(/\r?\n/);
- const compact=s=>normalizeOcrDigits(String(s||'')).replace(/[\s　]/g,'');
- const knownLabels=['総営収','給与対象営収','現収','未収','現金','立替','手配料金'];
- const escaped=label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- for(const rawLine of lines){
-  const line=normalizeOcrDigits(rawLine);
-  const flat=compact(line);
-  const at=flat.indexOf(label);
-  if(at<0)continue;
-  // ラベルの直後から、別の金額項目ラベルが始まる手前までだけを対象にする。
-  let suffix=line;
-  const labelMatch=new RegExp(escaped).exec(line);
-  if(labelMatch)suffix=line.slice(labelMatch.index+labelMatch[0].length);
-  else{
-   // 空白を含むOCR見出しの場合も、文字列上の見出し位置以降を利用する。
-   const chars=line.split('');
-   let pos=0,found=-1;
-   for(let i=0;i<chars.length;i++){if(!/\s/.test(chars[i])){if(pos===at){found=i;break}pos++;}}
-   if(found>=0)suffix=line.slice(found+label.length);
-  }
-  const stopAt=knownLabels.filter(x=>x!==label).map(x=>suffix.indexOf(x)).filter(x=>x>=0);
-  if(stopAt.length)suffix=suffix.slice(0,Math.min(...stopAt));
-  // 3り, 9 70 のような不鮮明なOCR文字列は推測で数字に変換しない。
-  // 「35,870」「39,350」のように明確な3桁区切りが確認できる場合のみ採用。
-  const m=suffix.match(/(?:^|[^0-9])([0-9]{1,3})\s*[,，]\s*([0-9]{3})(?![0-9])/);
-  if(!m)return null;
-  const value=Number(m[1]+m[2]);
-  return Number.isSafeInteger(value)&&value>=1000&&value<=9999999?value:null;
+ // OCRでは見出しと金額が別行になったり、営収の一文字が誤認識されるため、
+ // 空白・改行を除いた全文から見出しを探し、直後の近い範囲の桁区切り金額を読む。
+ const compact=s=>normalizeOcrDigits(String(s||'')).replace(/[\\s　]/g,'');
+ const source=compact(text);
+ const aliases=label==='給与対象営収'
+  ? ['給与対象営収','給与対象芝収','給与対象営','給与対象収']
+  : label==='総営収'
+   ? ['総営収','総営','総収']
+   : [label];
+ let at=-1,matched='';
+ for(const alias of aliases){at=source.indexOf(alias);if(at>=0){matched=alias;break;}}
+ // 見出しが少し崩れた場合も「給与対象…収」「総…収」を許容する。
+ if(at<0&&label==='給与対象営収'){
+  const m=source.match(/給与対象.{0,3}収/);if(m){at=m.index;matched=m[0];}
  }
- return null;
+ if(at<0&&label==='総営収'){
+  const m=source.match(/総.{0,3}収/);if(m){at=m.index;matched=m[0];}
+ }
+ if(at<0)return null;
+ const suffix=source.slice(at+matched.length,at+matched.length+70);
+ const stopLabels=['給与対象営収','給与対象芝収','総営収','総収','現収','未収','現金','立替','手配料金'];
+ let stop=-1;
+ for(const other of stopLabels){if(other===matched)continue;const p=suffix.indexOf(other);if(p>=0&&(stop<0||p<stop))stop=p;}
+ const area=stop>=0?suffix.slice(0,stop):suffix;
+ const m=area.match(/(?:^|[^0-9])([0-9]{1,3})[,，]([0-9]{3})(?![0-9])/);
+ if(!m)return null;
+ const value=Number(m[1]+m[2]);
+ return Number.isSafeInteger(value)&&value>=1000&&value<=9999999?value:null;
 }
 function extractIndexCountsByGeometry(data){
  const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1)&&Number.isFinite(w.bbox.y0)&&Number.isFinite(w.bbox.y1));
