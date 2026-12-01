@@ -496,17 +496,27 @@ function findLabeledTime(text,labels){
  return '';
 }
 function extractAmountNearLabel(text,label){
- // OCRで「総 営 収」のように文字間へ空白が入っても検索できるようにする。
- const compact=normalizeOcrDigits(String(text||'')).replace(/[\s　]/g,'');
- const at=compact.indexOf(label);
- if(at<0)return null;
- // ラベル直後の短い範囲だけを見る。近くの別項目の数字を拾わない。
- const area=compact.slice(at+label.length,at+label.length+48);
- const matches=area.match(/\d{1,3}(?:[,，.．-]\d{3})+|\d{4,}/g)||[];
- for(const raw of matches){
-  const digits=raw.replace(/[^0-9]/g,'');
-  const value=Number(digits);
-  if(Number.isSafeInteger(value)&&value>=1000&&value<=9999999)return value;
+  // OCRで「総 営 収」のように文字間へ空白が入っても検索できるようにする。
+  const compact=normalizeOcrDigits(String(text||'')).replace(/[\\s　]/g,'');
+  const at=compact.indexOf(label);
+  if(at<0)return null;
+  // 「81,770」の先頭が「bl,770」などに誤認識される帳票に対応。
+  const area=compact.slice(at+label.length,at+label.length+32);
+  const grouped=area.match(/^([0-9bBlI|]{1,3})[,，]([0-9]{3})/);
+  if(grouped){
+   const head=grouped[1].replace(/[bB]/g,'8').replace(/[lI|]/g,'1');
+   if(/^\\d{1,3}$/.test(head)){
+    const value=Number(head+grouped[2]);
+    if(Number.isSafeInteger(value)&&value>=1000&&value<=9999999)return value;
+   }
+  }
+  const matches=area.match(/\\d{1,3}(?:[,，.．-]\\d{3})+|\\d{4,}/g)||[];
+  for(const raw of matches){
+   const digits=raw.replace(/[^0-9]/g,'');
+   const value=Number(digits);
+   if(Number.isSafeInteger(value)&&value>=1000&&value<=9999999)return value;
+  }
+  return null;
  }
  return null;
 }
