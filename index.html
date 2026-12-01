@@ -451,7 +451,9 @@ async function readReportPhoto(){
    if(!item||!item.text||hasMojibake(item.text))return false;
    if(type==='sales'){
     const summary=extractSalesSummary(item.text.split(/\r?\n/),item.data);
-    return summary.totalRevenue!==null&&summary.sales!==null&&summary.operatingCount!==null&&summary.dispatch!==null;
+    // 必須項目が揃っていて、売上・回数の大小関係にも矛盾がない場合だけ追加OCRを省略する。
+    return summary.totalRevenue!==null&&summary.sales!==null&&summary.operatingCount!==null&&summary.dispatch!==null
+     &&summary.sales<=summary.totalRevenue&&summary.dispatch<=summary.operatingCount;
    }
    const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    return hits>=3&&item.confidence>=72;
@@ -489,12 +491,14 @@ async function readReportPhoto(){
    if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
    complete=ocrCandidateResults.some(isGoodEnough);
   }else if(type==='sales'){
-   // 営業日報は最初の方式で項目が揃っても即決せず、3方式を比較してから採用する。
-   // 初回だけの読み取りムラを減らし、写真ごとの印字・手書きの違いに対応する。
-   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
+   // 必須項目が揃い、金額・回数に矛盾がなければ追加OCRを省略する。
+   // 不足や矛盾がある場合だけ、別の画像処理を順番に試す。
+   for(let attempt=1;attempt<modes.length&&!complete;attempt++){
+    const item=await runOne('日本語＋英数字',attempt);
+    complete=isGoodEnough(item);
+   }
    const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
    if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
-   complete=ocrCandidateResults.some(isGoodEnough);
   }else if(!complete){
    for(let attempt=1;attempt<modes.length;attempt++){
     const item=await runOne('日本語＋英数字',attempt);
