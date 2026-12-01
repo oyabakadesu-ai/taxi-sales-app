@@ -249,7 +249,7 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
   img.src=imageUrl;
  });
 }
-async async function readReportPhoto(){
+async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
  btn.disabled=true;status.textContent='印字を読み取りやすくするため写真を補正しています…';
