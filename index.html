@@ -528,6 +528,16 @@ function findLabeledTime(text,labels){
   const m=labels.some(re=>/始業|出庫|出発|勤務開始/.test(String(re)))?dated[0]:dated[1];
   return String(Number(m[1])).padStart(2,'0')+':'+m[2];
  }
+ // 日付が1件だけ認識され、終業側が「28 16:21」のように日付を省略した場合も、
+ // 帳票先頭の最初と2番目の時刻を始業・終業として利用する。
+ if(dated.length===1){
+  const times=[...source.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?:$|[^0-9])/g)];
+  if(times.length>=2){
+   const index=labels.some(re=>/始業|出庫|出発|勤務開始/.test(String(re)))?0:1;
+   const m=times[index];
+   return String(Number(m[1])).padStart(2,'0')+':'+m[2];
+  }
+ }
  const lines=source.split(/\r?\n/);
  for(let i=0;i<lines.length;i++){
   if(!labels.some(re=>re.test(lines[i])))continue;
@@ -555,7 +565,7 @@ function extractAmountNearLabel(text,label){
   const m=source.match(/給与対象.{0,3}収/);if(m){at=m.index;matched=m[0];}
  }
  if(at<0&&label==='総営収'){
-  const m=source.match(/総.{0,3}収/);if(m){at=m.index;matched=m[0];}
+  const m=source.match(/総.{0,3}(?:収|u|U)/);if(m){at=m.index;matched=m[0];}
  }
  if(at<0)return null;
  const suffix=source.slice(at+matched.length,at+matched.length+70);
