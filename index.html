@@ -622,7 +622,7 @@ async function readReportPhoto(){
    if(focusedValues.length){
     const counts=new Map();focusedValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-    focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
+    focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:undefined;
    }
   }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する。
@@ -637,10 +637,14 @@ async function readReportPhoto(){
     return ranked.length&&ranked[0][1]>=2&&ranked[0][1]>valid.length/2?ranked[0][0]:null;
    };
    const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),x.data));
-   currentOcrTotalRevenueConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
-   currentOcrSalesConsensus=getConsensus(summaries.map(x=>x.sales));
-   currentOcrOperatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
-   currentOcrDispatchConsensus=getConsensus(summaries.map(x=>x.dispatch));
+   const totalConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
+   const salesConsensus=getConsensus(summaries.map(x=>x.sales));
+   const operatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
+   const dispatchConsensus=getConsensus(summaries.map(x=>x.dispatch));
+   currentOcrTotalRevenueConsensus=totalConsensus===null?undefined:totalConsensus;
+   currentOcrSalesConsensus=salesConsensus===null?undefined:salesConsensus;
+   currentOcrOperatingConsensus=operatingConsensus===null?undefined:operatingConsensus;
+   currentOcrDispatchConsensus=dispatchConsensus===null?undefined:dispatchConsensus;
    if([currentOcrTotalRevenueConsensus,currentOcrSalesConsensus,currentOcrOperatingConsensus,currentOcrDispatchConsensus].some(v=>v===null)){
     status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
    }
@@ -982,18 +986,18 @@ function extractSalesSummary(lines,geometryData){
  const geometryCounts=extractIndexCountsByGeometry(geometryData);
  const textCounts=extractIndexCountsFromText(raw);
  const timeCounts=extractIndexCountsByStartEnd(raw);
- // まず上部集計欄の見出し直下にある数字を位置で読む。
- // 取れない場合のみ差引欄、既存の位置解析、指数差の順で補完する。
- const counts=headerCounts.operatingCount!==null&&headerCounts.dispatch!==null?headerCounts:
-  // OCR文字列の出現順は段組みや読み順で崩れるため、列位置を持つ幾何情報を優先する。
-  geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:
-  textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:timeCounts;
+ const sources=[headerCounts,geometryCounts,textCounts,timeCounts];
+ let operatingCount=null,dispatch=null;
+ for(let i=0;i<sources.length;i++){
+  if(operatingCount===null&&Number.isInteger(sources[i].operatingCount)&&sources[i].operatingCount>=0)operatingCount=sources[i].operatingCount;
+  if(dispatch===null&&Number.isInteger(sources[i].dispatch)&&sources[i].dispatch>=0)dispatch=sources[i].dispatch;
+ }
  return {
-   operatingCount:currentOcrOperatingConsensus!==undefined?currentOcrOperatingConsensus:counts.operatingCount,
-   dispatch:currentOcrDispatchConsensus!==undefined?currentOcrDispatchConsensus:counts.dispatch,
-   countReadReason:currentOcrOperatingConsensus!==undefined||currentOcrDispatchConsensus!==undefined?'複数OCR方式の一致結果（不一致項目は未確定）':counts.reason,
-  totalRevenue:currentOcrTotalRevenueConsensus!==undefined?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
-  sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
+  operatingCount:currentOcrOperatingConsensus!==undefined&&currentOcrOperatingConsensus!==null?currentOcrOperatingConsensus:operatingCount,
+  dispatch:currentOcrDispatchConsensus!==undefined&&currentOcrDispatchConsensus!==null?currentOcrDispatchConsensus:dispatch,
+  countReadReason:'営業回数・迎車回数を別々に判定',
+  totalRevenue:currentOcrTotalRevenueConsensus!==undefined&&currentOcrTotalRevenueConsensus!==null?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
+  sales:currentOcrSalesConsensus!==undefined&&currentOcrSalesConsensus!==null?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
  };
 }
 function analyzeDocumentText(){
