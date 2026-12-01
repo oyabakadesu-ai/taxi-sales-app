@@ -545,17 +545,15 @@ function extractIndexCountsByGeometry(data){
  return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
 }
 function extractIndexCountsFromText(raw){
- const compact=normalizeOcrDigits(String(raw||'')).replace(/\s+/g,'');
- // 「差 引」「差引」など空白の有無にかかわらず差引欄を探す。
- const at=compact.search(/差引/);
- if(at<0)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
- // 差引の直後にある数値だけを対象にし、距離・時間などの小数値は除外する。
- const area=compact.slice(at+2,at+100);
- const withoutDecimals=area.replace(/\d+[.,．。]\d+/g,' ');
+ const text=normalizeOcrDigits(String(raw||''));
+ const match=/差\s*引/.exec(text);
+ if(!match)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
+ // 改行が分割されるOCRにも対応し、差引欄の近くにある数値だけを確認する。
+ const area=text.slice(match.index+match[0].length,match.index+match[0].length+220);
+ const withoutDecimals=area.replace(/\d+\s*[.,．。]\s*\d+/g,' ');
  const nums=(withoutDecimals.match(/\d+/g)||[])
   .map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=999);
  // 指数表の差引行は「営業回数・乗車回数・迎車回数」の順。
- // 3項目以上なら先頭が営業回数、末尾が迎車（配車）回数。
  if(nums.length>=3)return {operatingCount:nums[0],dispatch:nums[nums.length-1],reason:'差引欄の3項目の列順から抽出（営業回数・迎車回数）'};
  if(nums.length===2)return {operatingCount:nums[0],dispatch:nums[1],reason:'差引欄の数字2項目から抽出'};
  return {operatingCount:null,dispatch:null,reason:'差引欄の数字を十分に検出できません'};
