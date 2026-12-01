@@ -242,8 +242,7 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
    const data=ctx.getImageData(0,0,canvas.width,canvas.height),p=data.data;
    for(let i=0;i<p.length;i+=4){
     let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];
-    if(mode==='contrast')v=Math.max(0,Math.min(255,(v-126)*1.55+132));
-    else if(mode==='threshold')v=v>164?255:0;
+    if(mode==='contrast')v=Math.max(0,Math.min(255,(v-126)*1.35+132));
     p[i]=p[i+1]=p[i+2]=v;
    }
    ctx.putImageData(data,0,0);resolve(canvas);
@@ -259,12 +258,12 @@ async function readReportPhoto(){
  let worker;
  try{
   await loadOcrEngine();
-  worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{
+  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{
    if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
   const type=document.getElementById('documentType').value;
-  const modes=type==='handwritten'?['contrast','threshold']:['contrast','threshold'];
+  const modes=['original','contrast'];
   const pageModes=type==='detail'?['4','6']:type==='handwritten'?['11','6']:['6','4'];
   let best=null,bestScore=-1;
   for(let i=0;i<modes.length;i++){
@@ -307,30 +306,35 @@ function extractDocDate(t){
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
- const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=t.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
  const date=extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
  if(type==='sales'){
   parsed.sales=findLabeledNumber(lines,[/売上/,/営収/,/税込/,/総収入/,/営業収入/]);
-  parsed.operatingCount=findLabeledNumber(lines,[/営業回数/,/営業件数/,/乗車回数/,/回数/]);
+  parsed.operatingCount=findLabeledNumber(lines,[/営業回数/,/営業件数/,/総回数/]);
   parsed.rides=findLabeledNumber(lines,[/乗車回数/,/乗車件数/,/ご乗車/]);
   parsed.dispatch=findLabeledNumber(lines,[/配車回数/,/配車件数/]);
  }else if(type==='detail'){
   parsed.rows=lines.map((line,index)=>{
-   const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
-   const amounts=line.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*\d{2,}/g)||[];
-   return {lineNo:index+1,boardTime:times[0]||'',alightTime:times[1]||'',fare:amounts.length?Number(amounts[amounts.length-1].replace(/[^\d]/g,'')):null,rawLine:line};
-  }).filter(x=>x.times||x.boardTime||x.alightTime||x.fare!==null);
+   const times=line.match(/(?:[01]?\\d|2[0-3])[:：][0-5]\\d/g)||[];
+   const withoutTimes=line.replace(/(?:[01]?\\d|2[0-3])[:：][0-5]\\d/g,' ');
+   const amounts=withoutTimes.replace(/[，,]/g,'').match(/(?:¥|￥)?\\s*\\d{2,}/g)||[];
+   const fare=amounts.length?Number(amounts[amounts.length-1].replace(/[^\\d]/g,'')):null;
+   const paymentMatch=line.match(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/);
+   let placeText=withoutTimes.replace(/(?:¥|￥)?\\s*\\d{2,}/g,' ').replace(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/g,' ').replace(/\\s+/g,' ').trim();
+   const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\\s*(.+?)(?:まで|着)?$/);
+   return {lineNo:index+1,times,boardTime:times[0]||'',alightTime:times[1]||'',fare,paymentMethod:paymentMatch?paymentMatch[0]:'',boardPlace:sep?sep[1]:'',alightPlace:sep?sep[2]:'',placeText,rawLine:line};
+  }).filter(x=>x.times.length>0||x.fare!==null||x.paymentMethod||x.placeText.length>0);
   parsed.lines=lines;
  }else if(type==='driver'){
   parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
-  parsed.departureTime=(t.match(/(?:出庫|出発)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+  parsed.departureTime=(t.match(/(?:出庫|出発)[^\\n\\r]{0,12}((?:[01]?\\d|2[0-3])[:：][0-5]\\d)/)||[])[1]||'';
   parsed.distance=findLabeledNumber(lines,[/走行距離/,/走行キロ/,/走行km/,/総走行/]);
-  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\\n\\r]{0,12}((?:[01]?\\d|2[0-3])[:：][0-5]\\d)/)||[])[1]||'';
  }else if(type==='handwritten'){
   parsed.dispatchMarks=[];
   lines.forEach(line=>{
-   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツUＵ本]+)/);
+   const m=line.match(/(?:配車|配車区分)[^\\n:：]*[:：]?\\s*([GＧツUＵ本]+)/);
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
@@ -339,14 +343,16 @@ function analyzeDocumentText(){
  currentDocumentData=parsed;renderDocumentPreview(parsed);
 }
 function renderDocumentPreview(d){
- const el=document.getElementById('documentPreview');let html='<b>整理した内容（保存前に確認）</b><div style="overflow-x:auto"><table><tbody>';
+ const el=document.getElementById('documentPreview');let html='<b>整理した内容（保存前に原本と照合）</b><div style="overflow-x:auto"><table><tbody>';
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  html+=row('営業日',d.date);
  if(d.type==='sales'){html+=row('売上（円）',d.sales);html+=row('営業回数',d.operatingCount);html+=row('乗車回数',d.rides);html+=row('配車回数',d.dispatch)}
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
-  (d.rows||[]).slice(0,30).forEach((x,i)=>{html+='<tr><td colspan="2">'+(i+1)+'. '+escapeHtml(x.boardTime)+' → '+escapeHtml(x.alightTime)+' / '+escapeHtml(x.fare===null?'料金未検出':x.fare+'円')+'<br><small>'+escapeHtml(x.rawLine)+'</small></td></tr>'});
+  html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
+  (d.rows||[]).slice(0,100).forEach(x=>{html+='<tr><td>'+escapeHtml(x.boardTime)+'</td><td>'+escapeHtml(x.alightTime)+'</td><td>'+escapeHtml(x.placeText||'（未検出）')+'</td><td>'+escapeHtml(x.fare===null?'（未検出）':x.fare+'円')+'</td><td>'+escapeHtml(x.paymentMethod||'（未検出）')+'</td></tr><tr><td colspan="5"><small>原文：'+escapeHtml(x.rawLine)+'</small></td></tr>'});
+  html+='</tbody></table></td></tr>';
  }
  if(d.type==='driver'){html+=row('車両情報',d.vehicle);html+=row('出庫時刻',d.departureTime);html+=row('帰庫時刻',d.returnTime);html+=row('走行距離',d.distance)}
  if(d.type==='handwritten'){html+=row('配車記号（原文）',(d.dispatchMarks||[]).join(' / '));html+=row('チェック項目',(d.checkItems||[]).join('、'));html+=row('売上集計','対象外')}
