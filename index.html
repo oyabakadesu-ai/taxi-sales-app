@@ -657,7 +657,10 @@ async function readReportPhoto(){
     status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
    }
   }
-  if(type==='sales'&&focusedSalaryConsensus!==undefined)currentOcrSalesConsensus=focusedSalaryConsensus;
+  if(type==='sales'&&focusedSalaryConsensus!==undefined){
+   currentOcrSalesConsensus=focusedSalaryConsensus;
+   if(focusedSalaryConsensus===null)status.textContent='給与対象営収の拡大読み取りが一致しませんでした。誤った金額を表示しないよう未確定にしました。';
+  }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
@@ -963,7 +966,7 @@ function extractIndexCountsUnderHeaders(data){
  const op=locateHeader(['営業回数','営業件数','営業数']);
  // 「迎車」が「迎事」と誤認識される帳票も許容する。
  const dis=locateHeader(['迎車回数','迎事回数','配車回数','迎車件数','迎事件数']);
- if(!op||!dis)return {operatingCount:null,dispatch:null,reason:'上部集計欄の回数見出しを特定できません'};
+ if(!op&&!dis)return {operatingCount:null,dispatch:null,reason:'上部集計欄の回数見出しを特定できません'};
  const nearest=(header)=>{
   let best=null;
   for(const w of items){
@@ -983,10 +986,10 @@ function extractIndexCountsUnderHeaders(data){
   }
   return best?.value??null;
  };
- const operatingCount=nearest(op),dispatch=nearest(dis);
- if(operatingCount===null||dispatch===null)
+ const operatingCount=op?nearest(op):null,dispatch=dis?nearest(dis):null;
+ if(operatingCount===null&&dispatch===null)
   return {operatingCount:null,dispatch:null,reason:'回数見出しの直下にある数字を特定できません'};
- return {operatingCount,dispatch,reason:'上部集計欄の見出し列と直下の数字位置から抽出'};
+ return {operatingCount,dispatch,reason:'上部集計欄の見出し列と直下の数字位置から個別抽出'};
 }
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
