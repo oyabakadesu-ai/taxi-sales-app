@@ -233,6 +233,8 @@ let photoPickerPollStartedAt=0;
 // Androidの写真一覧では選択結果の反映が遅れることがある。選択画面を開く間はinputを触らない。
 reportPhotoInput.addEventListener('click',()=>{
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ // 前回と同じ写真を選び直した場合もchangeイベントが発生するよう、選択開始時にだけ欄を空にする。
+ reportPhotoInput.value='';
  photoPickerPending=true;
  photoPickerPollStartedAt=0;
 });
@@ -270,8 +272,7 @@ function handleReportPhotoFile(file){
  currentPhotoFile=file;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
- // URLを確保してからinputを空にし、同じ写真の再選択も可能にする。
- reportPhotoInput.value='';
+ // 選択欄は空に戻さず、選んだファイル名を画面に残す。
  document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  wrap.classList.remove('hidden');
  status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
