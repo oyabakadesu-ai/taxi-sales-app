@@ -477,13 +477,18 @@ function extractDocDate(t){
  return document.getElementById('documentDate').value||'';
 }
 function findLabeledTime(text,labels){
- const lines=String(text||'').split(/\r?\n/);
+ const source=normalizeOcrDigits(String(text||'')).replace(/[：]/g,':');
+ // 営業日報は日付＋時刻が始業・終業の順で並ぶ。見出しOCRが崩れても時刻を拾う。
+ const dated=[...source.matchAll(/\d{2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,2}\s*[|｜ ]*([01]?\d|2[0-3]):([0-5]\d)/g)];
+ if(dated.length>=2){
+  const m=labels.some(re=>/始業|出庫|出発|勤務開始/.test(String(re)))?dated[0]:dated[1];
+  return String(Number(m[1])).padStart(2,'0')+':'+m[2];
+ }
+ const lines=source.split(/\r?\n/);
  for(let i=0;i<lines.length;i++){
-  const line=normalizeOcrDigits(lines[i]).replace(/[：]/g,':');
-  if(!labels.some(re=>re.test(line)))continue;
-  const candidates=[line,lines[i+1]||''];
-  for(const candidate of candidates){
-   const m=normalizeOcrDigits(candidate).replace(/[：]/g,':').match(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?:$|[^0-9])/);
+  if(!labels.some(re=>re.test(lines[i])))continue;
+  for(const candidate of [lines[i],lines[i+1]||'']){
+   const m=candidate.match(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?:$|[^0-9])/);
    if(m)return String(Number(m[1])).padStart(2,'0')+':'+m[2];
   }
  }
@@ -572,18 +577,14 @@ function extractIndexCountsByGeometry(data){
  return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
 }
 function extractIndexCountsFromText(raw){
- const text=normalizeOcrDigits(String(raw||''));
- const match=/差\s*引/.exec(text);
- if(!match)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
- // 改行が分割されるOCRにも対応し、差引欄の近くにある数値だけを確認する。
- const area=text.slice(match.index+match[0].length,match.index+match[0].length+220);
- const withoutDecimals=area.replace(/\d+\s*[.,．。]\s*\d+/g,' ');
- const nums=(withoutDecimals.match(/\d+/g)||[])
+ const lines=normalizeOcrDigits(String(raw||'')).split(/\r?\n/);
+ const row=lines.find(line=>/差\s*引/.test(line));
+ if(!row)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
+ // 差引行の小数指数（例：132.6、63.3）を除き、右側3列を営業・乗車・迎車の順に読む。
+ const nums=(row.replace(/\d+\s*[.,．。]\s*\d+/g,' ').match(/\d+/g)||[])
   .map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=999);
- // 指数表の差引行は「営業回数・乗車回数・迎車回数」の順。
- if(nums.length>=3)return {operatingCount:nums[0],dispatch:nums[nums.length-1],reason:'差引欄の3項目の列順から抽出（営業回数・迎車回数）'};
- if(nums.length===2)return {operatingCount:nums[0],dispatch:nums[1],reason:'差引欄の数字2項目から抽出'};
- return {operatingCount:null,dispatch:null,reason:'差引欄の数字を十分に検出できません'};
+ if(nums.length>=3)return {operatingCount:nums[nums.length-3],dispatch:nums[nums.length-1],reason:'差引行の右側3列から抽出（営業・乗車・迎車）'};
+ return {operatingCount:null,dispatch:null,reason:'差引行の数字を十分に検出できません'};
 }
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
@@ -611,7 +612,7 @@ function analyzeDocumentText(){
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
-  parsed.rides=findLabeledNumber(lines,[/乗車回数/,/乗車件数/,/ご乗車/]);
+  parsed.rides=parsed.operatingCount; // この営業日報では乗車回数は営業回数と同じ
   parsed.dispatch=summary.dispatch;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
