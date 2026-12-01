@@ -446,11 +446,15 @@ async function readReportPhoto(){
    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
    const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
    const qualityPenalty=hasMojibake(candidate)?45:0;
+   // 営業日報は文字数や数字の多さだけで選ばず、実際に必要項目へ変換できたかを優先する。
+   const salesSummary=type==='sales'?extractSalesSummary(candidate.split(/\\r?\\n/),result?.data||null):null;
+   const salesFieldScore=type==='sales'?(salesSummary.totalRevenue!==null?55:0)+(salesSummary.sales!==null?65:0)+(salesSummary.operatingCount!==null?35:0)+(salesSummary.dispatch!==null?35:0):0;
+   const salesPlausibilityPenalty=type==='sales'&&salesSummary.totalRevenue!==null&&salesSummary.sales!==null&&salesSummary.sales>salesSummary.totalRevenue?90:0;
    // 明細は見出しの有無だけでなく、時刻・金額・支払方法が読めた行を重視する。
    const detailLines=candidate.split(/\r?\n/);
    const detailRows=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
    const detailSignals=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
-   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2-qualityPenalty;
+   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2+salesFieldScore-salesPlausibilityPenalty-qualityPenalty;
    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
    ocrCandidateResults.push(item);
    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
