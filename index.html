@@ -471,7 +471,7 @@ function extractAmountNearLabel(text,label){
 function extractIndexCountsByGeometry(data){
  const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1));
  if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
- const items=words.map(w=>({text:normalizeOcrDigits(w.text).replace(/\\s/g,''),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.text);
+ const items=words.map(w=>({text:normalizeOcrDigits(w.text).replace(/\s/g,''),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.text);
  const tolerance=Math.max(8,items.reduce((n,w)=>n+w.h,0)/items.length*.65);
  const groups=[];
  for(const w of items.sort((a,b)=>a.y-b.y||a.x-b.x)){
@@ -492,14 +492,14 @@ function extractIndexCountsByGeometry(data){
  const operatingX=findCenter('営業回数'),dispatchX=findCenter('配車回数');
  const diffGroup=groups.find(g=>g.words.map(w=>w.text).join('').includes('差引'));
  if(operatingX===null||dispatchX===null||!diffGroup)return {operatingCount:null,dispatch:null,reason:'指数表の見出しまたは差引行を特定できません'};
- const nums=diffGroup.words.filter(w=>/^\\d{1,3}$/.test(w.text)).map(w=>({value:Number(w.text),x:w.x})).filter(w=>Number.isInteger(w.value)&&w.value>=0&&w.value<=999);
+ const nums=diffGroup.words.filter(w=>/^\d{1,3}$/.test(w.text)).map(w=>({value:Number(w.text),x:w.x})).filter(w=>Number.isInteger(w.value)&&w.value>=0&&w.value<=999);
  const nearest=(x)=>nums.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]||null;
  const a=nearest(operatingX),b=nearest(dispatchX);
  if(!a||!b||a===b)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
  return {operatingCount:a.value,dispatch:b.value,reason:'指数表の見出し位置と差引行の数字位置から抽出'};
 }
 function extractSalesSummary(lines,geometryData){
- const raw=lines.join('\\n');
+ const raw=lines.join('\n');
  const counts=extractIndexCountsByGeometry(geometryData);
  return {
   operatingCount:counts.operatingCount,
