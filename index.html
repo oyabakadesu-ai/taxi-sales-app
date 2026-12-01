@@ -325,7 +325,7 @@ async function loadPaddleOcrEngine(){
   paddleOcrEnginePromise=(async()=>{
    const mod=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
    if(!mod||!mod.PaddleOCR)throw new Error('PaddleOCR.jsを読み込めません');
-   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',ortOptions:{backend:'wasm'}});
+   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',worker:true,ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/',numThreads:1,simd:true}});
   })();
  }
  return paddleOcrEnginePromise;
@@ -518,6 +518,29 @@ async function readReportPhoto(){
     }
     if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
    }
+  }
+  // 独立したOCRエンジン（公式PaddleOCR.js / PP-OCRv5）でも原画像を解析する。
+  // エンジンの初期化・推論に失敗しても、従来のTesseract結果は保持して処理を続ける。
+  try{
+   status.textContent='別エンジンでも照合中…（PaddleOCR）';
+   const paddle=await loadPaddleOcrEngine();
+   const [paddleResult]=await paddle.predict(await getCanvas(0));
+   const paddleItem=paddleResultToCandidate(paddleResult,'PaddleOCR・PP-OCRv5');
+   if(paddleItem.text){
+    const paddleLines=paddleItem.text.split(/\r?\n/);
+    const paddleSummary=type==='sales'?extractSalesSummary(paddleLines,paddleItem.data):null;
+    const paddleDetailRows=type==='detail'?paddleLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
+    const paddleDetailSignals=type==='detail'?paddleLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
+    const paddleDigits=(paddleItem.text.match(/[0-9０-９]/g)||[]).length;
+    const paddleQualityPenalty=hasMojibake(paddleItem.text)?45:0;
+    const paddleSalesScore=type==='sales'?(paddleSummary.totalRevenue!==null?55:0)+(paddleSummary.sales!==null?65:0)+(paddleSummary.operatingCount!==null?35:0)+(paddleSummary.dispatch!==null?35:0):0;
+    paddleItem.score=paddleItem.confidence*.15+Math.min(paddleDigits,40)*.35+Math.min(paddleItem.text.length,500)*.01+paddleDetailRows*18+Math.min(paddleDetailSignals,30)*2+paddleSalesScore-paddleQualityPenalty;
+    ocrCandidateResults.push(paddleItem);
+    if(paddleItem.score>bestScore){recognized=paddleItem.text;confidence=paddleItem.confidence;bestScore=paddleItem.score;bestOcrData=paddleItem.data;}
+   }
+  }catch(paddleError){
+   console.warn('PaddleOCR unavailable; continue with Tesseract candidates',paddleError);
+   status.textContent='別エンジンは利用できなかったため、標準OCR結果を整理しています…';
   }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する。
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
