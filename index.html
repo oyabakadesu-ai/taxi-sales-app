@@ -604,7 +604,7 @@ async function readReportPhoto(){
   }
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
-  let focusedSalaryConsensus=undefined;
+  let focusedSalaryConsensus=null;
   if(type==='sales'){
    const focusedValues=[];
   for(let i=0;i<imageModes.length;i++){
