@@ -428,6 +428,8 @@ function renderSavedDocuments(){
  const docs=getSavedDocuments().slice().reverse();
  document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>原本</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
+document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;});
+document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
 function clearForm(){['sales','rides','idle','dispatch','memo'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
