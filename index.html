@@ -85,17 +85,30 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
 <section class="panel hidden" id="photo">
- <h2>📷 日報写真の読み取り</h2>
- <p class="muted">日報を撮影するか、スマホ内の写真を選んでください。写真はこの画面で読み取るだけで、アプリの記録やサーバーには保存しません。</p>
- <label for="reportPhoto">日報の写真</label>
+ <h2>📷 4種類の帳票を読み取り・保存</h2>
+ <p class="muted">昨日のサンプルに合わせて帳票ごとに整理します。写真は読み取り後に保存せず、文字と確認済みデータだけを端末内に保存します。</p>
+ <label for="documentType">帳票の種類</label>
+ <select id="documentType" onchange="updateDocumentHelp()">
+  <option value="sales">営業日報（売上・営業回数など）</option>
+  <option value="detail">営業明細（乗降時刻・地名・料金・支払方法）</option>
+  <option value="driver">運転日報（車両・出庫時刻・走行距離）</option>
+  <option value="handwritten">手書き営業チェック表（配車区分・チェック項目）</option>
+ </select>
+ <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
+ <label for="documentDate">営業日</label><input id="documentDate" type="date">
+ <label for="reportPhoto">帳票の写真（撮影または写真を選択）</label>
  <input id="reportPhoto" type="file" accept="image/*" capture="environment">
- <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した日報写真" style="display:block;max-width:100%;max-height:360px;margin:auto;border-radius:10px"></div>
+ <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" style="display:block;max-width:100%;max-height:360px;margin:auto;border-radius:10px"></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
- <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りボタンが使えます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
- <label for="ocrText">読み取った文字（確認・修正できます）</label>
- <textarea id="ocrText" rows="8" placeholder="読み取り結果がここに表示されます。" style="min-height:150px"></textarea>
- <div class="row" style="margin-top:10px"><button class="secondary" onclick="applyOcrCandidates()">読み取り結果から入力欄へ反映</button></div>
- <p class="muted">読み取り結果は誤認識することがあります。入力欄に反映した後、日付・勤務区分・売上・乗車回数を必ず確認してから保存してください。写真そのものは保存しません。</p>
+ <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
+ <label for="ocrText">読み取った文字（修正できます）</label>
+ <textarea id="ocrText" rows="9" placeholder="読み取り結果がここに表示されます。" style="min-height:170px"></textarea>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報を売上入力へ反映</button></div>
+ <div id="documentPreview" class="muted" style="margin-top:12px"></div>
+ <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
+ <p id="documentSaveStatus" class="muted" role="status"></p>
+ <div id="savedDocuments" style="margin-top:16px"></div>
+ <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
@@ -181,17 +194,27 @@ function renderAnalytics(rs,p){
  }).join('');
 }
 
+const DOCUMENT_KEY='taxiSalesDocumentsV1';
 let reportPhotoUrl=null;
+let currentDocumentData=null;
+function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
+function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const documentHelpText={
+ sales:'営業日報：売上・営業回数などを読み取ります。手書き表の売上とは混ぜません。',
+ detail:'営業明細：1乗車ごとの乗車/降車時刻・乗車/降車地・料金・支払方法を記録します。',
+ driver:'運転日報：車両情報・出庫時刻・走行距離を読み取ります。',
+ handwritten:'手書き営業チェック表：配車欄の記号とチェック項目を原文のまま残します。売上集計には使いません。'
+};
+function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 document.getElementById('reportPhoto').addEventListener('change',e=>{
  const file=e.target.files&&e.target.files[0];
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
- document.getElementById('ocrText').value='';
+ document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  if(!file){document.getElementById('photoPreviewWrap').classList.add('hidden');document.getElementById('ocrButton').disabled=true;return}
  if(!file.type.startsWith('image/')){alert('画像ファイルを選んでください');return}
- reportPhotoUrl=URL.createObjectURL(file);
- document.getElementById('photoPreview').src=reportPhotoUrl;
- document.getElementById('photoPreviewWrap').classList.remove('hidden');
- document.getElementById('ocrButton').disabled=false;
+ reportPhotoUrl=URL.createObjectURL(file);document.getElementById('photoPreview').src=reportPhotoUrl;
+ document.getElementById('photoPreviewWrap').classList.remove('hidden');document.getElementById('ocrButton').disabled=false;
  document.getElementById('ocrStatus').textContent='写真を選択しました。文字の読み取りを開始できます。';
 });
 let ocrScriptPromise=null;
@@ -199,8 +222,7 @@ function loadOcrEngine(){
  if(window.Tesseract)return Promise.resolve();
  if(!ocrScriptPromise)ocrScriptPromise=new Promise((resolve,reject)=>{
   const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js';
-  s.onload=resolve;s.onerror=()=>reject(new Error('文字認識エンジンを読み込めませんでした。通信状態を確認してください。'));
-  document.head.appendChild(s);
+  s.onload=resolve;s.onerror=()=>reject(new Error('文字認識エンジンを読み込めませんでした。通信状態を確認してください。'));document.head.appendChild(s);
  });
  return ocrScriptPromise;
 }
@@ -217,32 +239,96 @@ async function readReportPhoto(){
   }});
   const result=await worker.recognize(reportPhotoUrl);
   document.getElementById('ocrText').value=(result.data.text||'').trim();
-  status.textContent=document.getElementById('ocrText').value?'読み取り完了！文字を確認し、必要なら修正してください。':'文字を読み取れませんでした。明るく撮影し直してお試しください。';
+  status.textContent=document.getElementById('ocrText').value?'読み取り完了！帳票の項目に整理してください。':'文字を読み取れませんでした。明るく撮影し直してお試しください。';
+  analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
  finally{if(worker)await worker.terminate();btn.disabled=false}
 }
-function applyOcrCandidates(){
- const t=document.getElementById('ocrText').value;
- if(!t.trim()){alert('先に写真を読み取ってください');return}
- const compact=t.replace(/[，,]/g,'').replace(/[：:]/g,' ');
- const dateMatch=compact.match(/(20\d{2})[年\/.-]\s*(\d{1,2})[月\/.-]\s*(\d{1,2})日?/);
- if(dateMatch)document.getElementById('date').value=dateMatch[1]+'-'+String(dateMatch[2]).padStart(2,'0')+'-'+String(dateMatch[3]).padStart(2,'0');
- const lines=compact.split(/\n/).map(x=>x.trim()).filter(Boolean);
- const findNumber=patterns=>{
-  for(const line of lines)if(patterns.some(p=>p.test(line))){
-   const m=line.match(/(?:¥|￥)?\s*([0-9]{1,3}(?:[0-9]{3})+|[0-9]+)/);
+function findLabeledNumber(lines,labels){
+ for(const line of lines){
+  if(labels.some(re=>re.test(line))){
+   const m=line.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*([0-9]{1,3}(?:[0-9]{3})+|[0-9]+)/);
    if(m)return Number(m[1]);
-  }return null;
- };
- const sales=findNumber([/売上/,/営収/,/税込/,/総収入/]);
- const rides=findNumber([/乗車/,/回数/,/営業回数/]);
- const dispatch=findNumber([/配車/]);
- if(sales!==null)document.getElementById('sales').value=sales;
- if(rides!==null)document.getElementById('rides').value=rides;
- if(dispatch!==null)document.getElementById('dispatch').value=dispatch;
- show('entry');
- document.getElementById('notice').textContent='読み取り候補を入力欄へ反映しました。必ず内容を確認・修正してください。';
+  }
+ }return null;
 }
+function extractDocDate(t){
+ let m=t.match(/(20\d{2})\s*[年\/.-]\s*(\d{1,2})\s*[月\/.-]\s*(\d{1,2})\s*日?/);
+ if(!m)m=t.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+ if(m&&m.length===4)return m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+ if(m&&m.length===3){const y=(document.getElementById('documentDate').value||localDateString()).slice(0,4);return y+'-'+String(m[1]).padStart(2,'0')+'-'+String(m[2]).padStart(2,'0')}
+ return document.getElementById('documentDate').value||'';
+}
+function analyzeDocumentText(){
+ const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
+ if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
+ const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const date=extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
+ const parsed={type,date,rawText:t};
+ if(type==='sales'){
+  parsed.sales=findLabeledNumber(lines,[/売上/,/営収/,/税込/,/総収入/,/営業収入/]);
+  parsed.operatingCount=findLabeledNumber(lines,[/営業回数/,/営業件数/,/乗車回数/,/回数/]);
+  parsed.rides=findLabeledNumber(lines,[/乗車回数/,/乗車件数/,/ご乗車/]);
+  parsed.dispatch=findLabeledNumber(lines,[/配車回数/,/配車件数/]);
+ }else if(type==='detail'){
+  parsed.rows=lines.map((line,index)=>{
+   const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
+   const amounts=line.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*\d{2,}/g)||[];
+   return {lineNo:index+1,boardTime:times[0]||'',alightTime:times[1]||'',fare:amounts.length?Number(amounts[amounts.length-1].replace(/[^\d]/g,'')):null,rawLine:line};
+  }).filter(x=>x.times||x.boardTime||x.alightTime||x.fare!==null);
+  parsed.lines=lines;
+ }else if(type==='driver'){
+  parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
+  parsed.departureTime=(t.match(/(?:出庫|出発)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+  parsed.distance=findLabeledNumber(lines,[/走行距離/,/走行キロ/,/走行km/,/総走行/]);
+  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+ }else if(type==='handwritten'){
+  parsed.dispatchMarks=[];
+  lines.forEach(line=>{
+   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツUＵ本]+)/);
+   if(m)parsed.dispatchMarks.push(m[1]);
+  });
+  parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
+  parsed.note='手書き帳票は日付・チェック項目のみ集計対象。売上金額は集計しない。';
+ }
+ currentDocumentData=parsed;renderDocumentPreview(parsed);
+}
+function renderDocumentPreview(d){
+ const el=document.getElementById('documentPreview');let html='<b>整理した内容（保存前に確認）</b><div style="overflow-x:auto"><table><tbody>';
+ const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
+ html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
+ html+=row('営業日',d.date);
+ if(d.type==='sales'){html+=row('売上（円）',d.sales);html+=row('営業回数',d.operatingCount);html+=row('乗車回数',d.rides);html+=row('配車回数',d.dispatch)}
+ if(d.type==='detail'){
+  html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
+  (d.rows||[]).slice(0,30).forEach((x,i)=>{html+='<tr><td colspan="2">'+(i+1)+'. '+escapeHtml(x.boardTime)+' → '+escapeHtml(x.alightTime)+' / '+escapeHtml(x.fare===null?'料金未検出':x.fare+'円')+'<br><small>'+escapeHtml(x.rawLine)+'</small></td></tr>'});
+ }
+ if(d.type==='driver'){html+=row('車両情報',d.vehicle);html+=row('出庫時刻',d.departureTime);html+=row('帰庫時刻',d.returnTime);html+=row('走行距離',d.distance)}
+ if(d.type==='handwritten'){html+=row('配車記号（原文）',(d.dispatchMarks||[]).join(' / '));html+=row('チェック項目',(d.checkItems||[]).join('、'));html+=row('売上集計','対象外')}
+ html+='</tbody></table></div>';el.innerHTML=html;
+}
+function applyDocumentToEntry(){
+ if(!currentDocumentData||currentDocumentData.type!=='sales'){alert('「営業日報」を選んで整理してから使ってください。');return}
+ const d=currentDocumentData;
+ if(d.date)document.getElementById('date').value=d.date;
+ if(d.sales!==null&&d.sales!==undefined)document.getElementById('sales').value=d.sales;
+ if(d.rides!==null&&d.rides!==undefined)document.getElementById('rides').value=d.rides;
+ if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
+ show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。原本と照合してから保存してください。';
+}
+function saveDocument(){
+ if(!currentDocumentData)analyzeDocumentText();
+ if(!currentDocumentData)return;
+ const docs=getSavedDocuments(),d={...currentDocumentData,id:Date.now(),savedAt:new Date().toISOString()};
+ docs.push(d);setSavedDocuments(docs);
+ document.getElementById('documentSaveStatus').textContent='帳票データをこの端末に保存しました。写真は保存していません。';
+ renderSavedDocuments();
+}
+function renderSavedDocuments(){
+ const docs=getSavedDocuments().slice().reverse();
+ document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+}
+document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
 function clearForm(){['sales','rides','idle','dispatch','memo'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
 function saveRecord(){
