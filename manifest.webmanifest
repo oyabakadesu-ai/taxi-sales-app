@@ -1,0 +1,13 @@
+{
+  "name": "タクシー売上分析",
+  "short_name": "売上分析",
+  "description": "タクシーの日報・売上・勤務実績を記録して分析",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f8",
+  "theme_color": "#173b57",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
