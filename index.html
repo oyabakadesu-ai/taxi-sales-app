@@ -259,17 +259,20 @@ function handleReportPhotoFile(file){
  photoPickerPending=false;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
  if(currentPhotoFile===file && reportPhotoUrl)return;
- currentPhotoFile=file;
- // Fileオブジェクトを保持した後にinputを空にし、同じ写真の再選択も可能にする。
- reportPhotoInput.value='';
- if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
- document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
+ // Androidの一部ファイル選択元では、input.valueを空にするとFile参照が不安定になるため、
+ // 必ず先にObject URLを作成してからinputをリセットする。
+ // 明確に画像以外と分かる場合だけ拒否する。
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
  btn.disabled=true;
- // Androidの共有/ファイルプロバイダーではMIME typeが空の場合があるため、
- // 明確に画像以外と分かる場合だけ拒否し、実際に画像として開けるかで判定する。
- if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
- reportPhotoUrl=URL.createObjectURL(file);
+ if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoInput.value='';alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
+ let newPhotoUrl;
+ try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
+ currentPhotoFile=file;
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
+ reportPhotoUrl=newPhotoUrl;
+ // URLを確保してからinputを空にし、同じ写真の再選択も可能にする。
+ reportPhotoInput.value='';
+ document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  wrap.classList.remove('hidden');
  status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
  img.onload=()=>{
