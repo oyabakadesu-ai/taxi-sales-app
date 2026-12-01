@@ -429,7 +429,11 @@ async function readReportPhoto(){
    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
    const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
    const qualityPenalty=hasMojibake(candidate)?45:0;
-   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15-qualityPenalty;
+   // 明細は見出しの有無だけでなく、時刻・金額・支払方法が読めた行を重視する。
+   const detailLines=candidate.split(/\r?\n/);
+   const detailRows=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
+   const detailSignals=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
+   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2-qualityPenalty;
    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
    ocrCandidateResults.push(item);
    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
@@ -438,7 +442,13 @@ async function readReportPhoto(){
   // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
   let first=await runOne('日本語＋英数字',0);
   let complete=isGoodEnough(first);
-  if(!complete){
+  // 明細は1回目で打ち切らず、3種類の画像処理を比較して最も情報量の多い結果を採用する。
+  if(type==='detail'){
+   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
+   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+   complete=ocrCandidateResults.some(isGoodEnough);
+  }else if(!complete){
    for(let attempt=1;attempt<modes.length;attempt++){
     const item=await runOne('日本語＋英数字',attempt);
     if(isGoodEnough(item)){complete=true;break;}
@@ -448,7 +458,11 @@ async function readReportPhoto(){
    await worker.reinitialize('jpn');
    for(let attempt=0;attempt<modes.length;attempt++){
     const item=await runOne('日本語専用',attempt);
-    if(isGoodEnough(item)){complete=true;break;}
+    if(type==='detail'){
+     const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+     if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+    }
+    if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
    }
   }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
