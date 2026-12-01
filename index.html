@@ -1005,7 +1005,7 @@ function extractSalesSummary(lines,geometryData){
   dispatch:currentOcrDispatchConsensus!==undefined&&currentOcrDispatchConsensus!==null?currentOcrDispatchConsensus:dispatch,
   countReadReason:'営業回数・迎車回数を別々に判定',
   totalRevenue:currentOcrTotalRevenueConsensus!==undefined&&currentOcrTotalRevenueConsensus!==null?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
-  sales:currentOcrSalesConsensus!==undefined&&currentOcrSalesConsensus!==null?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
+  sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
  };
 }
 function analyzeDocumentText(){
