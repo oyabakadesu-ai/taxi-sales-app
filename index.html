@@ -304,31 +304,35 @@ async function readReportPhoto(){
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
   const type=document.getElementById('documentType').value;
-  // 帳票は表組みが多いため、通常・段組み・疎な文字の3方式で読み取り、項目語を多く拾えた結果を採用する。
   const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:['6','4','11'];
-  let best=null,recognized='',confidence=0,bestScore=-1;
+  let recognized='',confidence=0,bestScore=-1;
   ocrCandidateResults=[];
   const canvases=[
    await makeOcrCanvas(reportPhotoUrl,'original'),
    await makeOcrCanvas(reportPhotoUrl,'contrast'),
    await makeOcrCanvas(reportPhotoUrl,'binary')
   ];
-  const labels=['標準画像・表向け','コントラスト補正・段組み向け','白黒二値化・疎な文字向け'];
-  for(let attempt=0;attempt<modes.length;attempt++){
-   const canvas=canvases[attempt];
-   await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
-   status.textContent='帳票を読み取り中… '+(attempt+1)+'/'+modes.length;
-   const result=await worker.recognize(canvas);
-   const candidate=(result?.data?.text||'').trim();
-   const conf=Number(result?.data?.confidence||0);
-   const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:['営業日','時刻','料金','配車'];
-   const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
-   const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
-   const score=hits*35+Math.min(digits,40)*0.5+Math.min(candidate.length,500)*0.02+conf*0.1;
-   const item={text:candidate,confidence:Math.round(conf),label:labels[attempt],score};
-   ocrCandidateResults.push(item);
-   if(candidate && score>bestScore){best=result;recognized=candidate;confidence=conf;bestScore=score;}
+  const labels=['標準画像','コントラスト補正','白黒二値化'];
+  const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:['営業日','時刻','料金','配車'];
+  async function runLanguageSet(languageLabel){
+   for(let attempt=0;attempt<modes.length;attempt++){
+    await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+    status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/3';
+    const result=await worker.recognize(canvases[attempt]);
+    const candidate=(result?.data?.text||'').trim();
+    const conf=Number(result?.data?.confidence||0);
+    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
+    const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
+    const score=hits*35+Math.min(digits,40)*0.5+Math.min(candidate.length,500)*0.02+conf*0.1;
+    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score};
+    ocrCandidateResults.push(item);
+    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;}
+   }
   }
+  await runLanguageSet('日本語＋英数字');
+  // 日本語帳票の見出し認識を優先するため、日本語専用モデルでも同じ画像補正を試す。
+  await worker.reinitialize('jpn');
+  await runLanguageSet('日本語専用');
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
@@ -336,7 +340,7 @@ async function readReportPhoto(){
   document.getElementById('ocrText').value=recognized;
   confidence=Math.round(confidence||0);
   status.textContent=recognized
-   ?(hasMojibake(recognized)?'文字化けを検出しました。別の読み取り結果も選べます。保存前に必ず原本と照合してください。':'読み取り完了（参考精度 '+confidence+'%）。別の読み取り結果も選べます。金額・回数は原本と照合してください。')
+   ?(hasMojibake(recognized)?'文字化けを検出しました。6種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%）。6種類の結果を切り替えて原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
