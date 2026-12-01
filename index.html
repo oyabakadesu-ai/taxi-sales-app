@@ -577,27 +577,25 @@ function extractIndexCountsByGeometry(data){
  return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
 }
 function extractIndexCountsFromText(raw){
- const lines=normalizeOcrDigits(String(raw||'')).split(/\r?\n/).map(x=>x.trim());
- const at=lines.findIndex(line=>/差\s*引/.test(line));
- if(at<0)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
- // OCRは「差引」と、その直下に並ぶ5列の数値を別々の行として返すことがある。
- // 差引見出しの直後だけを対象にし、小数の指数値を除いて整数3列を取得する。
- const sectionEnd=/^(?:km|ｋｍ|高速|迎車|総営収|給与対象営収|通常休憩|深夜休憩|未収|現金|ETC|予約|救援)/i;
- const collected=[];
- for(let i=at;i<Math.min(lines.length,at+9);i++){
-  const line=lines[i];
-  if(i>at&&sectionEnd.test(line.replace(/[|｜\s]/g,'')))break;
-  const cleaned=line.replace(/\d+\s*[.,．。]\s*\d+/g,' ');
-  const found=cleaned.match(/\d{1,3}/g)||[];
-  for(const token of found){
-   const n=Number(token);
-   if(Number.isInteger(n)&&n>=0&&n<=999)collected.push(n);
-  }
-  if(collected.length>=3&&i>=at+5)break;
+ // 「差 引」が別々の行でも拾えるよう、改行を含む全文から差引欄を切り出す。
+ const source=normalizeOcrDigits(String(raw||''));
+ const match=/差\s*引/.exec(source);
+ if(!match)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
+ let section=source.slice(match.index+match[0].length);
+ // 差引欄の次に現れる km・高速などの別セクションで区切る。
+ const end=section.search(/(?:\bkm\b|ｋｍ|高速|総営収|給与対象営収|通常休憩|深夜休憩|未収|現金|ETC|予約|救援)/i);
+ if(end>=0)section=section.slice(0,end);
+ // 132.6 / 63.3 のような小数指数は除外。OCRが小数点の後で改行しても一つの小数として消す。
+ const integers=[];
+ const tokens=section.match(/\d+\s*[.,．。]\s*\d*|\d+/g)||[];
+ for(const token of tokens){
+  if(/[.,．。]/.test(token))continue;
+  const n=Number(token);
+  if(Number.isInteger(n)&&n>=0&&n<=999)integers.push(n);
  }
- if(collected.length>=3){
-  const tail=collected.slice(-3);
-  return {operatingCount:tail[0],dispatch:tail[2],reason:'差引見出し直下の複数行から抽出（営業回数・別項目・迎車回数）'};
+ // 差引欄の整数列は「営業回数・別項目・迎車回数」の順。
+ if(integers.length>=3){
+  return {operatingCount:integers[0],dispatch:integers[2],reason:'差引欄の小数指数を除いた先頭3整数から抽出'};
  }
  return {operatingCount:null,dispatch:null,reason:'差引欄の直下から回数を十分に検出できません'};
 }
@@ -605,7 +603,8 @@ function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
  const geometryCounts=extractIndexCountsByGeometry(geometryData);
  const textCounts=extractIndexCountsFromText(raw);
- const counts=geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:textCounts;
+ // テキストから差引欄の数値が取れた場合はそれを優先。座標推定が別列の数値を拾う誤判定を防ぐ。
+ const counts=textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:geometryCounts;
  return {
   operatingCount:counts.operatingCount,
   dispatch:counts.dispatch,
