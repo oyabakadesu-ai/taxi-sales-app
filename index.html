@@ -618,7 +618,7 @@ function extractIndexCountsByGeometry(data){
   while((m=re.exec(w.text))!==null){
    if(/[.,]/.test(m[0]))continue;
    const value=Number(m[0]);
-   if(!Number.isInteger(value)||value<0||value>999)continue;
+   if(!Number.isInteger(value)||value<0||value>100)continue;
    const x=w.x0+((m.index+m[0].length/2)/Math.max(1,w.text.length))*(w.x1-w.x0);
    nums.push({value,x,y:w.y});
   }
@@ -648,7 +648,7 @@ function extractIndexCountsFromText(raw){
  for(const token of tokens){
   if(/[.,．。]/.test(token))continue;
   const n=Number(token);
-  if(Number.isInteger(n)&&n>=0&&n<=999)integers.push(n);
+  if(Number.isInteger(n)&&n>=0&&n<=100)integers.push(n);
  }
  // 差引欄の整数列は「営業回数・別項目・迎車回数」の順。
  if(integers.length>=3){
