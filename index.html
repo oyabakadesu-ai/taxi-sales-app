@@ -245,7 +245,7 @@ function finishPhotoPickerReturn(){
   photoPickerPending=false;
   if(file){handleReportPhotoFile(file);return}
   document.getElementById('ocrStatus').textContent='写真は選択されませんでした。もう一度選ぶか「閲覧」から選択してください。';
- },650);
+ },3000);
 }
 function handleReportPhotoFile(file){
  photoPickerPending=false;
@@ -272,13 +272,16 @@ function handleReportPhotoFile(file){
  };
  img.src=reportPhotoUrl;
 }
-reportPhotoInput.addEventListener('change',()=>{
+function processReportPhotoSelection(){
  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+ if(!file)return;
  photoPickerPending=false;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
- if(file)handleReportPhotoFile(file);
- else document.getElementById('ocrStatus').textContent='写真は選択されませんでした。もう一度選ぶか「閲覧」から選択してください。';
-});
+ handleReportPhotoFile(file);
+}
+// Androidの写真一覧・ファイル閲覧元によるイベント差を吸収する。
+reportPhotoInput.addEventListener('input',processReportPhotoSelection);
+reportPhotoInput.addEventListener('change',processReportPhotoSelection);
 reportPhotoInput.addEventListener('cancel',()=>{
  photoPickerPending=false;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
