@@ -300,7 +300,8 @@ function findLabeledNumber(lines,labels){
   const line=normalizeOcrDigits(a[i]).trim();
   for(const re of labels){
    const m=re.exec(line);if(!m)continue;
-   for(const candidate of [line.slice(m.index+m[0].length),normalizeOcrDigits(a[i+1]||'')]){
+   const nextLine=normalizeOcrDigits(a[i+1]||'');
+   for(const candidate of [line.slice(m.index+m[0].length),(/売上|営収|営業回数|営業件数|営業数|乗車回数|乗車件数|配車回数|配車件数|総収入/.test(nextLine)?'':nextLine)]){
     const n=candidate.replace(/\s/g,'').match(/(?:¥|￥)?([0-9]+(?:,[0-9]{3})*|[0-9]+)/);
     if(n){const v=Number(n[1].replace(/,/g,''));if(Number.isFinite(v))return v;}
    }
