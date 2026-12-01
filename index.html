@@ -226,11 +226,11 @@ function loadOcrEngine(){
  });
  return ocrScriptPromise;
 }
-function makeOcrCanvas(imageUrl,thresholdMode=false){
+function makeOcrCanvas(imageUrl,mode='contrast'){
  return new Promise((resolve,reject)=>{
   const img=new Image();
   img.onload=()=>{
-   const scale=Math.min(3,Math.max(1.5,2200/Math.max(img.naturalWidth,img.naturalHeight)));
+   const scale=Math.min(2.5,Math.max(1.25,2400/Math.max(img.naturalWidth,img.naturalHeight)));
    const canvas=document.createElement('canvas');
    canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
    const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -239,8 +239,8 @@ function makeOcrCanvas(imageUrl,thresholdMode=false){
    const data=ctx.getImageData(0,0,canvas.width,canvas.height),p=data.data;
    for(let i=0;i<p.length;i+=4){
     let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];
-    v=Math.max(0,Math.min(255,(v-128)*1.35+128));
-    if(thresholdMode)v=v>172?255:0;
+    if(mode==='contrast')v=Math.max(0,Math.min(255,(v-126)*1.55+132));
+    else if(mode==='threshold')v=v>164?255:0;
     p[i]=p[i+1]=p[i+2]=v;
    }
    ctx.putImageData(data,0,0);resolve(canvas);
@@ -252,27 +252,36 @@ function makeOcrCanvas(imageUrl,thresholdMode=false){
 async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
- btn.disabled=true;status.textContent='文字認識エンジンを準備しています。初回は少し時間がかかります…';
+ btn.disabled=true;status.textContent='印字を読み取りやすくするため写真を補正しています…';
  let worker;
  try{
   await loadOcrEngine();
   worker=await Tesseract.createWorker('jpn+eng',1,{logger:m=>{
-   if(m.status==='recognizing text')status.textContent='文字を補正して読み取り中… '+Math.round((m.progress||0)*100)+'%';
+   if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
   const type=document.getElementById('documentType').value;
-  await worker.setParameters({tessedit_pageseg_mode:type==='handwritten'?'11':'6',preserve_interword_spaces:'1'});
-  const normal=await makeOcrCanvas(reportPhotoUrl,false);
-  const first=await worker.recognize(normal);
-  status.textContent='読み取り精度を確認中…（補正方法を変えて再確認）';
-  const binary=await makeOcrCanvas(reportPhotoUrl,true);
-  const second=await worker.recognize(binary);
-  const best=(Number(second.data.confidence||0)>Number(first.data.confidence||0))?second:first;
-  document.getElementById('ocrText').value=(best.data.text||'').trim();
-  const confidence=Math.round(best.data.confidence||0);
-  status.textContent=document.getElementById('ocrText').value
-   ?'読み取り完了（目安精度 '+confidence+'%）。数字・金額・時刻は必ず原本と照合してください。'
-   :'文字を読み取れませんでした。明るく撮影し直してお試しください。';
+  const modes=type==='handwritten'?['contrast','threshold']:['contrast','threshold'];
+  const pageModes=type==='detail'?['4','6']:type==='handwritten'?['11','6']:['6','4'];
+  let best=null,bestScore=-1;
+  for(let i=0;i<modes.length;i++){
+   const canvas=await makeOcrCanvas(reportPhotoUrl,modes[i]);
+   for(const psm of pageModes){
+    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
+    status.textContent='印字の配置を変えて読み取り中… '+(i*pageModes.length+pageModes.indexOf(psm)+1)+'/'+(modes.length*pageModes.length);
+    const result=await worker.recognize(canvas);
+    const text=(result.data.text||'').trim();
+    const confidence=Number(result.data.confidence||0);
+    const score=confidence+Math.min(text.length,500)*0.015;
+    if(text&&score>bestScore){best=result;bestScore=score}
+   }
+  }
+  const recognized=(best?.data.text||'').trim();
+  document.getElementById('ocrText').value=recognized;
+  const confidence=Math.round(best?.data.confidence||0);
+  status.textContent=recognized
+   ?'読み取り完了（参考精度 '+confidence+'%）。手書き修正・金額・時刻・地名は原本と照合してください。'
+   :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
  finally{if(worker)await worker.terminate();btn.disabled=false}
