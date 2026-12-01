@@ -496,15 +496,22 @@ async function readReportPhoto(){
     if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
    }
   }
-  // 給与対象営収は、複数方式で同じ金額が読めた場合だけ自動採用する。
-  // 方式ごとに金額が食い違う場合は誤った金額を入れず、未入力にして確認を促す。
+  // 総営収・給与対象営収は、複数方式で同じ金額が読めた場合だけ自動採用する。
+  // OCR方式ごとに金額が食い違う場合は、誤った金額を自動入力せず未入力にする。
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
   if(type==='sales'){
-   const amounts=ocrCandidateResults.map(x=>extractAmountNearLabel(x.text,'給与対象営収')).filter(x=>x!==null);
-   const counts=new Map();amounts.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-   const agreed=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];
-   currentOcrSalesConsensus=agreed&&agreed[1]>=2?agreed[0]:null;
-   if(currentOcrSalesConsensus===null)status.textContent='給与対象営収の読み取り結果が方式ごとに一致しません。誤入力を防ぐため未入力にしました。原本を確認してください。';
+   const getConsensus=(label)=>{
+    const amounts=ocrCandidateResults.map(x=>extractAmountNearLabel(x.text,label)).filter(x=>x!==null);
+    const counts=new Map();amounts.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+    const agreed=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];
+    return agreed&&agreed[1]>=2?agreed[0]:null;
+   };
+   currentOcrTotalRevenueConsensus=getConsensus('総営収');
+   currentOcrSalesConsensus=getConsensus('給与対象営収');
+   const warnings=[];
+   if(currentOcrTotalRevenueConsensus===null)warnings.push('総営収');
+   if(currentOcrSalesConsensus===null)warnings.push('給与対象営収');
+   if(warnings.length)status.textContent=warnings.join('・')+'の読み取り結果が方式ごとに一致しません。誤入力防止のため未入力にしました。原本を確認してください。';
   }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
