@@ -227,22 +227,29 @@ const documentHelpText={
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 const reportPhotoInput=document.getElementById('reportPhoto');
 let photoPickerPending=false;
-reportPhotoInput.addEventListener('click',()=>{photoPickerPending=true;});
-function handleReportPhotoSelection(){
+let photoPickerReturnTimer=null;
+// 同じ写真を続けて選び直せるよう、選択画面を開く直前にinput値を初期化する。
+reportPhotoInput.addEventListener('click',()=>{
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ reportPhotoInput.value='';
+ photoPickerPending=true;
+});
+function finishPhotoPickerReturn(){
+ if(!photoPickerPending||document.visibilityState==='hidden')return;
+ if(photoPickerReturnTimer)clearTimeout(photoPickerReturnTimer);
+ // Androidの写真選択画面から戻った直後にFileListが反映されるまで少し待つ。
+ photoPickerReturnTimer=setTimeout(()=>{
+  photoPickerReturnTimer=null;
+  if(!photoPickerPending)return;
   const file=reportPhotoInput.files&&reportPhotoInput.files[0];
-  if(file){photoPickerPending=false;handleReportPhotoFile(file);return}
-  document.getElementById('ocrStatus').textContent='写真の受け取りを確認しています…';
-  retryReportPhotoSelection(0);
- }
- function retryReportPhotoSelection(attempt){
-  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
-  if(file){handleReportPhotoFile(file);return}
-  if(attempt<12){setTimeout(()=>retryReportPhotoSelection(attempt+1),250);return}
   photoPickerPending=false;
-  if(!currentPhotoFile)document.getElementById('ocrStatus').textContent='写真一覧から画像が届きませんでした。もう一度選ぶか「閲覧」から選択してください。';
- }
- function handleReportPhotoFile(file){
+  if(file){handleReportPhotoFile(file);return}
+  document.getElementById('ocrStatus').textContent='写真は選択されませんでした。もう一度選ぶか「閲覧」から選択してください。';
+ },650);
+}
+function handleReportPhotoFile(file){
  photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
  if(currentPhotoFile===file && reportPhotoUrl)return;
  currentPhotoFile=file;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
@@ -265,15 +272,22 @@ function handleReportPhotoSelection(){
  };
  img.src=reportPhotoUrl;
 }
-reportPhotoInput.addEventListener('change',handleReportPhotoSelection);
-reportPhotoInput.addEventListener('input',handleReportPhotoSelection);
-function checkReturnedPhotoPicker(){
-  if(document.visibilityState==='hidden'||!photoPickerPending)return;
-  retryReportPhotoSelection(0);
- }
- window.addEventListener('focus',checkReturnedPhotoPicker);
- window.addEventListener('pageshow',checkReturnedPhotoPicker);
- document.addEventListener('visibilitychange',checkReturnedPhotoPicker);
+reportPhotoInput.addEventListener('change',()=>{
+ const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+ photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ if(file)handleReportPhotoFile(file);
+ else document.getElementById('ocrStatus').textContent='写真は選択されませんでした。もう一度選ぶか「閲覧」から選択してください。';
+});
+reportPhotoInput.addEventListener('cancel',()=>{
+ photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ document.getElementById('ocrStatus').textContent='写真の選択をキャンセルしました。';
+});
+window.addEventListener('focus',finishPhotoPickerReturn);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')finishPhotoPickerReturn();
+});
  let ocrScriptPromise=null;
 let ocrCandidateResults=[];
 function selectOcrVariant(){
