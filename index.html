@@ -101,8 +101,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
  </select>
  <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
- <label for="reportPhoto">帳票の写真（撮影または写真を選択）</label>
- <input id="reportPhoto" type="file" accept="image/*" capture="environment">
+ <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
+ <input id="reportPhoto" type="file" accept="image/*">
+ <p class="muted">「ファイルを選択」を押すと写真の選択画面が開きます。Googleフォトが選択元に表示される場合は、そこから保存済みの日報写真を選べます。写真は1枚ずつ読み込みます。</p>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
  <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
