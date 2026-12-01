@@ -277,27 +277,24 @@ async function readReportPhoto(){
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
   const type=document.getElementById('documentType').value;
-  // 通常は1回だけ認識し、結果が弱い場合だけ補正画像でもう1回試す
-  const primaryPsm=type==='detail'?'4':type==='handwritten'?'11':'6';
-  const fallbackPsm=type==='detail'?'6':type==='handwritten'?'6':'4';
-  let best=null;
+  // 帳票は表組みが多いため、通常・段組み・疎な文字の3方式で読み取り、項目語を多く拾えた結果を採用する。
+  const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6']:['6','4','11'];
+  let best=null,recognized='',confidence=0,bestScore=-1;
   const originalCanvas=await makeOcrCanvas(reportPhotoUrl,'original');
-  await worker.setParameters({tessedit_pageseg_mode:primaryPsm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
-  status.textContent='帳票を読み取り中… 1/2';
-  best=await worker.recognize(originalCanvas);
-  let recognized=(best?.data.text||'').trim();
-  let confidence=Number(best?.data.confidence||0);
-  // 文字数が極端に少ない・信頼度が低い場合だけ追加認識
-  if(!recognized || recognized.length<12 || confidence<55 || hasMojibake(recognized)){
-   const contrastCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
-   await worker.setParameters({tessedit_pageseg_mode:fallbackPsm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
-   status.textContent='読み取り結果を補正して再確認中… 2/2';
-   const retry=await worker.recognize(contrastCanvas);
-   const retryText=(retry.data.text||'').trim();
-   const retryConfidence=Number(retry.data.confidence||0);
-   if(retryText && (retryConfidence>confidence || retryText.length>recognized.length)){
-    best=retry;recognized=retryText;confidence=retryConfidence;
-   }
+  const contrastCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
+  for(let attempt=0;attempt<modes.length;attempt++){
+   const canvas=attempt===0?originalCanvas:contrastCanvas;
+   await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+   status.textContent='帳票を読み取り中… '+(attempt+1)+'/'+modes.length;
+   const result=await worker.recognize(canvas);
+   const candidate=(result?.data?.text||'').trim();
+   const conf=Number(result?.data?.confidence||0);
+   const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:['営業日','時刻','料金','配車'];
+   const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
+   const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
+   // 信頼度だけでなく、帳票固有の項目名と数字の量も評価する。
+   const score=hits*35+Math.min(digits,40)*0.5+Math.min(candidate.length,500)*0.02+conf*0.1;
+   if(candidate && score>bestScore){best=result;recognized=candidate;confidence=conf;bestScore=score;}
   }
   document.getElementById('ocrText').value=recognized;
   confidence=Math.round(confidence||0);
@@ -397,8 +394,8 @@ function findIndexTableNumber(lines,label,mode){
  return null;
 }
 function extractSalesSummary(lines){
- // 営業回数・配車回数は指数の表の下段実績を採用する。
- // 総営収の数字は営業回数に流用せず、売上は給与対象営収から読む。
+ // 営業回数・配車回数の位置関係は写真で最終確認が必要。暫定抽出値は必ず原本照合する。
+ // 総営収と給与対象営収は別項目として扱い、相互に流用しない。
  const gross=numbersAfterLabel(lines,/総営収/);
  const salary=numbersAfterLabel(lines,/給与対象営収/);
  return {
@@ -456,7 +453,7 @@ function renderDocumentPreview(d){
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  html+=row('営業日',d.date);
- if(d.type==='sales'){html+=row('営業回数（指数の表・一番下の数字）',d.operatingCount);html+=row('配車回数（指数の表・見出し直後の数字）',d.dispatch);html+=row('総営収（総営収の横・2つ目）',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales)}
+ if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収（総営収の横・2つ目）',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales)}
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
   html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
