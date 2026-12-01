@@ -444,6 +444,7 @@ async function readReportPhoto(){
     }
    }catch(paddleError){
     console.warn('PaddleOCR fallback:',paddleError);
+    paddleOcrEnginePromise=null;
     status.textContent='追加OCRは利用できませんでした。標準OCRの結果を使用します。';
    }
   }
@@ -455,7 +456,7 @@ async function readReportPhoto(){
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=recognized
-   ?(hasMojibake(recognized)?'文字化けを検出しました。6種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%）。6種類の結果を切り替えて原本と照合してください。')
+   ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%）。'+ocrCandidateResults.length+'種類の結果を切り替えて原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
