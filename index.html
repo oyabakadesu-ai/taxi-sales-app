@@ -230,11 +230,24 @@ document.getElementById('reportPhoto').addEventListener('change',e=>{
  currentPhotoFile=file||null;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
- if(!file){document.getElementById('photoPreviewWrap').classList.add('hidden');document.getElementById('ocrButton').disabled=true;return}
- if(!file.type.startsWith('image/')){alert('画像ファイルを選んでください');return}
- reportPhotoUrl=URL.createObjectURL(file);document.getElementById('photoPreview').src=reportPhotoUrl;
- document.getElementById('photoPreviewWrap').classList.remove('hidden');document.getElementById('ocrButton').disabled=false;
- document.getElementById('ocrStatus').textContent='写真を選択しました。文字の読み取りを開始できます。';
+ const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
+ btn.disabled=true;
+ if(!file){wrap.classList.add('hidden');status.textContent='写真が選択されていません。';return}
+ // Androidの共有/ファイルプロバイダーではMIME typeが空の場合があるため、
+ // 明確に画像以外と分かる場合だけ拒否し、実際に画像として開けるかで判定する。
+ if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
+ reportPhotoUrl=URL.createObjectURL(file);
+ wrap.classList.remove('hidden');
+ status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
+ img.onload=()=>{
+  btn.disabled=false;
+  status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
+ };
+ img.onerror=()=>{
+  currentPhotoFile=null;btn.disabled=true;
+  status.textContent='写真を開けませんでした。Googleフォトから共有するか、別の画像を選んでください。';
+ };
+ img.src=reportPhotoUrl;
 });
 let ocrScriptPromise=null;
 let ocrCandidateResults=[];
