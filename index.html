@@ -432,12 +432,12 @@ function findLabeledTime(text,labels){
 }
 function extractAmountNearLabel(text,label){
  // OCRで「総 営 収」のように文字間へ空白が入っても検索できるようにする。
- const compact=normalizeOcrDigits(String(text||'')).replace(/[\\s　]/g,'');
+ const compact=normalizeOcrDigits(String(text||'')).replace(/[\s　]/g,'');
  const at=compact.indexOf(label);
  if(at<0)return null;
  // ラベル直後の短い範囲だけを見る。近くの別項目の数字を拾わない。
  const area=compact.slice(at+label.length,at+label.length+48);
- const matches=area.match(/\\d{1,3}(?:[,，.．-]\\d{3})+|\\d{4,}/g)||[];
+ const matches=area.match(/\d{1,3}(?:[,，.．-]\d{3})+|\d{4,}/g)||[];
  for(const raw of matches){
   const digits=raw.replace(/[^0-9]/g,'');
   const value=Number(digits);
@@ -446,7 +446,7 @@ function extractAmountNearLabel(text,label){
  return null;
 }
 function extractSalesSummary(lines){
- const raw=lines.join('\\n');
+ const raw=lines.join('\n');
  return {
   // 指数表はOCRの文字列化で列座標が失われるため、誤った回数を自動入力しない。
   // ユーザー指定：営業回数・配車回数ともに各列の「差引」3段目。
