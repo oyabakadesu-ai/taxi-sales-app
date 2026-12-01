@@ -32,8 +32,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <div class="period" id="period"></div>
 <section class="cards">
  <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
- <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em>目標 22回</em></div>
- <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em>目標 各11回</em></div>
+ <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
+ <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
  <div class="card metric"><small>乗車回数</small><strong id="rideCount">0回</strong><em>対象期間</em></div>
  <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
  <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
@@ -50,9 +50,13 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="analytics">
  <h2>売上分析</h2>
  <div class="formgrid">
-  <div><label for="salesGoal">月間売上目標（円）</label><input id="salesGoal" type="number" min="0" step="1000" inputmode="numeric" placeholder="目標額を入力"></div>
-  <div style="display:flex;align-items:end"><button class="secondary" style="width:100%" onclick="saveGoal()">目標を保存</button></div>
+  <div><label for="salesGoal">月間売上目標（円）</label><input id="salesGoal" type="number" min="0" step="1000" inputmode="numeric" placeholder="例：600000"></div>
+  <div><label for="workGoal">月間勤務目標（回）</label><input id="workGoal" type="number" min="0" step="1" inputmode="numeric" value="22"></div>
+  <div><label for="dayGoal">日勤目標（回）</label><input id="dayGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+  <div><label for="nightGoal">夜勤目標（回）</label><input id="nightGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
  </div>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="saveGoal()">目標を保存</button></div>
+ <p class="muted">初期設定は月22回（日勤11回・夜勤11回）。勤務回数は自由に変更できます。</p>
  <div style="margin:12px 0 6px;font-size:13px;font-weight:650">売上目標の達成状況</div>
  <div style="height:13px;background:#e8eef2;border-radius:99px;overflow:hidden"><div id="goalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px"></div></div>
  <p class="muted" id="goalText">目標額を設定すると達成率を表示します。</p>
@@ -87,12 +91,25 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
+const WORK_GOALS_KEY='taxiSalesWorkGoalsV1';
 let records=load();
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
 function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
-function periodFor(d){let x=new Date(d+'T12:00:00');let y=x.getFullYear(),m=x.getMonth();if(x.getDate()>=16)m++;let start=new Date(y,m,16),end=new Date(y,m+1,15);return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月16日〜${end.getFullYear()}年${end.getMonth()+1}月15日`}}
+function periodFor(d){
+ let x=new Date(d+'T12:00:00'),y=x.getFullYear(),m=x.getMonth();
+ let start,end;
+ if(x.getDate()>=16){start=new Date(y,m,16);end=new Date(y,m+1,15)}
+ else{start=new Date(y,m-1,16);end=new Date(y,m,15)}
+ const labelMonth=end.getMonth()+1;
+ return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月16日〜${end.getFullYear()}年${end.getMonth()+1}月15日（${labelMonth}月度）`};
+}
 function yen(n){return '¥'+Number(n||0).toLocaleString('ja-JP')}
-function currentPeriod(){return periodFor(new Date().toISOString().slice(0,10))}
+function localDateString(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+function currentPeriod(){return periodFor(localDateString())}
+function workGoals(){
+ try{return {...{work:22,day:11,night:11},...JSON.parse(localStorage.getItem(WORK_GOALS_KEY)||'{}')}}
+ catch(e){return {work:22,day:11,night:11}}
+}
 function inPeriod(r,p){let d=new Date(r.date+'T12:00:00');return d>=p.start&&d<=p.end}
 function refresh(){
  const p=currentPeriod(),rs=records.filter(r=>inPeriod(r,p));
@@ -103,21 +120,35 @@ function refresh(){
  document.getElementById('rideCount').textContent=rs.reduce((a,r)=>a+Number(r.rides||0),0)+'回';
  const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
  document.getElementById('averageSales').textContent=yen(rs.length?Math.round(total/rs.length):0);
- const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length;
- document.getElementById('workProgress').textContent=rs.length+' / 22回';
- document.getElementById('workProgressNote').textContent=`日勤${day}/11・夜勤${night}/11`;
+ const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length,g=workGoals();
+ document.getElementById('workTargetLabel').textContent='目標 '+g.work+'回';
+ document.getElementById('shiftTargetLabel').textContent='目標 日勤'+g.day+'回・夜勤'+g.night+'回';
+ document.getElementById('workProgress').textContent=rs.length+' / '+g.work+'回';
+ document.getElementById('workProgressNote').textContent=`日勤${day}/${g.day}・夜勤${night}/${g.night}`;
  renderAnalytics(rs,p);
  renderRecords();
 }
 
 function saveGoal(){
  const v=Number(document.getElementById('salesGoal').value||0);
- if(v<0){alert('目標額を確認してください');return}
- localStorage.setItem(GOAL_KEY,String(v));refresh();
+ const work=Number(document.getElementById('workGoal').value);
+ const day=Number(document.getElementById('dayGoal').value);
+ const night=Number(document.getElementById('nightGoal').value);
+ if([v,work,day,night].some(n=>!Number.isFinite(n)||n<0)||![work,day,night].every(Number.isInteger)){
+  alert('目標は0以上の数字で入力してください。勤務回数は整数で入力してください。');return;
+ }
+ localStorage.setItem(GOAL_KEY,String(v));
+ localStorage.setItem(WORK_GOALS_KEY,JSON.stringify({work,day,night}));
+ refresh();
+ const note=document.getElementById('goalText');
+ note.textContent='目標を保存しました。売上と勤務目標に反映されています。';
 }
 function renderAnalytics(rs,p){
- const goal=Number(localStorage.getItem(GOAL_KEY)||0);
+ const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
  document.getElementById('salesGoal').value=goal||'';
+ document.getElementById('workGoal').value=g.work;
+ document.getElementById('dayGoal').value=g.day;
+ document.getElementById('nightGoal').value=g.night;
  const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
  const pct=goal>0?Math.min(100,total/goal*100):0;
  document.getElementById('goalBar').style.width=pct+'%';
@@ -140,7 +171,7 @@ function renderAnalytics(rs,p){
 }
 
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','rides','idle','dispatch','memo'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=new Date().toISOString().slice(0,10);document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
+function clearForm(){['sales','rides','idle','dispatch','memo'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,sales:Number(document.getElementById('sales').value||0),rides:Number(document.getElementById('rides').value||0),idle:Number(document.getElementById('idle').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
@@ -158,6 +189,6 @@ function exportCsv(){
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
-document.getElementById('date').value=new Date().toISOString().slice(0,10);refresh();
+document.getElementById('date').value=localDateString();refresh();
 </script>
 </body></html>
