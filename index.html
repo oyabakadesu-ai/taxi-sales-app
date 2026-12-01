@@ -600,12 +600,48 @@ function extractIndexCountsFromText(raw){
  }
  return {operatingCount:null,dispatch:null,reason:'差引欄の直下から回数を十分に検出できません'};
 }
+function extractIndexCountsByStartEnd(raw){
+ // 差引欄が読めない帳票では、終業時と始業時の指数から回数を計算する。
+ const source=normalizeOcrDigits(String(raw||''));
+ const endMatch=/終\s*業\s*時/.exec(source);
+ const startMatch=/始\s*業\s*時/.exec(source);
+ if(!endMatch||!startMatch||startMatch.index<=endMatch.index){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の見出しを特定できません'};
+ }
+ const readThree=(part)=>{
+  const tokens=part.match(/\d+\s*[.,．。]\s*\d*|\d+/g)||[];
+  const values=[];
+  for(const token of tokens){
+   if(/[.,．。]/.test(token))continue;
+   const n=Number(token);
+   if(Number.isInteger(n)&&n>=0&&n<=9999)values.push(n);
+   if(values.length>=3)break;
+  }
+  return values;
+ };
+ const endValues=readThree(source.slice(endMatch.index+endMatch[0].length,startMatch.index));
+ let startSection=source.slice(startMatch.index+startMatch[0].length);
+ const stop=startSection.search(/(?:\bkm\b|ｋｍ|高速|総営収|給与対象営収|通常休憩|深夜休憩|未収|現金|ETC|予約|救援)/i);
+ if(stop>=0)startSection=startSection.slice(0,stop);
+ const startValues=readThree(startSection);
+ if(endValues.length<3||startValues.length<3){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の回数指数を3列分検出できません'};
+ }
+ const operating=endValues[0]-startValues[0];
+ const dispatch=endValues[2]-startValues[2];
+ if(operating<0||operating>999||dispatch<0||dispatch>999){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の差が回数として不自然です'};
+ }
+ return {operatingCount:operating,dispatch,reason:'終業時と始業時の指数差から計算'};
+}
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
  const geometryCounts=extractIndexCountsByGeometry(geometryData);
  const textCounts=extractIndexCountsFromText(raw);
- // テキストから差引欄の数値が取れた場合はそれを優先。座標推定が別列の数値を拾う誤判定を防ぐ。
- const counts=textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:geometryCounts;
+ const timeCounts=extractIndexCountsByStartEnd(raw);
+ // 差引欄が正しく読めた場合を優先。見出しが崩れている場合は始業・終業の指数差で補完。
+ const counts=textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:
+  timeCounts.operatingCount!==null&&timeCounts.dispatch!==null?timeCounts:geometryCounts;
  return {
   operatingCount:counts.operatingCount,
   dispatch:counts.dispatch,
