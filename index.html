@@ -642,12 +642,30 @@ function analyzeDocumentText(){
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);
 }
+function updateParsedField(field,value){
+ if(!currentDocumentData)return;
+ const numericFields=['operatingCount','dispatch','totalRevenue','sales','rides'];
+ currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
+ if(field==='date')document.getElementById('documentDate').value=value;
+}
 function renderDocumentPreview(d){
- const el=document.getElementById('documentPreview');let html='<b>整理した内容（保存前に原本と照合）</b><div style="overflow-x:auto"><table><tbody>';
+ const el=document.getElementById('documentPreview');
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収（売上）',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
+ const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',rides:'number'};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
+ const editRow=(field)=>{
+  const value=d[field]===null||d[field]===undefined?'':String(d[field]);
+  const missing=value==='';
+  return '<tr><th>'+escapeHtml(labels[field])+'</th><td><input type="'+types[field]+'" '+(types[field]==='number'?'min="0" step="1" inputmode="numeric" ':'')+'value="'+escapeHtml(value)+'" placeholder="未入力・ここをタップして入力" aria-label="'+escapeHtml(labels[field])+'" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px;border-color:'+(missing?'#d99a35':'#cbd6dd')+'"><small style="color:'+(missing?'#9a6417':'#687982')+'">'+(missing?'未入力です。タップして手入力できます':'読み取り候補。タップして修正できます')+'</small></td></tr>';
+ };
+ let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
- html+=row('営業日',d.date);
- if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales);html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');html+='<tr><td colspan="2"><small>※指数表の見出しと差引行の文字位置から回数を抽出します。列を特定できない場合は誤入力防止のため空欄にします。</small></td></tr>'}
+ if(d.type==='sales'){
+  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales','rides'].forEach(field=>html+=editRow(field));
+  html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
+  html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
+  html+='<tr><td colspan="2"><small>※営業回数・配車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
+ }
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
   html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
