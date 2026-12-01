@@ -482,7 +482,7 @@ function extractIndexCountsByGeometry(data){
  if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
  // Tesseractが見出し1行全体を1つのwordとして返す場合があるため、
  // 単語の中央ではなく、word内の文字位置から各見出しの列中心を推定する。
- const items=words.map(w=>({text:normalizeOcrDigits(w.text),compact:normalizeOcrDigits(w.text).replace(/[\\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.compact);
+ const items=words.map(w=>({text:normalizeOcrDigits(w.text),compact:normalizeOcrDigits(w.text).replace(/[\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.compact);
  const heights=items.map(w=>w.h).sort((a,b)=>a-b);
  const lineHeight=heights[Math.floor(heights.length/2)]||12;
  const tolerance=Math.max(6,lineHeight*.75);
@@ -525,7 +525,7 @@ function extractIndexCountsByGeometry(data){
  const band=items.filter(w=>Math.abs(w.y-diff.y)<=Math.max(tolerance*2,lineHeight*1.8));
  const nums=[];
  for(const w of band){
-  const re=/\\d+(?:[.,]\\d+)?/g;let m;
+  const re=/\d+(?:[.,]\d+)?/g;let m;
   while((m=re.exec(w.text))!==null){
    if(/[.,]/.test(m[0]))continue;
    const value=Number(m[0]);
