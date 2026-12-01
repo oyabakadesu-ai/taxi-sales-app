@@ -79,7 +79,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
   <div><label for="sales">売上（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
   <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="rides">乗車回数</label><input id="rides" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
-  <div><label for="idle">空車時間（時間）</label><input id="idle" type="number" min="0" step="0.5" inputmode="decimal" placeholder="例：3.5"></div>
   <div><label for="dispatch">配車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
  </div>
  <label for="memo">メモ</label><textarea id="memo" placeholder="気づいたことなど"></textarea>
@@ -768,10 +767,10 @@ document.getElementById('ocrText').addEventListener('input',()=>{currentDocument
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','operating','rides','idle','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
+function clearForm(){['sales','operating','rides','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent=''}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
- const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),rides:Number(document.getElementById('rides').value||0),idle:Number(document.getElementById('idle').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
+ const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),rides:Number(document.getElementById('rides').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
  const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return;r.id=records[i].id;records[i]=r}else records.push(r);
  records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();
 }
@@ -782,7 +781,7 @@ function renderRecords(){
 function removeRecord(id){if(!confirm('この日報を削除しますか？'))return;records=records.filter(r=>r.id!==id);persist();refresh()}
 function exportCsv(){
  if(!records.length){alert('書き出す日報がありません');return}
- const rows=[['日付','勤務区分','始業時刻','終業時刻','勤務時間（分）','売上','営業回数','乗車回数','空車時間','配車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.rides,r.idle,r.dispatch,r.memo])];
+ const rows=[['日付','勤務区分','始業時刻','終業時刻','勤務時間（分）','売上','営業回数','乗車回数','配車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.rides,r.dispatch,r.memo])];
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
