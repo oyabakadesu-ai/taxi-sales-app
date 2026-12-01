@@ -254,10 +254,25 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
    ctx.drawImage(img,0,0,canvas.width,canvas.height);
    const data=ctx.getImageData(0,0,canvas.width,canvas.height),p=data.data;
-   for(let i=0;i<p.length;i+=4){
-    let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];
+   const gray=new Uint8Array(canvas.width*canvas.height),hist=new Uint32Array(256);
+   for(let i=0,j=0;i<p.length;i+=4,j++){
+    const v=Math.max(0,Math.min(255,Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2])));
+    gray[j]=v;hist[v]++;
+   }
+   // 二値化は大津の方法で閾値を自動決定し、薄い印字や背景ムラへの耐性を上げる。
+   let total=gray.length,sum=0;for(let v=0;v<256;v++)sum+=v*hist[v];
+   let sumB=0,wB=0,maxVariance=-1,threshold=150;
+   for(let v=0;v<256;v++){
+    wB+=hist[v];if(!wB)continue;const wF=total-wB;if(!wF)break;
+    sumB+=v*hist[v];const mB=sumB/wB,mF=(sum-sumB)/wF;
+    const variance=wB*wF*(mB-mF)*(mB-mF);
+    if(variance>maxVariance){maxVariance=variance;threshold=v;}
+   }
+   for(let j=0,i=0;j<gray.length;j++,i+=4){
+    let v=gray[j];
     if(mode==='contrast')v=Math.max(0,Math.min(255,(v-126)*1.35+132));
-    p[i]=p[i+1]=p[i+2]=v;
+    else if(mode==='binary')v=v>threshold?255:0;
+    p[i]=p[i+1]=p[i+2]=v;p[i+3]=255;
    }
    ctx.putImageData(data,0,0);resolve(canvas);
   };
@@ -278,12 +293,15 @@ async function readReportPhoto(){
   }});
   const type=document.getElementById('documentType').value;
   // 帳票は表組みが多いため、通常・段組み・疎な文字の3方式で読み取り、項目語を多く拾えた結果を採用する。
-  const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6']:['6','4','11'];
+  const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:['6','4','11'];
   let best=null,recognized='',confidence=0,bestScore=-1;
-  const originalCanvas=await makeOcrCanvas(reportPhotoUrl,'original');
-  const contrastCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
+  const canvases=[
+   await makeOcrCanvas(reportPhotoUrl,'original'),
+   await makeOcrCanvas(reportPhotoUrl,'contrast'),
+   await makeOcrCanvas(reportPhotoUrl,'binary')
+  ];
   for(let attempt=0;attempt<modes.length;attempt++){
-   const canvas=attempt===0?originalCanvas:contrastCanvas;
+   const canvas=canvases[attempt];
    await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
    status.textContent='帳票を読み取り中… '+(attempt+1)+'/'+modes.length;
    const result=await worker.recognize(canvas);
