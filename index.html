@@ -558,7 +558,7 @@ function renderDocumentPreview(d){
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  html+=row('営業日',d.date);
- if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales);html+='<tr><td colspan="2"><small>※営業回数・配車回数は指数表の見出しと差引行の位置から読み取ります。読み取れない場合は空欄のままにします。</small></td></tr>'}
+ if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales);html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');html+='<tr><td colspan="2"><small>※指数表の見出しと差引行の文字位置から回数を抽出します。列を特定できない場合は誤入力防止のため空欄にします。</small></td></tr>'}
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
   html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
