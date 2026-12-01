@@ -196,6 +196,8 @@ function renderAnalytics(rs,p){
 
 const DOCUMENT_KEY='taxiSalesDocumentsV1';
 let reportPhotoUrl=null;
+let currentPhotoFile=null;
+let savedPhotoUrl=null;
 let currentDocumentData=null;
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
@@ -209,6 +211,7 @@ const documentHelpText={
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 document.getElementById('reportPhoto').addEventListener('change',e=>{
  const file=e.target.files&&e.target.files[0];
+ currentPhotoFile=file||null;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  if(!file){document.getElementById('photoPreviewWrap').classList.add('hidden');document.getElementById('ocrButton').disabled=true;return}
@@ -280,7 +283,7 @@ async function readReportPhoto(){
   document.getElementById('ocrText').value=recognized;
   const confidence=Math.round(best?.data.confidence||0);
   status.textContent=recognized
-   ?'読み取り完了（参考精度 '+confidence+'%）。手書き修正・金額・時刻・地名は原本と照合してください。'
+   ?(hasMojibake(recognized)?'文字コードの異常を検出しました。保存せず、写真を撮り直すか文字を再確認してください。':'読み取り完了（参考精度 '+confidence+'%）。手書き修正・金額・時刻・地名は原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
@@ -358,9 +361,43 @@ function applyDocumentToEntry(){
  if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
  show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。原本と照合してから保存してください。';
 }
+const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1';
+const PHOTO_STORE_NAME='photos';
+function openPhotoDb(){
+ return new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('このブラウザでは写真保存に対応していません'));return}
+  const req=indexedDB.open(PHOTO_DB_NAME,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(PHOTO_STORE_NAME))db.createObjectStore(PHOTO_STORE_NAME)};
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('写真保存領域を開けません'));
+ });
+}
+async function storeOriginalPhoto(id,file){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');
+  tx.objectStore(PHOTO_STORE_NAME).put(file,id);
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error('写真を保存できません'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('写真保存が中断されました'))};
+ });
+}
+async function getOriginalPhoto(id){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),req=tx.objectStore(PHOTO_STORE_NAME).get(id);
+  req.onsuccess=()=>{const value=req.result;db.close();resolve(value||null)};
+  req.onerror=()=>{db.close();reject(req.error||new Error('写真を読み込めません'))};
+ });
+}
+function hasMojibake(text){
+ const value=String(text||'');
+ return value.includes('\uFFFD') || /(?:Ã.|Â.|â€|ï¿½|æ—¥æœ¬)/.test(value);
+}
 async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
  if(!currentDocumentData)return;
+ if(hasMojibake(currentDocumentData.rawText)){document.getElementById('documentSaveStatus').textContent='文字化けの可能性があるため保存を中止しました。読み取り文字を確認してください。';return}
  const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
