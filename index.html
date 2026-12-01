@@ -275,10 +275,16 @@ function handleReportPhotoFile(file){
  currentPhotoFile=file;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
+ // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];
+ document.getElementById('ocrText').value='';
+ document.getElementById('documentPreview').innerHTML='';
+ document.getElementById('documentDate').value=localDateString();
+ const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+ document.getElementById('ocrVariantLabel').style.display='none';
  // File参照とObject URLを確保してから入力欄をリセットする。
  // これにより同じ写真の再選択でもchangeイベントを受け取れる。
  reportPhotoInput.value='';
- document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  wrap.classList.remove('hidden');
  status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
  img.onload=()=>{
@@ -398,6 +404,11 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
 async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
+ // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];
+ document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
+ const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+ document.getElementById('ocrVariantLabel').style.display='none';
  btn.disabled=true;status.textContent='写真を準備しています…';
  let worker;
  try{
@@ -454,6 +465,13 @@ async function readReportPhoto(){
    const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
    if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
    complete=ocrCandidateResults.some(isGoodEnough);
+  }else if(type==='sales'){
+   // 営業日報は最初の方式で項目が揃っても即決せず、3方式を比較してから採用する。
+   // 初回だけの読み取りムラを減らし、写真ごとの印字・手書きの違いに対応する。
+   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
+   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+   complete=ocrCandidateResults.some(isGoodEnough);
   }else if(!complete){
    for(let attempt=1;attempt<modes.length;attempt++){
     const item=await runOne('日本語＋英数字',attempt);
@@ -483,7 +501,7 @@ async function readReportPhoto(){
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
- finally{if(worker)await worker.terminate();btn.disabled=false}
+ finally{try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}
 }
 function normalizeOcrDigits(s){
  return String(s||'').replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,',').replace(/[：]/g,':');
