@@ -102,7 +102,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
  <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
  <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
- <input id="reportPhoto" type="file" accept="image/*">
+ <input id="reportPhoto" type="file" accept="image/*" multiple>
  <p class="muted">「ファイルを選択」を押すと写真の選択画面が開きます。Googleフォトが選択元に表示される場合は、そこから保存済みの日報写真を選べます。写真は1枚ずつ読み込みます。</p>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
@@ -227,21 +227,18 @@ const documentHelpText={
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 const reportPhotoInput=document.getElementById('reportPhoto');
 function handleReportPhotoSelection(){
- const file=reportPhotoInput.files&&reportPhotoInput.files[0];
- if(!file){
-  // Androidの写真ピッカーからChromeへ戻る際、filesの反映が遅れる場合に備える。
-  const status=document.getElementById('ocrStatus');
-  status.textContent='写真の受け取りを確認しています…';
-  setTimeout(()=>{
-   const delayedFile=reportPhotoInput.files&&reportPhotoInput.files[0];
-   if(delayedFile){handleReportPhotoFile(delayedFile);return}
-   if(!currentPhotoFile)status.textContent='写真一覧から戻っても画像が届きませんでした。「閲覧」から写真ファイルを選ぶと読み込めます。';
-  },700);
-  return;
+  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+  if(file){handleReportPhotoFile(file);return}
+  document.getElementById('ocrStatus').textContent='写真の受け取りを確認しています…';
+  retryReportPhotoSelection(0);
  }
- handleReportPhotoFile(file);
-}
-function handleReportPhotoFile(file){
+ function retryReportPhotoSelection(attempt){
+  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+  if(file){handleReportPhotoFile(file);return}
+  if(attempt<12){setTimeout(()=>retryReportPhotoSelection(attempt+1),250);return}
+  if(!currentPhotoFile)document.getElementById('ocrStatus').textContent='写真一覧から画像が届きませんでした。もう一度選ぶか「閲覧」から選択してください。';
+ }
+ function handleReportPhotoFile(file){
  if(currentPhotoFile===file && reportPhotoUrl)return;
  currentPhotoFile=file;
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
@@ -266,13 +263,14 @@ function handleReportPhotoFile(file){
 }
 reportPhotoInput.addEventListener('change',handleReportPhotoSelection);
 reportPhotoInput.addEventListener('input',handleReportPhotoSelection);
-window.addEventListener('focus',()=>{
- setTimeout(()=>{
-  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
-  if(file)handleReportPhotoFile(file);
- },500);
-});
-let ocrScriptPromise=null;
+function checkReturnedPhotoPicker(){
+  if(document.visibilityState==='hidden')return;
+  retryReportPhotoSelection(0);
+ }
+ window.addEventListener('focus',checkReturnedPhotoPicker);
+ window.addEventListener('pageshow',checkReturnedPhotoPicker);
+ document.addEventListener('visibilitychange',checkReturnedPhotoPicker);
+ let ocrScriptPromise=null;
 let ocrCandidateResults=[];
 function selectOcrVariant(){
  const select=document.getElementById('ocrVariant');
@@ -349,7 +347,7 @@ async function readReportPhoto(){
    await makeOcrCanvas(reportPhotoUrl,'binary')
   ];
   const labels=['標準画像','コントラスト補正','白黒二値化'];
-  const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:['営業日','時刻','料金','配車'];
+  const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
   async function runLanguageSet(languageLabel){
    for(let attempt=0;attempt<modes.length;attempt++){
     await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
@@ -359,7 +357,8 @@ async function readReportPhoto(){
     const conf=Number(result?.data?.confidence||0);
     const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
     const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
-    const score=hits*35+Math.min(digits,40)*0.5+Math.min(candidate.length,500)*0.02+conf*0.1;
+    const qualityPenalty=hasMojibake(candidate)?45:0;
+     const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15-qualityPenalty;
     const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score};
     ocrCandidateResults.push(item);
     if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;}
