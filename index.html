@@ -774,15 +774,91 @@ function extractIndexCountsByStartEnd(raw){
  }
  return {operatingCount:operating,dispatch,reason:'終業時と始業時の指数差から計算'};
 }
+function extractIndexCountsUnderHeaders(data){
+ // 営業日報の上部集計欄は、見出しの直下に回数が印字される形式にも対応する。
+ // 「差引」欄だけに依存せず、OCRの文字位置から見出し列と数字列を照合する。
+ const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&
+  [w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
+ const items=words.map(w=>({
+  text:normalizeOcrDigits(w.text),
+  compact:normalizeOcrDigits(w.text).replace(/[\\s　]/g,''),
+  x0:w.bbox.x0,x1:w.bbox.x1,
+  x:(w.bbox.x0+w.bbox.x1)/2,
+  y:(w.bbox.y0+w.bbox.y1)/2,
+  h:Math.max(1,w.bbox.y1-w.bbox.y0)
+ })).filter(w=>w.compact);
+ const heights=items.map(w=>w.h).sort((a,b)=>a-b);
+ const lineHeight=heights[Math.floor(heights.length/2)]||12;
+ const tolerance=Math.max(6,lineHeight*.8);
+ const lines=[];
+ for(const w of items.slice().sort((a,b)=>a.y-b.y||a.x0-b.x0)){
+  let line=lines.filter(x=>Math.abs(x.y-w.y)<=tolerance)
+   .sort((a,b)=>Math.abs(a.y-w.y)-Math.abs(b.y-w.y))[0];
+  if(!line){line={y:w.y,words:[]};lines.push(line)}
+  line.words.push(w);line.y=line.words.reduce((n,x)=>n+x.y,0)/line.words.length;
+ }
+ const locateHeader=(aliases)=>{
+  for(const line of lines){
+   const sorted=line.words.slice().sort((a,b)=>a.x0-b.x0);
+   const joined=sorted.map(w=>w.compact).join('');
+   for(const alias of aliases){
+    const at=joined.indexOf(alias);
+    if(at<0)continue;
+    let pos=0,first=null,last=null,firstOffset=0,lastEnd=0;
+    for(const w of sorted){
+     const next=pos+w.compact.length;
+     if(next>at&&first===null){first=w;firstOffset=at-pos}
+     if(pos<at+alias.length&&next>=at+alias.length){last=w;lastEnd=at+alias.length-pos}
+     pos=next;
+    }
+    if(first&&last){
+     const start=first.x0+(firstOffset/Math.max(1,first.compact.length))*(first.x1-first.x0);
+     const end=last.x0+(lastEnd/Math.max(1,last.compact.length))*(last.x1-last.x0);
+     return {x:(start+end)/2,y:line.y};
+    }
+   }
+  }
+  return null;
+ };
+ const op=locateHeader(['営業回数','営業件数','営業数']);
+ // 「迎車」が「迎事」と誤認識される帳票も許容する。
+ const dis=locateHeader(['迎車回数','迎事回数','配車回数','迎車件数','迎事件数']);
+ if(!op||!dis)return {operatingCount:null,dispatch:null,reason:'上部集計欄の回数見出しを特定できません'};
+ const nearest=(header)=>{
+  let best=null;
+  for(const w of items){
+   if(w.y<=header.y+tolerance*.25||w.y>header.y+lineHeight*5.5)continue;
+   const dx=Math.abs(w.x-header.x);
+   if(dx>Math.max(lineHeight*2.2,Math.abs(dis.x-op.x)*.32))continue;
+   const re=/\\d+/g;let m;
+   while((m=re.exec(w.text))!==null){
+    const value=Number(m[0]);
+    if(!Number.isInteger(value)||value<0||value>100)continue;
+    const x=w.x0+((m.index+m[0].length/2)/Math.max(1,w.text.length))*(w.x1-w.x0);
+    const horizontal=Math.abs(x-header.x);
+    if(horizontal>Math.max(lineHeight*2.2,Math.abs(dis.x-op.x)*.32))continue;
+    const score=(w.y-header.y)+horizontal*1.8;
+    if(!best||score<best.score)best={value,score};
+   }
+  }
+  return best?.value??null;
+ };
+ const operatingCount=nearest(op),dispatch=nearest(dis);
+ if(operatingCount===null||dispatch===null)
+  return {operatingCount:null,dispatch:null,reason:'回数見出しの直下にある数字を特定できません'};
+ return {operatingCount,dispatch,reason:'上部集計欄の見出し列と直下の数字位置から抽出'};
+}
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
+ const headerCounts=extractIndexCountsUnderHeaders(geometryData);
  const geometryCounts=extractIndexCountsByGeometry(geometryData);
  const textCounts=extractIndexCountsFromText(raw);
  const timeCounts=extractIndexCountsByStartEnd(raw);
- // この帳票では「差引」行に営業回数・配車回数が直接印字される。
- // 始業・終業の指数差は列ずれや別項目の指数を拾い、配車回数を誤算することがあるため、
- // まず差引行の文字抽出、次に文字位置、最後に指数差を使う。
- const counts=textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:
+ // まず上部集計欄の見出し直下にある数字を位置で読む。
+ // 取れない場合のみ差引欄、既存の位置解析、指数差の順で補完する。
+ const counts=headerCounts.operatingCount!==null&&headerCounts.dispatch!==null?headerCounts:
+  textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:
   geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:timeCounts;
  return {
   operatingCount:counts.operatingCount,
