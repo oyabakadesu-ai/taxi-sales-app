@@ -263,39 +263,43 @@ function finishPhotoPickerReturn(){
 function handleReportPhotoFile(file){
  photoPickerPending=false;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
- if(currentPhotoFile===file && reportPhotoUrl)return;
- // Androidの一部ファイル選択元では、input.valueを空にするとFile参照が不安定になるため、
- // 必ず先にObject URLを作成してからinputをリセットする。
- // 明確に画像以外と分かる場合だけ拒否する。
+ if(!file)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
  btn.disabled=true;
- if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoInput.value='';alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
- let newPhotoUrl;
- try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
+ if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoUrl=null;alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
  currentPhotoFile=file;
- if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
- reportPhotoUrl=newPhotoUrl;
- // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
  currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
- document.getElementById('documentDate').value=localDateString();
- const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+ document.getElementById('ocrVariant').innerHTML='<option value="">自動選択した結果</option>';
+ document.getElementById('ocrVariant').style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
- // File参照とObject URLを確保してから入力欄をリセットする。
- // これにより同じ写真の再選択でもchangeイベントを受け取れる。
- reportPhotoInput.value='';
  wrap.classList.remove('hidden');
- status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
- img.onload=()=>{
-  btn.disabled=false;
-  status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
+ img.removeAttribute('src');
+ status.textContent='写真データを読み込んでいます…';
+ // Androidのファイル選択元によるObject URLの表示失敗を避け、FileReaderで画像データを直接読み込む。
+ const reader=new FileReader();
+ reader.onerror=()=>{
+  currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
+  status.textContent='写真データを読み込めませんでした。別の写真を選んでください。';
  };
- img.onerror=()=>{
-  currentPhotoFile=null;btn.disabled=true;
-  status.textContent='写真データは受け取りましたが表示できません。別の画像を選んでください。';
+ reader.onload=()=>{
+  if(!reader.result || typeof reader.result!=='string'){
+   currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
+   status.textContent='写真データが空でした。別の写真を選んでください。';return;
+  }
+  reportPhotoUrl=reader.result;
+  img.onload=()=>{
+   btn.disabled=false;
+   status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
+  };
+  img.onerror=()=>{
+   currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
+   status.textContent='写真データは受け取りましたが画像として表示できません。別の画像を選んでください。';
+  };
+  img.src=reportPhotoUrl;
  };
- img.src=reportPhotoUrl;
+ reader.readAsDataURL(file);
 }
 function processReportPhotoSelection(){
  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
