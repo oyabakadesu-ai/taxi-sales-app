@@ -77,7 +77,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
   <div><label for="startTime">始業時刻（24時間表記）</label><input id="startTime" type="time" step="60"></div>
   <div><label for="endTime">終業時刻（24時間表記）</label><input id="endTime" type="time" step="60"></div>
   <div><label>営業時間（自動計算）</label><div id="entryBusinessHours" style="padding:11px;border:1px solid #cbd6dd;border-radius:9px;background:#f5f8fa;min-height:44px">—</div></div>
-  <div><label for="sales">売上（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
+  <div><label for="sales">給与対象営収（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
   <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="rides">乗車回数</label><input id="rides" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="dispatch">配車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
@@ -695,7 +695,7 @@ function extractSalesSummary(lines,geometryData){
   dispatch:counts.dispatch,
   countReadReason:counts.reason,
   totalRevenue:extractAmountNearLabel(raw,'総営収'),
-  sales:extractAmountNearLabel(raw,'売上')
+  sales:extractAmountNearLabel(raw,'給与対象営収')
  };
 }
 function analyzeDocumentText(){
@@ -750,7 +750,7 @@ function updateParsedField(field,value){
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'売上',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',rides:'number'};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
