@@ -276,24 +276,30 @@ async function readReportPhoto(){
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
   const type=document.getElementById('documentType').value;
-  const modes=['original','contrast'];
-  const pageModes=type==='detail'?['4','6']:type==='handwritten'?['11','6']:['6','4'];
-  let best=null,bestScore=-1;
-  for(let i=0;i<modes.length;i++){
-   const canvas=await makeOcrCanvas(reportPhotoUrl,modes[i]);
-   for(const psm of pageModes){
-    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
-    status.textContent='印字の配置を変えて読み取り中… '+(i*pageModes.length+pageModes.indexOf(psm)+1)+'/'+(modes.length*pageModes.length);
-    const result=await worker.recognize(canvas);
-    const text=(result.data.text||'').trim();
-    const confidence=Number(result.data.confidence||0);
-    const score=confidence+Math.min(text.length,500)*0.015;
-    if(text&&score>bestScore){best=result;bestScore=score}
+  // 通常は1回だけ認識し、結果が弱い場合だけ補正画像でもう1回試す
+  const primaryPsm=type==='detail'?'4':type==='handwritten'?'11':'6';
+  const fallbackPsm=type==='detail'?'6':type==='handwritten'?'6':'4';
+  let best=null;
+  const originalCanvas=await makeOcrCanvas(reportPhotoUrl,'original');
+  await worker.setParameters({tessedit_pageseg_mode:primaryPsm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
+  status.textContent='帳票を読み取り中… 1/2';
+  best=await worker.recognize(originalCanvas);
+  let recognized=(best?.data.text||'').trim();
+  let confidence=Number(best?.data.confidence||0);
+  // 文字数が極端に少ない・信頼度が低い場合だけ追加認識
+  if(!recognized || recognized.length<12 || confidence<55 || hasMojibake(recognized)){
+   const contrastCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
+   await worker.setParameters({tessedit_pageseg_mode:fallbackPsm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
+   status.textContent='読み取り結果を補正して再確認中… 2/2';
+   const retry=await worker.recognize(contrastCanvas);
+   const retryText=(retry.data.text||'').trim();
+   const retryConfidence=Number(retry.data.confidence||0);
+   if(retryText && (retryConfidence>confidence || retryText.length>recognized.length)){
+    best=retry;recognized=retryText;confidence=retryConfidence;
    }
   }
-  const recognized=(best?.data.text||'').trim();
   document.getElementById('ocrText').value=recognized;
-  const confidence=Math.round(best?.data.confidence||0);
+  confidence=Math.round(confidence||0);
   status.textContent=recognized
    ?(hasMojibake(recognized)?'文字コードの異常を検出しました。保存せず、写真を撮り直すか文字を再確認してください。':'読み取り完了（参考精度 '+confidence+'%）。手書き修正・金額・時刻・地名は原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
