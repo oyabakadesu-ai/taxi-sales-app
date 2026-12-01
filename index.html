@@ -695,7 +695,7 @@ function extractSalesSummary(lines,geometryData){
   dispatch:counts.dispatch,
   countReadReason:counts.reason,
   totalRevenue:extractAmountNearLabel(raw,'総営収'),
-  sales:extractAmountNearLabel(raw,'給与対象営収')
+  sales:extractAmountNearLabel(raw,'売上')
  };
 }
 function analyzeDocumentText(){
@@ -750,7 +750,7 @@ function updateParsedField(field,value){
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収（売上）',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'売上',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',rides:'number'};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
