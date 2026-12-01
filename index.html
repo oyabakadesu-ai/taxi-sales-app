@@ -497,7 +497,7 @@ function extractIndexCountsByGeometry(data){
   }
   return null;
  };
- const operatingX=findCenter('営業回数'),dispatchX=findCenter('配車回数');
+ const operatingX=findCenter('営業回数'),dispatchX=findCenter('配車回数')??findCenter('迎車回数');
  const diffGroup=groups.find(g=>g.words.map(w=>w.text).join('').includes('差引'));
  if(operatingX===null||dispatchX===null||!diffGroup)return {operatingCount:null,dispatch:null,reason:'指数表の見出しまたは差引行を特定できません'};
  const nums=diffGroup.words.filter(w=>/^\d{1,3}$/.test(w.text)).map(w=>({value:Number(w.text),x:w.x})).filter(w=>Number.isInteger(w.value)&&w.value>=0&&w.value<=999);
