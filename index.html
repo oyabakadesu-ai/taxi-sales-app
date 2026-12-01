@@ -102,7 +102,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
  <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
  <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
- <input id="reportPhoto" type="file" accept="image/*">
+ <input id="reportPhoto" type="file">
  <p class="muted">写真を選ぶときは「閲覧」から端末内の写真ファイルを選んでください。選択後に画像かどうかを確認します。写真は1枚ずつ読み込みます。</p>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
@@ -228,13 +228,10 @@ const documentHelpText={
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 const reportPhotoInput=document.getElementById('reportPhoto');
 let photoPickerPending=false;
-let lastHandledPhotoFile=null;
-let activePhotoReader=null;
 let photoPickerReturnTimer=null;
 let photoPickerPollStartedAt=0;
 // Androidの写真一覧では選択結果の反映が遅れることがある。選択画面を開く間はinputを触らない。
 reportPhotoInput.addEventListener('click',()=>{
- lastHandledPhotoFile=null;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
  // Androidでは写真選択画面を開く直前のvalueリセットが選択結果と競合する場合がある。
  // 入力欄のリセットは、選択したFileからObject URLを作成した後に行う。
@@ -265,53 +262,40 @@ function finishPhotoPickerReturn(){
 }
 function handleReportPhotoFile(file){
  photoPickerPending=false;
- // Androidではinput/change/focusが重複するため、同じ選択ファイルの二重読み込みを防ぐ。
- if(file && file===lastHandledPhotoFile)return;
- lastHandledPhotoFile=file;
- if(activePhotoReader){try{activePhotoReader.abort()}catch(e){} activePhotoReader=null;}
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
- if(!file)return;
+ if(currentPhotoFile===file && reportPhotoUrl)return;
+ // Androidの一部ファイル選択元では、input.valueを空にするとFile参照が不安定になるため、
+ // 必ず先にObject URLを作成してからinputをリセットする。
+ // 明確に画像以外と分かる場合だけ拒否する。
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
  btn.disabled=true;
- if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoUrl=null;alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
+ if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoInput.value='';alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
+ let newPhotoUrl;
+ try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
+ reportPhotoUrl=newPhotoUrl;
+ // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
  currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
- document.getElementById('ocrVariant').innerHTML='<option value="">自動選択した結果</option>';
- document.getElementById('ocrVariant').style.display='none';
+ document.getElementById('documentDate').value=localDateString();
+ const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
+ // File参照とObject URLを確保してから入力欄をリセットする。
+ // これにより同じ写真の再選択でもchangeイベントを受け取れる。
+ reportPhotoInput.value='';
  wrap.classList.remove('hidden');
- img.removeAttribute('src');
- status.textContent='写真データを読み込んでいます…';
- // Androidのファイル選択元によるObject URLの表示失敗を避け、FileReaderで画像データを直接読み込む。
- const reader=new FileReader();
- activePhotoReader=reader;
- reader.onerror=()=>{
-  if(activePhotoReader!==reader)return;
-  activePhotoReader=null;
-  currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
-  status.textContent='写真データを読み込めませんでした。別の写真を選んでください。';
+ status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
+ img.onload=()=>{
+  btn.disabled=false;
+  status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
  };
- reader.onload=()=>{
-  if(activePhotoReader!==reader)return;
-  activePhotoReader=null;
-  if(!reader.result || typeof reader.result!=='string'){
-   currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
-   status.textContent='写真データが空でした。別の写真を選んでください。';return;
-  }
-  reportPhotoUrl=reader.result;
-  img.onload=()=>{
-   btn.disabled=false;
-   status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
-  };
-  img.onerror=()=>{
-   currentPhotoFile=null;reportPhotoUrl=null;btn.disabled=true;
-   status.textContent='写真データは受け取りましたが画像として表示できません。別の画像を選んでください。';
-  };
-  img.src=reportPhotoUrl;
+ img.onerror=()=>{
+  currentPhotoFile=null;btn.disabled=true;
+  status.textContent='写真データは受け取りましたが表示できません。別の画像を選んでください。';
  };
- reader.readAsDataURL(file);
+ img.src=reportPhotoUrl;
 }
 function processReportPhotoSelection(){
  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
