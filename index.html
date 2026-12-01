@@ -408,9 +408,25 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
   img.src=imageUrl;
  });
 }
+let ocrWakeLock=null;
+let ocrReadingActive=false;
+async function requestOcrWakeLock(){
+ if(!ocrReadingActive||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+ try{
+  if(ocrWakeLock&& !ocrWakeLock.released)return;
+  ocrWakeLock=await navigator.wakeLock.request('screen');
+  ocrWakeLock.addEventListener('release',()=>{ocrWakeLock=null});
+ }catch(e){ocrWakeLock=null;console.warn('Screen wake lock unavailable',e)}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(ocrReadingActive&&document.visibilityState==='visible')requestOcrWakeLock();
+});
 async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
+ // OCR中は対応ブラウザで画面スリープを防ぎ、完了時に解除する。
+ ocrReadingActive=true;await requestOcrWakeLock();
+ status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
  currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
@@ -529,7 +545,7 @@ async function readReportPhoto(){
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
- finally{try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}
+ finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
 }
 function normalizeOcrDigits(s){
  return String(s||'').replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,',').replace(/[：]/g,':');
