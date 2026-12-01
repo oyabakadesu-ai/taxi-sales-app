@@ -559,7 +559,9 @@ function extractIndexCountsFromText(raw){
 }
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
- const geometryCounts=extractIndexCountsByGeometry(geometryData);\n const textCounts=extractIndexCountsFromText(raw);\n const counts=geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:textCounts;
+ const geometryCounts=extractIndexCountsByGeometry(geometryData);
+ const textCounts=extractIndexCountsFromText(raw);
+ const counts=geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:textCounts;
  return {
   operatingCount:counts.operatingCount,
   dispatch:counts.dispatch,
