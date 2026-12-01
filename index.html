@@ -426,28 +426,7 @@ async function readReportPhoto(){
   // 日本語帳票の見出し認識を優先するため、日本語専用モデルでも同じ画像補正を試す。
   await worker.reinitialize('jpn');
   await runLanguageSet('日本語専用');
-  // もう一つの独立した日本語OCRで照合する。初期化・推論に失敗しても従来OCRは保持する。
-  if(type==='sales'){
-   try{
-    status.textContent='別方式の日本語OCRを準備しています…（初回はモデルの読み込みに時間がかかります）';
-    const paddle=await loadPaddleOcrEngine();
-    for(const idx of [0,1]){
-     status.textContent='別方式の日本語OCRで照合中… '+(idx+1)+'/2';
-     const [paddleResult]=await paddle.predict(canvases[idx]);
-     const item=paddleResultToCandidate(paddleResult,'PaddleOCR・'+labels[idx]);
-     const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
-     const digits=(item.text.match(/[0-9０-９]/g)||[]).length;
-     const penalty=hasMojibake(item.text)?45:0;
-     item.score=hits*45+Math.min(digits,40)*0.35+Math.min(item.text.length,500)*0.01+item.confidence*0.15-penalty;
-     if(item.text)ocrCandidateResults.push(item);
-     if(item.text&&item.score>bestScore){recognized=item.text;confidence=item.confidence;bestScore=item.score;bestOcrData=item.data;}
-    }
-   }catch(paddleError){
-    console.warn('PaddleOCR fallback:',paddleError);
-    paddleOcrEnginePromise=null;
-    status.textContent='追加OCRは利用できませんでした。標準OCRの結果を使用します。';
-   }
-  }
+  // 端末負荷を避けるため、別方式OCRは一時停止。標準OCRの結果を使います。
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
