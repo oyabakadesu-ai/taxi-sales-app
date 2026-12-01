@@ -80,7 +80,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
   <div><label for="sales">給与対象営収（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
   <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="rides">乗車回数</label><input id="rides" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
-  <div><label for="dispatch">配車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
+  <div><label for="dispatch">迎車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
  </div>
  <label for="memo">メモ</label><textarea id="memo" placeholder="気づいたことなど"></textarea>
  <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
@@ -405,7 +405,7 @@ async function readReportPhoto(){
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
   const labels=['標準画像','コントラスト補正','白黒二値化'];
-  const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
+  const keys=type==='sales'?['総営収','給与対象営収','営業回数','迎車回数','差引','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
   const canvases=[];
   async function getCanvas(index){
    if(!canvases[index])canvases[index]=await makeOcrCanvas(reportPhotoUrl,['original','contrast','binary'][index]);
@@ -489,7 +489,7 @@ function findLabeledNumber(lines,labels){
   for(const re of labels){
    const m=re.exec(line);if(!m)continue;
    const nextLine=normalizeOcrDigits(a[i+1]||'');
-   for(const candidate of [line.slice(m.index+m[0].length),(/売上|営収|営業回数|営業件数|営業数|乗車回数|乗車件数|配車回数|配車件数|総収入/.test(nextLine)?'':nextLine)]){
+   for(const candidate of [line.slice(m.index+m[0].length),(/売上|営収|営業回数|営業件数|営業数|乗車回数|乗車件数|迎車回数|配車回数|配車件数|総収入/.test(nextLine)?'':nextLine)]){
     const n=candidate.replace(/\s/g,'').match(/(?:¥|￥)?([0-9]+(?:,[0-9]{3})*|[0-9]+)/);
     if(n){const v=Number(n[1].replace(/,/g,''));if(Number.isFinite(v))return v;}
    }
@@ -760,7 +760,7 @@ function updateParsedField(field,value){
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'配車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',rides:'乗車回数',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',rides:'number'};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
@@ -774,7 +774,7 @@ function renderDocumentPreview(d){
   ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales','rides'].forEach(field=>html+=editRow(field));
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
   html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
-  html+='<tr><td colspan="2"><small>※営業回数・配車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
+  html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
  }
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
@@ -878,7 +878,7 @@ function renderRecords(){
 function removeRecord(id){if(!confirm('この日報を削除しますか？'))return;records=records.filter(r=>r.id!==id);persist();refresh()}
 function exportCsv(){
  if(!records.length){alert('書き出す日報がありません');return}
- const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','乗車回数','配車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.rides,r.dispatch,r.memo])];
+ const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','乗車回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.rides,r.dispatch,r.memo])];
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
