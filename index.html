@@ -685,8 +685,10 @@ function extractSalesSummary(lines,geometryData){
  const textCounts=extractIndexCountsFromText(raw);
  const timeCounts=extractIndexCountsByStartEnd(raw);
  // 差引欄が正しく読めた場合を優先。見出しが崩れている場合は始業・終業の指数差で補完。
- const counts=textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:
-  timeCounts.operatingCount!==null&&timeCounts.dispatch!==null?timeCounts:geometryCounts;
+ // 始業・終業の指数差を回数の第一根拠にする。全文の「差引」付近は別列の数字を混ぜやすいため、
+ // 指数差が取れない場合のみ文字位置、最後に全文テキスト抽出へフォールバック。
+ const counts=timeCounts.operatingCount!==null&&timeCounts.dispatch!==null?timeCounts:
+  geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:textCounts;
  return {
   operatingCount:counts.operatingCount,
   dispatch:counts.dispatch,
