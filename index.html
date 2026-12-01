@@ -388,7 +388,7 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
 async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
- btn.disabled=true;status.textContent='印字を読み取りやすくするため写真を補正しています…';
+ btn.disabled=true;status.textContent='写真を準備しています…';
  let worker;
  try{
   await loadOcrEngine();
@@ -400,34 +400,53 @@ async function readReportPhoto(){
   const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:['6','4','11'];
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
-  const canvases=[
-   await makeOcrCanvas(reportPhotoUrl,'original'),
-   await makeOcrCanvas(reportPhotoUrl,'contrast'),
-   await makeOcrCanvas(reportPhotoUrl,'binary')
-  ];
   const labels=['標準画像','コントラスト補正','白黒二値化'];
   const keys=type==='sales'?['総営収','給与対象営収','営業回数','配車回数','差引','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
-  async function runLanguageSet(languageLabel){
-   for(let attempt=0;attempt<modes.length;attempt++){
-    await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
-    status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/3';
-    const result=await worker.recognize(canvases[attempt]);
-    const candidate=(result?.data?.text||'').trim();
-    const conf=Number(result?.data?.confidence||0);
-    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
-    const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
-    const qualityPenalty=hasMojibake(candidate)?45:0;
-     const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15-qualityPenalty;
-    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
-    ocrCandidateResults.push(item);
-    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
+  const canvases=[];
+  async function getCanvas(index){
+   if(!canvases[index])canvases[index]=await makeOcrCanvas(reportPhotoUrl,['original','contrast','binary'][index]);
+   return canvases[index];
+  }
+  function isGoodEnough(item){
+   if(!item||!item.text||hasMojibake(item.text))return false;
+   if(type==='sales'){
+    const summary=extractSalesSummary(item.text.split(/\r?\n/),item.data);
+    return summary.totalRevenue!==null&&summary.sales!==null&&summary.operatingCount!==null&&summary.dispatch!==null;
+   }
+   const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
+   return hits>=3&&item.confidence>=72;
+  }
+  async function runOne(languageLabel,attempt){
+   await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+   status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/3';
+   const result=await worker.recognize(await getCanvas(attempt));
+   const candidate=(result?.data?.text||'').trim();
+   const conf=Number(result?.data?.confidence||0);
+   const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
+   const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
+   const qualityPenalty=hasMojibake(candidate)?45:0;
+   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15-qualityPenalty;
+   const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
+   ocrCandidateResults.push(item);
+   if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
+   return item;
+  }
+  // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
+  let first=await runOne('日本語＋英数字',0);
+  let complete=isGoodEnough(first);
+  if(!complete){
+   for(let attempt=1;attempt<modes.length;attempt++){
+    const item=await runOne('日本語＋英数字',attempt);
+    if(isGoodEnough(item)){complete=true;break;}
    }
   }
-  await runLanguageSet('日本語＋英数字');
-  // 日本語帳票の見出し認識を優先するため、日本語専用モデルでも同じ画像補正を試す。
-  await worker.reinitialize('jpn');
-  await runLanguageSet('日本語専用');
-  // 端末負荷を避けるため、別方式OCRは一時停止。標準OCRの結果を使います。
+  if(!complete){
+   await worker.reinitialize('jpn');
+   for(let attempt=0;attempt<modes.length;attempt++){
+    const item=await runOne('日本語専用',attempt);
+    if(isGoodEnough(item)){complete=true;break;}
+   }
+  }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
@@ -436,7 +455,7 @@ async function readReportPhoto(){
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=recognized
-   ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%）。'+ocrCandidateResults.length+'種類の結果を切り替えて原本と照合してください。')
+   ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
