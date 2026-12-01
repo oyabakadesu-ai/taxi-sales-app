@@ -276,7 +276,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  document.getElementById('documentDate').value=localDateString();
@@ -346,6 +346,7 @@ function paddleResultToCandidate(result,label){
 }
 
 let currentOcrGeometryData=null;
+let currentOcrSalesConsensus=undefined;
 function selectOcrVariant(){
  const select=document.getElementById('ocrVariant');
  const n=Number(select.value);
@@ -354,6 +355,7 @@ function selectOcrVariant(){
   currentOcrGeometryData=ocrCandidateResults[n].data||null;
   document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
   currentDocumentData=null;
+  currentOcrSalesConsensus=undefined;
  }
 }
 function loadOcrEngine(){
@@ -405,7 +407,7 @@ async function readReportPhoto(){
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
@@ -492,6 +494,16 @@ async function readReportPhoto(){
     }
     if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
    }
+  }
+  // 給与対象営収は、複数方式で同じ金額が読めた場合だけ自動採用する。
+  // 方式ごとに金額が食い違う場合は誤った金額を入れず、未入力にして確認を促す。
+  currentOcrSalesConsensus=undefined;
+  if(type==='sales'){
+   const amounts=ocrCandidateResults.map(x=>extractAmountNearLabel(x.text,'給与対象営収')).filter(x=>x!==null);
+   const counts=new Map();amounts.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+   const agreed=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];
+   currentOcrSalesConsensus=agreed&&agreed[1]>=2?agreed[0]:null;
+   if(currentOcrSalesConsensus===null)status.textContent='給与対象営収の読み取り結果が方式ごとに一致しません。誤入力を防ぐため未入力にしました。原本を確認してください。';
   }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
@@ -739,7 +751,7 @@ function extractSalesSummary(lines,geometryData){
   dispatch:counts.dispatch,
   countReadReason:counts.reason,
   totalRevenue:extractAmountNearLabel(raw,'総営収'),
-  sales:extractAmountNearLabel(raw,'給与対象営収')
+  sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
  };
 }
 function analyzeDocumentText(){
