@@ -607,24 +607,32 @@ async function readReportPhoto(){
   let focusedSalaryConsensus=undefined;
   if(type==='sales'){
    const focusedValues=[];
-   for(let i=0;i<imageModes.length;i++){
-    const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
-    if(!base)continue;
-    const canvas=await getCanvas(i),rect=findSalaryLabelRect(base.data,canvas.width,canvas.height);
-    if(!rect)continue;
-    try{
-     await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
-     const regional=await worker.recognize(canvas,{rectangle:rect});
+  for(let i=0;i<imageModes.length;i++){
+   const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
+   if(!base)continue;
+   const sourceCanvas=await getCanvas(i),rect=findSalaryLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
+   if(!rect)continue;
+   try{
+    // 金額欄だけを切り出して大きく拡大し、異なるページ分割方式で再認識する。
+    const crop=document.createElement('canvas'),scale=3;
+    crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+    const ctx=crop.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+    ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+    for(const psm of ['7','8','11']){
+     await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+     const regional=await worker.recognize(crop);
      const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
      if(amount!==null)focusedValues.push(amount);
-    }catch(regionError){console.warn('Focused salary OCR failed',regionError)}
-   }
-   if(focusedValues.length){
-    const counts=new Map();focusedValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-    focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:undefined;
-   }
+    }
+   }catch(regionError){console.warn('Focused salary OCR failed',regionError)}
   }
+  if(focusedValues.length){
+   const counts=new Map();focusedValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+   const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+   focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
+  }
+ }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する。
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
   currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
