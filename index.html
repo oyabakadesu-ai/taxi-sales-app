@@ -544,9 +544,22 @@ function extractIndexCountsByGeometry(data){
  if(!best)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
  return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
 }
+function extractIndexCountsFromText(raw){
+ const lines=String(raw||'').split(/\\r?\\n/).map(x=>normalizeOcrDigits(x).replace(/[|｜]/g,' '));
+ for(let i=0;i<lines.length;i++){
+  if(!/差\\s*引/.test(lines[i]))continue;
+  const nearby=lines.slice(i,Math.min(lines.length,i+3)).join(' ');
+  // 小数点の前後にOCR由来の空白が入る場合も小数として除外する。
+  const withoutDecimals=nearby.replace(/\\d+\\s*[.,．。]\\s*\\d+/g,' ');
+  const nums=(withoutDecimals.match(/\\d+/g)||[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=999);
+  if(nums.length>=3)return {operatingCount:nums[0],dispatch:nums[nums.length-1],reason:'差引行の文字認識結果から列順で抽出'};
+  if(nums.length===2)return {operatingCount:nums[0],dispatch:nums[1],reason:'差引行の文字認識結果から抽出'};
+ }
+ return {operatingCount:null,dispatch:null,reason:'差引行の文字認識結果から回数を特定できません'};
+}
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
- const counts=extractIndexCountsByGeometry(geometryData);
+ const geometryCounts=extractIndexCountsByGeometry(geometryData);\n const textCounts=extractIndexCountsFromText(raw);\n const counts=geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:textCounts;
  return {
   operatingCount:counts.operatingCount,
   dispatch:counts.dispatch,
