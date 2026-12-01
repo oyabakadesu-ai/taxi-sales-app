@@ -229,24 +229,23 @@ const reportPhotoInput=document.getElementById('reportPhoto');
 let photoPickerPending=false;
 let photoPickerReturnTimer=null;
 let photoPickerPollStartedAt=0;
-// 同じ写真を続けて選び直せるよう、選択画面を開く直前にinput値を初期化する。
+// Androidの写真一覧では選択結果の反映が遅れることがある。選択画面を開く間はinputを触らない。
 reportPhotoInput.addEventListener('click',()=>{
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
- reportPhotoInput.value='';
  photoPickerPending=true;
  photoPickerPollStartedAt=0;
 });
 function finishPhotoPickerReturn(){
  if(!photoPickerPending||document.visibilityState==='hidden'||photoPickerReturnTimer)return;
  // Androidの写真一覧は、画面に戻ってからFileListが遅れて反映されることがある。
- // 一度だけ待つのではなく、最大12秒間250ms間隔で選択結果を確認する。
+ // 一度だけ待つのではなく、最大60秒間250ms間隔で選択結果を確認する。
  photoPickerPollStartedAt=Date.now();
  const checkSelection=()=>{
   photoPickerReturnTimer=null;
   if(!photoPickerPending||document.visibilityState==='hidden')return;
   const file=reportPhotoInput.files&&reportPhotoInput.files[0];
   if(file){photoPickerPending=false;handleReportPhotoFile(file);return}
-  if(Date.now()-photoPickerPollStartedAt>=12000){
+  if(Date.now()-photoPickerPollStartedAt>=60000){
    photoPickerPending=false;
    document.getElementById('ocrStatus').textContent='写真一覧からの受け取りに時間がかかっています。もう一度選ぶか「閲覧」から選択してください。';
    return;
@@ -260,6 +259,8 @@ function handleReportPhotoFile(file){
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
  if(currentPhotoFile===file && reportPhotoUrl)return;
  currentPhotoFile=file;
+ // Fileオブジェクトを保持した後にinputを空にし、同じ写真の再選択も可能にする。
+ reportPhotoInput.value='';
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  document.getElementById('ocrText').value='';currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
