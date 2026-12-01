@@ -293,11 +293,13 @@ document.addEventListener('visibilitychange',()=>{
 });
  let ocrScriptPromise=null;
 let ocrCandidateResults=[];
+let currentOcrGeometryData=null;
 function selectOcrVariant(){
  const select=document.getElementById('ocrVariant');
  const n=Number(select.value);
  if(Number.isInteger(n)&&ocrCandidateResults[n]){
   document.getElementById('ocrText').value=ocrCandidateResults[n].text;
+  currentOcrGeometryData=ocrCandidateResults[n].data||null;
   document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
   currentDocumentData=null;
  }
@@ -360,7 +362,7 @@ async function readReportPhoto(){
   }});
   const type=document.getElementById('documentType').value;
   const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:['6','4','11'];
-  let recognized='',confidence=0,bestScore=-1;
+  let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
   const canvases=[
    await makeOcrCanvas(reportPhotoUrl,'original'),
@@ -380,9 +382,9 @@ async function readReportPhoto(){
     const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
     const qualityPenalty=hasMojibake(candidate)?45:0;
      const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15-qualityPenalty;
-    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score};
+    const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
     ocrCandidateResults.push(item);
-    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;}
+    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
    }
   }
   await runLanguageSet('日本語＋英数字');
@@ -394,6 +396,7 @@ async function readReportPhoto(){
   variant.style.display=ocrCandidateResults.length>1?'':'none';
   variantLabel.style.display=ocrCandidateResults.length>1?'':'none';
   document.getElementById('ocrText').value=recognized;
+  currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=recognized
    ?(hasMojibake(recognized)?'文字化けを検出しました。6種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%）。6種類の結果を切り替えて原本と照合してください。')
@@ -465,13 +468,43 @@ function extractAmountNearLabel(text,label){
  }
  return null;
 }
-function extractSalesSummary(lines){
- const raw=lines.join('\n');
+function extractIndexCountsByGeometry(data){
+ const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1));
+ if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
+ const items=words.map(w=>({text:normalizeOcrDigits(w.text).replace(/\\s/g,''),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.text);
+ const tolerance=Math.max(8,items.reduce((n,w)=>n+w.h,0)/items.length*.65);
+ const groups=[];
+ for(const w of items.sort((a,b)=>a.y-b.y||a.x-b.x)){
+  let g=groups.find(x=>Math.abs(x.y-w.y)<=tolerance);
+  if(!g){g={y:w.y,words:[]};groups.push(g)}
+  g.words.push(w);g.y=g.words.reduce((n,x)=>n+x.y,0)/g.words.length;
+ }
+ const findCenter=(label)=>{
+  for(const g of groups){
+   const ws=g.words.slice().sort((a,b)=>a.x-b.x),joined=ws.map(w=>w.text).join('');
+   const at=joined.indexOf(label);if(at<0)continue;
+   let pos=0,first=null,last=null;
+   for(const w of ws){const next=pos+w.text.length;if(next>at&&first===null)first=w;if(pos<at+label.length&&next>=at+label.length)last=w;pos=next}
+   if(first&&last)return (first.x+last.x)/2;
+  }
+  return null;
+ };
+ const operatingX=findCenter('営業回数'),dispatchX=findCenter('配車回数');
+ const diffGroup=groups.find(g=>g.words.map(w=>w.text).join('').includes('差引'));
+ if(operatingX===null||dispatchX===null||!diffGroup)return {operatingCount:null,dispatch:null,reason:'指数表の見出しまたは差引行を特定できません'};
+ const nums=diffGroup.words.filter(w=>/^\\d{1,3}$/.test(w.text)).map(w=>({value:Number(w.text),x:w.x})).filter(w=>Number.isInteger(w.value)&&w.value>=0&&w.value<=999);
+ const nearest=(x)=>nums.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]||null;
+ const a=nearest(operatingX),b=nearest(dispatchX);
+ if(!a||!b||a===b)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
+ return {operatingCount:a.value,dispatch:b.value,reason:'指数表の見出し位置と差引行の数字位置から抽出'};
+}
+function extractSalesSummary(lines,geometryData){
+ const raw=lines.join('\\n');
+ const counts=extractIndexCountsByGeometry(geometryData);
  return {
-  // 指数表はOCRの文字列化で列座標が失われるため、誤った回数を自動入力しない。
-  // ユーザー指定：営業回数・配車回数ともに各列の「差引」3段目。
-  operatingCount:null,
-  dispatch:null,
+  operatingCount:counts.operatingCount,
+  dispatch:counts.dispatch,
+  countReadReason:counts.reason,
   totalRevenue:extractAmountNearLabel(raw,'総営収'),
   sales:extractAmountNearLabel(raw,'給与対象営収')
  };
@@ -485,12 +518,13 @@ function analyzeDocumentText(){
  if(type==='sales'){
   parsed.startTime=findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
   parsed.endTime=findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
-  const summary=extractSalesSummary(lines);
+  const summary=extractSalesSummary(lines,currentOcrGeometryData);
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
   parsed.rides=findLabeledNumber(lines,[/乗車回数/,/乗車件数/,/ご乗車/]);
   parsed.dispatch=summary.dispatch;
+  parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
   parsed.rows=lines.map((line,index)=>{
    const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
@@ -524,7 +558,7 @@ function renderDocumentPreview(d){
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
  html+=row('営業日',d.date);
- if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales);html+='<tr><td colspan="2"><small>※営業回数・配車回数は列の位置を確認できないOCR結果から誤入力しないよう、自動入力を保留しています。原本の指数表で確認してください。</small></td></tr>'}
+ if(d.type==='sales'){html+=row('営業回数（指数の表・差引欄の3段目）',d.operatingCount);html+=row('配車回数（指数の表・差引欄の3段目）',d.dispatch);html+=row('総営収',d.totalRevenue);html+=row('給与対象営収（売上）',d.sales);html+='<tr><td colspan="2"><small>※営業回数・配車回数は指数表の見出しと差引行の位置から読み取ります。読み取れない場合は空欄のままにします。</small></td></tr>'}
  if(d.type==='detail'){
   html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
   html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
