@@ -237,6 +237,9 @@ reportPhotoInput.addEventListener('click',()=>{
  // 入力欄のリセットは、選択したFileからObject URLを作成した後に行う。
  photoPickerPending=true;
  photoPickerPollStartedAt=0;
+ // 一部のAndroidではファイル選択から戻ってもfocus/visibilitychangeが発火しないため、
+ // クリック後にも確認を開始し、戻った後のFileList反映を拾う。
+ setTimeout(finishPhotoPickerReturn,500);
 });
 function finishPhotoPickerReturn(){
  if(!photoPickerPending||document.visibilityState==='hidden'||photoPickerReturnTimer)return;
@@ -304,6 +307,7 @@ reportPhotoInput.addEventListener('cancel',()=>{
  document.getElementById('ocrStatus').textContent='写真の選択をキャンセルしました。';
 });
 window.addEventListener('focus',finishPhotoPickerReturn);
+window.addEventListener('pageshow',finishPhotoPickerReturn);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible')finishPhotoPickerReturn();
 });
