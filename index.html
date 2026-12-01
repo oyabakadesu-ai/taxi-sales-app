@@ -831,7 +831,7 @@ function extractIndexCountsUnderHeaders(data){
    if(w.y<=header.y+tolerance*.25||w.y>header.y+lineHeight*5.5)continue;
    const dx=Math.abs(w.x-header.x);
    if(dx>Math.max(lineHeight*2.2,Math.abs(dis.x-op.x)*.32))continue;
-   const re=/\\d+/g;let m;
+   const re=/\d+/g;let m;
    while((m=re.exec(w.text))!==null){
     const value=Number(m[0]);
     if(!Number.isInteger(value)||value<0||value>100)continue;
