@@ -276,7 +276,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  document.getElementById('documentDate').value=localDateString();
@@ -348,6 +348,8 @@ function paddleResultToCandidate(result,label){
 let currentOcrGeometryData=null;
 let currentOcrSalesConsensus=undefined;
 let currentOcrTotalRevenueConsensus=undefined;
+let currentOcrOperatingConsensus=undefined;
+let currentOcrDispatchConsensus=undefined;
 function selectOcrVariant(){
  const select=document.getElementById('ocrVariant');
  const n=Number(select.value);
@@ -356,7 +358,7 @@ function selectOcrVariant(){
   currentOcrGeometryData=ocrCandidateResults[n].data||null;
   document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
   currentDocumentData=null;
-  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  }
 }
 function loadOcrEngine(){
@@ -424,7 +426,7 @@ async function readReportPhoto(){
  ocrReadingActive=true;await requestOcrWakeLock();
  status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
@@ -493,9 +495,10 @@ async function readReportPhoto(){
   }else if(type==='sales'){
    // 必須項目が揃い、金額・回数に矛盾がなければ追加OCRを省略する。
    // 不足や矛盾がある場合だけ、別の画像処理を順番に試す。
-   for(let attempt=1;attempt<modes.length&&!complete;attempt++){
+   // 初回に項目が揃って見えても誤読の可能性があるため、営業日報は3方式を必ず比較する。
+   for(let attempt=1;attempt<modes.length;attempt++){
     const item=await runOne('日本語＋英数字',attempt);
-    complete=isGoodEnough(item);
+    complete=complete||isGoodEnough(item);
    }
    const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
    if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
@@ -518,13 +521,24 @@ async function readReportPhoto(){
   }
   // 複数方式で一致した金額を優先。一致しない場合も、自動選択した最良OCR結果から候補を拾い、
   // 確認画面で原本と照合・修正できるようにする（不一致だけを理由に空欄へ落とさない）。
-  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
   if(type==='sales'){
-   const getConsensus=(label)=>{
-    const amounts=ocrCandidateResults.map(x=>extractAmountNearLabel(x.text,label)).filter(x=>x!==null);
-    const counts=new Map();amounts.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-    const agreed=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];
-    return agreed&&agreed[1]>=2?agreed[0]:null;
+    // 単独候補を正解扱いしない。複数方式の過半数が一致した項目だけ自動入力する。
+    const getConsensus=(values)=>{
+     const valid=values.filter(v=>Number.isInteger(v)&&v>=0);
+     if(!valid.length)return null;
+     const counts=new Map();valid.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+     return ranked.length&&ranked[0][1]>=2&&ranked[0][1]>valid.length/2?ranked[0][0]:null;
+    };
+    const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\\r?\\n/),x.data));
+    currentOcrTotalRevenueConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
+    currentOcrSalesConsensus=getConsensus(summaries.map(x=>x.sales));
+    currentOcrOperatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
+    currentOcrDispatchConsensus=getConsensus(summaries.map(x=>x.dispatch));
+    if([currentOcrTotalRevenueConsensus,currentOcrSalesConsensus,currentOcrOperatingConsensus,currentOcrDispatchConsensus].some(v=>v===null)){
+     status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
+    }
    };
    const bestTotal=extractAmountNearLabel(recognized,'総営収');
    const bestSales=extractAmountNearLabel(recognized,'給与対象営収');
@@ -876,9 +890,9 @@ function extractSalesSummary(lines,geometryData){
   textCounts.operatingCount!==null&&textCounts.dispatch!==null?textCounts:
   geometryCounts.operatingCount!==null&&geometryCounts.dispatch!==null?geometryCounts:timeCounts;
  return {
-  operatingCount:counts.operatingCount,
-  dispatch:counts.dispatch,
-  countReadReason:counts.reason,
+   operatingCount:currentOcrOperatingConsensus!==undefined?currentOcrOperatingConsensus:counts.operatingCount,
+   dispatch:currentOcrDispatchConsensus!==undefined?currentOcrDispatchConsensus:counts.dispatch,
+   countReadReason:currentOcrOperatingConsensus!==undefined||currentOcrDispatchConsensus!==undefined?'複数OCR方式の一致結果（不一致項目は未確定）':counts.reason,
   totalRevenue:currentOcrTotalRevenueConsensus!==undefined?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
   sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
  };
