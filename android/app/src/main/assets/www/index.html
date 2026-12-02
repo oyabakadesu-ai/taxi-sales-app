@@ -530,6 +530,29 @@ function makeOcrCanvas(imageUrl,mode='contrast'){
   img.src=imageUrl;
  });
 }
+function estimateOcrTextSkewDegrees(data){
+ const words=(data?.words||[]).filter(w=>w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&
+  Number(w.confidence??100)>=25&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0);
+ if(words.length<12)return null;
+ const lines=new Map();
+ for(const w of words){
+  const key=[w.block_num??0,w.par_num??0,w.line_num??0].join(':');
+  if(!lines.has(key))lines.set(key,[]);
+  lines.get(key).push({x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2});
+ }
+ const angles=[];
+ for(const points of lines.values()){
+  if(points.length<3)continue;
+  const mx=points.reduce((a,p)=>a+p.x,0)/points.length;
+  const my=points.reduce((a,p)=>a+p.y,0)/points.length;
+  let xx=0,xy=0;
+  for(const p of points){xx+=(p.x-mx)*(p.x-mx);xy+=(p.x-mx)*(p.y-my);}
+  if(xx>0)angles.push(Math.atan(xy/xx)*180/Math.PI);
+ }
+ if(angles.length<4)return null;
+ angles.sort((a,b)=>a-b);
+ return angles[Math.floor(angles.length/2)];
+}
 let ocrWakeLock=null;
 let ocrReadingActive=false;
 async function requestOcrWakeLock(){
@@ -815,7 +838,12 @@ async function readReportPhoto(){
    const refAspect=ref.width/ref.height;
    const baseCanvas=await getCanvas(0);
    const photoAspect=baseCanvas.width/baseCanvas.height;
-   if(Math.abs(photoAspect/refAspect-1)<=0.015){
+   // Tesseractの単語bboxから複数行の傾きを推定。傾きが強い画像には
+   // 未補正の固定座標を当てず、通常OCRと手動確認に切り替える。
+   const estimatedSkew=estimateOcrTextSkewDegrees(bestOcrData);
+   const aspectOk=Math.abs(photoAspect/refAspect-1)<=0.015;
+   const skewOk=estimatedSkew!==null&&Math.abs(estimatedSkew)<=0.8;
+   if(aspectOk&&skewOk){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
@@ -849,7 +877,11 @@ async function readReportPhoto(){
     }
     // 結果は最後の読み取りステータスにまとめて表示する。
    }else{
-    status.textContent='写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。';
+    status.textContent=!aspectOk
+     ?'写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。'
+     :estimatedSkew===null
+      ?'文字行の傾きを十分に判定できないため、固定座標OCRは見送りました。通常OCRの結果を確認してください。'
+      :'帳票の傾きが大きいため、未補正の固定座標OCRは見送りました。写真をまっすぐ撮影するか、読み取り結果を手動確認してください。';
    }
   }
   // 日付・始業・終業も通常OCRで値が取れている場合は固定座標結果と照合する。
