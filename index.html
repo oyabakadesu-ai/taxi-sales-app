@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
 footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
-.original-photo{display:block;width:auto;max-width:100%;max-height:56vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
+.original-photo{display:block;width:auto;max-width:100%;max-height:68vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -1345,12 +1345,12 @@ async function viewSavedPhoto(id){
   const blob=await getOriginalPhoto(id);if(!blob){alert('原本写真が見つかりません。');return}
   if(savedPhotoUrl)URL.revokeObjectURL(savedPhotoUrl);
   savedPhotoUrl=URL.createObjectURL(blob);
-  const img=document.getElementById('savedPhotoImage');img.src=savedPhotoUrl;img.style.maxHeight='72vh';
+  const img=document.getElementById('savedPhotoImage');img.src=savedPhotoUrl;img.style.maxHeight='82vh';
   document.getElementById('savedPhotoViewer').classList.remove('hidden');
   document.getElementById('savedPhotoViewer').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){alert('原本写真を開けませんでした。')}
 }
-function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'72vh':'none'}
+function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
 function renderSavedDocuments(){
  const docs=getSavedDocuments().slice().reverse();
