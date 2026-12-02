@@ -1564,15 +1564,31 @@ async function importFullBackup(file){
   const b=JSON.parse(await file.text());
   if(!b||b.app!=='tsubame-taxi-sales'||b.formatVersion!==1||!b.localStorage||typeof b.localStorage!=='object'||Array.isArray(b.localStorage))throw new Error('対応していないバックアップです');
   const incoming=b.localStorage;
+  const allowedKeys=new Set(BACKUP_LOCAL_KEYS);
+  for(const [key,value] of Object.entries(incoming)){
+   if(!allowedKeys.has(key)||typeof value!=='string')throw new Error('バックアップに未対応の保存項目があります');
+  }
   const parsedRecords=incoming[KEY]!==undefined?JSON.parse(incoming[KEY]):[];
   const parsedDocs=incoming[DOCUMENT_KEY]!==undefined?JSON.parse(incoming[DOCUMENT_KEY]):[];
   if(!Array.isArray(parsedRecords)||!Array.isArray(parsedDocs))throw new Error('日報または帳票データの形式が正しくありません');
-  if(incoming[WORK_GOALS_KEY]!==undefined){const g=JSON.parse(incoming[WORK_GOALS_KEY]);if(!g||typeof g!=='object'||Array.isArray(g))throw new Error('勤務目標データの形式が正しくありません')}
+  const validTime=v=>v===undefined||v===''||(typeof v==='string'&&/^([01]?\\d|2[0-3]):[0-5]\\d$/.test(v));
+  for(const r of parsedRecords){
+   if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date)||
+      (r.shift!==undefined&&!['日勤','夜勤'].includes(r.shift))||!validTime(r.startTime)||!validTime(r.endTime)||
+      ['sales','operatingCount','dispatch'].some(k=>r[k]!==undefined&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)))
+    throw new Error('日報データに不正な項目があります');
+  }
+  const allowedDocTypes=['sales','detail','driver','handwritten'];
+  for(const d of parsedDocs){
+   if(!d||typeof d!=='object'||Array.isArray(d)||!allowedDocTypes.includes(d.type)||
+      (d.id===undefined&&d.savedAt===undefined))throw new Error('帳票データに不正な項目があります');
+  }
+  if(incoming[WORK_GOALS_KEY]!==undefined){const g=JSON.parse(incoming[WORK_GOALS_KEY]);if(!g||typeof g!=='object'||Array.isArray(g)||Object.values(g).some(v=>!Number.isFinite(Number(v))||Number(v)<0))throw new Error('勤務目標データの形式が正しくありません')}
   const photoList=b.photos===undefined?[]:b.photos;
   if(!Array.isArray(photoList))throw new Error('写真データの形式が正しくありません');
   const prepared=[],seen=new Set();
   for(const p of photoList){
-   if(!p||!(typeof p.id==='string'||typeof p.id==='number')||!String(p.id)||typeof p.dataUrl!=='string'||!p.dataUrl.startsWith('data:'))throw new Error('写真データに不正な項目があります');
+   if(!p||!(typeof p.id==='string'||typeof p.id==='number')||!String(p.id)||typeof p.dataUrl!=='string'||!/^data:image\\/[a-z0-9.+-]+;base64,/i.test(p.dataUrl))throw new Error('写真データに不正な項目があります');
    const id=String(p.id);if(seen.has(id))throw new Error('写真IDが重複しています');seen.add(id);
    prepared.push({id:p.id,blob:dataUrlToBlob(p.dataUrl)});
   }
