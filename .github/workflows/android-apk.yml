@@ -131,7 +131,8 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
           fi
-          gh release upload "$TAG" "$APK#tsubame-taxi.apk" --clobber
+          cp "$APK" /tmp/tsubame-taxi.apk
+          gh release upload "$TAG" /tmp/tsubame-taxi.apk --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: tsubame-taxi-debug-apk
