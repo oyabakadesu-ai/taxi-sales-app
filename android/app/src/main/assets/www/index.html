@@ -808,6 +808,8 @@ async function readReportPhoto(){
    }
   }
   // 固定座標OCR：基準写真と同じページ配置に近い場合だけ実行し、複数回一致した値だけ採用する。
+  // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
+  const coordinateConflictFields=[];
   if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
@@ -833,9 +835,18 @@ async function readReportPhoto(){
       currentOcrCoordinateValues[fieldName]=ranked[0][0];
      }
     }
-    if(Number.isInteger(currentOcrCoordinateValues.salary_revenue))currentOcrSalesConsensus=currentOcrCoordinateValues.salary_revenue;
-    if(Number.isInteger(currentOcrCoordinateValues.total_revenue))currentOcrTotalRevenueConsensus=currentOcrCoordinateValues.total_revenue;
-    if(Number.isInteger(currentOcrCoordinateValues.operating_count))currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
+    if(Number.isInteger(currentOcrCoordinateValues.salary_revenue)){
+     if(currentOcrSalesConsensus===undefined||currentOcrSalesConsensus===null||currentOcrSalesConsensus===currentOcrCoordinateValues.salary_revenue)currentOcrSalesConsensus=currentOcrCoordinateValues.salary_revenue;
+     else coordinateConflictFields.push('給与対象営収');
+    }
+    if(Number.isInteger(currentOcrCoordinateValues.total_revenue)){
+     if(currentOcrTotalRevenueConsensus===undefined||currentOcrTotalRevenueConsensus===null||currentOcrTotalRevenueConsensus===currentOcrCoordinateValues.total_revenue)currentOcrTotalRevenueConsensus=currentOcrCoordinateValues.total_revenue;
+     else coordinateConflictFields.push('総営収');
+    }
+    if(Number.isInteger(currentOcrCoordinateValues.operating_count)){
+     if(currentOcrOperatingConsensus===undefined||currentOcrOperatingConsensus===null||currentOcrOperatingConsensus===currentOcrCoordinateValues.operating_count)currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
+     else coordinateConflictFields.push('営業回数');
+    }
     // 結果は最後の読み取りステータスにまとめて表示する。
    }else{
     status.textContent='写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。';
@@ -854,6 +865,7 @@ async function readReportPhoto(){
   const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。迎車回数は手書きのため未確定です。';
+  if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
  finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
