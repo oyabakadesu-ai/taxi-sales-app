@@ -821,9 +821,9 @@ async function readReportPhoto(){
    // 未補正の固定座標を当てず、通常OCRと手動確認に切り替える。
    const estimatedSkew=estimateOcrTextSkewDegrees(bestOcrData);
    const aspectOk=Math.abs(photoAspect/refAspect-1)<=0.015;
-   const skewOk=estimatedSkew!==null&&Math.abs(estimatedSkew)<=0.8;
+   const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
    if(aspectOk&&skewOk){
-    const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
+    const fields=['date','start_time','end_time','operating_count','dispatch_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
      const coordinateCanvas=await getCanvas(imageIndex);
@@ -854,6 +854,7 @@ async function readReportPhoto(){
      if(currentOcrOperatingConsensus===undefined||currentOcrOperatingConsensus===null||currentOcrOperatingConsensus===currentOcrCoordinateValues.operating_count)currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
      else coordinateConflictFields.push('営業回数');
     }
+    // 迎車回数は帳票上の手書き・訂正の可能性があるため、座標候補を表示するだけで自動確定しない。
     // 結果は最後の読み取りステータスにまとめて表示する。
    }else{
     status.textContent=!aspectOk
@@ -897,7 +898,7 @@ async function readReportPhoto(){
   status.textContent=(recognized
    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。');
-  const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
+  const coordinateSummary=['date','start_time','end_time','operating_count','dispatch_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。迎車回数は手書きのため未確定です。';
   if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
@@ -1265,6 +1266,7 @@ function analyzeDocumentText(){
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
   parsed.dispatch=summary.dispatch;
+  parsed.dispatchCoordinateCandidate=Number.isInteger(currentOcrCoordinateValues.dispatch_count)?currentOcrCoordinateValues.dispatch_count:null;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
   parsed.rows=lines.map((line,index)=>{
@@ -1317,6 +1319,7 @@ function renderDocumentPreview(d){
   ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales'].forEach(field=>html+=editRow(field));
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
   html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
+  if(d.dispatchCoordinateCandidate!==null&&d.dispatchCoordinateCandidate!==undefined)html+=row('迎車回数（固定座標候補・要確認）',d.dispatchCoordinateCandidate+' 回');
   html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
  }
  if(d.type==='detail'){
