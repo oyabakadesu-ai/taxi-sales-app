@@ -29,6 +29,30 @@ jobs:
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
           python3 -m json.tool android/app/src/main/assets/www/ocr-coordinate-map.v1.json > /dev/null
           python3 - <<'PY'
+          import json, pathlib, re
+          js_path = pathlib.Path("android/app/src/main/assets/www/ocr-coordinate-map.js")
+          json_path = pathlib.Path("android/app/src/main/assets/www/ocr-coordinate-map.v1.json")
+          js = js_path.read_text(encoding="utf-8")
+          match = re.search(r"window\\.TSUBAME_OCR_COORDINATE_MAP\\s*=\\s*(\\{.*?\\})\\s*;\\s*async function", js, re.S)
+          if not match:
+              raise SystemExit("Could not extract coordinate map from JavaScript")
+          js_map = json.loads(match.group(1))
+          json_map = json.loads(json_path.read_text(encoding="utf-8"))
+          if js_map != json_map:
+              raise SystemExit("JavaScript and JSON coordinate maps differ")
+          for name, field in json_map.get("fields", {}).items():
+              rect = field.get("rect", {})
+              x, y = rect.get("x"), rect.get("y")
+              w, h = rect.get("width"), rect.get("height")
+              if not all(isinstance(v, (int, float)) for v in (x, y, w, h)):
+                  raise SystemExit(f"Invalid rectangle for {name}")
+              if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > 1 or y + h > 1:
+                  raise SystemExit(f"Out-of-bounds rectangle for {name}")
+          if json_map.get("validation", {}).get("dispatch_count", {}).get("status") != "needs_manual_confirmation":
+              raise SystemExit("Handwritten dispatch count must remain manual-confirmation only")
+          print(f"Coordinate map parity and {len(json_map['fields'])} field rectangles validated")
+          PY
+          python3 - <<'PY'
           import re, pathlib, subprocess, tempfile
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r'<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script\s*>', html, re.I | re.S)
