@@ -22,6 +22,9 @@ public class MainActivity extends Activity {
   private static final String KEY_VERSION = "asset_version";
   private static final String KEY_HTML = "cached_html";
   private static final String KEY_JS = "cached_ocr_js";
+  private static final int MAX_MANIFEST_BYTES = 64 * 1024;
+  private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
+  private static final int MAX_HELPER_BYTES = 1024 * 1024;
 
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
@@ -72,7 +75,7 @@ public class MainActivity extends Activity {
     new Thread(() -> {
       HttpURLConnection c=null;
       try {
-        String manifest=download(RAW+"version.json");
+        String manifest=download(RAW+"version.json",MAX_MANIFEST_BYTES);
         org.json.JSONObject v=new org.json.JSONObject(manifest);
         String latest=v.getString("version");
         if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
@@ -80,8 +83,8 @@ public class MainActivity extends Activity {
         String current=p.getString(KEY_VERSION,"0");
         boolean noCachedAssets=p.getString(KEY_HTML,null)==null || p.getString(KEY_JS,null)==null;
         if(noCachedAssets || compareVersions(latest,current)>0) {
-          String html=download(RAW+"index.html");
-          String js=download(RAW+"ocr-coordinate-map.js");
+          String html=download(RAW+"index.html",MAX_HTML_BYTES);
+          String js=download(RAW+"ocr-coordinate-map.js",MAX_HELPER_BYTES);
           String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
           if(html==null || html.length()<1000 || !html.contains(helperTag) ||
              js==null || js.length()<100) throw new IOException("更新ファイルが不完全です");
@@ -101,16 +104,24 @@ public class MainActivity extends Activity {
     }).start();
   }
 
-  private String download(String address) throws IOException {
+  private String download(String address,int maxBytes) throws IOException {
     HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
     c.setConnectTimeout(7000);
     c.setReadTimeout(12000);
     c.setRequestProperty("Cache-Control","no-cache");
     c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
-    try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
-      byte[] buf=new byte[8192]; int n;
-      while((n=in.read(buf))!=-1) out.write(buf,0,n);
-      return out.toString("UTF-8");
+    try {
+      int declared=c.getContentLength();
+      if(declared>maxBytes) throw new IOException("更新ファイルが上限サイズを超えています");
+      try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+        byte[] buf=new byte[8192]; int n; int total=0;
+        while((n=in.read(buf))!=-1) {
+          total+=n;
+          if(total>maxBytes) throw new IOException("更新ファイルが上限サイズを超えています");
+          out.write(buf,0,n);
+        }
+        return out.toString("UTF-8");
+      }
     } finally { c.disconnect(); }
   }
 
