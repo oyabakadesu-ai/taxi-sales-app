@@ -1,5 +1,5 @@
 {
-  "version": "1.1.5",
-  "releaseNotes": "Android APKのversionName・versionCodeと自動更新用アセット版を統一。写真・OCR下書き保存と標準OCR優先を継続。",
+  "version": "1.1.6",
+  "releaseNotes": "Androidのバックグラウンド移行時にも未保存の日報入力・OCR下書きをWebViewから同期保存。APK・自動更新アセットのバージョンを統一。",
   "updatedAt": "2026-12-03"
 }
