@@ -270,7 +270,7 @@ function handleReportPhotoFile(file){
  let newPhotoUrl;
  try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
- storeDraftPhoto(file).catch(e=>{console.warn(e);document.getElementById('ocrStatus').textContent='写真は表示できましたが、一時保存に失敗しました。アプリを閉じる前に帳票データを保存してください。'});
+ // 選択中の写真は未保存の一時データとして扱い、アプリ終了後には復元しない。
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
@@ -1303,14 +1303,13 @@ function clearOcrDraft(){try{localStorage.removeItem(OCR_DRAFT_KEY)}catch(e){}}
 document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;saveOcrDraft();});
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
 document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
-// Androidの戻る操作でアプリが終了・非表示になる場合に備え、複数の終了通知で同期保存する。
-// OCR完了時・入力変更時にも保存済みだが、終了時の取りこぼしを防ぐ。
-window.addEventListener('pagehide',saveOcrDraft);
-window.addEventListener('beforeunload',saveOcrDraft);
-window.addEventListener('unload',saveOcrDraft);
-document.addEventListener('freeze',saveOcrDraft);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOcrDraft()});
-document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();restoreOcrDraft();
+// 未保存のOCR結果・選択中写真は、ページ終了時に破棄する。
+// Androidが終了イベントを通知しない場合に備え、次回起動時にも古い一時データを消去する。
+// 「保存」済み帳票・原本写真は別領域なので影響しない。
+window.addEventListener('pagehide',()=>{clearOcrDraft();clearDraftPhoto()});
+clearOcrDraft();
+clearDraftPhoto();
+document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
@@ -1351,7 +1350,6 @@ function exportCsv(){
 }
 document.getElementById('date').value=localDateString();
 restoreEntryDraft();
-restoreDraftPhoto();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
 updateEntryBusinessHours();refresh();
 </script>
