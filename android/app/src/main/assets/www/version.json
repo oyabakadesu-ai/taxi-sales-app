@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
-  "releaseNotes": "座標OCRとアプリ内自動更新に対応",
+  "version": "1.0.2",
+  "releaseNotes": "安定した正式版署名方式に対応。アプリ内更新基盤を継続改善。",
   "updatedAt": "2026-12-02"
 }
