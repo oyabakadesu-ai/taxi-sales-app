@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
   // JavaScript側のpagehideだけに依存せず、AndroidのActivityライフサイクルからも保護する。
   @Override protected void onPause(){
     if(web!=null){
-      web.evaluateJavascript("(function(){try{if(typeof saveEntryDraft==='function')saveEntryDraft();if(typeof saveOcrDraft==='function')saveOcrDraft();}catch(e){}})();", value->{
+      web.evaluateJavascript("(async function(){try{if(typeof flushDraftsForAndroid==='function')await flushDraftsForAndroid();else{if(typeof saveEntryDraft==='function')saveEntryDraft();if(typeof saveOcrDraft==='function')saveOcrDraft();}}catch(e){}})();", value->{
         if(web!=null)web.onPause();
       });
     }
