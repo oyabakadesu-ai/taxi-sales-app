@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Environment;
+import android.content.pm.PackageInfo;
+import androidx.core.content.FileProvider;
 import android.webkit.*;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -22,6 +25,8 @@ public class MainActivity extends Activity {
   private static final int PICK_FILE = 42;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
+  private static final String APK_URL = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/latest/download/tsubame-taxi.apk";
+  private File pendingUpdateApk;
   private static final String PREFS = "tsubame_auto_update";
   private static final String KEY_VERSION = "asset_version";
   private static final String KEY_HTML = "cached_html";
@@ -109,10 +114,95 @@ public class MainActivity extends Activity {
               "更新データを保存しました。次回起動時に最新版が反映されます",
               Toast.LENGTH_LONG).show());
         }
+        checkForApkUpdate(latest);
       } catch(Exception e) {
         android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
       }
     }).start();
+  }
+
+
+  // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
+  private void checkForApkUpdate(String latestVersion) throws Exception {
+    String installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+    if(compareVersions(latestVersion,installedVersion)<=0) return;
+    File dir=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+    if(dir==null) throw new IOException("更新ファイルの保存先がありません");
+    if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
+    File apk=new File(dir,"tsubame-update.apk");
+    downloadToFile(APK_URL,apk,120*1024*1024);
+    PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),0);
+    if(info==null || !getPackageName().equals(info.packageName) ||
+       compareVersions(latestVersion,info.versionName)!=0) {
+      apk.delete();
+      throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
+    }
+    runOnUiThread(() -> promptInstallUpdate(apk,latestVersion));
+  }
+
+  private void downloadToFile(String address,File target,int maxBytes) throws IOException {
+    HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+    c.setInstanceFollowRedirects(true);
+    c.setConnectTimeout(10000);
+    c.setReadTimeout(30000);
+    c.setRequestProperty("Cache-Control","no-cache");
+    c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
+    File temp=new File(target.getParentFile(),target.getName()+".part");
+    try {
+      int declared=c.getContentLength();
+      if(declared>maxBytes) throw new IOException("APKが上限サイズを超えています");
+      try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(temp)) {
+        byte[] buf=new byte[16384]; int n,total=0;
+        while((n=in.read(buf))!=-1) {
+          total+=n;
+          if(total>maxBytes) throw new IOException("APKが上限サイズを超えています");
+          out.write(buf,0,n);
+        }
+        out.getFD().sync();
+      }
+      if(!temp.renameTo(target)) {
+        try(InputStream in=new FileInputStream(temp); FileOutputStream out=new FileOutputStream(target)) {
+          byte[] buf=new byte[16384]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+        }
+        temp.delete();
+      }
+    } catch(Exception e) {
+      temp.delete();
+      if(e instanceof IOException) throw (IOException)e;
+      throw new IOException("APKを取得できませんでした",e);
+    } finally { c.disconnect(); }
+  }
+
+  private void promptInstallUpdate(File apk,String latestVersion) {
+    if(isFinishing() || !apk.exists()) return;
+    if(android.os.Build.VERSION.SDK_INT>=26 && !getPackageManager().canRequestPackageInstalls()) {
+      pendingUpdateApk=apk;
+      new android.app.AlertDialog.Builder(this)
+        .setTitle("アプリの更新")
+        .setMessage("新しいバージョン "+latestVersion+" を取得しました。次の画面で、このアプリからのインストールを許可してください。")
+        .setNegativeButton("あとで", (d,w)->{})
+        .setPositiveButton("設定を開く", (d,w)->{
+          Intent i=new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+              Uri.parse("package:"+getPackageName()));
+          startActivity(i);
+        }).show();
+      return;
+    }
+    new android.app.AlertDialog.Builder(this)
+      .setTitle("アプリの更新")
+      .setMessage("新しいバージョン "+latestVersion+" を取得しました。今すぐインストールしますか？")
+      .setNegativeButton("あとで", (d,w)->{})
+      .setPositiveButton("インストール", (d,w)->{
+        try {
+          Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",apk);
+          Intent i=new Intent(Intent.ACTION_VIEW);
+          i.setDataAndType(uri,"application/vnd.android.package-archive");
+          i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+          startActivity(i);
+        } catch(Exception e) {
+          Toast.makeText(this,"インストーラーを起動できませんでした: "+e.getMessage(),Toast.LENGTH_LONG).show();
+        }
+      }).show();
   }
 
   private String download(String address,int maxBytes) throws IOException {
@@ -194,6 +284,9 @@ public class MainActivity extends Activity {
       pendingWebPause=null;
     }
     if(web!=null)web.onResume();
+    if(pendingUpdateApk!=null && android.os.Build.VERSION.SDK_INT>=26 && getPackageManager().canRequestPackageInstalls()) {
+      File apk=pendingUpdateApk; pendingUpdateApk=null; promptInstallUpdate(apk,"更新版");
+    }
   }
 
   @Override public void onBackPressed(){
