@@ -912,6 +912,8 @@ async function readReportPhoto(){
   variant.style.display=ocrCandidateResults.length>1?'':'none';
   variantLabel.style.display=ocrCandidateResults.length>1?'':'none';
   document.getElementById('ocrText').value=recognized;
+  // OCR完了直後に未反映結果を永続化し、画面終了より先に保存する。
+  saveOcrDraft();
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=(recognized
@@ -1428,6 +1430,7 @@ async function restoreDraftPhoto(){
    img.onerror=()=>{currentPhotoFile=null;document.getElementById('ocrButton').disabled=true};
    img.src=reportPhotoUrl;
    document.getElementById('photoPreviewWrap').classList.remove('hidden');
+   show('photo');
    document.getElementById('ocrStatus').textContent='前回選んだ写真を復元しました。読み取り結果も保持しています。必要なら読み取りを続けられます。';
   }
  }catch(e){console.warn('前回の写真を復元できませんでした',e)}
