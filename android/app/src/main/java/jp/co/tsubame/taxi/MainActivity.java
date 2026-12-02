@@ -1,6 +1,7 @@
 package jp.co.tsubame.taxi;
 
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +23,8 @@ public class MainActivity extends Activity {
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
   private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
+  private PermissionRequest pendingCameraPermission;
+  private static final int CAMERA_PERMISSION_REQUEST = 73;
   private static final int PICK_FILE = 42;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
@@ -51,6 +54,20 @@ public class MainActivity extends Activity {
     s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient());
     web.setWebChromeClient(new WebChromeClient(){
+      @Override public void onPermissionRequest(PermissionRequest request){
+        runOnUiThread(() -> {
+          boolean asksCamera=false;
+          for(String resource:request.getResources()) if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) asksCamera=true;
+          if(!asksCamera){request.deny();return;}
+          if(android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
+            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+          }else{
+            if(pendingCameraPermission!=null)pendingCameraPermission.deny();
+            pendingCameraPermission=request;
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA},CAMERA_PERMISSION_REQUEST);
+          }
+        });
+      }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
         if(upload!=null) upload.onReceiveValue(null); upload=cb;
         Intent i=params.createIntent();
@@ -243,6 +260,16 @@ public class MainActivity extends Activity {
     return 0;
   }
   private int parsePart(String s) { try{return Integer.parseInt(s.replaceAll("[^0-9].*$",""));}catch(Exception e){return 0;} }
+
+  @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+    super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+    if(requestCode==CAMERA_PERMISSION_REQUEST && pendingCameraPermission!=null){
+      PermissionRequest request=pendingCameraPermission;pendingCameraPermission=null;
+      if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED)
+        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+      else request.deny();
+    }
+  }
 
   @Override protected void onActivityResult(int req,int result,Intent data){
     super.onActivityResult(req,result,data);

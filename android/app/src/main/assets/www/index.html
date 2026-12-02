@@ -27,6 +27,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
 footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .original-photo{display:block;width:auto;max-width:100%;max-height:68vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
+#cameraGuide{position:fixed;inset:0;z-index:9999;background:#07131eee;color:white;display:flex;flex-direction:column;padding:14px;gap:10px}#cameraGuide.hidden{display:none!important}#cameraPreviewArea{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;border-radius:12px}#cameraVideo{width:100%;height:100%;object-fit:contain}#cameraFrame{position:absolute;border:3px solid #65e6a5;border-radius:3px;box-shadow:0 0 0 9999px #0008;pointer-events:none}#cameraGuide .cameraHint{font-size:13px;line-height:1.5;margin:0}#cameraGuide .cameraActions{display:flex;gap:8px}#cameraGuide .cameraActions button{flex:1}#cameraGuide .cameraActions .secondary{background:#e8f0f5;color:#173b57}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -88,6 +89,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
  <div id="notice" role="status"></div>
 </section>
+<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="closeGuidedCamera()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>この枠で撮影</button></div></div>
 <section class="panel hidden" id="records">
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
@@ -104,8 +106,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
  <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
- <input id="reportPhoto" type="file">
- <p class="muted">写真を選ぶときは「閲覧」から端末内の写真ファイルを選んでください。選択後に画像かどうかを確認します。写真は1枚ずつ読み込みます。</p>
+ <div class="row" style="margin:8px 0"><button type="button" onclick="openGuidedCamera()">📷 枠に合わせてカメラ撮影</button><button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">ギャラリーから選択</button></div>
+ <input id="reportPhoto" type="file" accept="image/*">
+ <p class="muted">カメラ撮影は緑の枠に日報の四隅を合わせてください。ギャラリーからの選択も引き続き使えます。写真は1枚ずつ読み込みます。</p>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
  <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
@@ -233,6 +236,51 @@ const documentHelpText={
  handwritten:'手書き営業チェック表：配車欄の記号とチェック項目を原文のまま残します。売上集計には使いません。'
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
+let guidedCameraStream=null;
+function cameraFrameRect(){
+ const video=document.getElementById('cameraVideo'),area=document.getElementById('cameraPreviewArea'),frame=document.getElementById('cameraFrame');
+ if(!video.videoWidth||!video.videoHeight)return null;
+ const aw=area.clientWidth,ah=area.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
+ const scale=Math.min(aw/vw,ah/vh),dw=vw*scale,dh=vh*scale,left=(aw-dw)/2,top=(ah-dh)/2;
+ const ratio=1053/1536,fw=Math.min(dw*.90,dh*ratio*.90),fh=fw/ratio,fl=(aw-fw)/2,ft=(ah-fh)/2;
+ frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
+ return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
+}
+async function openGuidedCamera(){
+ const guide=document.getElementById('cameraGuide'),video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),capture=document.getElementById('captureGuidedPhoto');
+ guide.classList.remove('hidden');capture.disabled=true;status.textContent='カメラを起動しています…';
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('この端末環境ではカメラ映像を利用できません');
+  guidedCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:2560}}});
+  video.srcObject=guidedCameraStream;
+  await new Promise((resolve,reject)=>{if(video.readyState>=1)return resolve();video.onloadedmetadata=resolve;video.onerror=reject});
+  await video.play();cameraFrameRect();capture.disabled=false;
+  status.textContent='緑の枠に日報の四隅を合わせて撮影してください。枠の外側は自動で切り取ります。';
+ }catch(e){status.textContent='カメラを起動できませんでした：'+(e.message||e)+'。カメラ権限を確認するか、ギャラリーから写真を選んでください。';capture.disabled=true}
+}
+function closeGuidedCamera(){
+ if(guidedCameraStream){guidedCameraStream.getTracks().forEach(t=>t.stop());guidedCameraStream=null}
+ const video=document.getElementById('cameraVideo');video.pause();video.srcObject=null;
+ document.getElementById('cameraGuide').classList.add('hidden');
+}
+async function captureGuidedPhoto(){
+ const video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),button=document.getElementById('captureGuidedPhoto');
+ if(!guidedCameraStream||!video.videoWidth)return;
+ const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
+ button.disabled=true;status.textContent='写真を整えています…';
+ try{
+  const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/(1053/1536));
+  canvas.width=outW;canvas.height=outH;
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
+  if(!blob)throw new Error('画像を作成できませんでした');
+  const file=new File([blob],'taxi-report-camera-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
+  closeGuidedCamera();handleReportPhotoFile(file);
+  document.getElementById('ocrStatus').textContent='ガイド枠で撮影した写真を読み込みました。写真を確認してからOCRを実行してください。';
+ }catch(e){status.textContent='撮影画像の処理に失敗しました：'+(e.message||e);button.disabled=false}
+}
+window.addEventListener('resize',()=>{if(!document.getElementById('cameraGuide').classList.contains('hidden'))cameraFrameRect()});
 const reportPhotoInput=document.getElementById('reportPhoto');
 let photoPickerPending=false;
 let photoPickerReturnTimer=null;
