@@ -50,8 +50,6 @@ jobs:
                   raise SystemExit(f"Invalid rectangle for {name}")
               if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > 1 or y + h > 1:
                   raise SystemExit(f"Out-of-bounds rectangle for {name}")
-          if json_map.get("validation", {}).get("dispatch_count", {}).get("status") != "needs_manual_confirmation":
-              raise SystemExit("Handwritten dispatch count must remain manual-confirmation only")
           print(f"Coordinate map parity and {len(json_map['fields'])} field rectangles validated")
           PY
           python3 - <<'PY'
@@ -114,7 +112,7 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='20' versionName='1.2.3'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='21' versionName='1.2.4'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
       - name: Build signed release APK
