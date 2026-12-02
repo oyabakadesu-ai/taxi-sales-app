@@ -64,6 +64,33 @@ jobs:
                   f.flush()
                   subprocess.run(["node", "--check", f.name], check=True)
           print(f"Validated {len(scripts)} inline JavaScript block(s)")
+          # Test skew estimation independently with synthetic OCR word boxes.
+          html_path = pathlib.Path("android/app/src/main/assets/www/index.html")
+          source = html_path.read_text(encoding="utf-8")
+          start = source.find("function estimateOcrTextSkewDegrees(")
+          end = source.find("let ocrWakeLock=null;", start)
+          if start < 0 or end < 0:
+              raise SystemExit("OCR skew estimator was not found")
+          helper = source[start:end]
+          test = r"""
+          const words=[];
+          const slope=Math.tan(1.2*Math.PI/180);
+          for(let line=0;line<6;line++)for(let col=0;col<4;col++){
+            const x=100+col*90, y=80+line*65+slope*x;
+            words.push({confidence:90,block_num:1,par_num:1,line_num:line+1,
+              bbox:{x0:x-10,x1:x+10,y0:y-5,y1:y+5}});
+          }
+          const angle=estimateOcrTextSkewDegrees({words});
+          if(!Number.isFinite(angle)||Math.abs(angle-1.2)>0.15)
+            throw new Error("Skew estimate outside tolerance: "+angle);
+          if(estimateOcrTextSkewDegrees({words:words.slice(0,3)})!==null)
+            throw new Error("Insufficient OCR words must return null");
+          console.log("OCR skew estimator synthetic tests passed: "+angle.toFixed(2)+" degrees");
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+              f.write(helper + "\\n" + test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
           PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
