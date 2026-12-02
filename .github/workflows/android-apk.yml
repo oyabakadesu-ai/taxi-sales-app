@@ -1,4 +1,6 @@
 name: Build Android APK
+permissions:
+  contents: write
 on:
   push:
     paths:
@@ -112,12 +114,24 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='15' versionName='1.1.8'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='16' versionName='1.1.9'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
       - name: Build signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease
+      - name: Publish APK for in-app updates
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" android/app/build.gradle)
+          TAG="v$VERSION"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
+          fi
+          gh release upload "$TAG" "$APK#tsubame-taxi.apk" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: tsubame-taxi-debug-apk
