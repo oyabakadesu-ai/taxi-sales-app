@@ -1169,7 +1169,7 @@ function applyDocumentToEntry(){
  if(d.sales!==null&&d.sales!==undefined)document.getElementById('sales').value=d.sales;
  if(d.operatingCount!==null&&d.operatingCount!==undefined)document.getElementById('operating').value=d.operatingCount;
  if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
- show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。原本と照合してから保存してください。';
+ saveEntryDraft();show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。一時保存済みです。原本と照合してから保存してください。';
 }
 const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1';
 const PHOTO_STORE_NAME='photos';
@@ -1235,8 +1235,27 @@ function renderSavedDocuments(){
 document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;});
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
+const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
+const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
+function saveEntryDraft(){
+ try{
+  const draft={};ENTRY_DRAFT_FIELDS.forEach(id=>{draft[id]=document.getElementById(id).value});
+  if(ENTRY_DRAFT_FIELDS.some(id=>id!=='date'&&id!=='shift'&&draft[id]))localStorage.setItem(ENTRY_DRAFT_KEY,JSON.stringify(draft));
+  else localStorage.removeItem(ENTRY_DRAFT_KEY);
+ }catch(e){console.warn('入力中データの一時保存に失敗しました',e)}
+}
+function restoreEntryDraft(){
+ try{
+  const raw=localStorage.getItem(ENTRY_DRAFT_KEY);if(!raw)return false;
+  const draft=JSON.parse(raw);if(!draft||typeof draft!=='object'||Array.isArray(draft))return false;
+  ENTRY_DRAFT_FIELDS.forEach(id=>{if(typeof draft[id]==='string')document.getElementById(id).value=draft[id]});
+  updateEntryBusinessHours();
+  document.getElementById('notice').textContent='前回の未保存入力を復元しました。内容を確認してください。';
+  return true;
+ }catch(e){console.warn('入力中データの復元に失敗しました',e);return false}
+}
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';updateEntryBusinessHours()}
+function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
@@ -1255,7 +1274,9 @@ function exportCsv(){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
 document.getElementById('date').value=localDateString();
-document.getElementById('startTime').addEventListener('input',updateEntryBusinessHours);document.getElementById('endTime').addEventListener('input',updateEntryBusinessHours);updateEntryBusinessHours();refresh();
+restoreEntryDraft();
+ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
+updateEntryBusinessHours();refresh();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error)); }</script>
 </body></html>
