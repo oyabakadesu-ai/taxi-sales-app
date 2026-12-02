@@ -114,7 +114,7 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='18' versionName='1.2.1'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='19' versionName='1.2.2'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
       - name: Build signed release APK
