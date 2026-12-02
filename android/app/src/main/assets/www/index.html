@@ -836,9 +836,7 @@ async function readReportPhoto(){
     if(Number.isInteger(currentOcrCoordinateValues.salary_revenue))currentOcrSalesConsensus=currentOcrCoordinateValues.salary_revenue;
     if(Number.isInteger(currentOcrCoordinateValues.total_revenue))currentOcrTotalRevenueConsensus=currentOcrCoordinateValues.total_revenue;
     if(Number.isInteger(currentOcrCoordinateValues.operating_count))currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
-    const fixedSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
-      .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
-    if(fixedSummary)status.textContent='固定座標OCRで一致：'+fixedSummary+'。手書き迎車回数は自動確定しません。';
+    // 結果は最後の読み取りステータスにまとめて表示する。
    }else{
     status.textContent='写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。';
    }
@@ -853,6 +851,9 @@ async function readReportPhoto(){
   status.textContent=(recognized
    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。')+'\n'+paddleRunStatus;
+  const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
+   .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
+  if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。迎車回数は手書きのため未確定です。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
  finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
