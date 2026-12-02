@@ -50,6 +50,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button class="secondary" onclick="show('records')">日報一覧・修正</button>
   <button class="secondary" onclick="exportCsv()">CSVを書き出す</button>
   <button class="secondary" onclick="show('photo')">日報写真の取込準備</button>
+  <button class="secondary" onclick="exportFullBackup()">全データをバックアップ</button>
+  <button class="secondary" onclick="document.getElementById('backupImportFile').click()">バックアップを取り込む</button>
+  <input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importFullBackup(this.files&&this.files[0])">
  </div>
 </section>
 <section class="panel" id="analytics">
@@ -1440,7 +1443,50 @@ function restoreEntryDraft(){
  }catch(e){console.warn('入力中データの復元に失敗しました',e);return false}
 }
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
+function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
+const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
+function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});}
+function dataUrlToBlob(dataUrl){const a=String(dataUrl).split(','),mime=(a[0].match(/data:([^;]+)/)||[])[1]||'application/octet-stream',raw=atob(a[1]||''),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
+async function readAllStoredPhotos(){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),store=tx.objectStore(PHOTO_STORE_NAME),kr=store.getAllKeys(),vr=store.getAll();
+  tx.oncomplete=async()=>{db.close();try{const out=[];for(let i=0;i<kr.result.length;i++){const v=vr.result[i];if(v instanceof Blob)out.push({id:kr.result[i],name:v.name||'',type:v.type||'application/octet-stream',lastModified:v.lastModified||0,dataUrl:await readFileAsDataUrl(v)});}resolve(out)}catch(e){reject(e)}};
+  tx.onerror=()=>{db.close();reject(tx.error)};
+ });
+}
+async function exportFullBackup(){
+ const status=document.getElementById('notice');
+ try{
+  status.textContent='全データをまとめています…';
+  const local={};BACKUP_LOCAL_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)local[k]=v});
+  const photos=await readAllStoredPhotos(),backup={app:'tsubame-taxi-sales',formatVersion:1,createdAt:new Date().toISOString(),localStorage:local,photos};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='つばめタクシー日報_全データバックアップ_'+localDateString()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status.textContent='バックアップを書き出しました。写真 '+photos.length+' 枚を含みます。';
+ }catch(e){console.error(e);status.textContent='バックアップ失敗：'+(e.message||e)}
+}
+function mergeBackupArray(a,b,keyFn){const m=new Map();[...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach((x,i)=>{const k=keyFn(x,i);if(k!==null&&k!==undefined)m.set(String(k),x)});return [...m.values()];}
+async function getStoredPhotoIfPresent(id){const db=await openPhotoDb();return new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),q=tx.objectStore(PHOTO_STORE_NAME).get(id);q.onsuccess=()=>{const v=q.result;db.close();resolve(v||null)};q.onerror=()=>{db.close();reject(q.error)}});}
+async function writeRestoredPhoto(id,blob){const db=await openPhotoDb();return new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).put(blob,id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)}});}
+async function importFullBackup(file){
+ if(!file)return;const status=document.getElementById('notice');
+ try{
+  status.textContent='バックアップを確認しています…';
+  const b=JSON.parse(await file.text());if(b.app!=='tsubame-taxi-sales'||b.formatVersion!==1||!b.localStorage)throw new Error('対応していないバックアップです');
+  const incoming=b.localStorage;
+  if(incoming[KEY])localStorage.setItem(KEY,JSON.stringify(mergeBackupArray(load(),JSON.parse(incoming[KEY]||'[]'),x=>x.date||x.id)));
+  if(incoming[DOCUMENT_KEY])localStorage.setItem(DOCUMENT_KEY,JSON.stringify(mergeBackupArray(getSavedDocuments(),JSON.parse(incoming[DOCUMENT_KEY]||'[]'),x=>x.id||x.savedAt)));
+  [GOAL_KEY,WORK_GOALS_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)localStorage.setItem(k,incoming[k])});
+  let restored=0,skipped=0;
+  for(const p of (Array.isArray(b.photos)?b.photos:[])){if(await getStoredPhotoIfPresent(p.id)){skipped++;continue;}await writeRestoredPhoto(p.id,dataUrlToBlob(p.dataUrl));restored++;}
+  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  status.textContent='取り込み完了！写真 '+restored+' 枚を追加（既存写真 '+skipped+' 枚は保護）しました。';
+  document.getElementById('backupImportFile').value='';
+ }catch(e){console.error(e);status.textContent='取り込み失敗：'+(e.message||e)+'。既存データは削除していません。'}
+}
+
+document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
