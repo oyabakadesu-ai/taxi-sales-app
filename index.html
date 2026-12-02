@@ -25,7 +25,8 @@ textarea{min-height:68px;resize:vertical}.formgrid{display:grid;grid-template-co
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}th{color:#61717a;font-weight:600}
 .muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
-footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.original-photo{display:block;max-width:100%;max-height:72vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
+footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
+.original-photo{display:block;max-width:100%;max-height:72vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -113,7 +114,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
  <div id="documentPreview" class="muted" style="margin-top:12px"></div>
  <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
  <p id="documentSaveStatus" class="muted" role="status"></p>
- <div id="savedDocuments" style="margin-top:16px"></div>\n <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
+ <div id="savedDocuments" style="margin-top:16px"></div>
+ <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
  <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
