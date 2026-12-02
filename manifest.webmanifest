@@ -1,6 +1,6 @@
 {
   "name": "つばめタクシー日報",
-  "short_name": "つばめ日報",
+  "short_name": "つばめタクシー日報",
   "description": "つばめタクシーの日報・売上・勤務実績を記録して分析",
   "start_url": "./",
   "scope": "./",
