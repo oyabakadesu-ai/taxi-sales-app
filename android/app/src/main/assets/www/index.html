@@ -815,7 +815,7 @@ async function readReportPhoto(){
    const refAspect=ref.width/ref.height;
    const baseCanvas=await getCanvas(0);
    const photoAspect=baseCanvas.width/baseCanvas.height;
-   if(Math.abs(photoAspect/refAspect-1)<=0.025){
+   if(Math.abs(photoAspect/refAspect-1)<=0.015){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
