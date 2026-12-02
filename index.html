@@ -273,7 +273,7 @@ function handleReportPhotoFile(file){
  try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
  // 選択中の写真も端末内に一時保存し、戻る・再読み込み後に復元できるようにする。
- storeDraftPhoto(file).catch(e=>console.warn('写真の一時保存に失敗しました',e));
+
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
@@ -1388,11 +1388,21 @@ document.getElementById('ocrText').addEventListener('input',()=>{currentDocument
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
 document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
 document.getElementById('documentDate').value=localDateString();
-restoreOcrDraft();
-restoreDraftPhoto();
-// ページ移動・Androidの戻る操作では、未保存の読み取り結果や入力途中データを消さない。
-// 保存済み帳票とは別の一時領域に保持し、明示的な保存・クリア操作のときだけ消去する。
-window.addEventListener('pagehide',()=>{saveOcrDraft();saveEntryDraft()});
+clearOcrDraft();
+clearDraftPhoto();
+// 写真とOCR文字は読み取り中だけの一時データ。タブを閉じた後に復元しない。
+// 保存済み帳票・原本写真・日報記録・入力途中の日報フォームは保持する。
+window.addEventListener('pagehide',()=>{
+ clearOcrDraft();
+ clearDraftPhoto();
+ saveEntryDraft();
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null;}
+ currentPhotoFile=null;
+ document.getElementById('photoPreview').removeAttribute('src');
+ document.getElementById('photoPreviewWrap').classList.add('hidden');
+ document.getElementById('ocrText').value='';
+ currentDocumentData=null;
+});
 updateDocumentHelp();renderSavedDocuments();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
