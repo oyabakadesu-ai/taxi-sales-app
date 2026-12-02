@@ -37,7 +37,8 @@ public class MainActivity extends Activity {
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
     s.setAllowContentAccess(true);
-    s.setJavaScriptCanOpenWindowsAutomatically(true);
+    s.setAllowFileAccessFromFileURLs(false);
+    s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient());
     web.setWebChromeClient(new WebChromeClient(){
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
@@ -77,7 +78,6 @@ public class MainActivity extends Activity {
 
   private void checkForUpdates() {
     new Thread(() -> {
-      HttpURLConnection c=null;
       try {
         String manifest=download(RAW+"version.json",MAX_MANIFEST_BYTES);
         org.json.JSONObject v=new org.json.JSONObject(manifest);
@@ -106,8 +106,6 @@ public class MainActivity extends Activity {
         }
       } catch(Exception e) {
         android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
-      } finally {
-        if(c!=null)c.disconnect();
       }
     }).start();
   }
