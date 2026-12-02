@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "document": "sales_report_front",
+  "reference": {
+    "image": "表面OCR基準サンプル_2026-11-28.webp",
+    "width": 1053,
+    "height": 1536,
+    "coordinateSystem": "normalized_0_to_1",
+    "alignment": "reference_photo_only; page_rectification_required_for_other_photos"
+  },
+  "fields": {
+    "date": {
+      "label": "日付",
+      "rect": { "x": 0.30579, "y": 0.07682, "width": 0.09497, "height": 0.02734 },
+      "format": "yy/MM/dd",
+      "whitelist": "0123456789/"
+    },
+    "start_time": {
+      "label": "始業時刻",
+      "rect": { "x": 0.15575, "y": 0.16471, "width": 0.07123, "height": 0.02669 },
+      "format": "HH:mm",
+      "whitelist": "0123456789:"
+    },
+    "end_time": {
+      "label": "終業時刻",
+      "rect": { "x": 0.30959, "y": 0.16471, "width": 0.08357, "height": 0.02669 },
+      "format": "HH:mm",
+      "whitelist": "0123456789:"
+    },
+    "operating_count": {
+      "label": "営業回数",
+      "rect": { "x": 0.38462, "y": 0.27995, "width": 0.06648, "height": 0.02279 },
+      "format": "integer",
+      "whitelist": "0123456789"
+    },
+    "dispatch_count": {
+      "label": "迎車回数",
+      "rect": { "x": 0.55081, "y": 0.27995, "width": 0.06648, "height": 0.02279 },
+      "format": "integer",
+      "whitelist": "0123456789"
+    },
+    "total_revenue": {
+      "label": "総営収",
+      "rect": { "x": 0.28965, "y": 0.61849, "width": 0.08072, "height": 0.03581 },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    },
+    "salary_revenue": {
+      "label": "給与対象営収",
+      "rect": { "x": 0.66477, "y": 0.75521, "width": 0.16619, "height": 0.04557 },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    }
+  },
+  "validation": {
+    "reference_expected": {
+      "date": "26/11/28",
+      "start_time": "05:44",
+      "end_time": "16:21",
+      "operating_count": 24,
+      "total_revenue": 40410,
+      "salary_revenue": 36800
+    },
+    "dispatch_count": {
+      "status": "needs_manual_confirmation",
+      "reason": "handwritten value in reference image; verify crop before enabling automatic acceptance"
+    }
+  }
+}
