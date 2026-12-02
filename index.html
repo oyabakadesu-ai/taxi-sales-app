@@ -1387,12 +1387,13 @@ function clearOcrDraft(){try{localStorage.removeItem(OCR_DRAFT_KEY)}catch(e){}}
 document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;saveOcrDraft();});
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
 document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
+document.getElementById('documentDate').value=localDateString();
 restoreOcrDraft();
 restoreDraftPhoto();
 // ページ移動・Androidの戻る操作では、未保存の読み取り結果や入力途中データを消さない。
 // 保存済み帳票とは別の一時領域に保持し、明示的な保存・クリア操作のときだけ消去する。
 window.addEventListener('pagehide',()=>{saveOcrDraft();saveEntryDraft()});
-document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
+updateDocumentHelp();renderSavedDocuments();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
