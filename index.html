@@ -656,7 +656,6 @@ async function readReportPhoto(){
    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
    focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
   }
- }
    // 総営収の見出し位置を使って金額欄だけを切り出し、数字OCRで独立確認する。
    // 原画像・白黒画像の2方式に絞り、端末負荷を抑える。
    for(const i of [0,2]){
