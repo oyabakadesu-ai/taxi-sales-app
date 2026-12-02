@@ -1392,16 +1392,32 @@ clearOcrDraft();
 clearDraftPhoto();
 // 写真とOCR文字は読み取り中だけの一時データ。タブを閉じた後に復元しない。
 // 保存済み帳票・原本写真・日報記録・入力途中の日報フォームは保持する。
-window.addEventListener('pagehide',()=>{
+function clearTemporaryOcrAndPhoto(){
  clearOcrDraft();
  clearDraftPhoto();
- saveEntryDraft();
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null;}
  currentPhotoFile=null;
- document.getElementById('photoPreview').removeAttribute('src');
- document.getElementById('photoPreviewWrap').classList.add('hidden');
- document.getElementById('ocrText').value='';
+ const photo=document.getElementById('photoPreview');
+ if(photo)photo.removeAttribute('src');
+ const wrap=document.getElementById('photoPreviewWrap');
+ if(wrap)wrap.classList.add('hidden');
+ const text=document.getElementById('ocrText');
+ if(text)text.value='';
  currentDocumentData=null;
+ const preview=document.getElementById('documentPreview');
+ if(preview)preview.innerHTML='';
+}
+window.addEventListener('pagehide',()=>{
+ saveEntryDraft();
+ clearTemporaryOcrAndPhoto();
+});
+// Androidアプリを閉じる・別アプリへ移るときにも一時データを消す。
+// 写真選択画面を開いている間とOCR実行中は消さない。
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&!photoPickerPending&&!ocrReadingActive){
+  saveEntryDraft();
+  clearTemporaryOcrAndPhoto();
+ }
 });
 updateDocumentHelp();renderSavedDocuments();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
