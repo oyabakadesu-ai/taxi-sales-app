@@ -1244,11 +1244,12 @@ function extractSalesSummary(lines,geometryData){
   operatingCount=null;dispatch=null;
  }
  return {
-  operatingCount:currentOcrOperatingConsensus!==undefined?currentOcrOperatingConsensus:operatingCount,
-  dispatch:currentOcrDispatchConsensus!==undefined?currentOcrDispatchConsensus:dispatch,
-  countReadReason:'営業回数・迎車回数を別々に判定',
-  totalRevenue:currentOcrTotalRevenueConsensus!==undefined?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
-  sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
+  // 数値欄は印字数字の固定座標OCRだけを採用。通常OCRが拾った手書き数字は入力しない。
+  operatingCount:Number.isInteger(currentOcrCoordinateValues.operating_count)?currentOcrCoordinateValues.operating_count:null,
+  dispatch:null,
+  countReadReason:'印字数字の固定座標OCRのみ。手書き欄は対象外',
+  totalRevenue:Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null,
+  sales:Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null
  };
 }
 function analyzeDocumentText(){
@@ -1265,7 +1266,7 @@ function analyzeDocumentText(){
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
   parsed.dispatch=summary.dispatch;
-  parsed.dispatchCoordinateCandidate=Number.isInteger(currentOcrCoordinateValues.dispatch_count)?currentOcrCoordinateValues.dispatch_count:null;
+  parsed.dispatchCoordinateCandidate=null;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
   parsed.rows=lines.map((line,index)=>{
