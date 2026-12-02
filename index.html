@@ -48,7 +48,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}\n.origin
   <button onclick="show('entry')">＋ 日報を手入力</button>
   <button class="secondary" onclick="show('records')">日報一覧・修正</button>
   <button class="secondary" onclick="exportCsv()">CSVを書き出す</button>
-  <button class="secondary" onclick="openPhotoImport()">読み込み準備・写真を選ぶ</button>
+  <button class="secondary" onclick="show('photo')">日報写真の取込準備</button>
  </div>
 </section>
 <section class="panel" id="analytics">
@@ -1235,7 +1235,6 @@ document.getElementById('ocrText').addEventListener('input',()=>{currentDocument
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function openPhotoImport(){show('photo');const input=document.getElementById('reportPhoto');if(input)input.click()}
 function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
