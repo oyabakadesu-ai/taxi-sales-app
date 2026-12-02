@@ -270,6 +270,7 @@ function handleReportPhotoFile(file){
  let newPhotoUrl;
  try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
+ storeDraftPhoto(file).catch(e=>{console.warn(e);document.getElementById('ocrStatus').textContent='写真は表示できましたが、一時保存に失敗しました。アプリを閉じる前に帳票データを保存してください。'});
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
@@ -1200,6 +1201,44 @@ async function getOriginalPhoto(id){
   req.onerror=()=>{db.close();reject(req.error||new Error('写真を読み込めません'))};
  });
 }
+const DRAFT_PHOTO_ID='__unsaved_report_photo__';
+async function storeDraftPhoto(file){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).put(file,DRAFT_PHOTO_ID);
+  tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('写真の一時保存に失敗しました'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('写真の一時保存が中断されました'))};
+ });
+}
+async function getDraftPhoto(){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),req=tx.objectStore(PHOTO_STORE_NAME).get(DRAFT_PHOTO_ID);
+  req.onsuccess=()=>{const value=req.result;db.close();resolve(value||null)};
+  req.onerror=()=>{db.close();reject(req.error||new Error('写真の一時保存を読み込めません'))};
+ });
+}
+async function clearDraftPhoto(){
+ let db;
+ try{
+  db=await openPhotoDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).delete(DRAFT_PHOTO_ID);
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+ }catch(e){console.warn('写真の一時保存を消去できませんでした',e)}
+ finally{if(db)db.close()}
+}
+async function restoreDraftPhoto(){
+ try{
+  const file=await getDraftPhoto();
+  if(file&&!currentPhotoFile){
+   handleReportPhotoFile(file);
+   document.getElementById('ocrStatus').textContent='前回選んだ写真を復元しました。読み取りボタンから続けられます。';
+  }
+ }catch(e){console.warn('前回の写真を復元できませんでした',e)}
+}
+
 function hasMojibake(text){
  const value=String(text||'');
  return value.includes('\uFFFD') || /(?:Ã.|Â.|â€|ï¿½|æ—¥æœ¬)/.test(value);
@@ -1213,7 +1252,7 @@ async function saveDocument(){
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
   docs.push(d);setSavedDocuments(docs);
   document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
-  renderSavedDocuments();
+  renderSavedDocuments();clearDraftPhoto();
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
 }
 async function viewSavedPhoto(id){
@@ -1275,6 +1314,7 @@ function exportCsv(){
 }
 document.getElementById('date').value=localDateString();
 restoreEntryDraft();
+restoreDraftPhoto();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
 updateEntryBusinessHours();refresh();
 </script>
