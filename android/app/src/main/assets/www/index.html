@@ -123,6 +123,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
+<script src="./ocr-coordinate-map.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -280,7 +281,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  document.getElementById('documentDate').value=localDateString();
@@ -353,6 +354,7 @@ function paddleResultToCandidate(result,label){
 }
 
 let currentOcrGeometryData=null;
+let currentOcrCoordinateValues={};
 let currentOcrSalesConsensus=undefined;
 let currentOcrTotalRevenueConsensus=undefined;
 let currentOcrOperatingConsensus=undefined;
@@ -548,7 +550,7 @@ async function readReportPhoto(){
  ocrReadingActive=true;await requestOcrWakeLock();
  status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrCoordinateValues={};currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
@@ -803,6 +805,42 @@ async function readReportPhoto(){
     }
    }else if(focusedSalaryConsensus===null){
     status.textContent='給与対象営収の拡大読み取りが一致しませんでした。全体OCRの一致結果を維持し、原本で確認してください。';
+   }
+  }
+  // 固定座標OCR：基準写真と同じページ配置に近い場合だけ実行し、複数回一致した値だけ採用する。
+  if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
+   const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
+   const refAspect=ref.width/ref.height;
+   const baseCanvas=await getCanvas(0);
+   const photoAspect=baseCanvas.width/baseCanvas.height;
+   if(Math.abs(photoAspect/refAspect-1)<=0.025){
+    const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
+    const readings=Object.fromEntries(fields.map(k=>[k,[]]));
+    for(const imageIndex of [0,2]){
+     const coordinateCanvas=await getCanvas(imageIndex);
+     for(const fieldName of fields){
+      try{
+       readings[fieldName].push(...await readFixedCoordinateField(worker,coordinateCanvas,fieldName));
+      }catch(coordinateError){console.warn('Fixed coordinate OCR failed:',fieldName,coordinateError)}
+     }
+    }
+    for(const fieldName of fields){
+     const values=readings[fieldName],counts=new Map();
+     values.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+     const required=fieldName==='end_time'?2:3;
+     if(ranked.length&&ranked[0][1]>=required&&ranked[0][1]>values.length/2){
+      currentOcrCoordinateValues[fieldName]=ranked[0][0];
+     }
+    }
+    if(Number.isInteger(currentOcrCoordinateValues.salary_revenue))currentOcrSalesConsensus=currentOcrCoordinateValues.salary_revenue;
+    if(Number.isInteger(currentOcrCoordinateValues.total_revenue))currentOcrTotalRevenueConsensus=currentOcrCoordinateValues.total_revenue;
+    if(Number.isInteger(currentOcrCoordinateValues.operating_count))currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
+    const fixedSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
+      .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
+    if(fixedSummary)status.textContent='固定座標OCRで一致：'+fixedSummary+'。手書き迎車回数は自動確定しません。';
+   }else{
+    status.textContent='写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。';
    }
   }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
@@ -1166,11 +1204,11 @@ function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const date=extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
+ const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
  if(type==='sales'){
-  parsed.startTime=findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
-  parsed.endTime=findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+  parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
+  parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
   const summary=extractSalesSummary(lines,currentOcrGeometryData);
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
