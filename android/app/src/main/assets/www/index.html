@@ -276,7 +276,8 @@ function handleReportPhotoFile(file){
  let newPhotoUrl;
  try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
- // 選択中の写真も端末内に一時保存し、戻る・再読み込み後に復元できるようにする。
+ // 未反映の写真原本をIndexedDBへ即時保存。画面終了・再起動後も復元する。
+ storeDraftPhoto(file).then(()=>{status.textContent='写真を端末に一時保存しました。読み取り前でも復元できます。';}).catch(e=>{console.error('未反映写真の自動保存に失敗',e);status.textContent='警告：写真の一時保存に失敗しました。端末の空き容量を確認してください。';});
 
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
@@ -1496,38 +1497,15 @@ document.getElementById('ocrText').addEventListener('input',()=>{currentDocument
 document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
 document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
 document.getElementById('documentDate').value=localDateString();
-clearOcrDraft();
-clearDraftPhoto();
-// 写真とOCR文字は読み取り中だけの一時データ。タブを閉じた後に復元しない。
-// 保存済み帳票・原本写真・日報記録・入力途中の日報フォームは保持する。
-function clearTemporaryOcrAndPhoto(){
- clearOcrDraft();
- clearDraftPhoto();
- if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null;}
- currentPhotoFile=null;
- const photo=document.getElementById('photoPreview');
- if(photo)photo.removeAttribute('src');
- const wrap=document.getElementById('photoPreviewWrap');
- if(wrap)wrap.classList.add('hidden');
- const text=document.getElementById('ocrText');
- if(text)text.value='';
- currentDocumentData=null;
- const preview=document.getElementById('documentPreview');
- if(preview)preview.innerHTML='';
-}
-window.addEventListener('pagehide',()=>{
- saveEntryDraft();
- clearTemporaryOcrAndPhoto();
-});
-// Androidアプリを閉じる・別アプリへ移るときにも一時データを消す。
-// 写真選択画面を開いている間とOCR実行中は消さない。
+// 未反映のOCR結果・写真はユーザーが帳票保存するまで保持する。
+// pagehide / visibilitychange では絶対に削除しない。
+window.addEventListener('pagehide',()=>{saveEntryDraft();saveOcrDraft();});
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='hidden'&&!photoPickerPending&&!ocrReadingActive){
-  saveEntryDraft();
-  clearTemporaryOcrAndPhoto();
- }
+ if(document.visibilityState==='hidden'&&!photoPickerPending&&!ocrReadingActive){saveEntryDraft();saveOcrDraft();}
 });
 updateDocumentHelp();renderSavedDocuments();
+restoreOcrDraft();
+restoreDraftPhoto();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
