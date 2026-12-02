@@ -11,43 +11,78 @@
   "fields": {
     "date": {
       "label": "日付",
-      "rect": { "x": 0.30579, "y": 0.07682, "width": 0.09497, "height": 0.02734 },
+      "rect": {
+        "x": 0.30579,
+        "y": 0.07682,
+        "width": 0.10731,
+        "height": 0.02734
+      },
       "format": "yy/MM/dd",
       "whitelist": "0123456789/"
     },
     "start_time": {
       "label": "始業時刻",
-      "rect": { "x": 0.15575, "y": 0.16471, "width": 0.07123, "height": 0.02669 },
+      "rect": {
+        "x": 0.17189,
+        "y": 0.16471,
+        "width": 0.05793,
+        "height": 0.02669
+      },
       "format": "HH:mm",
       "whitelist": "0123456789:"
     },
     "end_time": {
       "label": "終業時刻",
-      "rect": { "x": 0.30959, "y": 0.16471, "width": 0.08357, "height": 0.02669 },
+      "rect": {
+        "x": 0.32764,
+        "y": 0.16276,
+        "width": 0.08072,
+        "height": 0.03255
+      },
       "format": "HH:mm",
       "whitelist": "0123456789:"
     },
     "operating_count": {
       "label": "営業回数",
-      "rect": { "x": 0.38462, "y": 0.27995, "width": 0.06648, "height": 0.02279 },
+      "rect": {
+        "x": 0.38462,
+        "y": 0.27995,
+        "width": 0.06648,
+        "height": 0.02279
+      },
       "format": "integer",
       "whitelist": "0123456789"
     },
     "dispatch_count": {
       "label": "迎車回数",
-      "rect": { "x": 0.55081, "y": 0.27995, "width": 0.06648, "height": 0.02279 },
+      "rect": {
+        "x": 0.55081,
+        "y": 0.27995,
+        "width": 0.06648,
+        "height": 0.02279
+      },
       "format": "integer",
       "whitelist": "0123456789"
     },
     "total_revenue": {
       "label": "総営収",
-      "rect": { "x": 0.28965, "y": 0.61849, "width": 0.08072, "height": 0.03581 },
+      "rect": {
+        "x": 0.28965,
+        "y": 0.61849,
+        "width": 0.08072,
+        "height": 0.03581
+      },
       "format": "integer_yen",
       "whitelist": "0123456789,"
     },
     "salary_revenue": {
       "label": "給与対象営収",
-      "rect": { "x": 0.66477, "y": 0.75521, "width": 0.16619, "height": 0.04557 },
+      "rect": {
+        "x": 0.67901,
+        "y": 0.75521,
+        "width": 0.15195,
+        "height": 0.04557
+      },
       "format": "integer_yen",
       "whitelist": "0123456789,"
     }
