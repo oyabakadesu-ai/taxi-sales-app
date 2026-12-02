@@ -1,5 +1,5 @@
 {
-  "version": "1.1.8",
-  "releaseNotes": "Androidのバックグラウンド移行時、JavaScriptの非同期保存完了通知を受けてからWebViewを一時停止。通知が届かない場合のタイムアウトも追加。",
+  "version": "1.1.9",
+  "releaseNotes": "アプリ本体の更新を自動確認し、最新版APKをアプリ内で取得。Androidのインストール確認画面から更新できます。写真・OCRデータの保存待ち処理も改善。",
   "updatedAt": "2026-12-03"
 }
