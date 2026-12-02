@@ -638,7 +638,8 @@ async function readReportPhoto(){
   currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
   if(type==='sales'){
    const getConsensus=(values)=>{
-    const valid=values.filter(v=>Number.isInteger(v)&&v>=0);
+    // 日報1日の営業回数・迎車回数は累計指数ではない。100を超える値は除外。
+    const valid=values.filter(v=>Number.isInteger(v)&&v>=0&&v<=100);
     if(!valid.length)return null;
     const counts=new Map();valid.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
@@ -658,8 +659,13 @@ async function readReportPhoto(){
    }
   }
   if(type==='sales'&&focusedSalaryConsensus!==undefined){
-   currentOcrSalesConsensus=focusedSalaryConsensus;
-   if(focusedSalaryConsensus===null)status.textContent='給与対象営収の拡大読み取りが一致しませんでした。誤った金額を表示しないよう未確定にしました。';
+   // 拡大OCRが不一致でも、全体OCRで複数方式が一致した値は消さない。
+   // 拡大OCRで多数決が成立した場合だけ、より狭い金額欄の結果を優先する。
+   if(Number.isInteger(focusedSalaryConsensus)&&focusedSalaryConsensus>=1000&&focusedSalaryConsensus<=9999999){
+    currentOcrSalesConsensus=focusedSalaryConsensus;
+   }else if(focusedSalaryConsensus===null){
+    status.textContent='給与対象営収の拡大読み取りが一致しませんでした。全体OCRの一致結果を維持し、原本で確認してください。';
+   }
   }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
@@ -997,11 +1003,17 @@ function extractSalesSummary(lines,geometryData){
  const geometryCounts=extractIndexCountsByGeometry(geometryData);
  const textCounts=extractIndexCountsFromText(raw);
  const timeCounts=extractIndexCountsByStartEnd(raw);
- const sources=[headerCounts,geometryCounts,textCounts,timeCounts];
+ // 上部の指数表は累計値（例：1236、3110）を含むため、
+ // 「差引」行の位置情報を最優先し、累計値を営業回数として採用しない。
+ const sources=[geometryCounts,textCounts,timeCounts];
  let operatingCount=null,dispatch=null;
  for(let i=0;i<sources.length;i++){
-  if(operatingCount===null&&Number.isInteger(sources[i].operatingCount)&&sources[i].operatingCount>=0)operatingCount=sources[i].operatingCount;
-  if(dispatch===null&&Number.isInteger(sources[i].dispatch)&&sources[i].dispatch>=0)dispatch=sources[i].dispatch;
+  const op=sources[i].operatingCount,dp=sources[i].dispatch;
+  if(operatingCount===null&&Number.isInteger(op)&&op>=0&&op<=100)operatingCount=op;
+  if(dispatch===null&&Number.isInteger(dp)&&dp>=0&&dp<=100)dispatch=dp;
+ }
+ if(operatingCount!==null&&dispatch!==null&&dispatch>operatingCount){
+  operatingCount=null;dispatch=null;
  }
  return {
   operatingCount:currentOcrOperatingConsensus!==undefined&&currentOcrOperatingConsensus!==null?currentOcrOperatingConsensus:operatingCount,
