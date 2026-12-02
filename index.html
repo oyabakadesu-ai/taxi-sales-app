@@ -1363,7 +1363,7 @@ document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
 // 未保存のOCR結果・選択中写真は、ページ終了時に破棄する。
 // Androidが終了イベントを通知しない場合に備え、次回起動時にも古い一時データを消去する。
 // 「保存」済み帳票・原本写真は別領域なので影響しない。
-window.addEventListener('pagehide',()=>{clearOcrDraft();clearDraftPhoto()});
+window.addEventListener('pagehide',()=>{clearOcrDraft();try{localStorage.removeItem('taxiSalesEntryDraftV1')}catch(e){}clearDraftPhoto()});
 clearOcrDraft();
 clearDraftPhoto();
 document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
@@ -1406,7 +1406,7 @@ function exportCsv(){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
 document.getElementById('date').value=localDateString();
-restoreEntryDraft();
+try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
 updateEntryBusinessHours();refresh();
 </script>
