@@ -54,17 +54,6 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "format": "integer",
       "whitelist": "0123456789"
     },
-    "dispatch_count": {
-      "label": "迎車回数",
-      "rect": {
-        "x": 0.55081,
-        "y": 0.27995,
-        "width": 0.06648,
-        "height": 0.02279
-      },
-      "format": "integer",
-      "whitelist": "0123456789"
-    },
     "total_revenue": {
       "label": "総営収",
       "rect": {
@@ -96,10 +85,6 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "operating_count": 24,
       "total_revenue": 40410,
       "salary_revenue": 36800
-    },
-    "dispatch_count": {
-      "status": "needs_manual_confirmation",
-      "reason": "handwritten value in reference image; verify crop before enabling automatic acceptance"
     }
   }
 };
