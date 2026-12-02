@@ -4,28 +4,136 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.*;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.view.*;
+import android.widget.Toast;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends Activity {
   private WebView web;
   private ValueCallback<Uri[]> upload;
   private static final int PICK_FILE = 42;
+  private static final String BASE_URL = "file:///android_asset/www/index.html";
+  private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
+  private static final String PREFS = "tsubame_auto_update";
+  private static final String KEY_VERSION = "asset_version";
+  private static final String KEY_HTML = "cached_html";
+  private static final String KEY_JS = "cached_ocr_js";
+
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().setStatusBarColor(android.graphics.Color.rgb(23,59,87));
     web = new WebView(this);
     web.setBackgroundColor(android.graphics.Color.rgb(243,246,248));
-    WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true); s.setAllowFileAccess(true); s.setAllowContentAccess(true); s.setJavaScriptCanOpenWindowsAutomatically(true);
+    WebSettings s=web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setDatabaseEnabled(true);
+    s.setAllowFileAccess(true);
+    s.setAllowContentAccess(true);
+    s.setJavaScriptCanOpenWindowsAutomatically(true);
     web.setWebViewClient(new WebViewClient());
     web.setWebChromeClient(new WebChromeClient(){
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
         if(upload!=null) upload.onReceiveValue(null); upload=cb;
-        Intent i=params.createIntent(); try { startActivityForResult(i,PICK_FILE); } catch(Exception e){ upload=null; return false; } return true;
+        Intent i=params.createIntent();
+        try { startActivityForResult(i,PICK_FILE); }
+        catch(Exception e){ upload=null; return false; }
+        return true;
       }
     });
-    setContentView(web); web.loadUrl("file:///android_asset/www/index.html");
+    setContentView(web);
+    loadCachedOrBundled();
+    checkForUpdates();
   }
-  @Override protected void onActivityResult(int req,int result,Intent data){ super.onActivityResult(req,result,data); if(req==PICK_FILE && upload!=null){ Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data); upload.onReceiveValue(r); upload=null; } }
-  @Override public void onBackPressed(){ if(web!=null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+
+  private void loadCachedOrBundled() {
+    SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+    String html=p.getString(KEY_HTML,null);
+    String js=p.getString(KEY_JS,null);
+    if(html==null) {
+      try { html=readAsset("www/index.html"); } catch(Exception e) { html="<h3>アプリを読み込めませんでした</h3>"; }
+      try { js=readAsset("www/ocr-coordinate-map.js"); } catch(Exception ignored) { js=""; }
+    }
+    loadAppHtml(html,js);
+  }
+
+  private void loadAppHtml(String html,String js) {
+    String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
+    String inline="<script>\n"+(js==null?"":js)+"\n</script>";
+    if(html!=null && html.contains(helperTag)) html=html.replace(helperTag,inline);
+    web.loadDataWithBaseURL(BASE_URL,html,"text/html","UTF-8",null);
+  }
+
+  private void checkForUpdates() {
+    new Thread(() -> {
+      HttpURLConnection c=null;
+      try {
+        String manifest=download(RAW+"version.json");
+        org.json.JSONObject v=new org.json.JSONObject(manifest);
+        String latest=v.getString("version");
+        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+        String current=p.getString(KEY_VERSION,"0");
+        if(compareVersions(latest,current)>0) {
+          String html=download(RAW+"index.html");
+          String js=download(RAW+"ocr-coordinate-map.js");
+          if(html==null || html.length()<1000 || js==null) throw new IOException("更新ファイルが不完全です");
+          p.edit().putString(KEY_HTML,html).putString(KEY_JS,js).putString(KEY_VERSION,latest).apply();
+          runOnUiThread(() -> {
+            loadAppHtml(html,js);
+            Toast.makeText(this,"日報アプリを最新版に更新しました",Toast.LENGTH_LONG).show();
+          });
+        }
+      } catch(Exception e) {
+        android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
+      } finally {
+        if(c!=null)c.disconnect();
+      }
+    }).start();
+  }
+
+  private String download(String address) throws IOException {
+    HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+    c.setConnectTimeout(7000);
+    c.setReadTimeout(12000);
+    c.setRequestProperty("Cache-Control","no-cache");
+    c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
+    try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+      byte[] buf=new byte[8192]; int n;
+      while((n=in.read(buf))!=-1) out.write(buf,0,n);
+      return out.toString("UTF-8");
+    } finally { c.disconnect(); }
+  }
+
+  private String readAsset(String path) throws IOException {
+    try(InputStream in=getAssets().open(path); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+      byte[] buf=new byte[8192]; int n;
+      while((n=in.read(buf))!=-1) out.write(buf,0,n);
+      return out.toString("UTF-8");
+    }
+  }
+
+  private int compareVersions(String a,String b) {
+    String[] x=a.split("\\."), y=b.split("\\.");
+    for(int i=0;i<Math.max(x.length,y.length);i++) {
+      int n=i<x.length?parsePart(x[i]):0, m=i<y.length?parsePart(y[i]):0;
+      if(n!=m)return n>m?1:-1;
+    }
+    return 0;
+  }
+  private int parsePart(String s) { try{return Integer.parseInt(s.replaceAll("[^0-9].*$",""));}catch(Exception e){return 0;} }
+
+  @Override protected void onActivityResult(int req,int result,Intent data){
+    super.onActivityResult(req,result,data);
+    if(req==PICK_FILE && upload!=null){
+      Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);
+      upload.onReceiveValue(r); upload=null;
+    }
+  }
+  @Override public void onBackPressed(){
+    if(web!=null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+  }
 }
