@@ -33,7 +33,7 @@ jobs:
           js_path = pathlib.Path("android/app/src/main/assets/www/ocr-coordinate-map.js")
           json_path = pathlib.Path("android/app/src/main/assets/www/ocr-coordinate-map.v1.json")
           js = js_path.read_text(encoding="utf-8")
-          match = re.search(r"window\\.TSUBAME_OCR_COORDINATE_MAP\\s*=\\s*(\\{.*?\\})\\s*;\\s*async function", js, re.S)
+          match = re.search(r"window\.TSUBAME_OCR_COORDINATE_MAP\s*=\s*(\{.*?\})\s*;\s*async function", js, re.S)
           if not match:
               raise SystemExit("Could not extract coordinate map from JavaScript")
           js_map = json.loads(match.group(1))
