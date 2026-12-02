@@ -1,0 +1,1467 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173b57">
+<link rel="manifest" href="data:text/plain,">
+<link rel="icon" href="./icon.svg" type="image/png">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>つばめタクシー日報</title>
+<style>
+:root{--navy:#173b57;--blue:#2878a8;--bg:#f3f6f8;--line:#dce4e9;--text:#1f2d36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+header{background:var(--navy);color:white;padding:14px 16px 13px;display:flex;align-items:center;gap:12px}header .app-icon{width:54px;height:54px;border-radius:13px;box-shadow:0 2px 8px #0005}header h1{font-size:20px;margin:0 0 4px}header p{font-size:12px;margin:0;opacity:.85}
+main{max-width:760px;margin:auto;padding:14px 12px 36px}.period{font-size:13px;color:#52636d;margin:2px 3px 12px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card,.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:14px;box-shadow:0 1px 2px #142c3a0a}
+.metric small{display:block;color:#657780;font-size:12px}.metric strong{display:block;font-size:24px;margin-top:4px}.metric em{font-style:normal;font-size:12px;color:#657780}
+.panel{margin-top:13px}.panel h2{font-size:16px;margin:0 0 12px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+button{border:0;border-radius:10px;background:var(--blue);color:white;padding:12px 10px;font-size:14px;font-weight:650;cursor:pointer}
+button.secondary{background:#e8f0f5;color:var(--navy)}button.danger{background:#fff0ef;color:#a3312c}
+label{display:block;font-size:13px;font-weight:650;margin:11px 0 5px}
+input,select,textarea{width:100%;border:1px solid #cbd6dd;border-radius:9px;background:#fff;padding:11px;font:inherit;font-size:15px;color:var(--text)}
+textarea{min-height:68px;resize:vertical}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}th{color:#61717a;font-weight:600}
+.muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
+#notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
+footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
+.original-photo{display:block;width:auto;max-width:100%;max-height:68vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
+@media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header><img class="app-icon" src="./icon.svg" alt=""><div><h1>つばめタクシー日報</h1><p>日報を記録して、売上と勤務実績を確認</p></div></header>
+<main>
+<div class="period" id="period"></div>
+<section class="cards">
+ <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
+ <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
+ <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
+ <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
+ <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
+ <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
+ <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
+</section>
+<section class="panel">
+ <h2>メニュー</h2>
+ <div class="actions">
+  <button onclick="show('entry')">＋ 日報を手入力</button>
+  <button class="secondary" onclick="show('records')">日報一覧・修正</button>
+  <button class="secondary" onclick="exportCsv()">CSVを書き出す</button>
+  <button class="secondary" onclick="show('photo')">日報写真の取込準備</button>
+ </div>
+</section>
+<section class="panel" id="analytics">
+ <h2>売上分析</h2>
+ <div class="formgrid">
+  <div><label for="salesGoal">月間売上目標（円）</label><input id="salesGoal" type="number" min="0" step="1000" inputmode="numeric" placeholder="例：600000"></div>
+  <div><label for="workGoal">月間勤務目標（回）</label><input id="workGoal" type="number" min="0" step="1" inputmode="numeric" value="22"></div>
+  <div><label for="dayGoal">日勤目標（回）</label><input id="dayGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+  <div><label for="nightGoal">夜勤目標（回）</label><input id="nightGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+ </div>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="saveGoal()">目標を保存</button></div>
+ <p class="muted">初期設定は月22回（日勤11回・夜勤11回）。勤務回数は自由に変更できます。</p>
+ <div style="margin:12px 0 6px;font-size:13px;font-weight:650">売上目標の達成状況</div>
+ <div style="height:13px;background:#e8eef2;border-radius:99px;overflow:hidden"><div id="goalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px"></div></div>
+ <p class="muted" id="goalText">目標額を設定すると達成率を表示します。</p>
+ <h2 style="margin-top:18px">日別売上</h2><div id="dailyChart" class="empty">日報を登録するとグラフが表示されます。</div>
+ <h2 style="margin-top:18px">曜日別の売上</h2><div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
+ <h2 style="margin-top:18px">日勤・夜勤の比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
+</section>
+<section class="panel" id="entry">
+ <h2>日報を登録</h2>
+ <div class="formgrid">
+  <div><label for="date">日付</label><input id="date" type="date"></div>
+  <div><label for="shift">勤務区分</label><select id="shift"><option value="日勤">日勤</option><option value="夜勤">夜勤</option></select></div>
+  <div><label for="startTime">始業時刻（24時間表記）</label><input id="startTime" type="time" step="60"></div>
+  <div><label for="endTime">終業時刻（24時間表記）</label><input id="endTime" type="time" step="60"></div>
+  <div><label>営業時間（自動計算）</label><div id="entryBusinessHours" style="padding:11px;border:1px solid #cbd6dd;border-radius:9px;background:#f5f8fa;min-height:44px">—</div></div>
+  <div><label for="sales">給与対象営収（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
+  <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
+  <div><label for="dispatch">迎車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
+ </div>
+ <label for="memo">メモ</label><textarea id="memo" placeholder="気づいたことなど"></textarea>
+ <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
+ <div id="notice" role="status"></div>
+</section>
+<section class="panel hidden" id="records">
+ <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
+</section>
+<section class="panel hidden" id="photo">
+ <h2>📷 4種類の帳票を読み取り・保存</h2>
+ <p class="muted">写真の原本を端末内に保存し、見た目そのままで確認できます。OCRは集計用の補助として使い、原本の表や手書き訂正は写真で確認します。</p>
+ <label for="documentType">帳票の種類</label>
+ <select id="documentType" onchange="updateDocumentHelp()">
+  <option value="sales">営業日報（売上・営業回数など）</option>
+  <option value="detail">営業明細（乗降時刻・地名・料金・支払方法）</option>
+  <option value="driver">運転日報（車両・出庫時刻・走行距離）</option>
+  <option value="handwritten">手書き営業チェック表（配車区分・チェック項目）</option>
+ </select>
+ <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
+ <label for="documentDate">営業日</label><input id="documentDate" type="date">
+ <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
+ <input id="reportPhoto" type="file">
+ <p class="muted">写真を選ぶときは「閲覧」から端末内の写真ファイルを選んでください。選択後に画像かどうかを確認します。写真は1枚ずつ読み込みます。</p>
+ <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
+ <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
+ <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
+ <label id="ocrVariantLabel" for="ocrVariant" style="display:none">読み取り方式の比較（別の結果も確認できます）</label>
+ <select id="ocrVariant" style="display:none" onchange="selectOcrVariant()"><option value="">自動選択した結果</option></select>
+ <label for="ocrText">読み取った文字（修正できます）</label>
+ <textarea id="ocrText" rows="9" placeholder="読み取り結果がここに表示されます。" style="min-height:170px"></textarea>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報を売上入力へ反映</button></div>
+ <div id="documentPreview" class="muted" style="margin-top:12px"></div>
+ <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
+ <p id="documentSaveStatus" class="muted" role="status"></p>
+ <div id="savedDocuments" style="margin-top:16px"></div>
+ <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
+ <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
+</section>
+<footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
+</main>
+<script>
+const KEY='taxiSalesRecordsV1';
+const GOAL_KEY='taxiSalesMonthlyGoalV1';
+const WORK_GOALS_KEY='taxiSalesWorkGoalsV1';
+let records=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
+function periodFor(d){
+ let x=new Date(d+'T12:00:00'),y=x.getFullYear(),m=x.getMonth();
+ let start,end;
+ if(x.getDate()>=16){start=new Date(y,m,16);end=new Date(y,m+1,15)}
+ else{start=new Date(y,m-1,16);end=new Date(y,m,15)}
+ const labelMonth=end.getMonth()+1;
+ return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月16日〜${end.getFullYear()}年${end.getMonth()+1}月15日（${labelMonth}月度）`};
+}
+function yen(n){return '¥'+Number(n||0).toLocaleString('ja-JP')}
+function localDateString(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+function currentPeriod(){return periodFor(localDateString())}
+function workGoals(){
+ try{return {...{work:22,day:11,night:11},...JSON.parse(localStorage.getItem(WORK_GOALS_KEY)||'{}')}}
+ catch(e){return {work:22,day:11,night:11}}
+}
+function inPeriod(r,p){let d=new Date(r.date+'T12:00:00');return d>=p.start&&d<=p.end}
+function durationMinutes(start,end){
+ if(!start||!end||!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(start)||!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(end))return null;
+ const toMin=x=>{const a=x.split(':').map(Number);return a[0]*60+a[1]};let n=toMin(end)-toMin(start);if(n<=0)n+=1440;return n;
+}
+function formatDuration(minutes){if(minutes===null||minutes===undefined)return '—';return Math.floor(minutes/60)+'時間'+String(minutes%60).padStart(2,'0')+'分'}
+function updateEntryBusinessHours(){const el=document.getElementById('entryBusinessHours');if(el)el.textContent=formatDuration(durationMinutes(document.getElementById('startTime').value,document.getElementById('endTime').value))}
+function refresh(){
+ const p=currentPeriod(),rs=records.filter(r=>inPeriod(r,p));
+ const workMinutes=rs.reduce((sum,r)=>sum+(durationMinutes(r.startTime,r.endTime)||0),0);
+ document.getElementById('totalWorkTime').textContent=formatDuration(workMinutes);
+ document.getElementById('period').textContent='集計期間：'+p.label;
+ document.getElementById('totalSales').textContent=yen(rs.reduce((a,r)=>a+Number(r.sales||0),0));
+ document.getElementById('workCount').textContent=rs.length+'回';
+ document.getElementById('shiftCount').textContent=rs.filter(r=>r.shift==='日勤').length+' / '+rs.filter(r=>r.shift==='夜勤').length;
+ document.getElementById('operatingCount').textContent=rs.reduce((a,r)=>a+Number(r.operatingCount||0),0)+'回';
+  const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
+ document.getElementById('averageSales').textContent=yen(rs.length?Math.round(total/rs.length):0);
+ const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length,g=workGoals();
+ document.getElementById('workTargetLabel').textContent='目標 '+g.work+'回';
+ document.getElementById('shiftTargetLabel').textContent='目標 日勤'+g.day+'回・夜勤'+g.night+'回';
+ document.getElementById('workProgress').textContent=rs.length+' / '+g.work+'回';
+ document.getElementById('workProgressNote').textContent=`日勤${day}/${g.day}・夜勤${night}/${g.night}`;
+ renderAnalytics(rs,p);
+ renderRecords();
+}
+
+function saveGoal(){
+ const v=Number(document.getElementById('salesGoal').value||0);
+ const work=Number(document.getElementById('workGoal').value);
+ const day=Number(document.getElementById('dayGoal').value);
+ const night=Number(document.getElementById('nightGoal').value);
+ if([v,work,day,night].some(n=>!Number.isFinite(n)||n<0)||![work,day,night].every(Number.isInteger)){
+  alert('目標は0以上の数字で入力してください。勤務回数は整数で入力してください。');return;
+ }
+ localStorage.setItem(GOAL_KEY,String(v));
+ localStorage.setItem(WORK_GOALS_KEY,JSON.stringify({work,day,night}));
+ refresh();
+ const note=document.getElementById('goalText');
+ note.textContent='目標を保存しました。売上と勤務目標に反映されています。';
+}
+function renderAnalytics(rs,p){
+ const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
+ document.getElementById('salesGoal').value=goal||'';
+ document.getElementById('workGoal').value=g.work;
+ document.getElementById('dayGoal').value=g.day;
+ document.getElementById('nightGoal').value=g.night;
+ const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
+ const pct=goal>0?Math.min(100,total/goal*100):0;
+ document.getElementById('goalBar').style.width=pct+'%';
+ document.getElementById('goalText').textContent=goal>0?`売上 ${yen(total)} / 目標 ${yen(goal)}（${(total/goal*100).toFixed(1)}%）`:'目標額を設定すると達成率を表示します。';
+ const daily=rs.slice().sort((a,b)=>a.date.localeCompare(b.date));
+ const max=Math.max(1,...daily.map(r=>Number(r.sales||0)));
+ document.getElementById('dailyChart').innerHTML=daily.length?daily.map(r=>{
+  const w=Math.max(1,Number(r.sales||0)/max*100);
+  return `<div style="display:grid;grid-template-columns:82px 1fr 76px;gap:7px;align-items:center;margin:8px 0;font-size:12px"><span>${r.date.slice(5)}</span><div style="height:13px;background:#edf1f4;border-radius:5px;overflow:hidden"><div style="height:100%;width:${w}%;background:#2878a8;border-radius:5px"></div></div><b style="text-align:right">${yen(r.sales)}</b></div>`;
+ }).join(''):'<div class="empty">この月度の日報はまだありません。</div>';
+ const names=['日','月','火','水','木','金','土'];
+ const sums=names.map((n,i)=>{const a=rs.filter(r=>new Date(r.date+'T12:00:00').getDay()===i);return {n,total:a.reduce((s,r)=>s+Number(r.sales||0),0),count:a.length}});
+ const weekMax=Math.max(1,...sums.map(x=>x.total));
+ document.getElementById('weekdayChart').innerHTML=rs.length?sums.map(x=>`<div style="display:grid;grid-template-columns:35px 1fr 90px;gap:7px;align-items:center;margin:8px 0;font-size:12px"><span>${x.n}曜</span><div style="height:13px;background:#edf1f4;border-radius:5px;overflow:hidden"><div style="height:100%;width:${x.total/weekMax*100}%;background:#6b9a75;border-radius:5px"></div></div><b style="text-align:right">${yen(x.total)}</b></div>`).join(''):'<div class="empty">この月度の日報はまだありません。</div>';
+ const shifts=['日勤','夜勤'];
+ document.getElementById('shiftAnalysis').innerHTML=shifts.map(s=>{
+  const a=rs.filter(r=>r.shift===s),sum=a.reduce((v,r)=>v+Number(r.sales||0),0),avg=a.length?Math.round(sum/a.length):0;
+  return `<div style="padding:9px 0;border-bottom:1px solid #dce4e9"><b>${s}</b><div style="font-size:13px;margin-top:4px">勤務 ${a.length}回 ・ 売上 ${yen(sum)} ・ 1回平均 ${yen(avg)}</div></div>`;
+ }).join('');
+}
+
+const DOCUMENT_KEY='taxiSalesDocumentsV1';
+let reportPhotoUrl=null;
+let currentPhotoFile=null;
+let savedPhotoUrl=null;
+let currentDocumentData=null;
+function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
+function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const documentHelpText={
+ sales:'営業日報：売上・営業回数などを読み取ります。手書き表の売上とは混ぜません。',
+ detail:'営業明細：1乗車ごとの乗車/降車時刻・乗車/降車地・料金・支払方法を記録します。',
+ driver:'運転日報：車両情報・出庫時刻・走行距離を読み取ります。',
+ handwritten:'手書き営業チェック表：配車欄の記号とチェック項目を原文のまま残します。売上集計には使いません。'
+};
+function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
+const reportPhotoInput=document.getElementById('reportPhoto');
+let photoPickerPending=false;
+let photoPickerReturnTimer=null;
+let photoPickerPollStartedAt=0;
+// Androidの写真一覧では選択結果の反映が遅れることがある。選択画面を開く間はinputを触らない。
+reportPhotoInput.addEventListener('click',()=>{
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ // Androidでは写真選択画面を開く直前のvalueリセットが選択結果と競合する場合がある。
+ // 入力欄のリセットは、選択したFileからObject URLを作成した後に行う。
+ photoPickerPending=true;
+ photoPickerPollStartedAt=0;
+ // 一部のAndroidではファイル選択から戻ってもfocus/visibilitychangeが発火しないため、
+ // クリック後にも確認を開始し、戻った後のFileList反映を拾う。
+ setTimeout(finishPhotoPickerReturn,500);
+});
+function finishPhotoPickerReturn(){
+ if(!photoPickerPending||document.visibilityState==='hidden'||photoPickerReturnTimer)return;
+ // Androidの写真一覧は、画面に戻ってからFileListが遅れて反映されることがある。
+ // 一度だけ待つのではなく、最大60秒間250ms間隔で選択結果を確認する。
+ photoPickerPollStartedAt=Date.now();
+ const checkSelection=()=>{
+  photoPickerReturnTimer=null;
+  if(!photoPickerPending||document.visibilityState==='hidden')return;
+  const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+  if(file){photoPickerPending=false;handleReportPhotoFile(file);return}
+  if(Date.now()-photoPickerPollStartedAt>=60000){
+   photoPickerPending=false;
+   document.getElementById('ocrStatus').textContent='写真一覧からの受け取りに時間がかかっています。もう一度選ぶか「閲覧」から選択してください。';
+   return;
+  }
+  photoPickerReturnTimer=setTimeout(checkSelection,250);
+ };
+ photoPickerReturnTimer=setTimeout(checkSelection,250);
+}
+function handleReportPhotoFile(file){
+ photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ if(currentPhotoFile===file && reportPhotoUrl)return;
+ // Androidの一部ファイル選択元では、input.valueを空にするとFile参照が不安定になるため、
+ // 必ず先にObject URLを作成してからinputをリセットする。
+ // 明確に画像以外と分かる場合だけ拒否する。
+ const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
+ btn.disabled=true;
+ if(file.type && !file.type.startsWith('image/')){currentPhotoFile=null;reportPhotoInput.value='';alert('画像ファイルを選んでください');status.textContent='画像ファイルを選んでください。';return}
+ let newPhotoUrl;
+ try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
+ currentPhotoFile=file;
+ // 選択中の写真も端末内に一時保存し、戻る・再読み込み後に復元できるようにする。
+
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
+ reportPhotoUrl=newPhotoUrl;
+ // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ document.getElementById('ocrText').value='';
+ document.getElementById('documentPreview').innerHTML='';
+ document.getElementById('documentDate').value=localDateString();
+ saveOcrDraft();
+ const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+ document.getElementById('ocrVariantLabel').style.display='none';
+ // File参照とObject URLを確保してから入力欄をリセットする。
+ // これにより同じ写真の再選択でもchangeイベントを受け取れる。
+ reportPhotoInput.value='';
+ wrap.classList.remove('hidden');
+ status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
+ img.onload=()=>{
+  btn.disabled=false;
+  status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
+ };
+ img.onerror=()=>{
+  currentPhotoFile=null;btn.disabled=true;
+  status.textContent='写真データは受け取りましたが表示できません。別の画像を選んでください。';
+ };
+ img.src=reportPhotoUrl;
+}
+function processReportPhotoSelection(){
+ const file=reportPhotoInput.files&&reportPhotoInput.files[0];
+ if(!file)return;
+ photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ handleReportPhotoFile(file);
+}
+// Androidの写真一覧・ファイル閲覧元によるイベント差を吸収する。
+reportPhotoInput.addEventListener('input',processReportPhotoSelection);
+reportPhotoInput.addEventListener('change',processReportPhotoSelection);
+reportPhotoInput.addEventListener('cancel',()=>{
+ photoPickerPending=false;
+ if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
+ document.getElementById('ocrStatus').textContent='写真の選択をキャンセルしました。';
+});
+window.addEventListener('focus',finishPhotoPickerReturn);
+window.addEventListener('pageshow',finishPhotoPickerReturn);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')finishPhotoPickerReturn();
+});
+ let ocrScriptPromise=null;
+let paddleOcrEnginePromise=null;
+let ocrCandidateResults=[];
+async function loadPaddleOcrEngine(){
+ if(!paddleOcrEnginePromise){
+  paddleOcrEnginePromise=(async()=>{
+   const mod=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
+   if(!mod||!mod.PaddleOCR)throw new Error('PaddleOCR.jsを読み込めません');
+   // CDN +esm版では公式にChromiumで動作確認されているメインスレッド方式を使う。
+   // Worker版はCDN +esm経由で未検証のため使用しない。WASMはSDK既定と同じ1.24.3に固定。
+   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',numThreads:1,simd:true}});
+  })();
+ }
+ return paddleOcrEnginePromise;
+}
+function paddleResultToCandidate(result,label){
+ const items=(result?.items||[]).filter(x=>x&&typeof x.text==='string'&&x.text.trim());
+ const normalized=items.map(x=>{
+  const poly=Array.isArray(x.poly)?x.poly:[];
+  const points=poly.map(p=>Array.isArray(p)?p:(p&&Number.isFinite(p.x)?[p.x,p.y]:null)).filter(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1]));
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const bbox=points.length?{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}:null;
+  return {text:x.text.trim(),score:Number(x.score)||0,bbox};
+ }).sort((a,b)=>(a.bbox?.y0??0)-(b.bbox?.y0??0)||(a.bbox?.x0??0)-(b.bbox?.x0??0));
+ const text=normalized.map(x=>x.text).join('\n');
+ const words=normalized.filter(x=>x.bbox).map(x=>({text:x.text,bbox:x.bbox}));
+ const confidence=normalized.length?normalized.reduce((n,x)=>n+x.score,0)/normalized.length*100:0;
+ return {text,confidence:Math.round(confidence),label,data:{words},score:0};
+}
+
+let currentOcrGeometryData=null;
+let currentOcrSalesConsensus=undefined;
+let currentOcrTotalRevenueConsensus=undefined;
+let currentOcrOperatingConsensus=undefined;
+let currentOcrDispatchConsensus=undefined;
+function selectOcrVariant(){
+ const select=document.getElementById('ocrVariant');
+ const n=Number(select.value);
+ if(Number.isInteger(n)&&ocrCandidateResults[n]){
+  document.getElementById('ocrText').value=ocrCandidateResults[n].text;
+  currentOcrGeometryData=ocrCandidateResults[n].data||null;
+  document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
+  currentDocumentData=null;saveOcrDraft();
+  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ }
+}
+function findSalaryLabelRect(data,width,height){
+ const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return null;
+ const sorted=words.slice().sort((a,b)=>(a.bbox.y0+a.bbox.y1)/2-(b.bbox.y0+b.bbox.y1)/2||a.bbox.x0-b.bbox.x0);
+ const groups=[];
+ for(const w of sorted){
+  const cy=(w.bbox.y0+w.bbox.y1)/2,h=Math.max(1,w.bbox.y1-w.bbox.y0);
+  let g=groups.find(x=>Math.abs(x.cy-cy)<=Math.max(5,h*.8));
+  if(!g){g={cy,words:[]};groups.push(g)}
+  g.words.push(w);g.cy=g.words.reduce((n,x)=>n+(x.bbox.y0+x.bbox.y1)/2,0)/g.words.length;
+ }
+ for(const g of groups){
+  const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/\s/g,'')).join('');
+  if(!/給与対象/.test(joined)||!/(?:営収|芝収|収)$/.test(joined))continue;
+  const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
+  const y0=Math.min(...line.map(w=>w.bbox.y0)),y1=Math.max(...line.map(w=>w.bbox.y1));
+  const h=Math.max(8,y1-y0),left=Math.max(0,Math.floor(x0-h*1.5)),top=Math.max(0,Math.floor(y0-h*1.8));
+  const right=Math.min(width,Math.ceil(Math.max(x1+h*22,x0+h*34))),bottom=Math.min(height,Math.ceil(y1+h*5.5));
+  if(right-left<20||bottom-top<12)continue;
+  return {left,top,width:right-left,height:bottom-top};
+ }
+ return null;
+}
+function findTotalRevenueLabelRect(data,width,height){
+ const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return null;
+ const sorted=words.slice().sort((a,b)=>(a.bbox.y0+a.bbox.y1)/2-(b.bbox.y0+b.bbox.y1)/2||a.bbox.x0-b.bbox.x0);
+ const groups=[];
+ for(const w of sorted){
+  const cy=(w.bbox.y0+w.bbox.y1)/2,h=Math.max(1,w.bbox.y1-w.bbox.y0);
+  let g=groups.find(x=>Math.abs(x.cy-cy)<=Math.max(5,h*.8));
+  if(!g){g={cy,words:[]};groups.push(g)}
+  g.words.push(w);g.cy=g.words.reduce((n,x)=>n+(x.bbox.y0+x.bbox.y1)/2,0)/g.words.length;
+ }
+ for(const g of groups){
+  const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\\s　]/g,'')).join('');
+  // 先頭の「総」が「絵」と誤認識されるケースも対象にする。
+  if(!/(?:総|絵).{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
+  const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
+  const y0=Math.min(...line.map(w=>w.bbox.y0)),y1=Math.max(...line.map(w=>w.bbox.y1));
+  const h=Math.max(8,y1-y0),left=Math.max(0,Math.floor(x0-h*1.5)),top=Math.max(0,Math.floor(y0-h*1.8));
+  const right=Math.min(width,Math.ceil(Math.max(x1+h*24,x0+h*36))),bottom=Math.min(height,Math.ceil(y1+h*5.5));
+  if(right-left<20||bottom-top<12)continue;
+  return {left,top,width:right-left,height:bottom-top};
+ }
+ return null;
+}
+function suppressLongHorizontalPenLine(sourceCanvas){
+ // 総営収の数字に重なった細い横線だけを弱めるための専用画像処理。
+ // 文字の横画は短いので、金額欄の幅に対して十分長い連続線だけを対象にする。
+ const canvas=document.createElement('canvas');canvas.width=sourceCanvas.width;canvas.height=sourceCanvas.height;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(sourceCanvas,0,0);
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),p=image.data,w=canvas.width,h=canvas.height;
+ const minRun=Math.max(14,Math.floor(w*.07));
+ for(let y=0;y<h;y++){
+  let start=-1,lastDark=-1;
+  const erase=(end)=>{
+   if(start>=0&&end-start+1>=minRun){
+    for(let x=start;x<=end;x++){const i=(y*w+x)*4;p[i]=p[i+1]=p[i+2]=255;p[i+3]=255;}
+   }
+   start=-1;lastDark=-1;
+  };
+  for(let x=0;x<w;x++){
+   const i=(y*w+x)*4,gray=.299*p[i]+.587*p[i+1]+.114*p[i+2];
+   if(gray<165){
+    if(start<0)start=x;
+    lastDark=x;
+   }else if(start>=0&&x-lastDark>2){
+    erase(lastDark);
+   }
+  }
+  if(start>=0)erase(lastDark);
+ }
+ ctx.putImageData(image,0,0);return canvas;
+}
+function parseFocusedSalaryAmount(text){
+ const source=normalizeOcrDigits(String(text||'')).replace(/[，]/g,',');
+ const matches=[...source.matchAll(/(?:^|[^0-9])([0-9]{1,3}\s*[, ]\s*[0-9](?:\s*[0-9]){2}|[0-9]{4,7})(?![0-9])/g)]
+  .map(m=>Number(m[1].replace(/[^0-9]/g,''))).filter(n=>Number.isSafeInteger(n)&&n>=1000&&n<=9999999);
+ const unique=[...new Set(matches)];
+ return unique.length===1?unique[0]:null;
+}
+function loadOcrEngine(){
+ if(window.Tesseract)return Promise.resolve();
+ if(!ocrScriptPromise)ocrScriptPromise=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js';
+  s.onload=resolve;s.onerror=()=>reject(new Error('文字認識エンジンを読み込めませんでした。通信状態を確認してください。'));document.head.appendChild(s);
+ });
+ return ocrScriptPromise;
+}
+function makeOcrCanvas(imageUrl,mode='contrast'){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=()=>{
+   const scale=Math.min(2.5,Math.max(1.25,2400/Math.max(img.naturalWidth,img.naturalHeight)));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height),p=data.data;
+   const gray=new Uint8Array(canvas.width*canvas.height),hist=new Uint32Array(256);
+   for(let i=0,j=0;i<p.length;i+=4,j++){
+    const v=Math.max(0,Math.min(255,Math.round(.299*p[i]+.587*p[i+1]+.114*p[i+2])));
+    gray[j]=v;hist[v]++;
+   }
+   // 二値化は大津の方法で閾値を自動決定し、薄い印字や背景ムラへの耐性を上げる。
+   let total=gray.length,sum=0;for(let v=0;v<256;v++)sum+=v*hist[v];
+   let sumB=0,wB=0,maxVariance=-1,threshold=150;
+   for(let v=0;v<256;v++){
+    wB+=hist[v];if(!wB)continue;const wF=total-wB;if(!wF)break;
+    sumB+=v*hist[v];const mB=sumB/wB,mF=(sum-sumB)/wF;
+    const variance=wB*wF*(mB-mF)*(mB-mF);
+    if(variance>maxVariance){maxVariance=variance;threshold=v;}
+   }
+   for(let j=0,i=0;j<gray.length;j++,i+=4){
+    let v=gray[j];
+    if(mode==='contrast')v=Math.max(0,Math.min(255,(v-126)*1.35+132));
+    else if(mode==='binary')v=v>threshold?255:0;
+    p[i]=p[i+1]=p[i+2]=v;p[i+3]=255;
+   }
+   if(mode==='adaptive'){
+    // 局所的な影・紙の色むらに対応する適応二値化。大きな追加メモリを避け、
+    // 横方向の移動平均だけを保持して縦方向はローリング和で計算する。
+    const radius=15,w=canvas.width,h=canvas.height;
+    const horizontal=new Uint16Array(w*h);
+    for(let y=0;y<h;y++){
+     const row=y*w;let sum=0;
+     for(let x=0;x<=Math.min(w-1,radius);x++)sum+=gray[row+x];
+     for(let x=0;x<w;x++){
+      horizontal[row+x]=sum;
+      const add=x+radius+1,remove=x-radius;
+      if(add<w)sum+=gray[row+add];
+      if(remove>=0)sum-=gray[row+remove];
+     }
+    }
+    for(let x=0;x<w;x++){
+     let vertical=0;
+     for(let y=0;y<=Math.min(h-1,radius);y++)vertical+=horizontal[y*w+x];
+     const xCount=Math.min(w-1,x+radius)-Math.max(0,x-radius)+1;
+     for(let y=0;y<h;y++){
+      const yCount=Math.min(h-1,y+radius)-Math.max(0,y-radius)+1;
+      const mean=vertical/(xCount*yCount);
+      const value=gray[y*w+x]>mean-7?255:0;
+      const at=(y*w+x)*4;
+      p[at]=p[at+1]=p[at+2]=value;p[at+3]=255;
+      const add=y+radius+1,remove=y-radius;
+      if(add<h)vertical+=horizontal[add*w+x];
+      if(remove>=0)vertical-=horizontal[remove*w+x];
+     }
+    }
+   }
+   ctx.putImageData(data,0,0);resolve(canvas);
+  };
+  img.onerror=()=>reject(new Error('写真を画像として開けませんでした'));
+  img.src=imageUrl;
+ });
+}
+let ocrWakeLock=null;
+let ocrReadingActive=false;
+async function requestOcrWakeLock(){
+ if(!ocrReadingActive||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+ try{
+  if(ocrWakeLock&& !ocrWakeLock.released)return;
+  ocrWakeLock=await navigator.wakeLock.request('screen');
+  ocrWakeLock.addEventListener('release',()=>{ocrWakeLock=null});
+ }catch(e){ocrWakeLock=null;console.warn('Screen wake lock unavailable',e)}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(ocrReadingActive&&document.visibilityState==='visible')requestOcrWakeLock();
+});
+async function readReportPhoto(){
+ if(!reportPhotoUrl)return;
+ const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
+ // OCR中は対応ブラウザで画面スリープを防ぎ、完了時に解除する。
+ ocrReadingActive=true;await requestOcrWakeLock();
+ status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
+ // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
+ currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
+ const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+ document.getElementById('ocrVariantLabel').style.display='none';
+ btn.disabled=true;status.textContent='写真を準備しています…';
+ let worker;
+ try{
+  await loadOcrEngine();
+  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{
+   if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
+   else if(m.status)status.textContent='準備中：'+m.status;
+  }});
+  const type=document.getElementById('documentType').value;
+  const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:['6','4','11','6'];
+  const imageModes=type==='sales'?['original','contrast','binary','adaptive']:['original','contrast','binary'];
+  let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
+  ocrCandidateResults=[];
+  const labels=type==='sales'?['標準画像','コントラスト補正','大津式白黒','局所適応二値化']:['標準画像','コントラスト補正','白黒二値化'];
+  const keys=type==='sales'?['給与対象営収','営業回数','迎車回数','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
+  const canvases=[];
+  async function getCanvas(index){
+   if(!canvases[index])canvases[index]=await makeOcrCanvas(reportPhotoUrl,imageModes[index]);
+   return canvases[index];
+  }
+  function isGoodEnough(item){
+   if(!item||!item.text||hasMojibake(item.text))return false;
+   if(type==='sales'){
+    const summary=extractSalesSummary(item.text.split(/\r?\n/),item.data);
+    // 必須5項目（日付・給与対象営収・営業回数・迎車回数・始終業時刻）を優先。
+    // 総営収は手入力で補えるため、読み取り完了判定の条件にはしない。
+    const hasDate=/(?:^|[^0-9])\d{2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
+    const start=findLabeledTime(item.text,[/始業/,/出庫/,/出発/,/勤務開始/]);
+    const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+    return hasDate&&start!==''&&end!==''&&summary.sales!==null
+     &&summary.operatingCount!==null&&summary.dispatch!==null;
+   }
+   const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
+   return hits>=3&&item.confidence>=72;
+  }
+  async function runOne(languageLabel,attempt){
+   await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+   status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/'+modes.length;
+   const result=await worker.recognize(await getCanvas(attempt));
+   const candidate=(result?.data?.text||'').trim();
+   const conf=Number(result?.data?.confidence||0);
+   const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
+   const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
+   const qualityPenalty=hasMojibake(candidate)?45:0;
+   // 営業日報は文字数や数字の多さだけで選ばず、実際に必要項目へ変換できたかを優先する。
+   const salesSummary=type==='sales'?extractSalesSummary(candidate.split(/\r?\n/),result?.data||null):null;
+   const salesFieldScore=type==='sales'?(salesSummary.totalRevenue!==null?55:0)+(salesSummary.sales!==null?65:0)+(salesSummary.operatingCount!==null?35:0)+(salesSummary.dispatch!==null?35:0):0;
+   const salesPlausibilityPenalty=type==='sales'&&salesSummary.totalRevenue!==null&&salesSummary.sales!==null&&salesSummary.sales>salesSummary.totalRevenue?90:0;
+   // 明細は見出しの有無だけでなく、時刻・金額・支払方法が読めた行を重視する。
+   const detailLines=candidate.split(/\r?\n/);
+   const detailRows=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
+   const detailSignals=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
+   const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2+salesFieldScore-salesPlausibilityPenalty-qualityPenalty;
+   const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
+   ocrCandidateResults.push(item);
+   if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
+   return item;
+  }
+  // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
+  let first=await runOne('日本語＋英数字',0);
+  let complete=isGoodEnough(first);
+  // 明細は1回目で打ち切らず、3種類の画像処理を比較して最も情報量の多い結果を採用する。
+  if(type==='detail'){
+   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
+   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+   complete=ocrCandidateResults.some(isGoodEnough);
+  }else if(type==='sales'){
+   // 必須項目が揃い、金額・回数に矛盾がなければ追加OCRを省略する。
+   // 不足や矛盾がある場合だけ、別の画像処理を順番に試す。
+   // 初回に項目が揃って見えても誤読の可能性があるため、営業日報は3方式を必ず比較する。
+   for(let attempt=1;attempt<modes.length;attempt++){
+    const item=await runOne('日本語＋英数字',attempt);
+    complete=complete||isGoodEnough(item);
+   }
+   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+  }else if(!complete){
+   for(let attempt=1;attempt<modes.length;attempt++){
+    const item=await runOne('日本語＋英数字',attempt);
+    if(isGoodEnough(item)){complete=true;break;}
+   }
+  }
+  if(!complete){
+   await worker.reinitialize('jpn');
+   for(let attempt=0;attempt<modes.length;attempt++){
+    const item=await runOne('日本語専用',attempt);
+    if(type==='detail'){
+     const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+     if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+    }
+    if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
+   }
+  }
+  // 独立したOCRエンジン（公式PaddleOCR.js / PP-OCRv5）でも原画像を解析する。
+  // エンジンの初期化・推論に失敗しても、従来のTesseract結果は保持して処理を続ける。
+  let paddleRunStatus='PaddleOCR：起動確認中';
+  try{
+   status.textContent='別エンジンを起動中…（PaddleOCR／初回はモデル取得に時間がかかります）';
+   const paddle=await loadPaddleOcrEngine();
+   status.textContent='PaddleOCR起動成功。別エンジンで照合中…';
+   const [paddleResult]=await paddle.predict(await getCanvas(0));
+   const paddleItem=paddleResultToCandidate(paddleResult,'PaddleOCR・PP-OCRv5');
+   paddleRunStatus=paddleItem.text?'PaddleOCR：起動・読み取り成功（'+paddleItem.text.split(/\r?\n/).length+'行）':'PaddleOCR：起動したが文字を検出できませんでした';
+   if(paddleItem.text){
+    const paddleLines=paddleItem.text.split(/\r?\n/);
+    const paddleSummary=type==='sales'?extractSalesSummary(paddleLines,paddleItem.data):null;
+    const paddleDetailRows=type==='detail'?paddleLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
+    const paddleDetailSignals=type==='detail'?paddleLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
+    const paddleDigits=(paddleItem.text.match(/[0-9０-９]/g)||[]).length;
+    const paddleQualityPenalty=hasMojibake(paddleItem.text)?45:0;
+    const paddleSalesScore=type==='sales'?(paddleSummary.totalRevenue!==null?55:0)+(paddleSummary.sales!==null?65:0)+(paddleSummary.operatingCount!==null?35:0)+(paddleSummary.dispatch!==null?35:0):0;
+    paddleItem.score=paddleItem.confidence*.15+Math.min(paddleDigits,40)*.35+Math.min(paddleItem.text.length,500)*.01+paddleDetailRows*18+Math.min(paddleDetailSignals,30)*2+paddleSalesScore-paddleQualityPenalty;
+    ocrCandidateResults.push(paddleItem);
+    if(paddleItem.score>bestScore){recognized=paddleItem.text;confidence=paddleItem.confidence;bestScore=paddleItem.score;bestOcrData=paddleItem.data;}
+   }
+  }catch(paddleError){
+   const paddleMessage=String(paddleError?.message||paddleError||'原因不明').slice(0,220);
+   paddleRunStatus='PaddleOCR：利用失敗（'+paddleMessage+'）';
+   console.error('PaddleOCR unavailable; continue with Tesseract candidates',paddleError);
+   status.textContent=paddleRunStatus+'。標準OCRで続行します。';
+  }
+  // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
+  // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
+  let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
+  if(type==='sales'){
+   const focusedValues=[],focusedTotalValues=[];
+  for(let i=0;i<imageModes.length;i++){
+   const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
+   if(!base)continue;
+   const sourceCanvas=await getCanvas(i),rect=findSalaryLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
+   if(!rect)continue;
+   try{
+    // 金額欄だけを切り出して大きく拡大し、異なるページ分割方式で再認識する。
+    const crop=document.createElement('canvas'),scale=3;
+    crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+    const ctx=crop.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+    ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+    for(const psm of ['7','8','11']){
+     await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+     const regional=await worker.recognize(crop);
+     const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
+     if(amount!==null)focusedValues.push(amount);
+    }
+   }catch(regionError){console.warn('Focused salary OCR failed',regionError)}
+  }
+  if(focusedValues.length){
+   const counts=new Map();focusedValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+   const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+   focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
+  }
+   // 総営収の見出し位置を使って金額欄だけを切り出し、数字OCRで独立確認する。
+   // 原画像・白黒画像の2方式に絞り、端末負荷を抑える。
+   for(const i of [0,2]){
+    const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
+    if(!base)continue;
+    const sourceCanvas=await getCanvas(i),rect=findTotalRevenueLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
+    if(!rect)continue;
+    try{
+     const crop=document.createElement('canvas'),scale=3;
+     crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+     const ctx=crop.getContext('2d',{willReadFrequently:true});
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+     ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+     for(const psm of ['7','8','11']){
+      await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+      const regional=await worker.recognize(crop);
+      const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
+      if(amount!==null)focusedTotalValues.push(amount);
+     }
+    }catch(regionError){console.warn('Focused total revenue OCR failed',regionError)}
+   }
+   if(focusedTotalValues.length){
+    const counts=new Map();focusedTotalValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+    focusedTotalRevenueConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedTotalValues.length/2?ranked[0][0]:null;
+   }
+   // 原画像の総営収欄に横線が数字を横切っている場合に備え、
+   // 先頭の拡大切り出しだけ横線抑制版も追加で数字専用OCRする。
+   const cleanBase=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[0]));
+   if(cleanBase){
+    const sourceCanvas=await getCanvas(0),rect=findTotalRevenueLabelRect(cleanBase.data,sourceCanvas.width,sourceCanvas.height);
+    if(rect){
+     try{
+      const crop=document.createElement('canvas'),scale=3;
+      crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+      const ctx=crop.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+      ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+      const cleaned=suppressLongHorizontalPenLine(crop),cleanValues=[];
+      for(const psm of ['7','8','11']){
+       await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+       const regional=await worker.recognize(cleaned);
+       const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
+       if(amount!==null)cleanValues.push(amount);
+      }
+      if(cleanValues.length){
+       const counts=new Map();cleanValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+       const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+       if(ranked[0][1]>=2&&ranked[0][1]>cleanValues.length/2)focusedTotalRevenueConsensus=ranked[0][0];
+      }
+     }catch(lineCleanError){console.warn('Horizontal-line cleaned total revenue OCR failed',lineCleanError)}
+    }
+   }
+  }
+  // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
+  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+  currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+  if(type==='sales'){
+   const getConsensus=(values)=>{
+    // 日報1日の営業回数・迎車回数は累計指数ではない。100を超える値は除外。
+    const valid=values.filter(v=>Number.isInteger(v)&&v>=0&&v<=100);
+    if(!valid.length)return null;
+    const counts=new Map();valid.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+    return ranked.length&&ranked[0][1]>=2&&ranked[0][1]>valid.length/2?ranked[0][0]:null;
+   };
+   const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),x.data));
+   const totalConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
+   const salesConsensus=getConsensus(summaries.map(x=>x.sales));
+   const operatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
+   const dispatchConsensus=getConsensus(summaries.map(x=>x.dispatch));
+   currentOcrTotalRevenueConsensus=totalConsensus;
+   currentOcrSalesConsensus=salesConsensus;
+   currentOcrOperatingConsensus=operatingConsensus;
+   currentOcrDispatchConsensus=dispatchConsensus;
+   if([currentOcrTotalRevenueConsensus,currentOcrSalesConsensus,currentOcrOperatingConsensus,currentOcrDispatchConsensus].some(v=>v===null)){
+    status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
+   }
+  }
+  if(type==='sales'&&focusedTotalRevenueConsensus!==undefined){
+   // 総営収の専用切り出しOCRが複数回一致した場合だけ優先する。
+   if(Number.isInteger(focusedTotalRevenueConsensus)&&focusedTotalRevenueConsensus>=1000&&focusedTotalRevenueConsensus<=9999999){
+    currentOcrTotalRevenueConsensus=focusedTotalRevenueConsensus;
+   }else if(focusedTotalRevenueConsensus===null){
+    status.textContent='総営収の拡大読み取りが一致しませんでした。誤入力を防ぐため、原本で確認してください。';
+   }
+  }
+  if(type==='sales'&&focusedSalaryConsensus!==undefined){
+   // 拡大OCRが不一致でも、全体OCRで複数方式が一致した値は消さない。
+   // 拡大OCRで多数決が成立した場合だけ、より狭い金額欄の結果を優先する。
+   if(Number.isInteger(focusedSalaryConsensus)&&focusedSalaryConsensus>=1000&&focusedSalaryConsensus<=9999999){
+    if(Number.isInteger(currentOcrSalesConsensus)&&currentOcrSalesConsensus===focusedSalaryConsensus){
+     currentOcrSalesConsensus=focusedSalaryConsensus;
+    }else{
+     currentOcrSalesConsensus=null;
+     status.textContent='給与対象営収の全体読み取りと拡大読み取りが一致しません。原本を確認して入力してください。';
+    }
+   }else if(focusedSalaryConsensus===null){
+    status.textContent='給与対象営収の拡大読み取りが一致しませんでした。全体OCRの一致結果を維持し、原本で確認してください。';
+   }
+  }
+  const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
+  variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
+  variant.style.display=ocrCandidateResults.length>1?'':'none';
+  variantLabel.style.display=ocrCandidateResults.length>1?'':'none';
+  document.getElementById('ocrText').value=recognized;
+  currentOcrGeometryData=bestOcrData;
+  confidence=Math.round(confidence||0);
+  status.textContent=(recognized
+   ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
+   :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。')+'\n'+paddleRunStatus;
+  analyzeDocumentText();
+ }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
+ finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
+}
+function normalizeOcrDigits(s){
+ return String(s||'').replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,',').replace(/[：]/g,':');
+}
+function findLabeledNumber(lines,labels){
+ const a=Array.isArray(lines)?lines:String(lines||'').split(/\r?\n/);
+ for(let i=0;i<a.length;i++){
+  const line=normalizeOcrDigits(a[i]).trim();
+  for(const re of labels){
+   const m=re.exec(line);if(!m)continue;
+   const nextLine=normalizeOcrDigits(a[i+1]||'');
+   for(const candidate of [line.slice(m.index+m[0].length),(/売上|営収|営業回数|営業件数|営業数|乗車回数|乗車件数|迎車回数|配車回数|配車件数|総収入/.test(nextLine)?'':nextLine)]){
+    const n=candidate.replace(/\s/g,'').match(/(?:¥|￥)?([0-9]+(?:,[0-9]{3})*|[0-9]+)/);
+    if(n){const v=Number(n[1].replace(/,/g,''));if(Number.isFinite(v))return v;}
+   }
+  }
+ }
+ return null;
+}
+function extractDocDate(t){
+ const s=normalizeOcrDigits(t);
+ // 帳票印字の YY/MM/DD（例：26/11/29）を最優先で読む
+ let m=s.match(/(?:^|[^0-9])(\d{2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/m);
+ if(m){
+  const yy=Number(m[1]),year=yy>=70?1900+yy:2000+yy,month=Number(m[2]),day=Number(m[3]);
+  const d=new Date(year,month-1,day);
+  if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day)return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+ }
+ m=s.match(/(20\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2})\s*日?/);
+ if(m)return m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
+ m=s.match(/[令和Rr]\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+ if(m){const y=2018+Number(m[1]);return y+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0')}
+ m=s.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+ if(m){const y=(document.getElementById('documentDate').value||localDateString()).slice(0,4);return y+'-'+String(m[1]).padStart(2,'0')+'-'+String(m[2]).padStart(2,'0')}
+ return document.getElementById('documentDate').value||'';
+}
+function findLabeledTime(text,labels){
+ const source=normalizeOcrDigits(String(text||'')).replace(/[：]/g,':');
+ // 営業日報は日付＋時刻が始業・終業の順で並ぶ。見出しOCRが崩れても時刻を拾う。
+ const dated=[...source.matchAll(/\d{2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,2}\s*[|｜ ]*([01]?\d|2[0-3]):([0-5]\d)/g)];
+ if(dated.length>=2){
+  const m=labels.some(re=>/始業|出庫|出発|勤務開始/.test(String(re)))?dated[0]:dated[1];
+  return String(Number(m[1])).padStart(2,'0')+':'+m[2];
+ }
+ // 日付が1件だけ認識され、終業側が「28 16:21」のように日付を省略した場合も、
+ // 帳票先頭の最初と2番目の時刻を始業・終業として利用する。
+ if(dated.length===1){
+  const times=[...source.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?:$|[^0-9])/g)];
+  if(times.length>=2){
+   const index=labels.some(re=>/始業|出庫|出発|勤務開始/.test(String(re)))?0:1;
+   const m=times[index];
+   return String(Number(m[1])).padStart(2,'0')+':'+m[2];
+  }
+ }
+ const lines=source.split(/\r?\n/);
+ for(let i=0;i<lines.length;i++){
+  if(!labels.some(re=>re.test(lines[i])))continue;
+  for(const candidate of [lines[i],lines[i+1]||'']){
+   const m=candidate.match(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?:$|[^0-9])/);
+   if(m)return String(Number(m[1])).padStart(2,'0')+':'+m[2];
+  }
+ }
+ return '';
+}
+function extractAmountNearLabel(text,label){
+ // 数字の間の空白を全文から消すと、隣の欄の数字まで連結して誤読する。
+ // 見出し付近の原文を保ったまま、桁区切り金額だけを抽出する。
+ const source=normalizeOcrDigits(String(text||'')).replace(/[\u3000]/g,' ');
+ const compactLabel=s=>String(s||'').replace(/\s/g,'');
+ const aliases=label==='給与対象営収'
+  ? ['給与対象営収','給与対象芝収','給与対象営','給与対象収']
+  : label==='総営収'
+   ? ['総営収','絵営収','総営','総収']
+   : [label];
+ let at=-1,matchedLength=0;
+ for(const alias of aliases){
+  const spaced=alias.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+  const re=new RegExp(spaced);
+  const m=re.exec(source);
+  if(m){at=m.index;matchedLength=m[0].length;break;}
+ }
+ // 見出しの一部が誤認識された場合も、空白を許容して近似一致させる。
+ if(at<0&&label==='給与対象営収'){
+  const m=/給\s*与\s*対\s*象\s*.{0,8}?収/.exec(source);
+  if(m){at=m.index;matchedLength=m[0].length;}
+ }
+ if(at<0&&label==='総営収'){
+  // 「総」が「絵」などに誤認識される帳票も拾う。
+  const m=/(?:総|絵)\s*.{0,8}?(?:収|u|U)/i.exec(source);
+  if(m){at=m.index;matchedLength=m[0].length;}
+ }
+ if(at<0)return null;
+ const suffix=source.slice(at+matchedLength,at+matchedLength+140);
+ const stopLabels=['給与対象営収','給与対象芝収','総営収','絵営収','総収','現収','未収','現金','立替','手配料金'];
+ let stop=-1;
+ for(const other of stopLabels){
+  const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'));
+  const m=re.exec(suffix);
+  if(m&&(stop<0||m.index<stop))stop=m.index;
+ }
+ const area=stop>=0?suffix.slice(0,stop):suffix;
+ // 例：「24 40,410」なら隣欄の24を飛ばし、40,410を取得。
+ // OCRが「36 , 9 00」と分割した場合も3桁部分の空白を許容する。
+ const matches=[...area.matchAll(/(?:^|[^0-9])([0-9]{1,3})\s*[,，.．]\s*([0-9](?:\s*[0-9]){2})(?![0-9])/g)];
+ if(!matches.length)return null;
+ const m=matches[0],value=Number((m[1]+m[2]).replace(/\s/g,''));
+ return Number.isSafeInteger(value)&&value>=1000&&value<=9999999?value:null;
+}
+function extractIndexCountsByGeometry(data){
+ const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1)&&Number.isFinite(w.bbox.y0)&&Number.isFinite(w.bbox.y1));
+ if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
+ // Tesseractが見出し1行全体を1つのwordとして返す場合があるため、
+ // 単語の中央ではなく、word内の文字位置から各見出しの列中心を推定する。
+ const items=words.map(w=>({text:normalizeOcrDigits(w.text),compact:normalizeOcrDigits(w.text).replace(/[\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.compact);
+ const heights=items.map(w=>w.h).sort((a,b)=>a-b);
+ const lineHeight=heights[Math.floor(heights.length/2)]||12;
+ const tolerance=Math.max(6,lineHeight*.75);
+ const groups=[];
+ for(const w of items.slice().sort((a,b)=>a.y-b.y||a.x0-b.x0)){
+  let g=groups.filter(x=>Math.abs(x.y-w.y)<=tolerance).sort((a,b)=>Math.abs(a.y-w.y)-Math.abs(b.y-w.y))[0];
+  if(!g){g={y:w.y,words:[]};groups.push(g)}
+  g.words.push(w);g.y=g.words.reduce((n,x)=>n+x.y,0)/g.words.length;
+ }
+ groups.sort((a,b)=>a.y-b.y);
+ const findCenter=(labels)=>{
+  for(const g of groups){
+   const ws=g.words.slice().sort((a,b)=>a.x0-b.x0);
+   const joined=ws.map(w=>w.compact).join('');
+   for(const label of labels){
+    const at=joined.indexOf(label);if(at<0)continue;
+    let pos=0,first=null,last=null,firstOffset=0,lastEnd=0;
+    for(const w of ws){
+     const next=pos+w.compact.length;
+     if(next>at&&first===null){first=w;firstOffset=at-pos}
+     if(pos<at+label.length&&next>=at+label.length){last=w;lastEnd=at+label.length-pos}
+     pos=next;
+    }
+    if(first&&last){
+     const fw=Math.max(1,first.compact.length),lw=Math.max(1,last.compact.length);
+     const xStart=first.x0+(firstOffset/fw)*(first.x1-first.x0);
+     const xEnd=last.x0+(lastEnd/lw)*(last.x1-last.x0);
+     return {x:(xStart+xEnd)/2,y:g.y};
+    }
+   }
+  }
+  return null;
+ };
+ const operating=findCenter(['営業回数']);
+ const dispatch=findCenter(['迎車回数','配車回数']);
+ const diffWords=items.filter(w=>w.compact.includes('差引'));
+ if(!operating||!dispatch||!diffWords.length)return {operatingCount:null,dispatch:null,reason:'指数表の見出しまたは差引行を特定できません'};
+ const diff=diffWords.sort((a,b)=>Math.abs(a.y-(operating.y+dispatch.y)/2)-Math.abs(b.y-(operating.y+dispatch.y)/2))[0];
+ // 数字が1つのOCR wordにまとまったケースも、word内の位置を使って分割する。
+ const band=items.filter(w=>Math.abs(w.y-diff.y)<=Math.max(tolerance*2,lineHeight*1.8));
+ const nums=[];
+ for(const w of band){
+  const re=/\d+(?:[.,]\d+)?/g;let m;
+  while((m=re.exec(w.text))!==null){
+   if(/[.,]/.test(m[0]))continue;
+   const value=Number(m[0]);
+   if(!Number.isInteger(value)||value<0||value>100)continue;
+   const x=w.x0+((m.index+m[0].length/2)/Math.max(1,w.text.length))*(w.x1-w.x0);
+   nums.push({value,x,y:w.y});
+  }
+ }
+ if(nums.length<2)return {operatingCount:null,dispatch:null,reason:'差引行の数字を2列以上検出できません'};
+ let best=null;
+ for(const a of nums)for(const b of nums){
+  if(a===b)continue;
+  const score=Math.abs(a.x-operating.x)+Math.abs(b.x-dispatch.x);
+  if(!best||score<best.score)best={a,b,score};
+ }
+ if(!best)return {operatingCount:null,dispatch:null,reason:'差引行の数字を列に対応付けできません'};
+ return {operatingCount:best.a.value,dispatch:best.b.value,reason:'見出し文字の列位置と差引行の数字位置から抽出'};
+}
+function extractIndexCountsFromText(raw){
+ // 「差 引」が別々の行でも拾えるよう、改行を含む全文から差引欄を切り出す。
+ const source=normalizeOcrDigits(String(raw||''));
+ const match=/差\s*引/.exec(source);
+ if(!match)return {operatingCount:null,dispatch:null,reason:'差引欄の見出しを文字認識できません'};
+ let section=source.slice(match.index+match[0].length);
+ // 差引欄の次に現れる km・高速などの別セクションで区切る。
+ const end=section.search(/(?:\bkm\b|ｋｍ|高速|総営収|給与対象営収|通常休憩|深夜休憩|未収|現金|ETC|予約|救援)/i);
+ if(end>=0)section=section.slice(0,end);
+ // 132.6 / 63.3 のような小数指数は除外。OCRが小数点の後で改行しても一つの小数として消す。
+ const integers=[];
+ const tokens=section.match(/\d+\s*[.,．。]\s*\d*|\d+/g)||[];
+ for(const token of tokens){
+  if(/[.,．。]/.test(token))continue;
+  const n=Number(token);
+  if(Number.isInteger(n)&&n>=0&&n<=100)integers.push(n);
+ }
+ // 差引欄の整数列は「営業回数・別項目・迎車回数」の順。
+ if(integers.length>=3){
+  return {operatingCount:integers[0],dispatch:integers[2],reason:'差引欄の小数指数を除いた先頭3整数から抽出'};
+ }
+ return {operatingCount:null,dispatch:null,reason:'差引欄の直下から回数を十分に検出できません'};
+}
+function extractIndexCountsByStartEnd(raw){
+ // 差引欄が読めない帳票では、終業時と始業時の指数から回数を計算する。
+ const source=normalizeOcrDigits(String(raw||''));
+ const endMatch=/終\s*業\s*時/.exec(source);
+ const startMatch=/始\s*業\s*時/.exec(source);
+ if(!endMatch||!startMatch||startMatch.index<=endMatch.index){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の見出しを特定できません'};
+ }
+ const readThree=(part)=>{
+  const tokens=part.match(/\d+\s*[.,．。]\s*\d*|\d+/g)||[];
+  const values=[];
+  for(const token of tokens){
+   if(/[.,．。]/.test(token))continue;
+   const n=Number(token);
+   if(Number.isInteger(n)&&n>=0&&n<=9999)values.push(n);
+   if(values.length>=3)break;
+  }
+  return values;
+ };
+ const endValues=readThree(source.slice(endMatch.index+endMatch[0].length,startMatch.index));
+ let startSection=source.slice(startMatch.index+startMatch[0].length);
+ const stop=startSection.search(/(?:\bkm\b|ｋｍ|高速|総営収|給与対象営収|通常休憩|深夜休憩|未収|現金|ETC|予約|救援)/i);
+ if(stop>=0)startSection=startSection.slice(0,stop);
+ const startValues=readThree(startSection);
+ if(endValues.length<3||startValues.length<3){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の回数指数を3列分検出できません'};
+ }
+ const operating=endValues[0]-startValues[0];
+ const dispatch=endValues[2]-startValues[2];
+ if(operating<0||operating>999||dispatch<0||dispatch>999){
+  return {operatingCount:null,dispatch:null,reason:'終業時・始業時の差が回数として不自然です'};
+ }
+ return {operatingCount:operating,dispatch,reason:'終業時と始業時の指数差から計算'};
+}
+function extractIndexCountsUnderHeaders(data){
+ // 営業日報の上部集計欄は、見出しの直下に回数が印字される形式にも対応する。
+ // 「差引」欄だけに依存せず、OCRの文字位置から見出し列と数字列を照合する。
+ const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&
+  [w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
+ const items=words.map(w=>({
+  text:normalizeOcrDigits(w.text),
+  compact:normalizeOcrDigits(w.text).replace(/[\s　]/g,''),
+  x0:w.bbox.x0,x1:w.bbox.x1,
+  x:(w.bbox.x0+w.bbox.x1)/2,
+  y:(w.bbox.y0+w.bbox.y1)/2,
+  h:Math.max(1,w.bbox.y1-w.bbox.y0)
+ })).filter(w=>w.compact);
+ const heights=items.map(w=>w.h).sort((a,b)=>a-b);
+ const lineHeight=heights[Math.floor(heights.length/2)]||12;
+ const tolerance=Math.max(6,lineHeight*.8);
+ const lines=[];
+ for(const w of items.slice().sort((a,b)=>a.y-b.y||a.x0-b.x0)){
+  let line=lines.filter(x=>Math.abs(x.y-w.y)<=tolerance)
+   .sort((a,b)=>Math.abs(a.y-w.y)-Math.abs(b.y-w.y))[0];
+  if(!line){line={y:w.y,words:[]};lines.push(line)}
+  line.words.push(w);line.y=line.words.reduce((n,x)=>n+x.y,0)/line.words.length;
+ }
+ const locateHeader=(aliases)=>{
+  for(const line of lines){
+   const sorted=line.words.slice().sort((a,b)=>a.x0-b.x0);
+   const joined=sorted.map(w=>w.compact).join('');
+   for(const alias of aliases){
+     let at=joined.indexOf(alias);
+     // 4文字見出しは先頭2文字がOCRで崩れても、末尾の「回数」を手掛かりに探す。
+     if(at<0&&alias.endsWith('回数')&&alias.length===4){
+      let best=null;
+      for(let i=0;i<=joined.length-alias.length;i++){
+       let cost=0;
+       for(let j=0;j<2;j++)if(joined[i+j]!==alias[j])cost++;
+       if(joined.slice(i+2,i+4)!=='回数'||cost>2)continue;
+       if(!best||cost<best.cost)best={at:i,cost};
+      }
+      if(best)at=best.at;
+     }
+    if(at<0)continue;
+    let pos=0,first=null,last=null,firstOffset=0,lastEnd=0;
+    for(const w of sorted){
+     const next=pos+w.compact.length;
+     if(next>at&&first===null){first=w;firstOffset=at-pos}
+     if(pos<at+alias.length&&next>=at+alias.length){last=w;lastEnd=at+alias.length-pos}
+     pos=next;
+    }
+    if(first&&last){
+     const start=first.x0+(firstOffset/Math.max(1,first.compact.length))*(first.x1-first.x0);
+     const end=last.x0+(lastEnd/Math.max(1,last.compact.length))*(last.x1-last.x0);
+     return {x:(start+end)/2,y:line.y};
+    }
+   }
+  }
+  return null;
+ };
+ const op=locateHeader(['営業回数','営業件数','営業数']);
+ // 「迎車」が「迎事」と誤認識される帳票も許容する。
+ const dis=locateHeader(['迎車回数','迎事回数','配車回数','迎車件数','迎事件数']);
+ if(!op||!dis)return {operatingCount:null,dispatch:null,reason:'上部集計欄の営業回数・迎車回数の見出しを両方特定できません'};
+ const nearest=(header)=>{
+  let best=null;
+  for(const w of items){
+   if(w.y<=header.y+tolerance*.25||w.y>header.y+lineHeight*5.5)continue;
+   const dx=Math.abs(w.x-header.x);
+   if(dx>Math.max(lineHeight*2.2,Math.abs(dis.x-op.x)*.32))continue;
+   const re=/\d+/g;let m;
+   while((m=re.exec(w.text))!==null){
+    const value=Number(m[0]);
+    if(!Number.isInteger(value)||value<0||value>100)continue;
+    const x=w.x0+((m.index+m[0].length/2)/Math.max(1,w.text.length))*(w.x1-w.x0);
+    const horizontal=Math.abs(x-header.x);
+    if(horizontal>Math.max(lineHeight*2.2,Math.abs(dis.x-op.x)*.32))continue;
+    const score=(w.y-header.y)+horizontal*1.8;
+    if(!best||score<best.score)best={value,score};
+   }
+  }
+  return best?.value??null;
+ };
+ const operatingCount=op?nearest(op):null,dispatch=dis?nearest(dis):null;
+ if(operatingCount===null&&dispatch===null)
+  return {operatingCount:null,dispatch:null,reason:'回数見出しの直下にある数字を特定できません'};
+ return {operatingCount,dispatch,reason:'上部集計欄の見出し列と直下の数字位置から個別抽出'};
+}
+function extractSalesSummary(lines,geometryData){
+ const raw=lines.join('\n');
+ const headerCounts=extractIndexCountsUnderHeaders(geometryData);
+ const geometryCounts=extractIndexCountsByGeometry(geometryData);
+ const textCounts=extractIndexCountsFromText(raw);
+ const timeCounts=extractIndexCountsByStartEnd(raw);
+ // 上部の指数表は累計値（例：1236、3110）を含むため、
+ // 「差引」行の位置情報を最優先し、累計値を営業回数として採用しない。
+ const sources=[headerCounts,geometryCounts,textCounts,timeCounts];
+ let operatingCount=null,dispatch=null;
+ for(let i=0;i<sources.length;i++){
+  const op=sources[i].operatingCount,dp=sources[i].dispatch;
+  if(operatingCount===null&&Number.isInteger(op)&&op>=0&&op<=100)operatingCount=op;
+  if(dispatch===null&&Number.isInteger(dp)&&dp>=0&&dp<=100)dispatch=dp;
+ }
+ if(operatingCount!==null&&dispatch!==null&&dispatch>operatingCount){
+  operatingCount=null;dispatch=null;
+ }
+ return {
+  operatingCount:currentOcrOperatingConsensus!==undefined?currentOcrOperatingConsensus:operatingCount,
+  dispatch:currentOcrDispatchConsensus!==undefined?currentOcrDispatchConsensus:dispatch,
+  countReadReason:'営業回数・迎車回数を別々に判定',
+  totalRevenue:currentOcrTotalRevenueConsensus!==undefined?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
+  sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
+ };
+}
+function analyzeDocumentText(){
+ const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
+ if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
+ const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ const date=extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
+ const parsed={type,date,rawText:t};
+ if(type==='sales'){
+  parsed.startTime=findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
+  parsed.endTime=findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+  const summary=extractSalesSummary(lines,currentOcrGeometryData);
+  parsed.sales=summary.sales;
+  parsed.operatingCount=summary.operatingCount;
+  parsed.totalRevenue=summary.totalRevenue;
+  parsed.dispatch=summary.dispatch;
+  parsed.countReadReason=summary.countReadReason;
+ }else if(type==='detail'){
+  parsed.rows=lines.map((line,index)=>{
+   const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
+   const withoutTimes=line.replace(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g,' ');
+   const amounts=withoutTimes.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*\d{2,}/g)||[];
+   const fare=amounts.length?Number(amounts[amounts.length-1].replace(/[^\d]/g,'')):null;
+   const paymentMatch=line.match(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/);
+   let placeText=withoutTimes.replace(/(?:¥|￥)?\s*\d{2,}/g,' ').replace(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/g,' ').replace(/\s+/g,' ').trim();
+   const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\s*(.+?)(?:まで|着)?$/);
+   return {lineNo:index+1,times,boardTime:times[0]||'',alightTime:times[1]||'',fare,paymentMethod:paymentMatch?paymentMatch[0]:'',boardPlace:sep?sep[1]:'',alightPlace:sep?sep[2]:'',placeText,rawLine:line};
+  }).filter(x=>x.times.length>0||x.fare!==null||x.paymentMethod||x.placeText.length>0);
+  parsed.lines=lines;
+ }else if(type==='driver'){
+  parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
+  parsed.departureTime=(t.match(/(?:出庫|出発)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+  parsed.distance=findLabeledNumber(lines,[/走行距離/,/走行キロ/,/走行km/,/総走行/]);
+  parsed.returnTime=(t.match(/(?:帰庫|帰着)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
+ }else if(type==='handwritten'){
+  parsed.dispatchMarks=[];
+  lines.forEach(line=>{
+   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツUＵ本]+)/);
+   if(m)parsed.dispatchMarks.push(m[1]);
+  });
+  parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
+  parsed.note='手書き帳票は日付・チェック項目のみ集計対象。売上金額は集計しない。';
+ }
+ currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
+}
+function updateParsedField(field,value){
+ if(!currentDocumentData)return;
+ const numericFields=['operatingCount','dispatch','totalRevenue','sales'];
+ currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
+ if(field==='date')document.getElementById('documentDate').value=value;
+ saveOcrDraft();
+}
+function renderDocumentPreview(d){
+ const el=document.getElementById('documentPreview');
+ const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
+ const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
+ const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
+ const editRow=(field)=>{
+  const value=d[field]===null||d[field]===undefined?'':String(d[field]);
+  const missing=value==='';
+  return '<tr><th>'+escapeHtml(labels[field])+'</th><td><input type="'+types[field]+'" '+(types[field]==='number'?'min="0" step="1" inputmode="numeric" ':'')+'value="'+escapeHtml(value)+'" placeholder="未入力・ここをタップして入力" aria-label="'+escapeHtml(labels[field])+'" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px;border-color:'+(missing?'#d99a35':'#cbd6dd')+'"><small style="color:'+(missing?'#9a6417':'#687982')+'">'+(missing?'未入力です。タップして手入力できます':'読み取り候補。タップして修正できます')+'</small></td></tr>';
+ };
+ let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
+ html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
+ if(d.type==='sales'){
+  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales'].forEach(field=>html+=editRow(field));
+  html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
+  html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
+  html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
+ }
+ if(d.type==='detail'){
+  html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
+  html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
+  (d.rows||[]).slice(0,100).forEach(x=>{html+='<tr><td>'+escapeHtml(x.boardTime)+'</td><td>'+escapeHtml(x.alightTime)+'</td><td>'+escapeHtml(x.placeText||'（未検出）')+'</td><td>'+escapeHtml(x.fare===null?'（未検出）':x.fare+'円')+'</td><td>'+escapeHtml(x.paymentMethod||'（未検出）')+'</td></tr><tr><td colspan="5"><small>原文：'+escapeHtml(x.rawLine)+'</small></td></tr>'});
+  html+='</tbody></table></td></tr>';
+ }
+ if(d.type==='driver'){html+=row('車両情報',d.vehicle);html+=row('出庫時刻',d.departureTime);html+=row('帰庫時刻',d.returnTime);html+=row('走行距離',d.distance)}
+ if(d.type==='handwritten'){html+=row('配車記号（原文）',(d.dispatchMarks||[]).join(' / '));html+=row('チェック項目',(d.checkItems||[]).join('、'));html+=row('売上集計','対象外')}
+ html+='</tbody></table></div>';el.innerHTML=html;
+}
+function applyDocumentToEntry(){
+ if(!currentDocumentData||currentDocumentData.type!=='sales'){alert('「営業日報」を選んで整理してから使ってください。');return}
+ const d=currentDocumentData;
+ if(d.date)document.getElementById('date').value=d.date;
+ if(d.startTime)document.getElementById('startTime').value=d.startTime;
+ if(d.endTime)document.getElementById('endTime').value=d.endTime;
+ updateEntryBusinessHours();
+ if(d.sales!==null&&d.sales!==undefined)document.getElementById('sales').value=d.sales;
+ if(d.operatingCount!==null&&d.operatingCount!==undefined)document.getElementById('operating').value=d.operatingCount;
+ if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
+ saveEntryDraft();show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。一時保存済みです。原本と照合してから保存してください。';
+}
+const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1';
+const PHOTO_STORE_NAME='photos';
+function openPhotoDb(){
+ return new Promise((resolve,reject)=>{
+  if(!('indexedDB' in window)){reject(new Error('このブラウザでは写真保存に対応していません'));return}
+  const req=indexedDB.open(PHOTO_DB_NAME,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(PHOTO_STORE_NAME))db.createObjectStore(PHOTO_STORE_NAME)};
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('写真保存領域を開けません'));
+ });
+}
+async function storeOriginalPhoto(id,file){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');
+  tx.objectStore(PHOTO_STORE_NAME).put(file,id);
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error('写真を保存できません'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('写真保存が中断されました'))};
+ });
+}
+async function getOriginalPhoto(id){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),req=tx.objectStore(PHOTO_STORE_NAME).get(id);
+  req.onsuccess=()=>{const value=req.result;db.close();resolve(value||null)};
+  req.onerror=()=>{db.close();reject(req.error||new Error('写真を読み込めません'))};
+ });
+}
+const DRAFT_PHOTO_ID='__unsaved_report_photo__';
+async function storeDraftPhoto(file){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).put(file,DRAFT_PHOTO_ID);
+  tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('写真の一時保存に失敗しました'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('写真の一時保存が中断されました'))};
+ });
+}
+async function getDraftPhoto(){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),req=tx.objectStore(PHOTO_STORE_NAME).get(DRAFT_PHOTO_ID);
+  req.onsuccess=()=>{const value=req.result;db.close();resolve(value||null)};
+  req.onerror=()=>{db.close();reject(req.error||new Error('写真の一時保存を読み込めません'))};
+ });
+}
+async function clearDraftPhoto(){
+ let db;
+ try{
+  db=await openPhotoDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).delete(DRAFT_PHOTO_ID);
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+ }catch(e){console.warn('写真の一時保存を消去できませんでした',e)}
+ finally{if(db)db.close()}
+}
+async function restoreDraftPhoto(){
+ try{
+  const file=await getDraftPhoto();
+  if(file&&!currentPhotoFile){
+   // handleReportPhotoFileは新規帳票用にOCR結果を初期化するため、復元時は表示だけを戻す。
+   currentPhotoFile=file;
+   if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
+   reportPhotoUrl=URL.createObjectURL(file);
+   const img=document.getElementById('photoPreview');
+   img.onload=()=>{document.getElementById('ocrButton').disabled=false};
+   img.onerror=()=>{currentPhotoFile=null;document.getElementById('ocrButton').disabled=true};
+   img.src=reportPhotoUrl;
+   document.getElementById('photoPreviewWrap').classList.remove('hidden');
+   document.getElementById('ocrStatus').textContent='前回選んだ写真を復元しました。読み取り結果も保持しています。必要なら読み取りを続けられます。';
+  }
+ }catch(e){console.warn('前回の写真を復元できませんでした',e)}
+}
+
+function hasMojibake(text){
+ const value=String(text||'');
+ return value.includes('\uFFFD') || /(?:Ã.|Â.|â€|ï¿½|æ—¥æœ¬)/.test(value);
+}
+async function saveDocument(){
+ if(!currentDocumentData)analyzeDocumentText();
+ if(!currentDocumentData)return;
+ if(hasMojibake(currentDocumentData.rawText)){document.getElementById('documentSaveStatus').textContent='文字化けの可能性があるため保存を中止しました。読み取り文字を確認してください。';return}
+ const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
+ try{
+  if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
+  docs.push(d);setSavedDocuments(docs);
+  document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  renderSavedDocuments();clearDraftPhoto();clearOcrDraft();
+ }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
+}
+async function viewSavedPhoto(id){
+ try{
+  const blob=await getOriginalPhoto(id);if(!blob){alert('原本写真が見つかりません。');return}
+  if(savedPhotoUrl)URL.revokeObjectURL(savedPhotoUrl);
+  savedPhotoUrl=URL.createObjectURL(blob);
+  const img=document.getElementById('savedPhotoImage');img.src=savedPhotoUrl;img.style.maxHeight='82vh';
+  document.getElementById('savedPhotoViewer').classList.remove('hidden');
+  document.getElementById('savedPhotoViewer').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){alert('原本写真を開けませんでした。')}
+}
+function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
+function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
+function renderSavedDocuments(){
+ const docs=getSavedDocuments().slice().reverse();
+ document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>原本</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+}
+const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
+function saveOcrDraft(){
+ try{
+  const textValue=document.getElementById('ocrText').value||'';
+  const draft={text:textValue,type:document.getElementById('documentType').value,date:document.getElementById('documentDate').value,parsed:currentDocumentData||null};
+  if(textValue.trim()||draft.parsed)localStorage.setItem(OCR_DRAFT_KEY,JSON.stringify(draft));
+  else localStorage.removeItem(OCR_DRAFT_KEY);
+ }catch(e){console.warn('OCR結果の一時保存に失敗しました',e)}
+}
+function restoreOcrDraft(){
+ try{
+  const raw=localStorage.getItem(OCR_DRAFT_KEY);if(!raw)return false;
+  const draft=JSON.parse(raw);if(!draft||typeof draft!=='object')return false;
+  if(typeof draft.type==='string'&&['sales','detail','driver','handwritten'].includes(draft.type))document.getElementById('documentType').value=draft.type;
+  if(typeof draft.date==='string')document.getElementById('documentDate').value=draft.date;
+  if(typeof draft.text==='string')document.getElementById('ocrText').value=draft.text;
+  if(draft.parsed&&typeof draft.parsed==='object'&&draft.parsed.type===document.getElementById('documentType').value){
+   currentDocumentData=draft.parsed;renderDocumentPreview(currentDocumentData);
+  }else if(draft.text&&draft.text.trim()){
+   currentDocumentData=null;
+   document.getElementById('documentSaveStatus').textContent='前回の読み取り文字を復元しました。「帳票の項目に整理する」から続けられます。';
+  }
+  // 未保存のOCR結果がある場合は、再起動後に結果が見える画面を自動表示する。
+  if((typeof draft.text==='string'&&draft.text.trim())||draft.parsed)show('photo');
+  return true;
+ }catch(e){console.warn('OCR結果の復元に失敗しました',e);return false}
+}
+function clearOcrDraft(){try{localStorage.removeItem(OCR_DRAFT_KEY)}catch(e){}}
+document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;saveOcrDraft();});
+document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
+document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
+document.getElementById('documentDate').value=localDateString();
+clearOcrDraft();
+clearDraftPhoto();
+// 写真とOCR文字は読み取り中だけの一時データ。タブを閉じた後に復元しない。
+// 保存済み帳票・原本写真・日報記録・入力途中の日報フォームは保持する。
+function clearTemporaryOcrAndPhoto(){
+ clearOcrDraft();
+ clearDraftPhoto();
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null;}
+ currentPhotoFile=null;
+ const photo=document.getElementById('photoPreview');
+ if(photo)photo.removeAttribute('src');
+ const wrap=document.getElementById('photoPreviewWrap');
+ if(wrap)wrap.classList.add('hidden');
+ const text=document.getElementById('ocrText');
+ if(text)text.value='';
+ currentDocumentData=null;
+ const preview=document.getElementById('documentPreview');
+ if(preview)preview.innerHTML='';
+}
+window.addEventListener('pagehide',()=>{
+ saveEntryDraft();
+ clearTemporaryOcrAndPhoto();
+});
+// Androidアプリを閉じる・別アプリへ移るときにも一時データを消す。
+// 写真選択画面を開いている間とOCR実行中は消さない。
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&!photoPickerPending&&!ocrReadingActive){
+  saveEntryDraft();
+  clearTemporaryOcrAndPhoto();
+ }
+});
+updateDocumentHelp();renderSavedDocuments();
+const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
+const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
+function saveEntryDraft(){
+ try{
+  const draft={};ENTRY_DRAFT_FIELDS.forEach(id=>{draft[id]=document.getElementById(id).value});
+  if(ENTRY_DRAFT_FIELDS.some(id=>id!=='date'&&id!=='shift'&&draft[id]))localStorage.setItem(ENTRY_DRAFT_KEY,JSON.stringify(draft));
+  else localStorage.removeItem(ENTRY_DRAFT_KEY);
+ }catch(e){console.warn('入力中データの一時保存に失敗しました',e)}
+}
+function restoreEntryDraft(){
+ try{
+  const raw=localStorage.getItem(ENTRY_DRAFT_KEY);if(!raw)return false;
+  const draft=JSON.parse(raw);if(!draft||typeof draft!=='object'||Array.isArray(draft))return false;
+  ENTRY_DRAFT_FIELDS.forEach(id=>{if(typeof draft[id]==='string')document.getElementById(id).value=draft[id]});
+  updateEntryBusinessHours();
+  document.getElementById('notice').textContent='前回の未保存入力を復元しました。内容を確認してください。';
+  return true;
+ }catch(e){console.warn('入力中データの復元に失敗しました',e);return false}
+}
+function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
+function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
+function saveRecord(){
+ const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
+ const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
+ const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return;r.id=records[i].id;records[i]=r}else records.push(r);
+ records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();
+}
+function renderRecords(){
+ const el=document.getElementById('recordList');if(!records.length){el.textContent='まだ日報がありません。';return}
+ el.innerHTML='<table><thead><tr><th>日付</th><th>区分</th><th>始業</th><th>終業</th><th>営業時間</th><th>売上</th><th>営業</th><th>迎車</th><th>操作</th></tr></thead><tbody>'+records.slice().reverse().map(r=>`<tr><td>${r.date}</td><td>${r.shift}</td><td>${r.startTime||'—'}</td><td>${r.endTime||'—'}</td><td>${formatDuration(durationMinutes(r.startTime,r.endTime))}</td><td>${yen(r.sales)}</td><td>${Number(r.operatingCount||0)}回</td><td>${Number(r.dispatch||0)}回</td><td><button class="danger" style="padding:7px" onclick="removeRecord(${r.id})">削除</button></td></tr>`).join('')+'</tbody></table><p class="muted">修正する場合は同じ日付で再登録すると上書きできます。</p>';
+}
+function removeRecord(id){if(!confirm('この日報を削除しますか？'))return;records=records.filter(r=>r.id!==id);persist();refresh()}
+function exportCsv(){
+ if(!records.length){alert('書き出す日報がありません');return}
+ const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.dispatch,r.memo])];
+ const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
+}
+document.getElementById('date').value=localDateString();
+ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
+restoreEntryDraft();
+updateEntryBusinessHours();refresh();
+</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
+</body></html>
