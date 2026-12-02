@@ -75,13 +75,19 @@ public class MainActivity extends Activity {
         String manifest=download(RAW+"version.json");
         org.json.JSONObject v=new org.json.JSONObject(manifest);
         String latest=v.getString("version");
+        if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
         SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
         String current=p.getString(KEY_VERSION,"0");
-        if(compareVersions(latest,current)>0) {
+        boolean noCachedAssets=p.getString(KEY_HTML,null)==null || p.getString(KEY_JS,null)==null;
+        if(noCachedAssets || compareVersions(latest,current)>0) {
           String html=download(RAW+"index.html");
           String js=download(RAW+"ocr-coordinate-map.js");
-          if(html==null || html.length()<1000 || js==null) throw new IOException("更新ファイルが不完全です");
-          p.edit().putString(KEY_HTML,html).putString(KEY_JS,js).putString(KEY_VERSION,latest).apply();
+          String helperTag="<script src=\\\"./ocr-coordinate-map.js\\\"></script>";
+          if(html==null || html.length()<1000 || !html.contains(helperTag) ||
+             js==null || js.length()<100) throw new IOException("更新ファイルが不完全です");
+          boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
+              .putString(KEY_VERSION,latest).commit();
+          if(!saved) throw new IOException("更新データを端末に保存できませんでした");
           runOnUiThread(() -> {
             loadAppHtml(html,js);
             Toast.makeText(this,"日報アプリを最新版に更新しました",Toast.LENGTH_LONG).show();
