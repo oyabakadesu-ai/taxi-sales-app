@@ -287,7 +287,8 @@ function handleReportPhotoFile(file){
  currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
- document.getElementById('documentDate').value=localDateString();
+ // 写真選択時に今日の日付を仮入力すると、OCR失敗時に誤日付で保存されるため空欄にする。
+ document.getElementById('documentDate').value='';
  saveOcrDraft();
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
@@ -903,7 +904,9 @@ async function readReportPhoto(){
  finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
 }
 function normalizeOcrDigits(s){
- return String(s||'').replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,',').replace(/[：]/g,':');
+ // OCRが数字を丸数字として返すケースも通常数字へ正規化する。
+ const circled=new Map([['⓪','0'],...Array.from({length:20},(_,i)=>[String.fromCodePoint(0x2460+i),String(i+1)]),...Array.from({length:15},(_,i)=>[String.fromCodePoint(0x3251+i),String(i+21)]),...Array.from({length:15},(_,i)=>[String.fromCodePoint(0x32B1+i),String(i+36)]),...Array.from({length:10},(_,i)=>[String.fromCodePoint(0x2776+i),String(i+1)]),...Array.from({length:10},(_,i)=>[String.fromCodePoint(0x2780+i),String(i+1)])]);
+ return Array.from(String(s||'')).map(ch=>circled.get(ch)??(/[０-９]/.test(ch)?String.fromCharCode(ch.charCodeAt(0)-0xFEE0):ch)).join('').replace(/[，]/g,',').replace(/[：]/g,':');
 }
 function findLabeledNumber(lines,labels){
  const a=Array.isArray(lines)?lines:String(lines||'').split(/\r?\n/);
@@ -935,7 +938,8 @@ function extractDocDate(t){
  if(m){const y=2018+Number(m[1]);return y+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0')}
  m=s.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
  if(m){const y=(document.getElementById('documentDate').value||localDateString()).slice(0,4);return y+'-'+String(m[1]).padStart(2,'0')+'-'+String(m[2]).padStart(2,'0')}
- return document.getElementById('documentDate').value||'';
+ // 読み取れなかった日付を今日の日付で埋めない。未読は空欄のまま手動確認にする。
+ return '';
 }
 function findLabeledTime(text,labels){
  const source=normalizeOcrDigits(String(text||'')).replace(/[：]/g,':');
