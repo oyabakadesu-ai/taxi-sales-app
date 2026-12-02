@@ -325,7 +325,9 @@ async function loadPaddleOcrEngine(){
   paddleOcrEnginePromise=(async()=>{
    const mod=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
    if(!mod||!mod.PaddleOCR)throw new Error('PaddleOCR.jsを読み込めません');
-   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',worker:true,ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/',numThreads:1,simd:true}});
+   // CDN +esm版では公式にChromiumで動作確認されているメインスレッド方式を使う。
+   // Worker版はCDN +esm経由で未検証のため使用しない。WASMはSDK既定と同じ1.24.3に固定。
+   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',numThreads:1,simd:true}});
   })();
  }
  return paddleOcrEnginePromise;
@@ -641,11 +643,14 @@ async function readReportPhoto(){
   }
   // 独立したOCRエンジン（公式PaddleOCR.js / PP-OCRv5）でも原画像を解析する。
   // エンジンの初期化・推論に失敗しても、従来のTesseract結果は保持して処理を続ける。
+  let paddleRunStatus='PaddleOCR：起動確認中';
   try{
-   status.textContent='別エンジンでも照合中…（PaddleOCR）';
+   status.textContent='別エンジンを起動中…（PaddleOCR／初回はモデル取得に時間がかかります）';
    const paddle=await loadPaddleOcrEngine();
+   status.textContent='PaddleOCR起動成功。別エンジンで照合中…';
    const [paddleResult]=await paddle.predict(await getCanvas(0));
    const paddleItem=paddleResultToCandidate(paddleResult,'PaddleOCR・PP-OCRv5');
+   paddleRunStatus=paddleItem.text?'PaddleOCR：起動・読み取り成功（'+paddleItem.text.split(/\r?\n/).length+'行）':'PaddleOCR：起動したが文字を検出できませんでした';
    if(paddleItem.text){
     const paddleLines=paddleItem.text.split(/\r?\n/);
     const paddleSummary=type==='sales'?extractSalesSummary(paddleLines,paddleItem.data):null;
@@ -659,8 +664,10 @@ async function readReportPhoto(){
     if(paddleItem.score>bestScore){recognized=paddleItem.text;confidence=paddleItem.confidence;bestScore=paddleItem.score;bestOcrData=paddleItem.data;}
    }
   }catch(paddleError){
-   console.warn('PaddleOCR unavailable; continue with Tesseract candidates',paddleError);
-   status.textContent='別エンジンは利用できなかったため、標準OCR結果を整理しています…';
+   const paddleMessage=String(paddleError?.message||paddleError||'原因不明').slice(0,220);
+   paddleRunStatus='PaddleOCR：利用失敗（'+paddleMessage+'）';
+   console.error('PaddleOCR unavailable; continue with Tesseract candidates',paddleError);
+   status.textContent=paddleRunStatus+'。標準OCRで続行します。';
   }
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
@@ -800,9 +807,9 @@ async function readReportPhoto(){
   document.getElementById('ocrText').value=recognized;
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
-  status.textContent=recognized
+  status.textContent=(recognized
    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
-   :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。';
+   :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。')+'\n'+paddleRunStatus;
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
  finally{ocrReadingActive=false;try{if(ocrWakeLock)await ocrWakeLock.release()}catch(lockError){console.warn('Wake lock release failed',lockError)}finally{ocrWakeLock=null;try{if(worker)await worker.terminate()}catch(cleanupError){console.warn('OCR worker cleanup failed',cleanupError)}finally{btn.disabled=false}}}
