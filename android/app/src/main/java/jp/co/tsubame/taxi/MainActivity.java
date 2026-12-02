@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         if(noCachedAssets || compareVersions(latest,current)>0) {
           String html=download(RAW+"index.html");
           String js=download(RAW+"ocr-coordinate-map.js");
-          String helperTag="<script src=\\\"./ocr-coordinate-map.js\\\"></script>";
+          String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
           if(html==null || html.length()<1000 || !html.contains(helperTag) ||
              js==null || js.length()<100) throw new IOException("更新ファイルが不完全です");
           boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
