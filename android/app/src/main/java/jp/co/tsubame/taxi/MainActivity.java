@@ -2,6 +2,8 @@ package jp.co.tsubame.taxi;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.*;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -14,6 +16,8 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private final Handler mainHandler=new Handler(Looper.getMainLooper());
+  private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
   private static final int PICK_FILE = 42;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
@@ -33,6 +37,7 @@ public class MainActivity extends Activity {
     web.setBackgroundColor(android.graphics.Color.rgb(243,246,248));
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
+    web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -158,17 +163,36 @@ public class MainActivity extends Activity {
   }
   // アプリがバックグラウンドへ移る直前に、未保存の入力とOCR結果をWebView側へ同期保存する。
   // JavaScript側のpagehideだけに依存せず、AndroidのActivityライフサイクルからも保護する。
+  // JavaScriptの非同期保存完了通知を受けてからWebViewを一時停止する。
+  private class DraftBridge {
+    @JavascriptInterface public void onDraftsFlushed(){
+      runOnUiThread(() -> {
+        if(pendingWebPause!=null){
+          mainHandler.removeCallbacks(pendingWebPause);
+          Runnable pause=pendingWebPause;
+          pendingWebPause=null;
+          pause.run();
+        }
+      });
+    }
+  }
+
   @Override protected void onPause(){
     if(web!=null){
-      web.evaluateJavascript("(async function(){try{if(typeof flushDraftsForAndroid==='function')await flushDraftsForAndroid();else{if(typeof saveEntryDraft==='function')saveEntryDraft();if(typeof saveOcrDraft==='function')saveOcrDraft();}}catch(e){}})();", value->{
-        if(web!=null)web.onPause();
-      });
+      // 保存完了通知が届かない場合も、最大2.5秒でWebViewを停止する。
+      pendingWebPause=()->{ if(web!=null)web.onPause(); };
+      mainHandler.postDelayed(pendingWebPause,2500);
+      web.evaluateJavascript("(async function(){try{if(typeof flushDraftsForAndroid==='function')await flushDraftsForAndroid();else{if(typeof saveEntryDraft==='function')saveEntryDraft();if(typeof saveOcrDraft==='function')saveOcrDraft();}}catch(e){}finally{try{if(window.AndroidDraftBridge)AndroidDraftBridge.onDraftsFlushed();}catch(e){}}})();",null);
     }
     super.onPause();
   }
 
   @Override protected void onResume(){
     super.onResume();
+    if(pendingWebPause!=null){
+      mainHandler.removeCallbacks(pendingWebPause);
+      pendingWebPause=null;
+    }
     if(web!=null)web.onResume();
   }
 
