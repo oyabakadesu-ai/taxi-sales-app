@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
 footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
-.original-photo{display:block;width:auto;max-width:100%;max-height:38vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
+.original-photo{display:block;width:auto;max-width:100%;max-height:48vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -783,7 +783,12 @@ async function readReportPhoto(){
    // 拡大OCRが不一致でも、全体OCRで複数方式が一致した値は消さない。
    // 拡大OCRで多数決が成立した場合だけ、より狭い金額欄の結果を優先する。
    if(Number.isInteger(focusedSalaryConsensus)&&focusedSalaryConsensus>=1000&&focusedSalaryConsensus<=9999999){
-    currentOcrSalesConsensus=focusedSalaryConsensus;
+    if(Number.isInteger(currentOcrSalesConsensus)&&currentOcrSalesConsensus===focusedSalaryConsensus){
+     currentOcrSalesConsensus=focusedSalaryConsensus;
+    }else{
+     currentOcrSalesConsensus=null;
+     status.textContent='給与対象営収の全体読み取りと拡大読み取りが一致しません。原本を確認して入力してください。';
+    }
    }else if(focusedSalaryConsensus===null){
     status.textContent='給与対象営収の拡大読み取りが一致しませんでした。全体OCRの一致結果を維持し、原本で確認してください。';
    }
@@ -1126,7 +1131,7 @@ function extractSalesSummary(lines,geometryData){
  const timeCounts=extractIndexCountsByStartEnd(raw);
  // 上部の指数表は累計値（例：1236、3110）を含むため、
  // 「差引」行の位置情報を最優先し、累計値を営業回数として採用しない。
- const sources=[geometryCounts,textCounts,timeCounts];
+ const sources=[headerCounts,geometryCounts,textCounts,timeCounts];
  let operatingCount=null,dispatch=null;
  for(let i=0;i<sources.length;i++){
   const op=sources[i].operatingCount,dp=sources[i].dispatch;
