@@ -156,6 +156,22 @@ public class MainActivity extends Activity {
       upload.onReceiveValue(r); upload=null;
     }
   }
+  // アプリがバックグラウンドへ移る直前に、未保存の入力とOCR結果をWebView側へ同期保存する。
+  // JavaScript側のpagehideだけに依存せず、AndroidのActivityライフサイクルからも保護する。
+  @Override protected void onPause(){
+    if(web!=null){
+      web.evaluateJavascript("(function(){try{if(typeof saveEntryDraft==='function')saveEntryDraft();if(typeof saveOcrDraft==='function')saveOcrDraft();}catch(e){}})();", value->{
+        if(web!=null)web.onPause();
+      });
+    }
+    super.onPause();
+  }
+
+  @Override protected void onResume(){
+    super.onResume();
+    if(web!=null)web.onResume();
+  }
+
   @Override public void onBackPressed(){
     if(web!=null && web.canGoBack()) web.goBack(); else super.onBackPressed();
   }
