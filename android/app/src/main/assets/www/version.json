@@ -1,5 +1,5 @@
 {
-  "version": "1.1.7",
-  "releaseNotes": "Androidのバックグラウンド移行時に日報・OCR下書きの保存に加え、写真のIndexedDB書き込み完了まで待機してからWebViewを一時停止。",
+  "version": "1.1.8",
+  "releaseNotes": "Androidのバックグラウンド移行時、JavaScriptの非同期保存完了通知を受けてからWebViewを一時停止。通知が届かない場合のタイムアウトも追加。",
   "updatedAt": "2026-12-03"
 }
