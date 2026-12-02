@@ -105,8 +105,17 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
 };
 
 async function readFixedCoordinateField(worker, canvas, fieldName) {
-  const field = window.TSUBAME_OCR_COORDINATE_MAP?.fields?.[fieldName];
+  const map = window.TSUBAME_OCR_COORDINATE_MAP;
+  const field = map?.fields?.[fieldName];
   if (!field || !canvas) return [];
+
+  // この座標表は基準写真専用。縦横比が異なる画像は位置ずれの危険があるため
+  // 自動座標読み取りを停止し、通常OCR／手動確認に任せる。
+  const reference = map.reference;
+  const expectedRatio = Number(reference?.width) / Number(reference?.height);
+  const actualRatio = Number(canvas.width) / Number(canvas.height);
+  if (!Number.isFinite(expectedRatio) || !Number.isFinite(actualRatio) ||
+      Math.abs(actualRatio / expectedRatio - 1) > 0.015) return [];
   const r = field.rect;
   const left = Math.max(0, Math.floor(r.x * canvas.width));
   const top = Math.max(0, Math.floor(r.y * canvas.height));
