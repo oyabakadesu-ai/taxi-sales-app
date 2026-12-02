@@ -1,5 +1,5 @@
 {
-  "version": "1.1.4",
-  "releaseNotes": "Android WebViewで失敗・遅延していた追加PaddleOCR照合を一時停止し、標準OCRを優先。写真・OCR下書き保存は維持。",
+  "version": "1.1.5",
+  "releaseNotes": "Android APKのversionName・versionCodeと自動更新用アセット版を統一。写真・OCR下書き保存と標準OCR優先を継続。",
   "updatedAt": "2026-12-03"
 }
