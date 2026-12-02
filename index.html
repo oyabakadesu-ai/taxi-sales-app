@@ -763,10 +763,10 @@ async function readReportPhoto(){
    const salesConsensus=getConsensus(summaries.map(x=>x.sales));
    const operatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
    const dispatchConsensus=getConsensus(summaries.map(x=>x.dispatch));
-   currentOcrTotalRevenueConsensus=totalConsensus===null?undefined:totalConsensus;
-   currentOcrSalesConsensus=salesConsensus===null?undefined:salesConsensus;
-   currentOcrOperatingConsensus=operatingConsensus===null?undefined:operatingConsensus;
-   currentOcrDispatchConsensus=dispatchConsensus===null?undefined:dispatchConsensus;
+   currentOcrTotalRevenueConsensus=totalConsensus;
+   currentOcrSalesConsensus=salesConsensus;
+   currentOcrOperatingConsensus=operatingConsensus;
+   currentOcrDispatchConsensus=dispatchConsensus;
    if([currentOcrTotalRevenueConsensus,currentOcrSalesConsensus,currentOcrOperatingConsensus,currentOcrDispatchConsensus].some(v=>v===null)){
     status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
    }
