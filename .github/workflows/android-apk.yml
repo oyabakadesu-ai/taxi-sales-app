@@ -85,7 +85,15 @@ jobs:
             throw new Error("Skew estimate outside tolerance: "+angle);
           if(estimateOcrTextSkewDegrees({words:words.slice(0,3)})!==null)
             throw new Error("Insufficient OCR words must return null");
-          console.log("OCR skew estimator synthetic tests passed: "+angle.toFixed(2)+" degrees");
+          const negative=words.map(w=>({...w,bbox:{...w.bbox,y0:w.bbox.y0-2*slope*w.bbox.x0,y1:w.bbox.y1-2*slope*w.bbox.x1}}));
+          const negativeAngle=estimateOcrTextSkewDegrees({words:negative});
+          if(!Number.isFinite(negativeAngle)||Math.abs(negativeAngle+1.2)>0.15)
+            throw new Error("Negative skew estimate outside tolerance: "+negativeAngle);
+          const horizontal=words.map(w=>({...w,bbox:{...w.bbox,y0:w.bbox.y0-slope*w.bbox.x0,y1:w.bbox.y1-slope*w.bbox.x1}}));
+          const horizontalAngle=estimateOcrTextSkewDegrees({words:horizontal});
+          if(!Number.isFinite(horizontalAngle)||Math.abs(horizontalAngle)>0.15)
+            throw new Error("Horizontal skew estimate outside tolerance: "+horizontalAngle);
+          console.log("OCR skew estimator synthetic tests passed: positive="+angle.toFixed(2)+", negative="+negativeAngle.toFixed(2)+", horizontal="+horizontalAngle.toFixed(2));
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
               f.write(helper + "\n" + test)
