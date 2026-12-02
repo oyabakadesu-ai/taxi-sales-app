@@ -823,7 +823,7 @@ async function readReportPhoto(){
    const aspectOk=Math.abs(photoAspect/refAspect-1)<=0.015;
    const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
    if(aspectOk&&skewOk){
-    const fields=['date','start_time','end_time','operating_count','dispatch_count','total_revenue','salary_revenue'];
+    const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
      const coordinateCanvas=await getCanvas(imageIndex);
@@ -854,8 +854,7 @@ async function readReportPhoto(){
      if(currentOcrOperatingConsensus===undefined||currentOcrOperatingConsensus===null||currentOcrOperatingConsensus===currentOcrCoordinateValues.operating_count)currentOcrOperatingConsensus=currentOcrCoordinateValues.operating_count;
      else coordinateConflictFields.push('営業回数');
     }
-    // 迎車回数は帳票上の手書き・訂正の可能性があるため、座標候補を表示するだけで自動確定しない。
-    // 結果は最後の読み取りステータスにまとめて表示する。
+    // 手書き欄（迎車回数など）は読み取り対象外。必要な値は手入力する。
    }else{
     status.textContent=!aspectOk
      ?'写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。'
@@ -898,9 +897,9 @@ async function readReportPhoto(){
   status.textContent=(recognized
    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
    :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。');
-  const coordinateSummary=['date','start_time','end_time','operating_count','dispatch_count','total_revenue','salary_revenue']
+  const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
-  if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。迎車回数は手書きのため未確定です。';
+  if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
   if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
   analyzeDocumentText();
  }catch(err){status.textContent='読み取りに失敗しました：'+err.message}
