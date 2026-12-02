@@ -382,6 +382,30 @@ function findSalaryLabelRect(data,width,height){
  }
  return null;
 }
+function findTotalRevenueLabelRect(data,width,height){
+ const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return null;
+ const sorted=words.slice().sort((a,b)=>(a.bbox.y0+a.bbox.y1)/2-(b.bbox.y0+b.bbox.y1)/2||a.bbox.x0-b.bbox.x0);
+ const groups=[];
+ for(const w of sorted){
+  const cy=(w.bbox.y0+w.bbox.y1)/2,h=Math.max(1,w.bbox.y1-w.bbox.y0);
+  let g=groups.find(x=>Math.abs(x.cy-cy)<=Math.max(5,h*.8));
+  if(!g){g={cy,words:[]};groups.push(g)}
+  g.words.push(w);g.cy=g.words.reduce((n,x)=>n+(x.bbox.y0+x.bbox.y1)/2,0)/g.words.length;
+ }
+ for(const g of groups){
+  const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\\s　]/g,'')).join('');
+  if(!/総.{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
+  const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
+  const y0=Math.min(...line.map(w=>w.bbox.y0)),y1=Math.max(...line.map(w=>w.bbox.y1));
+  const h=Math.max(8,y1-y0),left=Math.max(0,Math.floor(x0-h*1.5)),top=Math.max(0,Math.floor(y0-h*1.8));
+  const right=Math.min(width,Math.ceil(Math.max(x1+h*24,x0+h*36))),bottom=Math.min(height,Math.ceil(y1+h*5.5));
+  if(right-left<20||bottom-top<12)continue;
+  return {left,top,width:right-left,height:bottom-top};
+ }
+ return null;
+}
 function parseFocusedSalaryAmount(text){
  const source=normalizeOcrDigits(String(text||'')).replace(/[，]/g,',');
  const matches=[...source.matchAll(/(?:^|[^0-9])([0-9]{1,3}\s*[, ]\s*[0-9](?:\s*[0-9]){2}|[0-9]{4,7})(?![0-9])/g)]
@@ -604,9 +628,9 @@ async function readReportPhoto(){
   }
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
-  let focusedSalaryConsensus=undefined;
+  let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
   if(type==='sales'){
-   const focusedValues=[];
+   const focusedValues=[],focusedTotalValues=[];
   for(let i=0;i<imageModes.length;i++){
    const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
    if(!base)continue;
@@ -633,7 +657,34 @@ async function readReportPhoto(){
    focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
   }
  }
-  // 営業日報は複数方式の過半数が一致した項目だけ自動入力する。
+   // 総営収の見出し位置を使って金額欄だけを切り出し、数字OCRで独立確認する。
+   // 原画像・白黒画像の2方式に絞り、端末負荷を抑える。
+   for(const i of [0,2]){
+    const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
+    if(!base)continue;
+    const sourceCanvas=await getCanvas(i),rect=findTotalRevenueLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
+    if(!rect)continue;
+    try{
+     const crop=document.createElement('canvas'),scale=3;
+     crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+     const ctx=crop.getContext('2d',{willReadFrequently:true});
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+     ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+     for(const psm of ['7','8','11']){
+      await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+      const regional=await worker.recognize(crop);
+      const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
+      if(amount!==null)focusedTotalValues.push(amount);
+     }
+    }catch(regionError){console.warn('Focused total revenue OCR failed',regionError)}
+   }
+   if(focusedTotalValues.length){
+    const counts=new Map();focusedTotalValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+    focusedTotalRevenueConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedTotalValues.length/2?ranked[0][0]:null;
+   }
+  }
+  // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
   currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
   if(type==='sales'){
@@ -656,6 +707,14 @@ async function readReportPhoto(){
    currentOcrDispatchConsensus=dispatchConsensus===null?undefined:dispatchConsensus;
    if([currentOcrTotalRevenueConsensus,currentOcrSalesConsensus,currentOcrOperatingConsensus,currentOcrDispatchConsensus].some(v=>v===null)){
     status.textContent='複数方式で一致しない項目があります。誤った数字を自動入力しないよう、その項目は未確定にしました。候補と原本を確認してください。';
+   }
+  }
+  if(type==='sales'&&focusedTotalRevenueConsensus!==undefined){
+   // 総営収の専用切り出しOCRが複数回一致した場合だけ優先する。
+   if(Number.isInteger(focusedTotalRevenueConsensus)&&focusedTotalRevenueConsensus>=1000&&focusedTotalRevenueConsensus<=9999999){
+    currentOcrTotalRevenueConsensus=focusedTotalRevenueConsensus;
+   }else if(focusedTotalRevenueConsensus===null){
+    status.textContent='総営収の拡大読み取りが一致しませんでした。誤入力を防ぐため、原本で確認してください。';
    }
   }
   if(type==='sales'&&focusedSalaryConsensus!==undefined){
