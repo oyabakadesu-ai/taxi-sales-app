@@ -852,6 +852,28 @@ async function readReportPhoto(){
     status.textContent='写真の縦横比が基準写真と異なるため、固定座標OCRは見送りました。通常OCRの結果を確認してください。';
    }
   }
+  // 日付・始業・終業も通常OCRで値が取れている場合は固定座標結果と照合する。
+  // 通常OCRと食い違う固定座標値は採用せず、原本確認を促す。
+  const normalizedRecognized=normalizeOcrDigits(String(recognized||'')).replace(/[：]/g,':');
+  const hasRecognizedDate=/\\d{2}\\s*[/.\\-]\\s*\\d{1,2}\\s*[/.\\-]\\s*\\d{1,2}/.test(normalizedRecognized);
+  if(currentOcrCoordinateValues.date && hasRecognizedDate){
+   const textDate=extractDocDate(recognized);
+   const coordinateDate=extractDocDate(currentOcrCoordinateValues.date);
+   if(textDate && coordinateDate && textDate!==coordinateDate){
+    delete currentOcrCoordinateValues.date;
+    coordinateConflictFields.push('日付');
+   }
+  }
+  const normalStart=findLabeledTime(recognized,[/始業/,/出庫/,/出発/,/勤務開始/]);
+  if(currentOcrCoordinateValues.start_time && normalStart && currentOcrCoordinateValues.start_time!==normalStart){
+   delete currentOcrCoordinateValues.start_time;
+   coordinateConflictFields.push('始業時刻');
+  }
+  const normalEnd=findLabeledTime(recognized,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+  if(currentOcrCoordinateValues.end_time && normalEnd && currentOcrCoordinateValues.end_time!==normalEnd){
+   delete currentOcrCoordinateValues.end_time;
+   coordinateConflictFields.push('終業時刻');
+  }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
