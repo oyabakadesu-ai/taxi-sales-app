@@ -1,4 +1,4 @@
-const CACHE_NAME = "taxi-sales-app-v106";
+const CACHE_NAME = "taxi-sales-app-v107";
 const APP_FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg?v=106"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)));
