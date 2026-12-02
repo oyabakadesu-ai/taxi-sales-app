@@ -855,7 +855,7 @@ async function readReportPhoto(){
   // 日付・始業・終業も通常OCRで値が取れている場合は固定座標結果と照合する。
   // 通常OCRと食い違う固定座標値は採用せず、原本確認を促す。
   const normalizedRecognized=normalizeOcrDigits(String(recognized||'')).replace(/[：]/g,':');
-  const hasRecognizedDate=/\\d{2}\\s*[/.\\-]\\s*\\d{1,2}\\s*[/.\\-]\\s*\\d{1,2}/.test(normalizedRecognized);
+  const hasRecognizedDate=/\d{2}\s*[/.\\-]\s*\d{1,2}\s*[/.\\-]\s*\d{1,2}/.test(normalizedRecognized);
   if(currentOcrCoordinateValues.date && hasRecognizedDate){
    const textDate=extractDocDate(recognized);
    const coordinateDate=extractDocDate(currentOcrCoordinateValues.date);
