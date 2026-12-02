@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173b57">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icon-192.png?v=110" type="image/png">
-<link rel="apple-touch-icon" href="./icon-192.png?v=110">
+<link rel="icon" href="./icon-192.png?v=112" type="image/png">
+<link rel="apple-touch-icon" href="./icon-192.png?v=112">
 <title>つばめタクシー日報</title>
 <style>
 :root{--navy:#173b57;--blue:#2878a8;--bg:#f3f6f8;--line:#dce4e9;--text:#1f2d36}
@@ -31,7 +31,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </style>
 </head>
 <body>
-<header><img class="app-icon" src="./icon-192.png?v=110" alt=""><div><h1>つばめタクシー日報</h1><p>日報を記録して、売上と勤務実績を確認</p></div></header>
+<header><img class="app-icon" src="./icon-192.png?v=112" alt=""><div><h1>つばめタクシー日報</h1><p>日報を記録して、売上と勤務実績を確認</p></div></header>
 <main>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -1463,5 +1463,5 @@ ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEvent
 restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 </script>
-<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error)); }</script>
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
