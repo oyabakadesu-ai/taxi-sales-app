@@ -408,6 +408,34 @@ function findTotalRevenueLabelRect(data,width,height){
  }
  return null;
 }
+function suppressLongHorizontalPenLine(sourceCanvas){
+ // 総営収の数字に重なった細い横線だけを弱めるための専用画像処理。
+ // 文字の横画は短いので、金額欄の幅に対して十分長い連続線だけを対象にする。
+ const canvas=document.createElement('canvas');canvas.width=sourceCanvas.width;canvas.height=sourceCanvas.height;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(sourceCanvas,0,0);
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),p=image.data,w=canvas.width,h=canvas.height;
+ const minRun=Math.max(14,Math.floor(w*.07));
+ for(let y=0;y<h;y++){
+  let start=-1,lastDark=-1;
+  const erase=(end)=>{
+   if(start>=0&&end-start+1>=minRun){
+    for(let x=start;x<=end;x++){const i=(y*w+x)*4;p[i]=p[i+1]=p[i+2]=255;p[i+3]=255;}
+   }
+   start=-1;lastDark=-1;
+  };
+  for(let x=0;x<w;x++){
+   const i=(y*w+x)*4,gray=.299*p[i]+.587*p[i+1]+.114*p[i+2];
+   if(gray<165){
+    if(start<0)start=x;
+    lastDark=x;
+   }else if(start>=0&&x-lastDark>2){
+    erase(lastDark);
+   }
+  }
+  if(start>=0)erase(lastDark);
+ }
+ ctx.putImageData(image,0,0);return canvas;
+}
 function parseFocusedSalaryAmount(text){
  const source=normalizeOcrDigits(String(text||'')).replace(/[，]/g,',');
  const matches=[...source.matchAll(/(?:^|[^0-9])([0-9]{1,3}\s*[, ]\s*[0-9](?:\s*[0-9]){2}|[0-9]{4,7})(?![0-9])/g)]
@@ -683,6 +711,33 @@ async function readReportPhoto(){
     const counts=new Map();focusedTotalValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
     focusedTotalRevenueConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedTotalValues.length/2?ranked[0][0]:null;
+   }
+   // 原画像の総営収欄に横線が数字を横切っている場合に備え、
+   // 先頭の拡大切り出しだけ横線抑制版も追加で数字専用OCRする。
+   const cleanBase=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[0]));
+   if(cleanBase){
+    const sourceCanvas=await getCanvas(0),rect=findTotalRevenueLabelRect(cleanBase.data,sourceCanvas.width,sourceCanvas.height);
+    if(rect){
+     try{
+      const crop=document.createElement('canvas'),scale=3;
+      crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
+      const ctx=crop.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+      ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
+      const cleaned=suppressLongHorizontalPenLine(crop),cleanValues=[];
+      for(const psm of ['7','8','11']){
+       await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
+       const regional=await worker.recognize(cleaned);
+       const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
+       if(amount!==null)cleanValues.push(amount);
+      }
+      if(cleanValues.length){
+       const counts=new Map();cleanValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
+       const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+       if(ranked[0][1]>=2&&ranked[0][1]>cleanValues.length/2)focusedTotalRevenueConsensus=ranked[0][0];
+      }
+     }catch(lineCleanError){console.warn('Horizontal-line cleaned total revenue OCR failed',lineCleanError)}
+    }
    }
   }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
