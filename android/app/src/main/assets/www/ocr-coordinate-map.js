@@ -81,7 +81,7 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "rect": {
         "x": 0.67901,
         "y": 0.75521,
-        "width": 0.15195,
+        "width": 0.20,
         "height": 0.04557
       },
       "format": "integer_yen",
