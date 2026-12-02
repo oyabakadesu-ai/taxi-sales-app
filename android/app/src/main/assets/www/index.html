@@ -116,6 +116,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報を売上入力へ反映</button></div>
  <div id="documentPreview" class="muted" style="margin-top:12px"></div>
  <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
+ <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">写真・OCRの作業データをリセット</button></div>
+ <p class="muted">リセットすると、未保存の写真・読み取り文字・整理中の項目だけを消去します。保存済みの日報・帳票・原本写真は消えません。</p>
  <p id="documentSaveStatus" class="muted" role="status"></p>
  <div id="savedDocuments" style="margin-top:16px"></div>
  <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
@@ -1413,6 +1415,36 @@ async function restoreDraftPhoto(){
    document.getElementById('ocrStatus').textContent='前回選んだ写真を復元しました。読み取り結果も保持しています。必要なら読み取りを続けられます。';
   }
  }catch(e){console.warn('前回の写真を復元できませんでした',e)}
+}
+
+async function resetPhotoWorkData(){
+ if(!confirm('未保存の写真・OCR結果・整理中の項目をリセットしますか？\\n\\n保存済みの日報・帳票・原本写真は残ります。'))return;
+ try{
+  // 現在の未保存作業だけを消去。保存済み帳票・写真のIndexedDBレコードは触らない。
+  currentPhotoFile=null;
+  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null;}
+  const fileInput=document.getElementById('reportPhoto');if(fileInput)fileInput.value='';
+  const preview=document.getElementById('photoPreview');if(preview)preview.removeAttribute('src');
+  document.getElementById('photoPreviewWrap').classList.add('hidden');
+  document.getElementById('ocrButton').disabled=true;
+  document.getElementById('ocrText').value='';
+  document.getElementById('documentPreview').innerHTML='';
+  document.getElementById('documentDate').value='';
+  document.getElementById('documentType').value='sales';
+  currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];
+  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
+  currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+  currentOcrCoordinateValues={};
+  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
+  document.getElementById('ocrVariantLabel').style.display='none';
+  document.getElementById('ocrStatus').textContent='写真は未選択です。新しい帳票を読み込めます。';
+  document.getElementById('documentSaveStatus').textContent='未保存の作業データをリセットしました。保存済みデータは残っています。';
+  clearOcrDraft();
+  await clearDraftPhoto();
+  if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null;}
+  document.getElementById('savedPhotoViewer').classList.add('hidden');
+  document.getElementById('savedPhotoImage').removeAttribute('src');
+ }catch(e){console.error('作業データのリセットに失敗しました',e);alert('リセットできませんでした。もう一度お試しください。');}
 }
 
 function hasMojibake(text){
