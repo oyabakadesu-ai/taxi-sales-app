@@ -396,7 +396,8 @@ function findTotalRevenueLabelRect(data,width,height){
  for(const g of groups){
   const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
   const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\\s　]/g,'')).join('');
-  if(!/総.{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
+  // 先頭の「総」が「絵」と誤認識されるケースも対象にする。
+  if(!/(?:総|絵).{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
   const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
   const y0=Math.min(...line.map(w=>w.bbox.y0)),y1=Math.max(...line.map(w=>w.bbox.y1));
   const h=Math.max(8,y1-y0),left=Math.max(0,Math.floor(x0-h*1.5)),top=Math.max(0,Math.floor(y0-h*1.8));
@@ -810,7 +811,7 @@ function extractAmountNearLabel(text,label){
  const aliases=label==='給与対象営収'
   ? ['給与対象営収','給与対象芝収','給与対象営','給与対象収']
   : label==='総営収'
-   ? ['総営収','総営','総収']
+   ? ['総営収','絵営収','総営','総収']
    : [label];
  let at=-1,matchedLength=0;
  for(const alias of aliases){
@@ -825,12 +826,12 @@ function extractAmountNearLabel(text,label){
   if(m){at=m.index;matchedLength=m[0].length;}
  }
  if(at<0&&label==='総営収'){
-  const m=/総\s*.{0,8}?(?:収|u|U)/i.exec(source);
-  if(m){at=m.index;matchedLength=m[0].length;}
+  // 「総」が「絵」などに誤認識される帳票も拾う。
+  const m=/(?:総|絵)\s*.{0,8}?(?:収|u|U)/i.exec(source);
  }
  if(at<0)return null;
  const suffix=source.slice(at+matchedLength,at+matchedLength+140);
- const stopLabels=['給与対象営収','給与対象芝収','総営収','総収','現収','未収','現金','立替','手配料金'];
+ const stopLabels=['給与対象営収','給与対象芝収','総営収','絵営収','総収','現収','未収','現金','立替','手配料金'];
  let stop=-1;
  for(const other of stopLabels){
   const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'));
