@@ -57,7 +57,11 @@ public class MainActivity extends Activity {
     SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
     String html=p.getString(KEY_HTML,null);
     String js=p.getString(KEY_JS,null);
-    if(html==null) {
+    String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
+    // キャッシュが片方だけ欠けている／不完全な場合は、壊れた画面を表示せず同梱版へ戻す。
+    boolean cacheValid=html!=null && html.length()>=1000 && html.contains(helperTag)
+        && js!=null && js.length()>=100;
+    if(!cacheValid) {
       try { html=readAsset("www/index.html"); } catch(Exception e) { html="<h3>アプリを読み込めませんでした</h3>"; }
       try { js=readAsset("www/ocr-coordinate-map.js"); } catch(Exception ignored) { js=""; }
     }
