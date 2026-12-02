@@ -217,6 +217,8 @@ function renderAnalytics(rs,p){
 const DOCUMENT_KEY='taxiSalesDocumentsV1';
 let reportPhotoUrl=null;
 let currentPhotoFile=null;
+// Androidがバックグラウンドへ移る際、写真のIndexedDB書き込み完了を待てるようにする。
+let pendingDraftPhotoSave=Promise.resolve();
 let savedPhotoUrl=null;
 let currentDocumentData=null;
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
@@ -277,7 +279,7 @@ function handleReportPhotoFile(file){
  try{newPhotoUrl=URL.createObjectURL(file)}catch(e){currentPhotoFile=null;btn.disabled=true;status.textContent='写真を受け取れませんでした。もう一度「閲覧」から選んでください。';return}
  currentPhotoFile=file;
  // 未反映の写真原本をIndexedDBへ即時保存。画面終了・再起動後も復元する。
- storeDraftPhoto(file).then(()=>{status.textContent='写真を端末に一時保存しました。読み取り前でも復元できます。';}).catch(e=>{console.error('未反映写真の自動保存に失敗',e);status.textContent='警告：写真の一時保存に失敗しました。端末の空き容量を確認してください。';});
+ pendingDraftPhotoSave=storeDraftPhoto(file).then(()=>{status.textContent='写真を端末に一時保存しました。読み取り前でも復元できます。';}).catch(e=>{console.error('未反映写真の自動保存に失敗',e);status.textContent='警告：写真の一時保存に失敗しました。端末の空き容量を確認してください。';});
 
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
@@ -1449,6 +1451,12 @@ function saveOcrDraft(){
   if(textValue.trim()||draft.parsed)localStorage.setItem(OCR_DRAFT_KEY,JSON.stringify(draft));
   else localStorage.removeItem(OCR_DRAFT_KEY);
  }catch(e){console.warn('OCR結果の一時保存に失敗しました',e)}
+}
+async function flushDraftsForAndroid(){
+ // 入力中データを同期保存し、写真のIndexedDBトランザクション完了も待つ。
+ saveEntryDraft();saveOcrDraft();
+ await pendingDraftPhotoSave;
+ return true;
 }
 function restoreOcrDraft(){
  try{
