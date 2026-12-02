@@ -355,7 +355,7 @@ function selectOcrVariant(){
   document.getElementById('ocrText').value=ocrCandidateResults[n].text;
   currentOcrGeometryData=ocrCandidateResults[n].data||null;
   document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
-  currentDocumentData=null;
+  currentDocumentData=null;saveOcrDraft();
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  }
 }
@@ -1124,13 +1124,14 @@ function analyzeDocumentText(){
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
   parsed.note='手書き帳票は日付・チェック項目のみ集計対象。売上金額は集計しない。';
  }
- currentDocumentData=parsed;renderDocumentPreview(parsed);
+ currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
 }
 function updateParsedField(field,value){
  if(!currentDocumentData)return;
  const numericFields=['operatingCount','dispatch','totalRevenue','sales'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
+ saveOcrDraft();
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
@@ -1252,7 +1253,7 @@ async function saveDocument(){
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
   docs.push(d);setSavedDocuments(docs);
   document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
-  renderSavedDocuments();clearDraftPhoto();
+  renderSavedDocuments();clearDraftPhoto();clearOcrDraft();
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
 }
 async function viewSavedPhoto(id){
@@ -1271,9 +1272,36 @@ function renderSavedDocuments(){
  const docs=getSavedDocuments().slice().reverse();
  document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>原本</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
-document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;});
-document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';});
-document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();
+const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
+function saveOcrDraft(){
+ try{
+  const textValue=document.getElementById('ocrText').value||'';
+  const draft={text:textValue,type:document.getElementById('documentType').value,date:document.getElementById('documentDate').value,parsed:currentDocumentData||null};
+  if(textValue.trim()||draft.parsed)localStorage.setItem(OCR_DRAFT_KEY,JSON.stringify(draft));
+  else localStorage.removeItem(OCR_DRAFT_KEY);
+ }catch(e){console.warn('OCR結果の一時保存に失敗しました',e)}
+}
+function restoreOcrDraft(){
+ try{
+  const raw=localStorage.getItem(OCR_DRAFT_KEY);if(!raw)return false;
+  const draft=JSON.parse(raw);if(!draft||typeof draft!=='object')return false;
+  if(typeof draft.type==='string'&&['sales','detail','driver','handwritten'].includes(draft.type))document.getElementById('documentType').value=draft.type;
+  if(typeof draft.date==='string')document.getElementById('documentDate').value=draft.date;
+  if(typeof draft.text==='string')document.getElementById('ocrText').value=draft.text;
+  if(draft.parsed&&typeof draft.parsed==='object'&&draft.parsed.type===document.getElementById('documentType').value){
+   currentDocumentData=draft.parsed;renderDocumentPreview(currentDocumentData);
+  }else if(draft.text&&draft.text.trim()){
+   currentDocumentData=null;
+   document.getElementById('documentSaveStatus').textContent='前回の読み取り文字を復元しました。「帳票の項目に整理する」から続けられます。';
+  }
+  return true;
+ }catch(e){console.warn('OCR結果の復元に失敗しました',e);return false}
+}
+function clearOcrDraft(){try{localStorage.removeItem(OCR_DRAFT_KEY)}catch(e){}}
+document.getElementById('ocrText').addEventListener('input',()=>{currentDocumentData=null;saveOcrDraft();});
+document.getElementById('documentType').addEventListener('change',()=>{currentDocumentData=null;document.getElementById('documentPreview').innerHTML='';saveOcrDraft();});
+document.getElementById('documentDate').addEventListener('change',saveOcrDraft);
+document.getElementById('documentDate').value=localDateString();updateDocumentHelp();renderSavedDocuments();restoreOcrDraft();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
