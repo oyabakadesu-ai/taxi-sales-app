@@ -1508,19 +1508,53 @@ async function exportFullBackup(){
 function mergeBackupArray(a,b,keyFn){const m=new Map();[...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach((x,i)=>{const k=keyFn(x,i);if(k!==null&&k!==undefined)m.set(String(k),x)});return [...m.values()];}
 async function getStoredPhotoIfPresent(id){const db=await openPhotoDb();return new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),q=tx.objectStore(PHOTO_STORE_NAME).get(id);q.onsuccess=()=>{const v=q.result;db.close();resolve(v||null)};q.onerror=()=>{db.close();reject(q.error)}});}
 async function writeRestoredPhoto(id,blob){const db=await openPhotoDb();return new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).put(blob,id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error)}});}
+async function writeRestoredPhotos(entries){
+ if(!entries.length)return;
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  let tx;
+  try{tx=db.transaction(PHOTO_STORE_NAME,'readwrite');const store=tx.objectStore(PHOTO_STORE_NAME);entries.forEach(p=>store.put(p.blob,p.id));}
+  catch(e){db.close();reject(e);return}
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error('写真の復元に失敗しました'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('写真の復元が中断されました'))};
+ });
+}
 async function importFullBackup(file){
- if(!file)return;const status=document.getElementById('notice');
+ if(!file)return;
+ const status=document.getElementById('notice'),previous={};
+ let changedKeys=[];
  try{
   status.textContent='バックアップを確認しています…';
-  const b=JSON.parse(await file.text());if(b.app!=='tsubame-taxi-sales'||b.formatVersion!==1||!b.localStorage)throw new Error('対応していないバックアップです');
+  if(file.size>250*1024*1024)throw new Error('バックアップが大きすぎます（上限250MB）');
+  const b=JSON.parse(await file.text());
+  if(!b||b.app!=='tsubame-taxi-sales'||b.formatVersion!==1||!b.localStorage||typeof b.localStorage!=='object'||Array.isArray(b.localStorage))throw new Error('対応していないバックアップです');
   const incoming=b.localStorage;
-  if(incoming[KEY])localStorage.setItem(KEY,JSON.stringify(mergeBackupArray(load(),JSON.parse(incoming[KEY]||'[]'),x=>x.date||x.id)));
-  if(incoming[DOCUMENT_KEY])localStorage.setItem(DOCUMENT_KEY,JSON.stringify(mergeBackupArray(getSavedDocuments(),JSON.parse(incoming[DOCUMENT_KEY]||'[]'),x=>x.id||x.savedAt)));
-  [GOAL_KEY,WORK_GOALS_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)localStorage.setItem(k,incoming[k])});
-  let restored=0,skipped=0;
-  for(const p of (Array.isArray(b.photos)?b.photos:[])){if(await getStoredPhotoIfPresent(p.id)){skipped++;continue;}await writeRestoredPhoto(p.id,dataUrlToBlob(p.dataUrl));restored++;}
-  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();if(typeof renderSavedDocuments==='function')renderSavedDocuments();
-  status.textContent='取り込み完了！写真 '+restored+' 枚を追加（既存写真 '+skipped+' 枚は保護）しました。';
+  const parsedRecords=incoming[KEY]!==undefined?JSON.parse(incoming[KEY]):[];
+  const parsedDocs=incoming[DOCUMENT_KEY]!==undefined?JSON.parse(incoming[DOCUMENT_KEY]):[];
+  if(!Array.isArray(parsedRecords)||!Array.isArray(parsedDocs))throw new Error('日報または帳票データの形式が正しくありません');
+  if(incoming[WORK_GOALS_KEY]!==undefined){const g=JSON.parse(incoming[WORK_GOALS_KEY]);if(!g||typeof g!=='object'||Array.isArray(g))throw new Error('勤務目標データの形式が正しくありません')}
+  const photoList=b.photos===undefined?[]:b.photos;
+  if(!Array.isArray(photoList))throw new Error('写真データの形式が正しくありません');
+  const prepared=[],seen=new Set();
+  for(const p of photoList){
+   if(!p||!(typeof p.id==='string'||typeof p.id==='number')||!String(p.id)||typeof p.dataUrl!=='string'||!p.dataUrl.startsWith('data:'))throw new Error('写真データに不正な項目があります');
+   const id=String(p.id);if(seen.has(id))throw new Error('写真IDが重複しています');seen.add(id);
+   prepared.push({id:p.id,blob:dataUrlToBlob(p.dataUrl)});
+  }
+  const staged={};
+  if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(load(),parsedRecords,x=>x.date||x.id));
+  if(incoming[DOCUMENT_KEY]!==undefined)staged[DOCUMENT_KEY]=JSON.stringify(mergeBackupArray(getSavedDocuments(),parsedDocs,x=>x.id||x.savedAt));
+  [GOAL_KEY,WORK_GOALS_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
+  const additions=[];let skipped=0;
+  for(const p of prepared){if(await getStoredPhotoIfPresent(p.id)){skipped++;continue}additions.push(p)}
+  Object.keys(staged).forEach(k=>{previous[k]=localStorage.getItem(k)});
+  Object.keys(staged).forEach(k=>{localStorage.setItem(k,staged[k]);changedKeys.push(k)});
+  try{await writeRestoredPhotos(additions)}
+  catch(photoError){changedKeys.forEach(k=>{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])});changedKeys=[];throw photoError}
+  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();
+  if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  status.textContent='取り込み完了！写真 '+additions.length+' 枚を追加（既存写真 '+skipped+' 枚は保護）しました。';
   document.getElementById('backupImportFile').value='';
  }catch(e){console.error(e);status.textContent='取り込み失敗：'+(e.message||e)+'。既存データは削除していません。'}
 }
