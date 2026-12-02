@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#263746"/><stop offset="1" stop-color="#071018"/></linearGradient>
+ <linearGradient id="body" x2="0" y2="1"><stop stop-color="#454d55"/><stop offset=".42" stop-color="#171d23"/><stop offset="1" stop-color="#05080c"/></linearGradient>
+ <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#9fc3dc"/><stop offset=".5" stop-color="#31516a"/><stop offset="1" stop-color="#101e2a"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe99a"/><stop offset="1" stop-color="#d99a18"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<rect x="7" y="7" width="498" height="498" rx="112" fill="#aebdce"/>
+<rect x="15" y="15" width="482" height="482" rx="104" fill="url(#bg)" stroke="#edf5ff" stroke-width="7"/>
+<path d="M38 345h436" stroke="#dcae43" stroke-width="5" opacity=".65"/>
+<g opacity=".25" fill="#8bb7d4"><path d="M48 220h35v125H48zM91 178h32v167H91zM390 198h31v147h-31zM430 148h34v197h-34z"/></g>
+<path d="M73 140c52-50 104-66 157-47 45 16 83 5 133-38" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round"/>
+<path d="M104 113c33-33 72-44 111-29-22 4-42 17-57 37 26-8 50-4 69 12-31 2-53 16-68 39-13-26-30-45-55-59z" fill="#fff"/>
+<path d="M242 91c27-16 54-17 81-3-22 2-37 13-48 30 24-5 43 1 58 17-30-2-52 7-68 27-2-24-9-47-23-71z" fill="#fff"/>
+<ellipse cx="257" cy="379" rx="184" ry="22" fill="#000" opacity=".55" filter="url(#shadow)"/>
+<!-- rounded black Japanese taxi silhouette -->
+<path d="M77 325l24-76c14-43 48-69 96-73l111-8c52-4 91 18 113 61l29 91c9 29-6 46-37 46H115c-31 0-47-14-38-41z" fill="url(#body)" stroke="#aeb9c4" stroke-width="7"/>
+<path d="M132 255c15-34 38-52 70-55l99-7c36-2 62 12 81 45l16 32H117z" fill="url(#glass)" stroke="#d7e1e9" stroke-width="6"/>
+<path d="M243 198l-7 76h119l-24-72z" fill="#142c40" opacity=".85"/>
+<path d="M119 282h289" stroke="#d9e0e6" stroke-width="5" opacity=".7"/>
+<path d="M84 316h62l18 31H79zM367 347l18-31h55l9 31z" fill="#f5f7f9"/>
+<path d="M174 350h173" stroke="#87929c" stroke-width="6" stroke-linecap="round"/>
+<circle cx="157" cy="359" r="29" fill="#080c10" stroke="#c7d0d8" stroke-width="8"/><circle cx="157" cy="359" r="10" fill="#8293a2"/>
+<circle cx="381" cy="359" r="29" fill="#080c10" stroke="#c7d0d8" stroke-width="8"/><circle cx="381" cy="359" r="10" fill="#8293a2"/>
+<path d="M218 172h82l-10-25h-62z" fill="url(#gold)" stroke="#fff0b7" stroke-width="4"/>
+<text x="259" y="168" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="900" fill="#142b47">TAXI</text>
+<path d="M67 407h378" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+<text x="256" y="449" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="900" fill="#fff">つばめタクシー</text>
+<text x="256" y="485" text-anchor="middle" font-family="sans-serif" font-size="29" font-weight="900" fill="#ffe078">日報アプリ</text>
+</svg>
