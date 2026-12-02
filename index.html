@@ -1131,10 +1131,10 @@ function extractSalesSummary(lines,geometryData){
   operatingCount=null;dispatch=null;
  }
  return {
-  operatingCount:currentOcrOperatingConsensus!==undefined&&currentOcrOperatingConsensus!==null?currentOcrOperatingConsensus:operatingCount,
-  dispatch:currentOcrDispatchConsensus!==undefined&&currentOcrDispatchConsensus!==null?currentOcrDispatchConsensus:dispatch,
+  operatingCount:currentOcrOperatingConsensus!==undefined?currentOcrOperatingConsensus:operatingCount,
+  dispatch:currentOcrDispatchConsensus!==undefined?currentOcrDispatchConsensus:dispatch,
   countReadReason:'営業回数・迎車回数を別々に判定',
-  totalRevenue:currentOcrTotalRevenueConsensus!==undefined&&currentOcrTotalRevenueConsensus!==null?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
+  totalRevenue:currentOcrTotalRevenueConsensus!==undefined?currentOcrTotalRevenueConsensus:extractAmountNearLabel(raw,'総営収'),
   sales:currentOcrSalesConsensus!==undefined?currentOcrSalesConsensus:extractAmountNearLabel(raw,'給与対象営収')
  };
 }
