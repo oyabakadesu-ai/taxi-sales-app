@@ -85,8 +85,12 @@ public class MainActivity extends Activity {
         if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
         SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
         String current=p.getString(KEY_VERSION,"0");
-        boolean noCachedAssets=p.getString(KEY_HTML,null)==null || p.getString(KEY_JS,null)==null;
-        if(noCachedAssets || compareVersions(latest,current)>0) {
+        String cachedHtml=p.getString(KEY_HTML,null);
+        String cachedJs=p.getString(KEY_JS,null);
+        String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
+        boolean cachedAssetsInvalid=cachedHtml==null || cachedHtml.length()<1000
+            || !cachedHtml.contains(helperTag) || cachedJs==null || cachedJs.length()<100;
+        if(cachedAssetsInvalid || compareVersions(latest,current)>0) {
           String html=download(RAW+"index.html",MAX_HTML_BYTES);
           String js=download(RAW+"ocr-coordinate-map.js",MAX_HELPER_BYTES);
           String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
@@ -95,10 +99,11 @@ public class MainActivity extends Activity {
           boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
               .putString(KEY_VERSION,latest).commit();
           if(!saved) throw new IOException("更新データを端末に保存できませんでした");
-          runOnUiThread(() -> {
-            loadAppHtml(html,js);
-            Toast.makeText(this,"日報アプリを最新版に更新しました",Toast.LENGTH_LONG).show();
-          });
+          // 使用中の画面を即時再読込すると未保存の入力が失われる可能性がある。
+          // 更新データは安全に保存し、次回起動時に読み込む。
+          runOnUiThread(() -> Toast.makeText(this,
+              "更新データを保存しました。次回起動時に最新版が反映されます",
+              Toast.LENGTH_LONG).show());
         }
       } catch(Exception e) {
         android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
