@@ -840,6 +840,43 @@ async function readReportPhoto(){
     if(isGoodEnough(item)&&type!=='detail'){complete=true;break;}
    }
   }
+
+  // Android端末では、同じ写真をML Kit日本語OCRでも読み、Tesseractの候補と比較する。
+  // アプリ内カメラ撮影・ギャラリー選択のどちらも reportPhotoUrl に統一されるため同じ経路で処理される。
+  if(window.AndroidJapaneseOcrBridge && type!=='sales' || window.AndroidJapaneseOcrBridge && type==='sales'){
+   try{
+    status.textContent='端末内AIで日本語を追加確認しています…';
+    const source=await getCanvas(0);
+    const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
+    const nativeCanvas=document.createElement('canvas');
+    nativeCanvas.width=Math.max(1,Math.round(source.width*scale));
+    nativeCanvas.height=Math.max(1,Math.round(source.height*scale));
+    nativeCanvas.getContext('2d').drawImage(source,0,0,nativeCanvas.width,nativeCanvas.height);
+    const base64=nativeCanvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
+    const nativeText=await new Promise(resolve=>{
+     const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+     window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
+     let settled=false;
+     const finish=(text,error)=>{if(settled)return;settled=true;resolve({text:text||'',error:error||''});};
+     window.__nativeOcrCallbacks[callbackId]=finish;
+     window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
+     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);}
+     catch(e){finish('',String(e&&e.message||e));}
+    });
+    if(nativeText.text.trim()){
+     const candidate=nativeText.text.trim(),conf=85;
+     const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
+     const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
+     const summary=type==='sales'?extractSalesSummary(candidate.split(/\\r?\\n/),null):null;
+     const fieldScore=type==='sales'?(summary.totalRevenue!==null?55:0)+(summary.sales!==null?65:0)+(summary.operatingCount!==null?35:0)+(summary.dispatch!==null?35:0):0;
+     const item={text:candidate,confidence:conf,label:'端末内AI・ML Kit日本語OCR',score:hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+fieldScore,data:null};
+     ocrCandidateResults.push(item);
+     if(item.score>bestScore){recognized=candidate;confidence=conf;bestScore=item.score;bestOcrData=null;}
+     if(isGoodEnough(item))complete=true;
+    }else if(nativeText.error){console.warn('ML Kit Japanese OCR:',nativeText.error);}
+   }catch(nativeOcrError){console.warn('ML Kit Japanese OCR failed',nativeOcrError);}
+  }
+
   // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため、追加エンジン照合を一時停止。
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
