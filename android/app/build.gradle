@@ -1,5 +1,17 @@
 plugins { id 'com.android.application' }
 
+// ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
+// stdlib family aligned so older jdk7/jdk8 artifacts cannot duplicate classes.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.jetbrains.kotlin' &&
+                details.requested.name in ['kotlin-stdlib', 'kotlin-stdlib-jdk7', 'kotlin-stdlib-jdk8']) {
+            details.useVersion '1.8.22'
+            details.because 'Avoid duplicate Kotlin stdlib classes from mixed transitive versions'
+        }
+    }
+}
+
 dependencies {
     implementation 'androidx.core:core:1.15.0'
     // 日本語帳票の端末内OCR。写真を外部サービスへ送信せずに認識する。
