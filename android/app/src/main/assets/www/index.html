@@ -1223,10 +1223,9 @@ function extractIndexCountsByStartEnd(raw){
   const tokens=part.match(/\d+\s*[.,．。]\s*\d*|\d+/g)||[];
   const values=[];
   for(const token of tokens){
-   // 走行距離などの小数列は除外し、整数のカウンターだけを残す。
-   if(/[.,．。]/.test(token))continue;
-   const n=Number(token);
-   if(Number.isInteger(n)&&n>=0&&n<=99999)values.push(n);
+   // 小数の走行距離2列も列位置を保つため配列に残し、3列目・5列目を使う。
+   const n=Number(token.replace(/\s/g,'').replace(/[．。]/g,'.'));
+   if(Number.isFinite(n)&&n>=0&&n<=99999)values.push(n);
    if(values.length>=5)break;
   }
   return values;
