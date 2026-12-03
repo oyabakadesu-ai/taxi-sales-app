@@ -1357,9 +1357,13 @@ function extractSalesSummary(lines,geometryData){
  const operatingFallback=operatingCount!==null?operatingCount:null;
  const totalFallback=extractAmountNearLabel(raw,'総営収');
  const salaryFallback=extractAmountNearLabel(raw,'給与対象営収');
+ // 迎車回数は手書き欄ではなく、印字された指数表の5列目（終業時−始業時）だけを採用。
+ const dispatchFromIndex=Number.isInteger(timeCounts.dispatch)&&timeCounts.dispatch>=0&&timeCounts.dispatch<=100&&
+  (operatingCoordinate!==null?timeCounts.dispatch<=operatingCoordinate:(operatingFallback===null||timeCounts.dispatch<=operatingFallback))
+  ?timeCounts.dispatch:null;
  return {
   operatingCount:operatingCoordinate!==null?operatingCoordinate:operatingFallback,
-  dispatch:null,
+  dispatch:dispatchFromIndex,
   countReadReason:operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
   totalRevenue:totalCoordinate!==null?totalCoordinate:totalFallback,
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
