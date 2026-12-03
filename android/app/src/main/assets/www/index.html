@@ -516,6 +516,30 @@ function loadOcrEngine(){
  });
  return ocrScriptPromise;
 }
+// Fixed-coordinate OCR only: center-crop gallery photos to the camera-frame aspect ratio.
+// The original photo and its preview remain unchanged.
+function makeCoordinateCanvas(imageUrl,mode='contrast'){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=async()=>{
+   try{
+    const targetRatio=1053/1536,sourceRatio=img.naturalWidth/img.naturalHeight;
+    let sx=0,sy=0,sw=img.naturalWidth,sh=img.naturalHeight;
+    if(sourceRatio>targetRatio){sw=img.naturalHeight*targetRatio;sx=(img.naturalWidth-sw)/2;}
+    else if(sourceRatio<targetRatio){sh=img.naturalWidth/targetRatio;sy=(img.naturalHeight-sh)/2;}
+    const normalized=document.createElement('canvas');
+    normalized.width=1500;normalized.height=Math.round(1500/targetRatio);
+    const ctx=normalized.getContext('2d',{alpha:false});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,normalized.width,normalized.height);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,sx,sy,sw,sh,0,0,normalized.width,normalized.height);
+    resolve(await makeOcrCanvas(normalized.toDataURL('image/jpeg',0.94),mode));
+   }catch(error){reject(error)}
+  };
+  img.onerror=()=>reject(new Error('座標補正用に写真を開けませんでした'));
+  img.src=imageUrl;
+ });
+}
 function makeOcrCanvas(imageUrl,mode='contrast'){
  return new Promise((resolve,reject)=>{
   const img=new Image();
@@ -861,18 +885,16 @@ async function readReportPhoto(){
   if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
-   const baseCanvas=await getCanvas(0);
-   const photoAspect=baseCanvas.width/baseCanvas.height;
-   // Tesseractの単語bboxから複数行の傾きを推定。傾きが強い画像には
-   // 未補正の固定座標を当てず、通常OCRと手動確認に切り替える。
+   // Gallery photos may have a different aspect ratio. Normalize a dedicated OCR canvas
+   // to the camera frame ratio; never modify the saved original or its preview.
+   // Strongly skewed photos still skip fixed-coordinate OCR for safety.
    const estimatedSkew=estimateOcrTextSkewDegrees(bestOcrData);
-   const aspectOk=Math.abs(photoAspect/refAspect-1)<=0.015;
    const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
-   if(aspectOk&&skewOk){
+   if(skewOk){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
-     const coordinateCanvas=await getCanvas(imageIndex);
+     const coordinateCanvas=await makeCoordinateCanvas(reportPhotoUrl,imageModes[imageIndex]);
      for(const fieldName of fields){
       try{
        readings[fieldName].push(...await readFixedCoordinateField(worker,coordinateCanvas,fieldName));
