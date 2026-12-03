@@ -82,6 +82,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <div class="row" style="margin-top:9px">
   <button class="secondary" onclick="assistantAnalyzePeriod()">保存データを集計</button>
+  <button class="secondary" onclick="assistantRunAudit()">保存データを再点検</button>
   <button class="secondary" onclick="assistantShowDocuments()">読み取り帳票を確認</button>
  </div>
  <div class="panel" style="margin-top:12px;background:#f7fafc">
@@ -1975,6 +1976,43 @@ function assistantAnalyzePeriod(){
  +'原本写真：'+r.photos.length+'枚\n'
  +'注意：印字明細の合計は給与対象営収に加算していません（二重計上防止）。手書き照合が未確定のものは別扱いです。';
  assistantRenderSources(r);
+}
+function assistantRunAudit(){
+ const docs=getSavedDocuments(),records=load(),issues=[],checked={docs:0,rows:0,photos:0};
+ const seen=new Map();
+ docs.forEach(d=>{
+  checked.docs++;
+  const label=(d.date||'日付未確定')+' '+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き表'}[d.type]||d.type);
+  if(!d.date)issues.push(label+'：営業日が未確定');
+  if(!d.hasOriginalPhoto)issues.push(label+'：原本写真なし（再読み取り不可）');
+  if(d.type==='sales'){
+   if(!Number.isFinite(Number(d.sales))||d.sales===null||d.sales==='')issues.push(label+'：給与対象営収が未確認');
+   if(!d.startTime||!d.endTime)issues.push(label+'：始業・終業時刻が不足');
+   if(d.operatingCount===undefined||d.operatingCount===null||d.operatingCount==='')issues.push(label+'：営業回数が未確認');
+  }
+  if(d.type==='detail'){
+   const rows=Array.isArray(d.rows)?d.rows:[];
+   if(!rows.length)issues.push(label+'：明細行がありません');
+   rows.forEach((row,i)=>{
+    checked.rows++;
+    const bt=row.boardTime||(Array.isArray(row.times)?row.times[0]:'');
+    const at=row.alightTime||(Array.isArray(row.times)?row.times[1]:'');
+    if(!bt||!at)issues.push(label+'：'+(i+1)+'行目の乗降時刻が不足');
+    if(['cash','ticket','card'].every(k=>row[k]===undefined||row[k]===null||row[k]===''))issues.push(label+'：'+(i+1)+'行目の支払額が未確認');
+   });
+  }
+  if(d.date){const key=d.date+'|'+d.type;seen.set(key,(seen.get(key)||0)+1);}
+ });
+ seen.forEach((n,k)=>{if(n>1)issues.push(k.replace('|',' ')+ '：同じ日付・帳票種類が'+n+'件あります（重複確認）')});
+ docs.forEach(d=>{
+  const own=issues.filter(x=>x.startsWith((d.date||'日付未確定')+' '+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き表'}[d.type]||d.type)));
+  if(own.length){d.verificationStatus='needs_review';d.verificationIssues=[...new Set([...(d.verificationIssues||[]),...own])];}
+  else if(d.verificationStatus!=='needs_review'){d.verificationStatus='rule_checked';}
+ });
+ try{setSavedDocuments(docs);renderSavedDocuments();}catch(e){console.warn('点検状態を保存できませんでした',e);}
+ const el=document.getElementById('assistantAnswer');
+ el.textContent='保存データの基本点検が完了しました。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,80).map((x,i)=>(i+1)+'. '+x).join('\n'):'明確な不足は見つかりませんでした。')+'\n\n※これは保存済みデータの整合性点検です。原本写真の再OCRやAIによる画像再解析は、まだ実行していません。';
+ const r=assistantGetSnapshot();assistantRenderSources(r);
 }
 function assistantRenderSources(r){
  const el=document.getElementById('assistantSources');
