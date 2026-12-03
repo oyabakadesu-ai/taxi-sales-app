@@ -261,7 +261,11 @@ let currentDocumentData=null;
 let currentOcrDetailTimes=[];
 let currentOcrDetailDate='';
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
-function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
+function setSavedDocuments(a){
+ localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
+ // 帳票の保存・修正直後にアシスタント側の履歴集計も更新する。
+ if(typeof assistantRefreshCurrentAdvice==='function'&&document.getElementById('currentAdvice'))assistantRefreshCurrentAdvice();
+}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const documentHelpText={
  sales:'営業日報：売上・営業回数などを読み取ります。手書き表の売上とは混ぜません。',
