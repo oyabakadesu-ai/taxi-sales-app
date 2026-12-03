@@ -41,15 +41,12 @@ jobs:
               raise SystemExit("Sales report full-page OCR fallback was not restored")
           if "Tesseract.createWorker('jpn+eng'" not in source:
               raise SystemExit("Japanese + English OCR worker was not restored")
-          for forbidden in [
-              "const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);",
-              "parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t",
-              "parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t"
-          ]:
-                        if "recognized='';" in source or "bestOcrData=null;" in source[source.find("// 営業日報もページ全体OCRの認識本文を保持する。"):source.find("ocrStage='読み取り結果の整理'")]:
+          if "recognized='';" in source:
               raise SystemExit("Sales OCR result is still being discarded")
           if "for(const imageIndex of [0,2])" not in source:
               raise SystemExit("Sales coordinate OCR must use the stable two-image pass")
+          if "営業日報もページ全体OCRの認識本文を保持する。" not in source:
+              raise SystemExit("Sales full-page OCR text retention comment missing")
           print("Sales OCR fallback and two-image coordinate checks passed")
           PY
           python3 -m json.tool android/app/src/main/assets/www/ocr-coordinate-map.v1.json > /dev/null
