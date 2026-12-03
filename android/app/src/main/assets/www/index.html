@@ -98,7 +98,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
 </section>
-<section class="panel" id="dispatchAnalysisPanel">\n <h2>配車会社別・詳細集計</h2>\n <p class="muted">保存済みの営業明細と手書きチェック表を端末内で照合します。会社を特定できない乗車は「迎」として表示します。</p>\n <div class="row"><button class="secondary" onclick="assistantShowDispatchAnalysis()">配車会社別に集計</button></div>\n <div id="dispatchAnalysisResult" style="margin-top:12px" class="muted">「配車会社別に集計」を押すと表示します。</div>\n</section>\n<section class="panel" id="entry">
+<section class="panel" id="dispatchAnalysisPanel">\n <h2>配車会社別・詳細集計</h2>\n <p class="muted">保存済みの営業明細と手書きチェック表を端末内で照合します。会社を特定できない乗車は「迎」として表示します。</p>\n <div class="row"><button class="secondary" onclick="assistantShowDispatchAnalysis()">配車会社別に集計</button></div>\n <div id="dispatchAnalysisResult" style="margin-top:12px" class="muted">「配車会社別に集計」を押すと表示します。</div>\n</section>
+<section class="panel" id="entry">
  <h2>日報を登録</h2>
  <div class="formgrid">
   <div><label for="date">日付</label><input id="date" type="date"></div>
@@ -154,7 +155,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
 <script src="./ocr-coordinate-map.js"></script>
-<script src="./document-pairing.js"></script>\n<script src="./dispatch-analysis.js"></script>
+<script src="./document-pairing.js"></script>
+<script src="./dispatch-analysis.js"></script>
+<script src="./time-location-advisor.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
