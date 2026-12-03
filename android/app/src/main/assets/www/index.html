@@ -1014,7 +1014,9 @@ async function readReportPhoto(){
      values.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
      const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
      const required=1; // 1回でも有効な固定座標OCR結果があり、複数結果が食い違わない場合は採用する。
-     if(ranked.length&&ranked[0][1]>=required&&ranked[0][1]>values.length/2){
+     if(ranked.length&&ranked[0][1]>=required&&(values.length===1||ranked[0][1]>values.length/2)){
+      // 有効なOCR結果が1候補だけ取れた場合は、残りのPSMが空欄でも捨てない。
+      // 複数の異なる数字が取れた場合は従来どおり過半数一致を必須にする。
       currentOcrCoordinateValues[fieldName]=ranked[0][0];
      }
     }
