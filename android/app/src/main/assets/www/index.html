@@ -73,6 +73,23 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2 style="margin-top:18px">曜日別の売上</h2><div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
  <h2 style="margin-top:18px">日勤・夜勤の比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
 </section>
+<section class="panel" id="assistantPanel">
+ <h2>専属アシスタント</h2>
+ <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
+ <div class="formgrid">
+  <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
+  <div><label for="assistantTo">集計終了日</label><input id="assistantTo" type="date"></div>
+ </div>
+ <div class="row" style="margin-top:9px">
+  <button class="secondary" onclick="assistantAnalyzePeriod()">保存データを集計</button>
+  <button class="secondary" onclick="assistantShowDocuments()">読み取り帳票を確認</button>
+ </div>
+ <label for="assistantQuestion">質問する</label>
+ <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
+ <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
+ <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
+ <div id="assistantSources" style="margin-top:10px"></div>
+</section>
 <section class="panel" id="entry">
  <h2>日報を登録</h2>
  <div class="formgrid">
@@ -1710,6 +1727,68 @@ async function viewSavedPhoto(id){
 }
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
+function assistantDateRange(){
+ const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
+ return {from,to,ok:!from||!to||from<=to};
+}
+function assistantInRange(date,r){return !!date&&(!r.from||date>=r.from)&&(!r.to||date<=r.to)}
+function assistantDateLabel(date){return date?date.replace(/-/g,'/'):'日付未確定'}
+function assistantGetSnapshot(){
+ const docs=getSavedDocuments(),records=load(),range=assistantDateRange();
+ const salesDocs=docs.filter(d=>d.type==='sales'&&assistantInRange(d.date,range));
+ const salesByDate=new Map();
+ salesDocs.forEach(d=>{if(d.date)salesByDate.set(d.date,d)});
+ const recordRows=records.filter(r=>assistantInRange(r.date,range)&&!salesByDate.has(r.date));
+ const salesTotal=salesDocs.reduce((a,d)=>a+Number(d.sales||0),0)+recordRows.reduce((a,r)=>a+Number(r.sales||0),0);
+ const operating=salesDocs.reduce((a,d)=>a+Number(d.operatingCount||0),0)+recordRows.reduce((a,r)=>a+Number(r.operatingCount||0),0);
+ const details=docs.filter(d=>d.type==='detail'&&assistantInRange(d.date,range));
+ let detailTotal=0,detailRows=0,detailComplete=0;
+ details.forEach(d=>(d.rows||[]).forEach(row=>{
+  const vals=['cash','ticket','card'].map(k=>row[k]);
+  if(vals.some(v=>v!==null&&v!==undefined&&v!=='')){
+   detailTotal+=vals.reduce((a,v)=>a+Number(v||0),0);detailRows++;
+   if(vals.every(v=>v!==null&&v!==undefined&&v!==''))detailComplete++;
+  }
+ }));
+ const drivers=docs.filter(d=>d.type==='driver'&&assistantInRange(d.date,range));
+ const handwritten=docs.filter(d=>d.type==='handwritten'&&assistantInRange(d.date,range));
+ const photos=docs.filter(d=>d.hasOriginalPhoto&&assistantInRange(d.date,range));
+ return {docs,records,range,salesDocs,recordRows,salesTotal,operating,details,detailTotal,detailRows,detailComplete,drivers,handwritten,photos};
+}
+function assistantRangeText(r){return (r.from||'全期間')+' ～ '+(r.to||'現在まで')}
+function assistantAnalyzePeriod(){
+ const r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
+ if(!r.range.ok){el.textContent='開始日は終了日以前の日付にしてください。';return}
+ const unmatched=r.handwritten.filter(d=>!String(d.pairingMessage||'').includes('一致'));
+ el.textContent='集計期間：'+assistantRangeText(r.range)+'\n'
+ +'給与対象営収（営業日報＋手入力の未重複分）：'+yen(r.salesTotal)+'\n'
+ +'営業回数：'+r.operating+'回\n'
+ +'印字明細の支払欄合計（入力済み欄のみ）：'+yen(r.detailTotal)+'\n'
+ +'印字明細：'+r.details.length+'件／金額欄のある行 '+r.detailRows+'行（3項目すべて入力済み '+r.detailComplete+'行）\n'
+ +'保存帳票：営業日報 '+r.salesDocs.length+'件、運転日報 '+r.drivers.length+'件、手書き '+r.handwritten.length+'件\n'
+ +'原本写真：'+r.photos.length+'枚\n'
+ +'注意：印字明細の合計は給与対象営収に加算していません（二重計上防止）。手書き照合が未確定のものは別扱いです。';
+ assistantRenderSources(r);
+}
+function assistantRenderSources(r){
+ const el=document.getElementById('assistantSources');
+ const docs=r.docs.filter(d=>assistantInRange(d.date,r.range)).slice().reverse().slice(0,12);
+ el.innerHTML=docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'印字明細',driver:'運転日報',handwritten:'手書き明細'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>';
+}
+function assistantShowDocuments(){const r=assistantGetSnapshot();if(!r.range.ok){document.getElementById('assistantAnswer').textContent='開始日は終了日以前にしてください。';return}document.getElementById('assistantAnswer').textContent='指定期間に保存された帳票 '+r.docs.filter(d=>assistantInRange(d.date,r.range)).length+'件、原本写真 '+r.photos.length+'枚を確認しました。下の一覧から写真を開けます。';assistantRenderSources(r)}
+function assistantAsk(){
+ const q=(document.getElementById('assistantQuestion').value||'').trim(),r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
+ if(!q){assistantAnalyzePeriod();return}
+ if(!r.range.ok){el.textContent='開始日は終了日以前にしてください。';return}
+ const dateMatch=q.match(/(20\d{2})[年\/-](\d{1,2})[月\/-](\d{1,2})/);
+ if(dateMatch){const d=dateMatch[1]+'-'+dateMatch[2].padStart(2,'0')+'-'+dateMatch[3].padStart(2,'0');document.getElementById('assistantFrom').value=d;document.getElementById('assistantTo').value=d}
+ const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
+ if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
+ if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
+ if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、明細行 '+rows.length+'行を確認しました。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
+ if(hasDetail){el.textContent='印字明細の支払欄合計は '+yen(r.detailTotal)+' です。対象 '+r.detailRows+'行、現収・チケット・カードの3項目すべて入力済み '+r.detailComplete+'行。これは給与対象営収とは別集計です。';assistantRenderSources(r);return}
+ assistantAnalyzePeriod();
+}
 function renderSavedDocuments(){
  const docs=getSavedDocuments();
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
