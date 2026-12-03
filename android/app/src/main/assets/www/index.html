@@ -652,7 +652,7 @@ async function readReportPhoto(){
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
   const labels=type==='sales'?['標準画像','コントラスト補正','大津式白黒','局所適応二値化']:['標準画像','コントラスト補正','白黒二値化'];
-  const keys=type==='sales'?['給与対象営収','営業回数','迎車回数','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
+  const keys=type==='sales'?['給与対象営収','営業回数','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
   const canvases=[];
   async function getCanvas(index){
    if(!canvases[index])canvases[index]=await makeOcrCanvas(reportPhotoUrl,imageModes[index]);
@@ -692,32 +692,27 @@ async function readReportPhoto(){
    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
    return item;
   }
-  // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
-  let first=await runOne('日本語＋英数字',0);
-  let complete=isGoodEnough(first);
-  // 明細は1回目で打ち切らず、3種類の画像処理を比較して最も情報量の多い結果を採用する。
-  if(type==='detail'){
-   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
-   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
-   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
-   complete=ocrCandidateResults.some(isGoodEnough);
-  }else if(type==='sales'){
-   // 必須項目が揃い、金額・回数に矛盾がなければ追加OCRを省略する。
-   // 不足や矛盾がある場合だけ、別の画像処理を順番に試す。
-   // 初回に項目が揃って見えても誤読の可能性があるため、営業日報は3方式を必ず比較する。
-   for(let attempt=1;attempt<modes.length;attempt++){
-    const item=await runOne('日本語＋英数字',attempt);
-    complete=complete||isGoodEnough(item);
+  // 営業日報は手書き欄を含むページ全体OCRを行わず、下の固定座標OCRだけで印字欄を読む。
+  // 他の帳票（営業明細・運転日報など）は従来の全体OCRを使う。
+  let first=null,complete=false;
+  if(type!=='sales'){
+   first=await runOne('日本語＋英数字',0);
+   complete=isGoodEnough(first);
+   if(type==='detail'){
+    for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
+    const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
+    if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
+    complete=ocrCandidateResults.some(isGoodEnough);
+   }else if(!complete){
+    for(let attempt=1;attempt<modes.length;attempt++){
+     const item=await runOne('日本語＋英数字',attempt);
+     if(isGoodEnough(item)){complete=true;break;}
+    }
    }
-   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
-   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
-  }else if(!complete){
-   for(let attempt=1;attempt<modes.length;attempt++){
-    const item=await runOne('日本語＋英数字',attempt);
-    if(isGoodEnough(item)){complete=true;break;}
-   }
+  }else{
+   status.textContent='印字欄を固定座標で読み取り中…（手書き欄は対象外）';
   }
-  if(!complete){
+  if(!complete && type!=='sales'){
    await worker.reinitialize('jpn');
    for(let attempt=0;attempt<modes.length;attempt++){
     const item=await runOne('日本語専用',attempt);
@@ -1307,11 +1302,11 @@ function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
+ const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):''):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
  if(type==='sales'){
-  parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
-  parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+  parsed.startTime=type==='sales'?(currentOcrCoordinateValues.start_time||''):findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
+  parsed.endTime=type==='sales'?(currentOcrCoordinateValues.end_time||''):findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
   const summary=extractSalesSummary(lines,currentOcrGeometryData);
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
