@@ -896,6 +896,7 @@ async function readReportPhoto(){
   // 固定座標OCR：基準写真と同じページ配置に近い場合だけ実行し、複数回一致した値だけ採用する。
   // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
   const coordinateConflictFields=[];
+  const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
   if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
@@ -906,7 +907,6 @@ async function readReportPhoto(){
    const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
    if(skewOk){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
-    const readings=Object.fromEntries(fields.map(k=>[k,[]]));
     for(const imageIndex of [0,2]){
      const coordinatePass=imageIndex===0?1:2;
      ocrStage='固定座標用画像の準備 '+coordinatePass+'/2';
@@ -1115,7 +1115,7 @@ function extractAmountNearLabel(text,label){
  const area=stop>=0?suffix.slice(0,stop):suffix;
  // 例：「24 40,410」なら隣欄の24を飛ばし、40,410を取得。
  // OCRが「36 , 9 00」と分割した場合も3桁部分の空白を許容する。
- const matches=[...area.matchAll(/(?:^|[^0-9])([0-9]{1,3})\s*[,，.．]\s*([0-9](?:\s*[0-9]){2})(?![0-9])/g)];
+ const matches=[...area.matchAll(/(?:^|[^0-9])([0-9]{1,3})\s*[,，.．\-‐‑–—]\s*([0-9](?:\s*[0-9]){2})(?![0-9])/g)];
  if(!matches.length)return null;
  const m=matches[0],value=Number((m[1]+m[2]).replace(/\s/g,''));
  return Number.isSafeInteger(value)&&value>=1000&&value<=9999999?value:null;
