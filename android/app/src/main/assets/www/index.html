@@ -1637,7 +1637,7 @@ function restoreOcrDraft(){
   if(typeof draft.date==='string')document.getElementById('documentDate').value=draft.date;
   if(typeof draft.text==='string')document.getElementById('ocrText').value=draft.text;
   if(draft.coordinateValues&&typeof draft.coordinateValues==='object'&&!Array.isArray(draft.coordinateValues)){
-   currentOcrCoordinateValues=Object.fromEntries(Object.entries(draft.coordinateValues).filter(([k,v])=>['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].includes(k)&&['string','number'].includes(typeof v)));
+   currentOcrCoordinateValues=Object.fromEntries(Object.entries(draft.coordinateValues).filter(([k,v])=>['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'].includes(k)&&['string','number'].includes(typeof v)));
   }
   if(draft.parsed&&typeof draft.parsed==='object'&&draft.parsed.type===document.getElementById('documentType').value){
    currentDocumentData=draft.parsed;renderDocumentPreview(currentDocumentData);
