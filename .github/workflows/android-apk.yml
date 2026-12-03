@@ -36,8 +36,8 @@ jobs:
           if keys not in source:
               raise SystemExit("Sales OCR still includes handwritten dispatch heading")
           start = source.find("// 営業日報は手書き欄を含むページ全体OCRを行わず")
-          end = source.find("  if(!complete && type!=='sales')", start)
-          if start < 0 or end < 0 or "if(type!=='sales')" not in source[start:end]:
+          end = source.find("  if(!complete && type!=='sales' && type!=='handwritten')", start)
+          if start < 0 or end < 0 or "if(type!=='sales' && type!=='handwritten')" not in source[start:end]:
               raise SystemExit("Sales report full-page OCR exclusion was not found")
           for forbidden in [
               "const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);",
