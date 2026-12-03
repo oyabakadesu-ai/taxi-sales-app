@@ -931,6 +931,14 @@ async function readReportPhoto(){
    delete currentOcrCoordinateValues.end_time;
    coordinateConflictFields.push('終業時刻');
   }
+  // 営業日報は固定座標で読んだ印字項目だけを解析画面へ渡す。
+  // ページ全体OCRをしていないため、空文字のままだと analyzeDocumentText が終了してしまう。
+  // この固定文字列はOCR結果ではなく、座標結果をプレビューへ渡すための内部マーカー。
+  if(type==='sales'){
+   recognized='印字欄の固定座標読み取り結果';
+   bestOcrData=null;
+   confidence=100;
+  }
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
