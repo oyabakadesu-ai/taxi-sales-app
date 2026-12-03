@@ -1215,7 +1215,7 @@ function extractIndexCountsByStartEnd(raw){
  // 小数の走行距離2列を飛ばし、差分をそれぞれ計算する。
  const source=normalizeOcrDigits(String(raw||''));
  const endMatch=/終\s*業\s*時/.exec(source);
- const startMatch=/始\s*業\s*時/.exec(source);
+ const startMatch=/(?:始|姐|妊)\s*業\s*時/.exec(source);
  if(!endMatch||!startMatch||startMatch.index<=endMatch.index){
   return {operatingCount:null,dispatch:null,reason:'終業時・始業時の見出しを特定できません'};
  }
