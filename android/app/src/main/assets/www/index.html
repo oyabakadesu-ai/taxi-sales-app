@@ -76,8 +76,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="assistantPanel">
  <h2>専属アシスタント</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
- <div class="row" style="margin:10px 0"><button class="secondary" type="button" onclick="document.getElementById('assistantImportFile').click()">📎 写真・CSV・バックアップを追加</button></div>
- <input id="assistantImportFile" type="file" accept="image/*,.csv,.json,application/json,text/csv" style="display:none" onchange="assistantImportFile(this.files&&this.files[0])">
+ <div class="row" style="margin:10px 0"><button class="secondary" type="button" onclick="document.getElementById('assistantImportPicker').click()">📎 写真・CSV・バックアップを追加</button></div>
+ <input id="assistantImportPicker" type="file" accept="image/*,.csv,.json,application/json,text/csv" style="display:none" onchange="assistantImportFile(this.files&&this.files[0])">
  <div id="assistantImportPreview" class="muted" style="margin:8px 0"></div>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
@@ -90,7 +90,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="panel" style="margin-top:12px;background:#f7fafc">
   <b>写真・データを追加</b>
   <p class="muted">日報写真は既存OCRへ送ります。CSV・TSVは日付・給与対象営収・営業回数・迎車回数を読み取り、確認後に集計へ追加します。端末内で処理し、外部AIへ送信しません。</p>
-  <input id="assistantImportFile" type="file" accept="image/*,.csv,.tsv,text/csv,text/tab-separated-values,.txt" onchange="assistantHandleImport(this.files&&this.files[0])">
+  <input id="assistantImportPicker" type="file" accept="image/*,.csv,.tsv,text/csv,text/tab-separated-values,.txt" onchange="assistantHandleImport(this.files&&this.files[0])">
   <div id="assistantImportPreview" style="margin-top:9px"></div>
  </div>
  <label for="assistantQuestion">質問する</label>
@@ -1819,21 +1819,21 @@ async function assistantImportFile(file){
  try{
   const name=String(file.name||'').toLowerCase(),type=String(file.type||'');
   if(type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(name)){
-   document.getElementById('assistantImportFile').value='';show('photo');handleReportPhotoFile(file);
+   document.getElementById('assistantImportPicker').value='';show('photo');handleReportPhotoFile(file);
    preview.textContent='写真を受け取りました。帳票の種類を選んで「写真から文字を読み取る」を押してください。読み取り後、項目を確認して保存すると集計に反映されます。';return;
   }
   if(/\.json$/i.test(name)||type.includes('json')){
-   await importFullBackup(file);preview.textContent='バックアップの取り込み処理を実行しました。画面上部のお知らせを確認してください。';document.getElementById('assistantImportFile').value='';return;
+   await importFullBackup(file);preview.textContent='バックアップの取り込み処理を実行しました。画面上部のお知らせを確認してください。';document.getElementById('assistantImportPicker').value='';return;
   }
   if(/\.csv$/i.test(name)||type.includes('csv')||type==='text/plain'){
    if(file.size>10*1024*1024)throw new Error('CSVは10MB以下のファイルを選んでください');
    assistantCsvDraft=assistantCsvPreview(assistantCsvParse(await file.text()));
    const duplicates=assistantCsvDraft.filter(x=>records.some(r=>r.date===x.date)).length;
    preview.innerHTML='<b>CSVの確認：'+assistantCsvDraft.length+'件</b><p>既存日報と同じ日付：'+duplicates+'件。保存前に内容を確認してください。</p><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>勤務</th><th>売上</th><th>営業回数</th><th>迎車</th></tr></thead><tbody>'+assistantCsvDraft.slice(0,30).map(x=>'<tr><td>'+x.date+'</td><td>'+x.shift+'</td><td>'+yen(x.sales)+'</td><td>'+x.operatingCount+'</td><td>'+x.dispatch+'</td></tr>').join('')+'</tbody></table></div>'+(assistantCsvDraft.length>30?'<p>先頭30件を表示しています。</p>':'')+'<button type="button" onclick="assistantCommitCsv()">確認して日報データに追加</button> <button type="button" class="secondary" onclick="assistantCancelCsv()">キャンセル</button>';
-   document.getElementById('assistantImportFile').value='';return;
+   document.getElementById('assistantImportPicker').value='';return;
   }
   throw new Error('対応形式は写真・CSV・JSONバックアップです。Excel（XLSX）は次の段階で対応します');
- }catch(e){assistantCsvDraft=[];preview.textContent='取り込みできませんでした：'+(e.message||e);document.getElementById('assistantImportFile').value='';}
+ }catch(e){assistantCsvDraft=[];preview.textContent='取り込みできませんでした：'+(e.message||e);document.getElementById('assistantImportPicker').value='';}
 }
 function assistantCommitCsv(){
  if(!assistantCsvDraft.length)return;
@@ -1881,7 +1881,7 @@ async function assistantHandleImport(file){
   show('photo');
   handleReportPhotoFile(file);
   out.textContent='写真を読み込みました。画面の「写真から文字を読み取る」を押し、結果を確認してから「この帳票データを保存」してください。';
-  document.getElementById('assistantImportFile').value='';
+  document.getElementById('assistantImportPicker').value='';
   return;
  }
  if(!/\.(csv|tsv|txt)$/i.test(name)&&!/(csv|tab-separated)/i.test(file.type)){
@@ -1927,13 +1927,13 @@ function assistantCommitCsvImport(){
  records=current;persist();refresh();
  assistantPendingCsvRecords=[];
  document.getElementById('assistantImportPreview').textContent='取込完了。日報データへ反映しました。保存データを集計できます。';
- document.getElementById('assistantImportFile').value='';
+ document.getElementById('assistantImportPicker').value='';
  assistantAnalyzePeriod();
 }
 function assistantCancelCsvImport(){
  assistantPendingCsvRecords=[];
  document.getElementById('assistantImportPreview').textContent='取込をキャンセルしました。既存データは変更していません。';
- document.getElementById('assistantImportFile').value='';
+ document.getElementById('assistantImportPicker').value='';
 }
 
 function assistantAnalyzePeriod(){
