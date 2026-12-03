@@ -35,10 +35,12 @@ jobs:
           keys = "const keys=type==='sales'?['給与対象営収','営業回数','始業','終業']:"
           if keys not in source:
               raise SystemExit("Sales OCR still includes handwritten dispatch heading")
-          start = source.find("// 営業日報は手書き欄を含むページ全体OCRを行わず")
-          end = source.find("  if(!complete && type!=='sales' && type!=='handwritten')", start)
-          if start < 0 or end < 0 or "if(type!=='sales' && type!=='handwritten')" not in source[start:end]:
-              raise SystemExit("Sales report full-page OCR exclusion was not found")
+          start = source.find("// まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。")
+          end = source.find("  // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため", start)
+          if start < 0 or end < 0 or "let first=await runOne('日本語＋英数字',0);" not in source[start:end]:
+              raise SystemExit("Sales report full-page OCR fallback was not restored")
+          if "Tesseract.createWorker('jpn+eng'" not in source:
+              raise SystemExit("Japanese + English OCR worker was not restored")
           for forbidden in [
               "const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);",
               "parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t",
