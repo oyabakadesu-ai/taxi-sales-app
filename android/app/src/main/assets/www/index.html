@@ -935,7 +935,8 @@ async function readReportPhoto(){
   // ページ全体OCRをしていないため、空文字のままだと analyzeDocumentText が終了してしまう。
   // この固定文字列はOCR結果ではなく、座標結果をプレビューへ渡すための内部マーカー。
   if(type==='sales'){
-   recognized='印字欄の固定座標読み取り結果';
+   // 印字欄の座標読み取り結果だけを使う。OCR本文にダミー文字列を混ぜない。
+   recognized='';
    bestOcrData=null;
    confidence=100;
   }
@@ -948,9 +949,11 @@ async function readReportPhoto(){
   saveOcrDraft();
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
-  status.textContent=(recognized
-   ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
-   :'文字を読み取れませんでした。帳票を平らに置き、影や反射を避けて撮り直してください。');
+  status.textContent=(type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length
+   ?'印字欄の固定座標読み取り完了。手書き欄は読み取り対象外です。'
+   :recognized
+    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
+    :'印字欄を読み取れませんでした。帳票を枠に合わせて撮影し直してください。');
   const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
@@ -1308,7 +1311,8 @@ function extractSalesSummary(lines,geometryData){
 }
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
- if(!t.trim()){alert('先に写真を読み取るか、文字を入力してください');return}
+ const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
+ if(!t.trim()&&!hasPrintedCoordinateData){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):''):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
