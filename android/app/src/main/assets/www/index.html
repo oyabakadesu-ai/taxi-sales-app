@@ -1544,8 +1544,9 @@ const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
  try{
   const textValue=document.getElementById('ocrText').value||'';
-  const draft={text:textValue,type:document.getElementById('documentType').value,date:document.getElementById('documentDate').value,parsed:currentDocumentData||null};
-  if(textValue.trim()||draft.parsed)localStorage.setItem(OCR_DRAFT_KEY,JSON.stringify(draft));
+  const coordinateValues=typeof currentOcrCoordinateValues==='object'&&currentOcrCoordinateValues?currentOcrCoordinateValues:{};
+  const draft={text:textValue,type:document.getElementById('documentType').value,date:document.getElementById('documentDate').value,parsed:currentDocumentData||null,coordinateValues};
+  if(textValue.trim()||draft.parsed||Object.keys(coordinateValues).length)localStorage.setItem(OCR_DRAFT_KEY,JSON.stringify(draft));
   else localStorage.removeItem(OCR_DRAFT_KEY);
  }catch(e){console.warn('OCR結果の一時保存に失敗しました',e)}
 }
@@ -1562,6 +1563,9 @@ function restoreOcrDraft(){
   if(typeof draft.type==='string'&&['sales','detail','driver','handwritten'].includes(draft.type))document.getElementById('documentType').value=draft.type;
   if(typeof draft.date==='string')document.getElementById('documentDate').value=draft.date;
   if(typeof draft.text==='string')document.getElementById('ocrText').value=draft.text;
+  if(draft.coordinateValues&&typeof draft.coordinateValues==='object'&&!Array.isArray(draft.coordinateValues)){
+   currentOcrCoordinateValues=Object.fromEntries(Object.entries(draft.coordinateValues).filter(([k,v])=>['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].includes(k)&&['string','number'].includes(typeof v)));
+  }
   if(draft.parsed&&typeof draft.parsed==='object'&&draft.parsed.type===document.getElementById('documentType').value){
    currentDocumentData=draft.parsed;renderDocumentPreview(currentDocumentData);
   }else if(draft.text&&draft.text.trim()){
@@ -1569,7 +1573,7 @@ function restoreOcrDraft(){
    document.getElementById('documentSaveStatus').textContent='前回の読み取り文字を復元しました。「帳票の項目に整理する」から続けられます。';
   }
   // 未保存のOCR結果がある場合は、再起動後に結果が見える画面を自動表示する。
-  if((typeof draft.text==='string'&&draft.text.trim())||draft.parsed)show('photo');
+  if((typeof draft.text==='string'&&draft.text.trim())||draft.parsed||Object.keys(currentOcrCoordinateValues||{}).length)show('photo');
   return true;
  }catch(e){console.warn('OCR結果の復元に失敗しました',e);return false}
 }
