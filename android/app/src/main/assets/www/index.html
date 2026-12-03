@@ -76,6 +76,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="assistantPanel">
  <h2>専属アシスタント</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
+ <div class="row" style="margin:10px 0"><button class="secondary" type="button" onclick="document.getElementById('assistantImportFile').click()">📎 写真・CSV・バックアップを追加</button></div>
+ <input id="assistantImportFile" type="file" accept="image/*,.csv,.json,application/json,text/csv" style="display:none" onchange="assistantImportFile(this.files&&this.files[0])">
+ <div id="assistantImportPreview" class="muted" style="margin:8px 0"></div>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
   <div><label for="assistantTo">集計終了日</label><input id="assistantTo" type="date"></div>
@@ -1766,6 +1769,82 @@ function assistantGetSnapshot(){
  const photos=docs.filter(d=>d.hasOriginalPhoto&&assistantInRange(d.date,range));
  return {docs,records,range,salesDocs,recordRows,dailySales,salesTotal,operating,weekdayTotals,bestDay,bestDate,details,detailTotal,detailRows,detailComplete,drivers,handwritten,photos};
 }
+
+let assistantCsvDraft=[];
+function assistantCsvParse(text){
+ const rows=[];let row=[],cell='',quoted=false;
+ const src=String(text||'').replace(/^\uFEFF/,'');
+ for(let i=0;i<src.length;i++){
+  const ch=src[i],next=src[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++}else if(ch==='"')quoted=false;else cell+=ch}
+  else if(ch==='"')quoted=true;
+  else if(ch===','){row.push(cell);cell=''}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&next==='\n')i++;row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);row=[];cell=''}
+  else cell+=ch;
+ }
+ row.push(cell);if(row.some(v=>String(v).trim()))rows.push(row);
+ return rows;
+}
+function assistantCsvDate(value){
+ const v=String(value||'').trim().replace(/[年月]/g,'/').replace(/日/g,'').replace(/-/g,'/');
+ let m=v.match(/^(20\d{2})\/(\d{1,2})\/(\d{1,2})$/);
+ if(!m){m=v.match(/^(\d{1,2})\/(\d{1,2})$/);if(m)return new Date().getFullYear()+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0')}
+ return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):'';
+}
+function assistantCsvNumber(v){
+ const x=String(v??'').replace(/[￥¥,円\s]/g,'').trim();
+ if(!x)return 0;const n=Number(x);return Number.isFinite(n)&&n>=0?n:NaN;
+}
+function assistantCsvPreview(rows){
+ if(rows.length<2)throw new Error('CSVにデータ行がありません');
+ const headers=rows[0].map(x=>String(x||'').trim().replace(/^\uFEFF/,''));
+ const find=names=>headers.findIndex(h=>names.some(n=>h.toLowerCase()===n.toLowerCase()||h.includes(n)));
+ const ix={date:find(['日付','営業日','date']),shift:find(['勤務区分','勤務','shift']),startTime:find(['始業時刻','始業','startTime']),endTime:find(['終業時刻','終業','endTime']),sales:find(['給与対象営収','給与対象売上','売上','sales']),operatingCount:find(['営業回数','営業回数（回）','operatingCount']),dispatch:find(['迎車回数','迎車','dispatch']),memo:find(['メモ','備考','memo'])};
+ if(ix.date<0||ix.sales<0)throw new Error('CSVには「日付」と「売上」または「給与対象営収」の列が必要です');
+ const out=[];
+ rows.slice(1).forEach((r,i)=>{
+  if(!r.some(x=>String(x).trim()))return;
+  const date=assistantCsvDate(r[ix.date]),sales=assistantCsvNumber(r[ix.sales]);
+  const operating=ix.operatingCount<0?0:assistantCsvNumber(r[ix.operatingCount]),dispatch=ix.dispatch<0?0:assistantCsvNumber(r[ix.dispatch]);
+  const get=k=>ix[k]<0?'':String(r[ix[k]]||'').trim();
+  if(!date||!Number.isFinite(sales)||!Number.isFinite(operating)||!Number.isFinite(dispatch))throw new Error((i+2)+'行目の日付または数値を確認してください');
+  out.push({id:Date.now()+i,date,shift:['夜勤','日勤'].includes(get('shift'))?get('shift'):'日勤',startTime:get('startTime'),endTime:get('endTime'),sales,operatingCount:operating,dispatch,memo:get('memo')});
+ });
+ if(!out.length)throw new Error('取り込めるデータ行がありません');
+ return out;
+}
+async function assistantImportFile(file){
+ const preview=document.getElementById('assistantImportPreview');if(!file)return;
+ preview.textContent='ファイルを確認しています…';
+ try{
+  const name=String(file.name||'').toLowerCase(),type=String(file.type||'');
+  if(type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(name)){
+   document.getElementById('assistantImportFile').value='';show('photo');handleReportPhotoFile(file);
+   preview.textContent='写真を受け取りました。帳票の種類を選んで「写真から文字を読み取る」を押してください。読み取り後、項目を確認して保存すると集計に反映されます。';return;
+  }
+  if(/\.json$/i.test(name)||type.includes('json')){
+   await importFullBackup(file);preview.textContent='バックアップの取り込み処理を実行しました。画面上部のお知らせを確認してください。';document.getElementById('assistantImportFile').value='';return;
+  }
+  if(/\.csv$/i.test(name)||type.includes('csv')||type==='text/plain'){
+   if(file.size>10*1024*1024)throw new Error('CSVは10MB以下のファイルを選んでください');
+   assistantCsvDraft=assistantCsvPreview(assistantCsvParse(await file.text()));
+   const duplicates=assistantCsvDraft.filter(x=>records.some(r=>r.date===x.date)).length;
+   preview.innerHTML='<b>CSVの確認：'+assistantCsvDraft.length+'件</b><p>既存日報と同じ日付：'+duplicates+'件。保存前に内容を確認してください。</p><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>勤務</th><th>売上</th><th>営業回数</th><th>迎車</th></tr></thead><tbody>'+assistantCsvDraft.slice(0,30).map(x=>'<tr><td>'+x.date+'</td><td>'+x.shift+'</td><td>'+yen(x.sales)+'</td><td>'+x.operatingCount+'</td><td>'+x.dispatch+'</td></tr>').join('')+'</tbody></table></div>'+(assistantCsvDraft.length>30?'<p>先頭30件を表示しています。</p>':'')+'<button type="button" onclick="assistantCommitCsv()">確認して日報データに追加</button> <button type="button" class="secondary" onclick="assistantCancelCsv()">キャンセル</button>';
+   document.getElementById('assistantImportFile').value='';return;
+  }
+  throw new Error('対応形式は写真・CSV・JSONバックアップです。Excel（XLSX）は次の段階で対応します');
+ }catch(e){assistantCsvDraft=[];preview.textContent='取り込みできませんでした：'+(e.message||e);document.getElementById('assistantImportFile').value='';}
+}
+function assistantCommitCsv(){
+ if(!assistantCsvDraft.length)return;
+ const duplicates=assistantCsvDraft.filter(x=>records.some(r=>r.date===x.date)).length;
+ if(duplicates&&!confirm('既存日報と同じ日付が'+duplicates+'件あります。該当日はCSVの内容で上書きします。続けますか？'))return;
+ assistantCsvDraft.forEach(item=>{const i=records.findIndex(r=>r.date===item.date);if(i>=0)item.id=records[i].id;if(i>=0)records[i]=item;else records.push(item)});
+ records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();assistantCsvDraft=[];
+ document.getElementById('assistantImportPreview').textContent='CSVの日報データを保存しました。ホーム画面とアシスタントの集計に反映されています。';assistantAnalyzePeriod();
+}
+function assistantCancelCsv(){assistantCsvDraft=[];document.getElementById('assistantImportPreview').textContent='CSVの取り込みをキャンセルしました。'}
+
 function assistantRangeText(r){return (r.from||'全期間')+' ～ '+(r.to||'現在まで')}
 
 let assistantPendingCsvRecords=[];
