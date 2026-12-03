@@ -46,9 +46,11 @@ jobs:
               "parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t",
               "parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t"
           ]:
-              if forbidden in source:
-                  raise SystemExit("Sales OCR has a handwritten/full-text fallback: "+forbidden)
-          print("Printed-only sales OCR static checks passed")
+                        if "recognized='';" in source or "bestOcrData=null;" in source[source.find("// 営業日報もページ全体OCRの認識本文を保持する。"):source.find("ocrStage='読み取り結果の整理'")]:
+              raise SystemExit("Sales OCR result is still being discarded")
+          if "for(const imageIndex of [0,2])" not in source:
+              raise SystemExit("Sales coordinate OCR must use the stable two-image pass")
+          print("Sales OCR fallback and two-image coordinate checks passed")
           PY
           python3 -m json.tool android/app/src/main/assets/www/ocr-coordinate-map.v1.json > /dev/null
           python3 - <<'PY'
