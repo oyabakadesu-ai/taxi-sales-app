@@ -924,7 +924,7 @@ async function readReportPhoto(){
      const values=readings[fieldName],counts=new Map();
      values.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
      const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-     const required=fieldName==='end_time'?1:2;
+     const required=1; // 1回でも有効な固定座標OCR結果があり、複数結果が食い違わない場合は採用する。
      if(ranked.length&&ranked[0][1]>=required&&ranked[0][1]>values.length/2){
       currentOcrCoordinateValues[fieldName]=ranked[0][0];
      }
