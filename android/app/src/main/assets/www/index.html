@@ -226,6 +226,7 @@ let currentPhotoFile=null;
 let pendingDraftPhotoSave=Promise.resolve();
 let savedPhotoUrl=null;
 let currentDocumentData=null;
+let currentOcrDetailTimes=[];
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -237,12 +238,13 @@ const documentHelpText={
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 let guidedCameraStream=null;
+function currentReportAspectRatio(){return document.getElementById('documentType')?.value==='detail'?1100/1536:1053/1536;}
 function cameraFrameRect(){
  const video=document.getElementById('cameraVideo'),area=document.getElementById('cameraPreviewArea'),frame=document.getElementById('cameraFrame');
  if(!video.videoWidth||!video.videoHeight)return null;
  const aw=area.clientWidth,ah=area.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
  const scale=Math.min(aw/vw,ah/vh),dw=vw*scale,dh=vh*scale,left=(aw-dw)/2,top=(ah-dh)/2;
- const ratio=1053/1536,fw=Math.min(dw*.90,dh*ratio*.90),fh=fw/ratio,fl=(aw-fw)/2,ft=(ah-fh)/2;
+ const ratio=currentReportAspectRatio(),fw=Math.min(dw*.90,dh*ratio*.90),fh=fw/ratio,fl=(aw-fw)/2,ft=(ah-fh)/2;
  frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
  return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
 }
@@ -269,7 +271,7 @@ async function captureGuidedPhoto(){
  const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
  button.disabled=true;status.textContent='写真を整えています…';
  try{
-  const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/(1053/1536));
+  const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/currentReportAspectRatio());
   canvas.width=outW;canvas.height=outH;
   const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
@@ -334,7 +336,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  // 写真選択時に今日の日付を仮入力すると、OCR失敗時に誤日付で保存されるため空欄にする。
@@ -518,12 +520,12 @@ function loadOcrEngine(){
 }
 // Fixed-coordinate OCR only: center-crop gallery photos to the camera-frame aspect ratio.
 // The original photo and its preview remain unchanged.
-function makeCoordinateCanvas(imageUrl,mode='contrast'){
+function makeCoordinateCanvas(imageUrl,mode='contrast',targetRatio=1053/1536){
  return new Promise((resolve,reject)=>{
   const img=new Image();
   img.onload=async()=>{
    try{
-    const targetRatio=1053/1536,sourceRatio=img.naturalWidth/img.naturalHeight;
+    const sourceRatio=img.naturalWidth/img.naturalHeight;
     let sx=0,sy=0,sw=img.naturalWidth,sh=img.naturalHeight;
     if(sourceRatio>targetRatio){sw=img.naturalHeight*targetRatio;sx=(img.naturalWidth-sw)/2;}
     else if(sourceRatio<targetRatio){sh=img.naturalWidth/targetRatio;sy=(img.naturalHeight-sh)/2;}
@@ -539,6 +541,27 @@ function makeCoordinateCanvas(imageUrl,mode='contrast'){
   img.onerror=()=>reject(new Error('座標補正用に写真を開けませんでした'));
   img.src=imageUrl;
  });
+}
+async function readDetailTimesByFixedRows(worker,sourceCanvas){
+ if(!worker||!sourceCanvas||Math.abs((sourceCanvas.width/sourceCanvas.height)/(1100/1536)-1)>.025)return [];
+ const rows=[],scale=4,x=.032,y0=.0635,rowStep=.02915,rowHeight=.0195,width=.084;
+ for(let i=0;i<25;i++){
+  const crop=document.createElement('canvas');
+  const sx=Math.floor(x*sourceCanvas.width),sy=Math.floor((y0+i*rowStep)*sourceCanvas.height);
+  const sw=Math.ceil(width*sourceCanvas.width),sh=Math.ceil(rowHeight*sourceCanvas.height);
+  crop.width=sw*scale;crop.height=sh*scale;
+  const ctx=crop.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(sourceCanvas,sx,sy,sw,sh,0,0,crop.width,crop.height);
+  await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789:'});
+  const result=await worker.recognize(crop);
+  const raw=normalizeOcrDigits(result?.data?.text||'');
+  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)(?![0-9])/g)];
+  const times=matches.map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
+  rows.push({lineNo:i+1,boardTime:times[0]||'',alightTime:times[1]||'',rawTimeText:raw});
+ }
+ return rows;
 }
 function makeOcrCanvas(imageUrl,mode='contrast'){
  return new Promise((resolve,reject)=>{
@@ -845,6 +868,12 @@ async function readReportPhoto(){
      }catch(lineCleanError){console.warn('Horizontal-line cleaned total revenue OCR failed',lineCleanError)}
     }
    }
+  }
+  if(type==='detail'){
+   try{
+    const detailCanvas=await makeCoordinateCanvas(reportPhotoUrl,'original',1100/1536);
+    currentOcrDetailTimes=await readDetailTimesByFixedRows(worker,detailCanvas);
+   }catch(detailTimeError){console.warn('Detail fixed-row time OCR failed',detailTimeError);currentOcrDetailTimes=[];}
   }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
@@ -1404,6 +1433,16 @@ function analyzeDocumentText(){
    const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\s*(.+?)(?:まで|着)?$/);
    return {lineNo:index+1,times,boardTime:times[0]||'',alightTime:times[1]||'',fare,paymentMethod:paymentMatch?paymentMatch[0]:'',boardPlace:sep?sep[1]:'',alightPlace:sep?sep[2]:'',placeText,rawLine:line};
   }).filter(x=>x.times.length>0||x.fare!==null||x.paymentMethod||x.placeText.length>0);
+  if(currentOcrDetailTimes.length){
+   const byLine=new Map(currentOcrDetailTimes.map(x=>[x.lineNo,x]));
+   parsed.rows.forEach((row,index)=>{
+    const fixed=byLine.get(index+1);if(!fixed)return;
+    if(fixed.boardTime)row.boardTime=fixed.boardTime;
+    if(fixed.alightTime)row.alightTime=fixed.alightTime;
+    row.fixedTimeRead=!!(fixed.boardTime||fixed.alightTime);
+    row.rawFixedTimeText=fixed.rawTimeText;
+   });
+  }
   parsed.lines=lines;
  }else if(type==='driver'){
   parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
