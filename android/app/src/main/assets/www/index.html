@@ -84,6 +84,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button class="secondary" onclick="assistantAnalyzePeriod()">保存データを集計</button>
   <button class="secondary" onclick="assistantShowDocuments()">読み取り帳票を確認</button>
  </div>
+ <div class="panel" style="margin-top:12px;background:#f7fafc">
+  <b>写真・データを追加</b>
+  <p class="muted">日報写真は既存OCRへ送ります。CSV・TSVは日付・給与対象営収・営業回数・迎車回数を読み取り、確認後に集計へ追加します。端末内で処理し、外部AIへ送信しません。</p>
+  <input id="assistantImportFile" type="file" accept="image/*,.csv,.tsv,text/csv,text/tab-separated-values,.txt" onchange="assistantHandleImport(this.files&&this.files[0])">
+  <div id="assistantImportPreview" style="margin-top:9px"></div>
+ </div>
  <label for="assistantQuestion">質問する</label>
  <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
  <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
@@ -1761,6 +1767,96 @@ function assistantGetSnapshot(){
  return {docs,records,range,salesDocs,recordRows,dailySales,salesTotal,operating,weekdayTotals,bestDay,bestDate,details,detailTotal,detailRows,detailComplete,drivers,handwritten,photos};
 }
 function assistantRangeText(r){return (r.from||'全期間')+' ～ '+(r.to||'現在まで')}
+
+let assistantPendingCsvRecords=[];
+function assistantParseCsv(text,delimiter){
+ const rows=[];let row=[],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i],n=text[i+1];
+  if(c==='"'&&quoted&&n==='"'){cell+='"';i++}
+  else if(c==='"')quoted=!quoted;
+  else if(c===delimiter&&!quoted){row.push(cell.trim());cell=''}
+  else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(cell.trim());if(row.some(x=>x!==''))rows.push(row);row=[];cell=''}
+  else cell+=c;
+ }
+ row.push(cell.trim());if(row.some(x=>x!==''))rows.push(row);
+ return rows;
+}
+function assistantNormalizeImportDate(value){
+ const v=String(value||'').trim().replace(/[年月]/g,'/').replace(/日/g,'').replace(/[.-]/g,'/');
+ let m=v.match(/^(20\d{2})\/(\d{1,2})\/(\d{1,2})$/);
+ if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{1,2})$/);
+ if(m){let y=Number(m[1]);if(y<100)y+=2000;return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')}
+ return '';
+}
+function assistantHeaderIndex(headers,patterns){
+ return headers.findIndex(h=>patterns.some(p=>p.test(String(h||'').replace(/[\s　_（）()]/g,''))));
+}
+async function assistantHandleImport(file){
+ if(!file)return;
+ const out=document.getElementById('assistantImportPreview'),name=file.name||'';
+ if(file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|bmp)$/i.test(name)){
+  document.getElementById('documentType').value='sales';
+  updateDocumentHelp();
+  show('photo');
+  handleReportPhotoFile(file);
+  out.textContent='写真を読み込みました。画面の「写真から文字を読み取る」を押し、結果を確認してから「この帳票データを保存」してください。';
+  document.getElementById('assistantImportFile').value='';
+  return;
+ }
+ if(!/\.(csv|tsv|txt)$/i.test(name)&&!/(csv|tab-separated)/i.test(file.type)){
+  out.textContent='この形式は未対応です。写真、CSV、TSVを選択してください。ExcelはCSV形式で保存してから取り込めます。';
+  return;
+ }
+ try{
+  const raw=(await file.text()).replace(/^\uFEFF/,'');
+  const first=raw.split(/\r?\n/,1)[0]||'';
+  const delimiter=/\t/.test(first)?'\t':',';
+  const rows=assistantParseCsv(raw,delimiter);
+  if(rows.length<2)throw new Error('見出し行とデータ行が必要です');
+  const headers=rows[0];
+  const dateI=assistantHeaderIndex(headers,[/^(日付|営業日|年月日|date)$/i]);
+  const salesI=assistantHeaderIndex(headers,[/給与対象営収|給与対象売上|営収|売上金額|売上|sales/i]);
+  const opI=assistantHeaderIndex(headers,[/営業回数|営業件数|乗車回数|operating(count)?/i]);
+  const dispatchI=assistantHeaderIndex(headers,[/迎車回数|迎車件数|dispatch/i]);
+  if(dateI<0||salesI<0)throw new Error('「日付」と「給与対象営収（売上）」の列が見つかりません');
+  const parsed=[];
+  for(let i=1;i<rows.length;i++){
+   const cells=rows[i],date=assistantNormalizeImportDate(cells[dateI]);
+   if(!date)continue;
+   const numberAt=index=>index<0?0:Number(String(cells[index]||'0').replace(/[¥￥,\s円]/g,''));
+   const sales=numberAt(salesI),operatingCount=numberAt(opI),dispatch=numberAt(dispatchI);
+   if(!Number.isFinite(sales)||sales<0||!Number.isFinite(operatingCount)||operatingCount<0||!Number.isFinite(dispatch)||dispatch<0)continue;
+   parsed.push({date,sales,operatingCount,dispatch,shift:'',startTime:'',endTime:'',memo:'CSV取込'});
+  }
+  if(!parsed.length)throw new Error('有効な日付・売上データがありません');
+  assistantPendingCsvRecords=parsed;
+  out.innerHTML='<b>取込内容の確認</b><p>'+parsed.length+'日分を読み取りました。日付・売上を確認してから追加してください。</p><div style="max-height:220px;overflow:auto"><table><thead><tr><th>日付</th><th>給与対象営収</th><th>営業回数</th><th>迎車</th></tr></thead><tbody>'+parsed.map(r=>'<tr><td>'+escapeHtml(r.date)+'</td><td>'+yen(r.sales)+'</td><td>'+r.operatingCount+'</td><td>'+r.dispatch+'</td></tr>').join('')+'</tbody></table></div><div class="row" style="margin-top:8px"><button onclick="assistantCommitCsvImport()">確認して集計に追加</button><button class="secondary" onclick="assistantCancelCsvImport()">キャンセル</button></div>';
+ }catch(e){assistantPendingCsvRecords=[];out.textContent='取込できませんでした：'+(e.message||e)}
+}
+function assistantCommitCsvImport(){
+ if(!assistantPendingCsvRecords.length)return;
+ if(!confirm(assistantPendingCsvRecords.length+'日分を日報データに追加します。同じ日付は既存データを上書きします。よろしいですか？'))return;
+ const current=load();
+ assistantPendingCsvRecords.forEach(incoming=>{
+  const old=current.findIndex(r=>r.date===incoming.date);
+  const next={...incoming,id:old>=0?current[old].id:Date.now()+Math.floor(Math.random()*100000)};
+  if(old>=0)current[old]= {...current[old],...next};else current.push(next);
+ });
+ current.sort((a,b)=>a.date.localeCompare(b.date));
+ records=current;persist();refresh();
+ assistantPendingCsvRecords=[];
+ document.getElementById('assistantImportPreview').textContent='取込完了。日報データへ反映しました。保存データを集計できます。';
+ document.getElementById('assistantImportFile').value='';
+ assistantAnalyzePeriod();
+}
+function assistantCancelCsvImport(){
+ assistantPendingCsvRecords=[];
+ document.getElementById('assistantImportPreview').textContent='取込をキャンセルしました。既存データは変更していません。';
+ document.getElementById('assistantImportFile').value='';
+}
+
 function assistantAnalyzePeriod(){
  const r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
  if(!r.range.ok){el.textContent='開始日は終了日以前の日付にしてください。';return}
