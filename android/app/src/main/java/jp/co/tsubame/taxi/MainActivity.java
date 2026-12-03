@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
   private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
+  private android.app.ProgressDialog updateProgressDialog;
   private static final String PREFS = "tsubame_auto_update";
   private static final String KEY_VERSION = "asset_version";
   private static final String KEY_HTML = "cached_html";
@@ -150,7 +151,7 @@ public class MainActivity extends Activity {
         String reason=e.getMessage();
         if(reason==null || reason.trim().isEmpty()) reason=e.getClass().getSimpleName();
         android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
-        showUpdateStatus("自動更新に失敗しました: "+reason);
+        showUpdateFailure("自動更新に失敗しました: "+reason);
       }
     }).start();
   }
@@ -169,6 +170,7 @@ public class MainActivity extends Activity {
     if(dir==null) throw new IOException("更新ファイルの保存先がありません");
     if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
     File apk=new File(dir,"tsubame-update.apk");
+    showApkDownloadProgress(latestVersion);
     downloadToFile(apkUrl,apk,120*1024*1024);
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),0);
     if(info==null || !getPackageName().equals(info.packageName) ||
@@ -176,6 +178,7 @@ public class MainActivity extends Activity {
       apk.delete();
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
     }
+    dismissUpdateProgress();
     runOnUiThread(() -> {
       Toast.makeText(this,"更新版 "+latestVersion+" を取得しました",Toast.LENGTH_LONG).show();
       promptInstallUpdate(apk,latestVersion);
@@ -191,15 +194,24 @@ public class MainActivity extends Activity {
     c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
     File temp=new File(target.getParentFile(),target.getName()+".part");
     try {
+      int response=c.getResponseCode();
+      if(response!=HttpURLConnection.HTTP_OK)
+        throw new IOException("ダウンロード先の応答エラー (HTTP "+response+")");
       int declared=c.getContentLength();
       if(declared>maxBytes) throw new IOException("APKが上限サイズを超えています");
       try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(temp)) {
-        byte[] buf=new byte[16384]; int n,total=0;
+        byte[] buf=new byte[16384]; int n,total=0,lastPercent=-1;
+        updateApkDownloadProgress(declared>0?0:-1);
         while((n=in.read(buf))!=-1) {
           total+=n;
           if(total>maxBytes) throw new IOException("APKが上限サイズを超えています");
           out.write(buf,0,n);
+          if(declared>0) {
+            int percent=(int)Math.min(100L,(long)total*100L/declared);
+            if(percent!=lastPercent){lastPercent=percent;updateApkDownloadProgress(percent);}
+          }
         }
+        if(total==0) throw new IOException("APKが空でした。通信状態を確認してください");
         out.getFD().sync();
       }
       if(!temp.renameTo(target)) {
@@ -213,6 +225,54 @@ public class MainActivity extends Activity {
       if(e instanceof IOException) throw (IOException)e;
       throw new IOException("APKを取得できませんでした",e);
     } finally { c.disconnect(); }
+  }
+
+  private void showApkDownloadProgress(String version) {
+    runOnUiThread(() -> {
+      if(isFinishing()) return;
+      if(updateProgressDialog!=null && updateProgressDialog.isShowing()) return;
+      updateProgressDialog=new android.app.ProgressDialog(this);
+      updateProgressDialog.setTitle("アプリの更新");
+      updateProgressDialog.setMessage("バージョン "+version+" をダウンロードしています…");
+      updateProgressDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+      updateProgressDialog.setMax(100);
+      updateProgressDialog.setProgress(0);
+      updateProgressDialog.setCancelable(false);
+      updateProgressDialog.show();
+    });
+  }
+
+  private void updateApkDownloadProgress(int percent) {
+    runOnUiThread(() -> {
+      if(updateProgressDialog!=null && updateProgressDialog.isShowing()) {
+        if(percent<0) updateProgressDialog.setIndeterminate(true);
+        else {
+          updateProgressDialog.setIndeterminate(false);
+          updateProgressDialog.setProgress(percent);
+        }
+      }
+    });
+  }
+
+  private void dismissUpdateProgress() {
+    runOnUiThread(() -> {
+      if(updateProgressDialog!=null) {
+        if(updateProgressDialog.isShowing()) updateProgressDialog.dismiss();
+        updateProgressDialog=null;
+      }
+    });
+  }
+
+  private void showUpdateFailure(String message) {
+    dismissUpdateProgress();
+    runOnUiThread(() -> {
+      if(isFinishing()) return;
+      new android.app.AlertDialog.Builder(this)
+        .setTitle("アプリの自動更新に失敗しました")
+        .setMessage(message+"\\n現在のアプリはそのまま使用できます。必要な場合は公式ダウンロードから更新できます。")
+        .setPositiveButton("閉じる",null)
+        .show();
+    });
   }
 
   private void promptInstallUpdate(File apk,String latestVersion) {
