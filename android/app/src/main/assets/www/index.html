@@ -660,16 +660,13 @@ async function readReportPhoto(){
   }
   function isGoodEnough(item){
    if(!item||!item.text||hasMojibake(item.text))return false;
+   const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    if(type==='sales'){
-    const summary=extractSalesSummary(item.text.split(/\r?\n/),item.data);
-    // 必須5項目（日付・給与対象営収・営業回数・迎車回数・始終業時刻）を優先。
-    // 総営収は手入力で補えるため、読み取り完了判定の条件にはしない。
-    const hasDate=/(?:^|[^0-9])\d{2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
+    const hasDate=/(?:^|[^0-9])\\d{2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
     const start=findLabeledTime(item.text,[/始業/,/出庫/,/出発/,/勤務開始/]);
     const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
     return hasEnoughSalesOcrCoverage(hasDate,start,end,item.confidence,hits);
    }
-   const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    return hits>=3&&item.confidence>=72;
   }
   async function runOne(languageLabel,attempt){
