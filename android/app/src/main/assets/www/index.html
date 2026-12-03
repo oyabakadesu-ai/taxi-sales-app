@@ -1524,9 +1524,14 @@ function analyzeDocumentText(){
 }
 function updateParsedField(field,value){
  if(!currentDocumentData)return;
- const numericFields=['operatingCount','dispatch','totalRevenue','sales'];
+ const numericFields=['operatingCount','dispatch','totalRevenue','sales','distance'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
+ saveOcrDraft();
+}
+function updateParsedListField(field,value){
+ if(!currentDocumentData)return;
+ currentDocumentData[field]=String(value||'').split(/[、,，/／\\n]+/).map(x=>x.trim()).filter(Boolean);
  saveOcrDraft();
 }
 function updateDetailCell(index,field,value){
@@ -1569,8 +1574,21 @@ function renderDocumentPreview(d){
   html+='</tbody><tfoot><tr><th colspan="12">明細売上合計（現収＋チケット＋カード等）</th><th>'+sum.toLocaleString('ja-JP')+'円</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
- if(d.type==='driver'){html+=row('車両情報',d.vehicle);html+=row('出庫時刻',d.departureTime);html+=row('帰庫時刻',d.returnTime);html+=row('走行距離',d.distance)}
- if(d.type==='handwritten'){html+=row('配車記号（原文）',(d.dispatchMarks||[]).join(' / '));html+=row('チェック項目',(d.checkItems||[]).join('、'));html+=row('売上集計','対象外')}
+ if(d.type==='driver'){
+  const driverEdit=(field,label,type)=>'<tr><th>'+escapeHtml(label)+'</th><td><input type="'+type+'" value="'+escapeHtml(d[field]===null||d[field]===undefined?'':String(d[field]))+'" placeholder="未入力・ここをタップして入力" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px"></td></tr>';
+  html+=driverEdit('vehicle','車両情報','text');
+  html+=driverEdit('departureTime','出庫時刻','time');
+  html+=driverEdit('returnTime','帰庫時刻','time');
+  html+=driverEdit('distance','走行距離（km）','number');
+  html+='<tr><td colspan="2"><small>読み取れなかった項目も入力・修正できます。</small></td></tr>';
+ }
+ if(d.type==='handwritten'){
+  const marks=(d.dispatchMarks||[]).join('、'),checks=(d.checkItems||[]).join('、');
+  html+='<tr><th>配車記号</th><td><textarea oninput="updateParsedListField(\'dispatchMarks\',this.value)" placeholder="ツ、本などを入力" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
+  html+='<tr><th>チェック項目</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
+  html+=row('売上集計','対象外');
+  html+='<tr><td colspan="2"><small>手書き裏面の日付はここでは確定しません。印字明細・表面日報との照合ルールを維持します。</small></td></tr>';
+ }
  html+='</tbody></table></div>';el.innerHTML=html;
 }
 function applyDocumentToEntry(){
