@@ -43,11 +43,11 @@ jobs:
               raise SystemExit("Japanese + English OCR worker was not restored")
           if "recognized='';" in source:
               raise SystemExit("Sales OCR result is still being discarded")
-          if "for(const imageIndex of [0,2])" not in source:
-              raise SystemExit("Sales coordinate OCR must use the stable two-image pass")
+          if "for(const imageIndex of [0])" not in source:
+              raise SystemExit("Sales coordinate OCR should use the single optimized pass")
           if "営業日報もページ全体OCRの認識本文を保持する。" not in source:
               raise SystemExit("Sales full-page OCR text retention comment missing")
-          print("Sales OCR fallback and two-image coordinate checks passed")
+          print("Sales OCR fallback and optimized coordinate checks passed")
           PY
           python3 -m json.tool android/app/src/main/assets/www/ocr-coordinate-map.v1.json > /dev/null
           python3 - <<'PY'
