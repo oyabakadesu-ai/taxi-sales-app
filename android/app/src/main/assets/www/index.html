@@ -569,11 +569,11 @@ async function readDetailHeaderDate(worker,imageUrl){
  // 実サンプル28日はヘッダーが画像最上端、29日は上端から約5%下にある。
  // 氏名横の日付だけを含む右上帯を2段に分けて走査し、撮影余白の差を吸収する。
  const source=await makeOcrCanvas(imageUrl,'original');
- const x=Math.floor(source.width*.68),width=Math.max(1,Math.floor(source.width*.25));
- const bands=[[0,.05],[.035,.09]];
+ const x=Math.floor(source.width*.58),width=Math.max(1,Math.floor(source.width*.41));
+ const bands=[[0,.07],[.035,.10]];
  for(const band of bands){
   const y=Math.floor(source.height*band[0]),height=Math.max(1,Math.floor(source.height*(band[1]-band[0])));
-  const crop=document.createElement('canvas'),scale=5;
+  const crop=document.createElement('canvas'),scale=6;
   crop.width=width*scale;crop.height=height*scale;
   const ctx=crop.getContext('2d',{willReadFrequently:true});
   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
