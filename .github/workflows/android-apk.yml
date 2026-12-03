@@ -100,7 +100,7 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           helper_start = source.find("function hasEnoughSalesOcrCoverage(")
-          helper_end = source.find("\\nasync function readReportPhoto()", helper_start)
+          helper_end = source.find("\nasync function readReportPhoto()", helper_start)
           if helper_start < 0 or helper_end < 0:
               raise SystemExit("Sales OCR coverage helper was not found")
           sales_helper = source[helper_start:helper_end]
@@ -118,7 +118,7 @@ jobs:
           console.log("Sales OCR coverage tests passed: handwritten dispatch is not a fallback prerequisite");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
-              f.write(sales_helper + "\\n" + completion_test)
+              f.write(sales_helper + "\n" + completion_test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
