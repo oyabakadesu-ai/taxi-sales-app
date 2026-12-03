@@ -570,7 +570,15 @@ function makeCoordinateCanvas(imageUrl,mode='contrast',targetRatio=1053/1536){
 }
 async function readDetailTimesByFixedRows(worker,sourceCanvas){
  if(!worker||!sourceCanvas||Math.abs((sourceCanvas.width/sourceCanvas.height)/(1100/1536)-1)>.025)return [];
- const rows=[],scale=4,x=.032,y0=.0635,rowStep=.02915,rowHeight=.0195,width=.084;
+ // 印字明細の「No」列ではなく、乗車・降車時刻の2列をまとめて切り出す。
+ // 以前の座標は左に寄りすぎ、No列と時刻の一部しか含まず読み取りが欠けていた。
+ // 29日サンプルの紙面位置に合わせ、1行目の中央と時刻2列を覆う範囲に修正。
+ const rows=[],scale=5,x=.092,y0=.108,rowStep=.02915,rowHeight=.022,width=.16;
+ const parseTimes=value=>{
+  const raw=normalizeOcrDigits(value||'').replace(/[：．]/g,':');
+  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)];
+  return {raw,times:matches.map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2])};
+ };
  for(let i=0;i<25;i++){
   const crop=document.createElement('canvas');
   const sx=Math.floor(x*sourceCanvas.width),sy=Math.floor((y0+i*rowStep)*sourceCanvas.height);
@@ -580,12 +588,14 @@ async function readDetailTimesByFixedRows(worker,sourceCanvas){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(sourceCanvas,sx,sy,sw,sh,0,0,crop.width,crop.height);
-  await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789:'});
-  const result=await worker.recognize(crop);
-  const raw=normalizeOcrDigits(result?.data?.text||'');
-  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)];
-  const times=matches.map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
-  rows.push({lineNo:i+1,boardTime:times[0]||'',alightTime:times[1]||'',rawTimeText:raw});
+  let best={raw:'',times:[]};
+  for(const psm of ['7','6','11']){
+   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'450',tessedit_char_whitelist:'0123456789:'});
+   const result=await worker.recognize(crop),candidate=parseTimes(result?.data?.text||'');
+   if(candidate.times.length>best.times.length)best=candidate;
+   if(best.times.length>=2)break;
+  }
+  rows.push({lineNo:i+1,boardTime:best.times[0]||'',alightTime:best.times[1]||'',rawTimeText:best.raw, timeReadCount:best.times.length});
  }
  return rows;
 }
@@ -1978,40 +1988,47 @@ function assistantAnalyzePeriod(){
  assistantRenderSources(r);
 }
 function assistantRunAudit(){
- const docs=getSavedDocuments(),records=load(),issues=[],checked={docs:0,rows:0,photos:0};
- const seen=new Map();
+ const docs=getSavedDocuments(),records=load(),issues=[],perDoc=new Map(),checked={docs:0,rows:0};
+ const labelFor=d=>(d.date||'日付未確定')+' '+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き表'}[d.type]||d.type);
+ const add=(d,message)=>{
+  if(!perDoc.has(d.id))perDoc.set(d.id,[]);
+  perDoc.get(d.id).push(labelFor(d)+'：'+message);
+ };
  docs.forEach(d=>{
   checked.docs++;
-  const label=(d.date||'日付未確定')+' '+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き表'}[d.type]||d.type);
-  if(!d.date)issues.push(label+'：営業日が未確定');
-  if(!d.hasOriginalPhoto)issues.push(label+'：原本写真なし（再読み取り不可）');
+  if(!d.date)add(d,'営業日が未確定');
+  if(!d.hasOriginalPhoto)add(d,'原本写真なし（写真の再読み取り不可）');
   if(d.type==='sales'){
-   if(!Number.isFinite(Number(d.sales))||d.sales===null||d.sales==='')issues.push(label+'：給与対象営収が未確認');
-   if(!d.startTime||!d.endTime)issues.push(label+'：始業・終業時刻が不足');
-   if(d.operatingCount===undefined||d.operatingCount===null||d.operatingCount==='')issues.push(label+'：営業回数が未確認');
+   if(d.sales===undefined||d.sales===null||d.sales===''||!Number.isFinite(Number(d.sales)))add(d,'給与対象営収が未確認');
+   if(!d.startTime||!d.endTime)add(d,'始業・終業時刻が不足');
+   if(d.operatingCount===undefined||d.operatingCount===null||d.operatingCount==='')add(d,'営業回数が未確認');
   }
   if(d.type==='detail'){
    const rows=Array.isArray(d.rows)?d.rows:[];
-   if(!rows.length)issues.push(label+'：明細行がありません');
+   if(!rows.length)add(d,'明細行がありません');
    rows.forEach((row,i)=>{
     checked.rows++;
     const bt=row.boardTime||(Array.isArray(row.times)?row.times[0]:'');
     const at=row.alightTime||(Array.isArray(row.times)?row.times[1]:'');
-    if(!bt||!at)issues.push(label+'：'+(i+1)+'行目の乗降時刻が不足');
-    if(['cash','ticket','card'].every(k=>row[k]===undefined||row[k]===null||row[k]===''))issues.push(label+'：'+(i+1)+'行目の支払額が未確認');
+    if(!bt||!at)add(d,(i+1)+'行目の乗降時刻が不足');
+    if(['cash','ticket','card'].every(k=>row[k]===undefined||row[k]===null||row[k]===''))add(d,(i+1)+'行目の支払額が未確認');
    });
   }
-  if(d.date){const key=d.date+'|'+d.type;seen.set(key,(seen.get(key)||0)+1);}
  });
- seen.forEach((n,k)=>{if(n>1)issues.push(k.replace('|',' ')+ '：同じ日付・帳票種類が'+n+'件あります（重複確認）')});
+ const groups=new Map();
+ docs.forEach(d=>{if(d.date){const k=d.date+'|'+d.type;groups.set(k,(groups.get(k)||[]).concat(d));}});
+ groups.forEach((group,key)=>{
+  if(group.length>1)group.forEach(d=>add(d,'同じ日付・帳票種類が複数あります（重複確認）'));
+ });
  docs.forEach(d=>{
-  const own=issues.filter(x=>x.startsWith((d.date||'日付未確定')+' '+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き表'}[d.type]||d.type)));
-  if(own.length){d.verificationStatus='needs_review';d.verificationIssues=[...new Set([...(d.verificationIssues||[]),...own])];}
-  else if(d.verificationStatus!=='needs_review'){d.verificationStatus='rule_checked';}
+  const own=[...new Set(perDoc.get(d.id)||[])];
+  d.verificationIssues=own;
+  d.verificationStatus=own.length?'needs_review':'rule_checked';
+  if(own.length)issues.push(...own);
  });
  try{setSavedDocuments(docs);renderSavedDocuments();}catch(e){console.warn('点検状態を保存できませんでした',e);}
  const el=document.getElementById('assistantAnswer');
- el.textContent='保存データの基本点検が完了しました。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,80).map((x,i)=>(i+1)+'. '+x).join('\n'):'明確な不足は見つかりませんでした。')+'\n\n※これは保存済みデータの整合性点検です。原本写真の再OCRやAIによる画像再解析は、まだ実行していません。';
+ el.textContent='保存データの基本点検が完了しました。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち帳票 '+docs.filter(d=>d.verificationStatus==='needs_review').length+'件／確認項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,100).map((x,i)=>(i+1)+'. '+x).join('\n'):'明確な不足は見つかりませんでした。')+'\n\n※修正済みの不足は次回点検で解消されます。原本写真の再OCRは別機能として引き続き開発中です。';
  const r=assistantGetSnapshot();assistantRenderSources(r);
 }
 function assistantRenderSources(r){
