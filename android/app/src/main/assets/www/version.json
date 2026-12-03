@@ -1,5 +1,5 @@
 {
-  "version": "1.4.8",
-  "releaseNotes": "営業回数の累計値を数字ブロック向けOCRモードでも読み取るよう修正。",
+  "version": "1.4.9",
+  "releaseNotes": "営業明細をExcel形式の編集可能な一覧で表示。",
   "updatedAt": "2026-12-04"
 }
