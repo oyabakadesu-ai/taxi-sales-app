@@ -557,7 +557,7 @@ async function readDetailTimesByFixedRows(worker,sourceCanvas){
   await worker.setParameters({tessedit_pageseg_mode:'7',preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789:'});
   const result=await worker.recognize(crop);
   const raw=normalizeOcrDigits(result?.data?.text||'');
-  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)(?![0-9])/g)];
+  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)];
   const times=matches.map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
   rows.push({lineNo:i+1,boardTime:times[0]||'',alightTime:times[1]||'',rawTimeText:raw});
  }
