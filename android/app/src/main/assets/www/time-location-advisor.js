@@ -3,7 +3,7 @@
  'use strict';
  const WEEKDAYS=['日','月','火','水','木','金','土'];
  function parseTime(value){
-  const m=String(value||'').match(/^(\\d{1,2})[:：](\\d{2})$/);
+  const m=String(value||'').match(/^(\d{1,2})[:：](\d{2})$/);
   if(!m)return null;
   const h=Number(m[1]),min=Number(m[2]);
   return h>=0&&h<=23&&min>=0&&min<=59?h*60+min:null;
@@ -18,7 +18,7 @@
    if(Number.isNaN(date.getTime())||date.getDay()!==weekday)return;
    doc.rows.forEach(row=>{
     const mins=parseTime(row.boardTime);
-    const place=String(row.boardPlace||'').replace(/[\\s　]+/g,' ').trim();
+    const place=String(row.boardPlace||'').replace(/[\s　]+/g,' ').trim();
     if(mins===null||Math.floor(mins/120)*2!==slotStart||!place)return;
     const key=place.toLocaleLowerCase('ja-JP');
     if(!byPlace.has(key))byPlace.set(key,{place,count:0,dates:new Set(),fareTotal:0,fareCount:0});
