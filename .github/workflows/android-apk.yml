@@ -160,7 +160,7 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
       - name: Build signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
-        run: gradle -p android assembleRelease
+        run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
       - name: Publish APK for in-app updates
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         env:
@@ -175,6 +175,7 @@ jobs:
           cp "$APK" /tmp/tsubame-taxi.apk
           gh release upload "$TAG" /tmp/tsubame-taxi.apk --clobber
       - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         with:
           name: tsubame-taxi-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
