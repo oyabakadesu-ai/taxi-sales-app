@@ -1781,7 +1781,25 @@ function assistantAsk(){
  if(!q){assistantAnalyzePeriod();return}
  if(!assistantDateRange().ok){el.textContent='開始日は終了日以前にしてください。';return}
  const dateMatch=q.match(/(20\d{2})[年\/-](\d{1,2})[月\/-](\d{1,2})/);
- if(dateMatch){const d=dateMatch[1]+'-'+dateMatch[2].padStart(2,'0')+'-'+dateMatch[3].padStart(2,'0');document.getElementById('assistantFrom').value=d;document.getElementById('assistantTo').value=d}
+ const yearMonth=q.match(/(20\d{2})年?(\d{1,2})月(度)?/);
+ const monthOnly=q.match(/(?:^|\\D)(\d{1,2})月(度)?/);
+ if(dateMatch){
+  const d=dateMatch[1]+'-'+dateMatch[2].padStart(2,'0')+'-'+dateMatch[3].padStart(2,'0');
+  document.getElementById('assistantFrom').value=d;document.getElementById('assistantTo').value=d;
+ }else if(/今月度|今月分/.test(q)){
+  const p=currentPeriod();document.getElementById('assistantFrom').value=localDateString(p.start);document.getElementById('assistantTo').value=localDateString(p.end);
+ }else if(yearMonth||monthOnly){
+  const m=Number((yearMonth||monthOnly)[yearMonth?2:1]),y=Number(yearMonth?.[1]||new Date().getFullYear()),isPeriod=!!(yearMonth?.[3]||monthOnly?.[2]);
+  if(m>=1&&m<=12){
+   if(isPeriod){
+    const anchor=new Date(y,m-1,15),p=periodFor(localDateString(anchor));
+    document.getElementById('assistantFrom').value=localDateString(p.start);document.getElementById('assistantTo').value=localDateString(p.end);
+   }else{
+    const start=new Date(y,m-1,1),end=new Date(y,m,0);
+    document.getElementById('assistantFrom').value=localDateString(start);document.getElementById('assistantTo').value=localDateString(end);
+   }
+  }
+ }
  const r=assistantGetSnapshot();
  const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
