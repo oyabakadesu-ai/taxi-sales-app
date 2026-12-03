@@ -269,7 +269,7 @@ function cameraFrameRect(){
  if(!video.videoWidth||!video.videoHeight)return null;
  const aw=area.clientWidth,ah=area.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
  const scale=Math.min(aw/vw,ah/vh),dw=vw*scale,dh=vh*scale,left=(aw-dw)/2,top=(ah-dh)/2;
- const ratio=currentReportAspectRatio(),fw=Math.min(dw*.90,dh*ratio*.90),fh=fw/ratio,fl=(aw-fw)/2,ft=(ah-fh)/2;
+ const ratio=currentReportAspectRatio(),fw=Math.min(dw*.96,dh*ratio*.96),fh=fw/ratio,fl=(aw-fw)/2,ft=(ah-fh)/2;
  frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
  return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
 }
