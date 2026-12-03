@@ -2087,6 +2087,7 @@ function assistantAsk(){
  const r=assistantGetSnapshot();
  if(/確認待ち|未入力|不足|点検|再確認/.test(q)){assistantShowReviewItems();return}
  const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
+ if(/配車会社|会社別|Uber|ウーバー|DiDi|S\\.RIDE|GO別|つばめ別|迎車会社/.test(q)){assistantShowDispatchAnalysis();el.textContent='保存済みの手書きチェック表と営業明細を使った配車会社別の暫定集計を表示しました。\\n会社を特定できない乗車は「迎」として分けています。';return}
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
  if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、明細行 '+rows.length+'行を確認しました。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
