@@ -1428,6 +1428,12 @@ function updateParsedField(field,value){
  if(field==='date')document.getElementById('documentDate').value=value;
  saveOcrDraft();
 }
+function updateDetailCell(index,field,value){
+ if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
+ const numeric=['distance','people','cash','ticket','card'];
+ currentDocumentData.rows[index][field]=numeric.includes(field)?(value===''?null:Number(value)):value;
+ saveOcrDraft();
+}
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
  const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
@@ -1448,10 +1454,18 @@ function renderDocumentPreview(d){
   html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
  }
  if(d.type==='detail'){
-  html+='<tr><th>明細候補</th><td>'+((d.rows||[]).length)+'行を検出</td></tr>';
-  html+='<tr><td colspan="2"><table><thead><tr><th>乗車時刻</th><th>降車時刻</th><th>乗降地候補（原文）</th><th>料金</th><th>支払方法候補</th></tr></thead><tbody>';
-  (d.rows||[]).slice(0,100).forEach(x=>{html+='<tr><td>'+escapeHtml(x.boardTime)+'</td><td>'+escapeHtml(x.alightTime)+'</td><td>'+escapeHtml(x.placeText||'（未検出）')+'</td><td>'+escapeHtml(x.fare===null?'（未検出）':x.fare+'円')+'</td><td>'+escapeHtml(x.paymentMethod||'（未検出）')+'</td></tr><tr><td colspan="5"><small>原文：'+escapeHtml(x.rawLine)+'</small></td></tr>'});
-  html+='</tbody></table></td></tr>';
+  const rows=d.rows||[];
+  const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
+  html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます</td></tr>';
+  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>距離</th><th>人数</th><th>現収</th><th>チケット</th><th>カード等</th><th>支払方法</th><th>1回売上</th></tr></thead><tbody>';
+  rows.forEach((x,i)=>{
+   const total=(Number(x.cash)||0)+(Number(x.ticket)||0)+(Number(x.card)||0);
+   html+='<tr><th>'+(i+1)+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+total.toLocaleString('ja-JP')+'円</td></tr>';
+   html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
+  });
+  const sum=rows.reduce((a,x)=>a+(Number(x.cash)||0)+(Number(x.ticket)||0)+(Number(x.card)||0),0);
+  html+='</tbody><tfoot><tr><th colspan="12">明細売上合計（現収＋チケット＋カード等）</th><th>'+sum.toLocaleString('ja-JP')+'円</th></tr></tfoot></table></div></td></tr>';
+  html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){html+=row('車両情報',d.vehicle);html+=row('出庫時刻',d.departureTime);html+=row('帰庫時刻',d.returnTime);html+=row('走行距離',d.distance)}
  if(d.type==='handwritten'){html+=row('配車記号（原文）',(d.dispatchMarks||[]).join(' / '));html+=row('チェック項目',(d.checkItems||[]).join('、'));html+=row('売上集計','対象外')}
