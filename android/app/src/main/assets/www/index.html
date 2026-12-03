@@ -1739,8 +1739,13 @@ function assistantGetSnapshot(){
  const salesByDate=new Map();
  salesDocs.forEach(d=>{if(d.date)salesByDate.set(d.date,d)});
  const recordRows=records.filter(r=>assistantInRange(r.date,range)&&!salesByDate.has(r.date));
- const salesTotal=salesDocs.reduce((a,d)=>a+Number(d.sales||0),0)+recordRows.reduce((a,r)=>a+Number(r.sales||0),0);
+ const dailySales=[...salesDocs.map(d=>({date:d.date,sales:Number(d.sales||0)})),...recordRows.map(r=>({date:r.date,sales:Number(r.sales||0)}))].filter(x=>x.date);
+ const salesTotal=dailySales.reduce((a,d)=>a+d.sales,0);
  const operating=salesDocs.reduce((a,d)=>a+Number(d.operatingCount||0),0)+recordRows.reduce((a,r)=>a+Number(r.operatingCount||0),0);
+ const weekdayTotals=Array.from({length:7},(_,day)=>({day,total:0,count:0}));
+ dailySales.forEach(x=>{const day=new Date(x.date+'T12:00:00').getDay();weekdayTotals[day].total+=x.sales;weekdayTotals[day].count++});
+ const bestDay=weekdayTotals.filter(x=>x.count).sort((a,b)=>b.total-a.total)[0]||null;
+ const bestDate=dailySales.slice().sort((a,b)=>b.sales-a.sales)[0]||null;
  const details=docs.filter(d=>d.type==='detail'&&assistantInRange(d.date,range));
  let detailTotal=0,detailRows=0,detailComplete=0;
  details.forEach(d=>(d.rows||[]).forEach(row=>{
@@ -1753,7 +1758,7 @@ function assistantGetSnapshot(){
  const drivers=docs.filter(d=>d.type==='driver'&&assistantInRange(d.date,range));
  const handwritten=docs.filter(d=>d.type==='handwritten'&&assistantInRange(d.date,range));
  const photos=docs.filter(d=>d.hasOriginalPhoto&&assistantInRange(d.date,range));
- return {docs,records,range,salesDocs,recordRows,salesTotal,operating,details,detailTotal,detailRows,detailComplete,drivers,handwritten,photos};
+ return {docs,records,range,salesDocs,recordRows,dailySales,salesTotal,operating,weekdayTotals,bestDay,bestDate,details,detailTotal,detailRows,detailComplete,drivers,handwritten,photos};
 }
 function assistantRangeText(r){return (r.from||'全期間')+' ～ '+(r.to||'現在まで')}
 function assistantAnalyzePeriod(){
@@ -1763,6 +1768,9 @@ function assistantAnalyzePeriod(){
  el.textContent='集計期間：'+assistantRangeText(r.range)+'\n'
  +'給与対象営収（営業日報＋手入力の未重複分）：'+yen(r.salesTotal)+'\n'
  +'営業回数：'+r.operating+'回\n'
+ +'売上登録日数：'+r.dailySales.length+'日／1日平均：'+yen(r.dailySales.length?r.salesTotal/r.dailySales.length:0)+'\n'
+ +'売上最高日：'+(r.bestDate?assistantDateLabel(r.bestDate.date)+'（'+yen(r.bestDate.sales)+'）':'データなし')+'\n'
+ +'売上最多曜日：'+(r.bestDay?['日','月','火','水','木','金','土'][r.bestDay.day]+'曜日（合計 '+yen(r.bestDay.total)+'／'+r.bestDay.count+'日）':'データなし')+'\n'
  +'印字明細の支払欄合計（入力済み欄のみ）：'+yen(r.detailTotal)+'\n'
  +'印字明細：'+r.details.length+'件／金額欄のある行 '+r.detailRows+'行（3項目すべて入力済み '+r.detailComplete+'行）\n'
  +'保存帳票：営業日報 '+r.salesDocs.length+'件、運転日報 '+r.drivers.length+'件、手書き '+r.handwritten.length+'件\n'
@@ -1805,6 +1813,7 @@ function assistantAsk(){
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
  if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、明細行 '+rows.length+'行を確認しました。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
+ if(/曜日/.test(q)){const names=['日','月','火','水','木','金','土'];el.textContent='曜日別の給与対象営収（保存済み営業日報・未重複の手入力分）\n'+r.weekdayTotals.filter(x=>x.count).sort((a,b)=>b.total-a.total).map(x=>names[x.day]+'曜日：'+yen(x.total)+'（'+x.count+'日）').join('\n');assistantRenderSources(r);return}
  if(hasDetail){el.textContent='印字明細の支払欄合計は '+yen(r.detailTotal)+' です。対象 '+r.detailRows+'行、現収・チケット・カードの3項目すべて入力済み '+r.detailComplete+'行。これは給与対象営収とは別集計です。';assistantRenderSources(r);return}
  assistantAnalyzePeriod();
 }
