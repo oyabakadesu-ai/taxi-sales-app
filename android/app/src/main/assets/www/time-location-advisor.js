@@ -20,7 +20,13 @@
     const mins=parseTime(row.boardTime);
     const place=String(row.boardPlace||'').replace(/[\s　]+/g,' ').trim();
     if(mins===null||Math.floor(mins/120)*2!==slotStart||!place)return;
-    const item={date:doc.date,time:row.boardTime,boardPlace:place,alightTime:row.alightTime||'',alightPlace:String(row.alightPlace||'').trim(),fare:row.fare,provider:row.dispatchProvider||row.provider||'',rawLine:row.rawLine||''};
+    const paymentKeys=['cash','ticket','card'];
+    const paymentValues=paymentKeys.map(k=>row[k]);
+    const paymentComplete=paymentValues.every(v=>v!==null&&v!==undefined&&v!=='');
+    const paymentPresent=paymentValues.some(v=>v!==null&&v!==undefined&&v!=='');
+    const paymentTotal=paymentComplete?paymentValues.reduce((sum,v)=>sum+Number(v),0):null;
+    const ocrFare=Number.isFinite(Number(row.fare))&&row.fare!==null&&row.fare!==''?Number(row.fare):null;
+    const item={date:doc.date,time:row.boardTime,boardPlace:place,alightTime:row.alightTime||'',alightPlace:String(row.alightPlace||'').trim(),fare:paymentComplete?paymentTotal:null,ocrFare:paymentComplete?null:ocrFare,paymentIncomplete:paymentPresent&&!paymentComplete,provider:row.dispatchProvider||row.provider||'',rawLine:row.rawLine||''};
     rows.push(item);dates.add(doc.date);
     const key=place.toLocaleLowerCase('ja-JP');
     if(!byPlace.has(key))byPlace.set(key,{place,count:0,dates:new Set()});
@@ -43,7 +49,7 @@
   const summaries=topPlaces.map(x=>'<li><b>'+escapeHtml(x.place)+'</b>：'+x.count+'回（'+x.dates.size+'日）</li>').join('');
   const jobs=a.rows.slice(-12).reverse().map(x=>{
    const route=escapeHtml(x.boardPlace)+(x.alightPlace?' → '+escapeHtml(x.alightPlace):' → 降車場所未取得');
-   const fare=Number.isFinite(Number(x.fare))&&x.fare!==''?'・'+Math.round(Number(x.fare)).toLocaleString('ja-JP')+'円':'';
+   const fare=x.fare!==null?'・支払欄合計 '+Math.round(x.fare).toLocaleString('ja-JP')+'円':x.ocrFare!==null?'・OCR料金(仮) '+Math.round(x.ocrFare).toLocaleString('ja-JP')+'円':x.paymentIncomplete?'・支払欄一部未入力':'';
    const provider=x.provider?'・'+escapeHtml(x.provider):'';
    return '<li><b>'+escapeHtml(x.date.replace(/-/g,'/'))+' '+escapeHtml(x.time)+'</b><br>'+route+'<br><span class="muted">'+(x.alightTime?'降車 '+escapeHtml(x.alightTime)+' ・ ':'')+(provider?provider.slice(1)+' ':'')+fare+'</span></li>';
   }).join('');
