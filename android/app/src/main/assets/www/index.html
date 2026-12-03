@@ -1348,13 +1348,20 @@ function extractSalesSummary(lines,geometryData){
  if(operatingCount!==null&&dispatch!==null&&dispatch>operatingCount){
   operatingCount=null;dispatch=null;
  }
+ // 固定座標OCRを最優先し、座標が取れなかった項目だけページ全体OCRの印字見出し・文字位置から補完する。
+ // 営業回数は指数表の「差引」欄の位置情報を使い、累計値や手書き欄は採用しない。
+ const operatingCoordinate=Number.isInteger(currentOcrCoordinateValues.operating_count)?currentOcrCoordinateValues.operating_count:null;
+ const totalCoordinate=Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null;
+ const salaryCoordinate=Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null;
+ const operatingFallback=operatingCount!==null?operatingCount:null;
+ const totalFallback=extractAmountNearLabel(raw,'総営収');
+ const salaryFallback=extractAmountNearLabel(raw,'給与対象営収');
  return {
-  // 数値欄は印字数字の固定座標OCRだけを採用。通常OCRが拾った手書き数字は入力しない。
-  operatingCount:Number.isInteger(currentOcrCoordinateValues.operating_count)?currentOcrCoordinateValues.operating_count:null,
+  operatingCount:operatingCoordinate!==null?operatingCoordinate:operatingFallback,
   dispatch:null,
-  countReadReason:'印字数字の固定座標OCRのみ。手書き欄は対象外',
-  totalRevenue:Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null,
-  sales:Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null
+  countReadReason:operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
+  totalRevenue:totalCoordinate!==null?totalCoordinate:totalFallback,
+  sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
 }
 function analyzeDocumentText(){
@@ -1362,11 +1369,11 @@ function analyzeDocumentText(){
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
  if(!t.trim()&&!hasPrintedCoordinateData&&type!=='sales'){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):''):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
+ const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t)):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
  if(type==='sales'){
-  parsed.startTime=type==='sales'?(currentOcrCoordinateValues.start_time||''):findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
-  parsed.endTime=type==='sales'?(currentOcrCoordinateValues.end_time||''):findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
+  parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
+  parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
   const summary=extractSalesSummary(lines,currentOcrGeometryData);
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
