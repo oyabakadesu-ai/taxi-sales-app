@@ -1,6 +1,12 @@
 package jp.co.tsubame.taxi;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -46,6 +52,7 @@ public class MainActivity extends Activity {
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
+    web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -296,6 +303,40 @@ public class MainActivity extends Activity {
       upload.onReceiveValue(r); upload=null;
     }
   }
+
+  // WebViewで選択・撮影した帳票画像を、端末内のML Kit日本語OCRで解析する。
+  // 画像データはネットワークへ送らず、認識結果だけをWebViewへ返す。
+  private class JapaneseOcrBridge {
+    @JavascriptInterface public void recognize(String base64,String callbackId) {
+      if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
+        deliver(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
+      }
+      try {
+        byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+        Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+        if(bitmap==null){deliver(callbackId,"","画像を開けませんでした");return;}
+        InputImage input=InputImage.fromBitmap(bitmap,0);
+        com.google.mlkit.vision.text.TextRecognizer recognizer=
+          TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
+        recognizer.process(input)
+          .addOnSuccessListener(result -> deliver(callbackId,result.getText(),""))
+          .addOnFailureListener(error -> deliver(callbackId,"","日本語OCRに失敗しました"))
+          .addOnCompleteListener(task -> { recognizer.close(); bitmap.recycle(); });
+      } catch(Exception e) {
+        deliver(callbackId,"","日本語OCRを開始できませんでした");
+      }
+    }
+    private void deliver(String callbackId,String recognized,String error) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,20}")) return;
+      String text=recognized==null?"":recognized;
+      String err=error==null?"":error;
+      String script="if(window.__nativeOcrCallbacks&&window.__nativeOcrCallbacks['"+callbackId+"']){"
+        +"var f=window.__nativeOcrCallbacks['"+callbackId+"'];delete window.__nativeOcrCallbacks['"+callbackId+"'];"
+        +"f("+org.json.JSONObject.quote(text)+","+org.json.JSONObject.quote(err)+");}";
+      runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+  }
+
   // アプリがバックグラウンドへ移る直前に、未保存の入力とOCR結果をWebView側へ同期保存する。
   // JavaScript側のpagehideだけに依存せず、AndroidのActivityライフサイクルからも保護する。
   // JavaScriptの非同期保存完了通知を受けてからWebViewを一時停止する。
