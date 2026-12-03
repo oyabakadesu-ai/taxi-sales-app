@@ -902,7 +902,7 @@ async function readReportPhoto(){
    if(skewOk){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
-    for(const imageIndex of [0,2]){
+    for(const imageIndex of [0,1,2,3]){
      ocrStage='固定座標用画像の準備 '+(imageIndex+1)+'/2';
      status.textContent='固定座標用画像を準備しています… '+(imageIndex+1)+'/2';
      const coordinateCanvas=await makeCoordinateCanvas(reportPhotoUrl,imageModes[imageIndex]);
@@ -995,6 +995,10 @@ async function readReportPhoto(){
   const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
+  if(type==='sales'){
+   const diagnostic=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].map(k=>k+' '+(readings[k]?.length||0)+'候補').join(' / ');
+   status.textContent+='\\n座標OCR候補数：'+diagnostic+'。読み取りなしの項目は空欄で表示し、手入力で補えます。';
+  }
   if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
   if(type==='handwritten'){
    document.getElementById('documentPreview').textContent='手書き帳票は文字認識・自動入力を行いません。写真原本を確認用に保存します。';
@@ -1357,7 +1361,7 @@ function extractSalesSummary(lines,geometryData){
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
- if(!t.trim()&&!hasPrintedCoordinateData){alert('先に写真を読み取るか、文字を入力してください');return}
+ if(!t.trim()&&!hasPrintedCoordinateData&&type!=='sales'){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):''):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
