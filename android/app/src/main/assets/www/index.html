@@ -2031,6 +2031,14 @@ function assistantRunAudit(){
  el.textContent='保存データの基本点検が完了しました。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち帳票 '+docs.filter(d=>d.verificationStatus==='needs_review').length+'件／確認項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,100).map((x,i)=>(i+1)+'. '+x).join('\n'):'明確な不足は見つかりませんでした。')+'\n\n※修正済みの不足は次回点検で解消されます。原本写真の再OCRは別機能として引き続き開発中です。';
  const r=assistantGetSnapshot();assistantRenderSources(r);
 }
+function assistantShowReviewItems(){
+ assistantRunAudit();
+ const docs=getSavedDocuments(),pending=docs.filter(d=>d.verificationStatus==='needs_review');
+ const rows=pending.flatMap(d=>(d.verificationIssues||[]).map(x=>({date:d.date||'日付未確定',type:({sales:'営業日報',detail:'印字明細',driver:'運転日報',handwritten:'手書き表'})[d.type]||d.type,message:String(x).replace(/^.*?：/, '')})));
+ const el=document.getElementById('assistantAnswer');
+ el.textContent='確認待ち帳票 '+pending.length+'件／確認項目 '+rows.length+'件です。\n\n'+(rows.length?rows.slice(0,100).map((x,i)=>(i+1)+'. '+x.date+' '+x.type+'：'+x.message).join('\n'):'現在、基本点検で検出された確認待ちはありません。')+'\n\n※確認待ちを解消するには、帳票の読み取り項目を修正して保存し、もう一度「保存データを再点検」してください。';
+ assistantRenderSources(assistantGetSnapshot());
+}
 function assistantRenderSources(r){
  const el=document.getElementById('assistantSources');
  const docs=r.docs.filter(d=>assistantInRange(d.date,r.range)).slice().reverse().slice(0,12);
@@ -2062,6 +2070,7 @@ function assistantAsk(){
   }
  }
  const r=assistantGetSnapshot();
+ if(/確認待ち|未入力|不足|点検|再確認/.test(q)){assistantShowReviewItems();return}
  const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
