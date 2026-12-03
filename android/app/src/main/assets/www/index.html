@@ -867,7 +867,7 @@ async function readReportPhoto(){
      const candidate=nativeText.text.trim(),conf=85;
      const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
      const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
-     const summary=type==='sales'?extractSalesSummary(candidate.split(/\\r?\\n/),null):null;
+     const summary=type==='sales'?extractSalesSummary(candidate.split(/\r?\n/),null):null;
      const fieldScore=type==='sales'?(summary.totalRevenue!==null?55:0)+(summary.sales!==null?65:0)+(summary.operatingCount!==null?35:0)+(summary.dispatch!==null?35:0):0;
      const item={text:candidate,confidence:conf,label:'端末内AI・ML Kit日本語OCR',score:hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+fieldScore,data:null};
      ocrCandidateResults.push(item);
