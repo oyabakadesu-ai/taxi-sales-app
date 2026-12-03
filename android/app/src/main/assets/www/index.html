@@ -116,7 +116,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <select id="ocrVariant" style="display:none" onchange="selectOcrVariant()"><option value="">自動選択した結果</option></select>
  <label for="ocrText">読み取った文字（修正できます）</label>
  <textarea id="ocrText" rows="9" placeholder="読み取り結果がここに表示されます。" style="min-height:170px"></textarea>
- <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報を売上入力へ反映</button></div>
+ <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報をホーム集計へ登録</button></div>
  <div id="documentPreview" class="muted" style="margin-top:12px"></div>
  <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
  <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">写真・OCRの作業データをリセット</button></div>
@@ -1453,14 +1453,20 @@ function renderDocumentPreview(d){
 function applyDocumentToEntry(){
  if(!currentDocumentData||currentDocumentData.type!=='sales'){alert('「営業日報」を選んで整理してから使ってください。');return}
  const d=currentDocumentData;
- if(d.date)document.getElementById('date').value=d.date;
+ if(!d.date||d.sales===null||d.sales===undefined||d.sales===''){
+  alert('営業日または給与対象営収が読み取れていません。帳票の項目を確認してから登録してください。');return;
+ }
+ document.getElementById('date').value=d.date;
  if(d.startTime)document.getElementById('startTime').value=d.startTime;
  if(d.endTime)document.getElementById('endTime').value=d.endTime;
  updateEntryBusinessHours();
- if(d.sales!==null&&d.sales!==undefined)document.getElementById('sales').value=d.sales;
+ document.getElementById('sales').value=d.sales;
  if(d.operatingCount!==null&&d.operatingCount!==undefined)document.getElementById('operating').value=d.operatingCount;
  if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
- saveEntryDraft();show('entry');document.getElementById('notice').textContent='営業日報の読み取り候補を反映しました。一時保存済みです。原本と照合してから保存してください。';
+ // 「反映」操作で日報レコードまで登録し、ホーム集計を即時更新する。
+ if(!saveRecord())return;
+ show('entry');
+ document.getElementById('notice').textContent=d.date+' の日報を保存し、ホーム画面の月間集計に反映しました。';
 }
 const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1';
 const PHOTO_STORE_NAME='photos';
@@ -1766,10 +1772,10 @@ async function importFullBackup(file){
 
 document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
- const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return}
+ const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return false}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
- const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return;r.id=records[i].id;records[i]=r}else records.push(r);
- records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();
+ const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return false;r.id=records[i].id;records[i]=r}else records.push(r);
+ records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();return true;
 }
 function renderRecords(){
  const el=document.getElementById('recordList');if(!records.length){el.textContent='まだ日報がありません。';return}
