@@ -1531,7 +1531,7 @@ function updateParsedField(field,value){
 }
 function updateParsedListField(field,value){
  if(!currentDocumentData)return;
- currentDocumentData[field]=String(value||'').split(/[、,，/／\\n]+/).map(x=>x.trim()).filter(Boolean);
+ currentDocumentData[field]=String(value||'').split(/[、,，/／\n]+/).map(x=>x.trim()).filter(Boolean);
  saveOcrDraft();
 }
 function updateDetailCell(index,field,value){
