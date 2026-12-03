@@ -258,6 +258,7 @@ let currentPhotoFile=null;
 let pendingDraftPhotoSave=Promise.resolve();
 let savedPhotoUrl=null;
 let currentDocumentData=null;
+let reanalysisDocumentId=null;
 let currentOcrDetailTimes=[];
 let currentOcrDetailDate='';
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
@@ -373,7 +374,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;reanalysisDocumentId=null;currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  // 写真選択時に今日の日付を仮入力すると、OCR失敗時に誤日付で保存されるため空欄にする。
@@ -1814,7 +1815,9 @@ async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
  if(!currentDocumentData)return;
  if(hasMojibake(currentDocumentData.rawText)){document.getElementById('documentSaveStatus').textContent='文字化けの可能性があるため保存を中止しました。読み取り文字を確認してください。';return}
- const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
+ const docs=getSavedDocuments(),existing=reanalysisDocumentId?docs.find(x=>String(x.id)===String(reanalysisDocumentId)):null;
+ const id=existing?existing.id:Date.now();
+ const d={...(existing||{}),...currentDocumentData,id,date:currentDocumentData.date||existing?.date||'',savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile||!!existing?.hasOriginalPhoto};
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
   let reflectResult={reflected:false,issues:[]};
@@ -1822,22 +1825,48 @@ async function saveDocument(){
   d.reflectionStatus=reflectResult.reflected?'reflected':'not_reflected';
   d.verificationStatus=reflectResult.reflected?(reflectResult.issues.length?'needs_review':'rule_checked'):'needs_review';
   d.verificationIssues=reflectResult.issues;
-  docs.push(d);
+  const index=docs.findIndex(x=>String(x.id)===String(id));
+  if(index>=0)docs[index]=d;else docs.push(d);
   const pairingResult=window.TSUBAME_DOCUMENT_PAIRING?.reconcile(docs);
   setSavedDocuments(docs);
-  let message=currentPhotoFile?'原本写真と読み取りデータを保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  let message=existing?'再読み取り結果で既存帳票を更新しました（重複登録なし）。':currentPhotoFile?'原本写真と読み取りデータを保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
   if(d.type==='sales'){
    message+=reflectResult.reflected?' 日報・ホーム集計へ自動反映しました。':' 日報への自動反映はできませんでした。項目を確認してください。';
    message+=reflectResult.issues.length?' 確認待ち：'+reflectResult.issues.join('・')+'。':' 読み取り項目の基本チェックは完了しました。';
   }
   if(d.type==='detail'||d.type==='handwritten'){
-   const own=(pairingResult?.outcomes||[]).find(x=>x.id===d.id);
+   const own=(pairingResult?.outcomes||[]).find(x=>String(x.id)===String(d.id));
    if(own?.status==='matched')message+=' 手書き裏面の全金額が一致し、営業日を自動紐付けしました。';
    else if(d.type==='handwritten')message+=' 照合状態：'+(d.pairingMessage||'金額データ待ち')+'。不一致のまま日付は確定しません。';
   }
+  reanalysisDocumentId=null;
   document.getElementById('documentSaveStatus').textContent=message;
-  renderSavedDocuments();clearDraftPhoto();clearOcrDraft();
+  renderSavedDocuments();assistantRefreshCurrentAdvice();clearDraftPhoto();clearOcrDraft();
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';}
+}
+async function reanalyzeSavedPhoto(id){
+ try{
+  const docs=getSavedDocuments(),doc=docs.find(x=>String(x.id)===String(id));
+  if(!doc){alert('対象の帳票が見つかりません。');return}
+  const blob=await getOriginalPhoto(doc.id);
+  if(!blob){alert('原本写真が見つかりません。');return}
+  reanalysisDocumentId=doc.id;
+  currentPhotoFile=blob;
+  if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
+  reportPhotoUrl=URL.createObjectURL(blob);
+  currentDocumentData=null;
+  document.getElementById('documentType').value=doc.type;
+  document.getElementById('documentDate').value=doc.date||'';
+  document.getElementById('ocrText').value='';
+  document.getElementById('documentPreview').innerHTML='';
+  document.getElementById('photoPreviewWrap').classList.remove('hidden');
+  const img=document.getElementById('photoPreview');
+  img.onload=()=>{document.getElementById('ocrButton').disabled=false;document.getElementById('ocrStatus').textContent='保存済み原本を読み込みました。再読み取りできます。'};
+  img.onerror=()=>{document.getElementById('ocrButton').disabled=true;document.getElementById('ocrStatus').textContent='保存写真を表示できません。'};
+  img.src=reportPhotoUrl;
+  show('photo');
+  document.getElementById('photo').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){alert('保存写真の読み込みに失敗しました。');}
 }
 async function viewSavedPhoto(id){
  try{
@@ -2074,7 +2103,7 @@ function assistantShowReviewItems(){
 function assistantRenderSources(r){
  const el=document.getElementById('assistantSources');
  const docs=r.docs.filter(d=>assistantInRange(d.date,r.range)).slice().reverse().slice(0,12);
- el.innerHTML=docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'印字明細',driver:'運転日報',handwritten:'手書き明細'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>';
+ el.innerHTML=docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'印字明細',driver:'運転日報',handwritten:'手書き明細'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button> <button class="secondary" style="padding:6px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>';
 }
 function assistantShowDocuments(){const r=assistantGetSnapshot();if(!r.range.ok){document.getElementById('assistantAnswer').textContent='開始日は終了日以前にしてください。';return}document.getElementById('assistantAnswer').textContent='指定期間に保存された帳票 '+r.docs.filter(d=>assistantInRange(d.date,r.range)).length+'件、原本写真 '+r.photos.length+'枚を確認しました。下の一覧から写真を開けます。';assistantRenderSources(r)}
 function assistantAsk(){
