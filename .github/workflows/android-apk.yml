@@ -29,6 +29,25 @@ jobs:
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          keys = "const keys=type==='sales'?['給与対象営収','営業回数','始業','終業']:"
+          if keys not in source:
+              raise SystemExit("Sales OCR still includes handwritten dispatch heading")
+          start = source.find("// 営業日報は手書き欄を含むページ全体OCRを行わず")
+          end = source.find("  if(!complete && type!=='sales')", start)
+          if start < 0 or end < 0 or "if(type!=='sales')" not in source[start:end]:
+              raise SystemExit("Sales report full-page OCR exclusion was not found")
+          for forbidden in [
+              "const date=currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t);",
+              "parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t",
+              "parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t"
+          ]:
+              if forbidden in source:
+                  raise SystemExit("Sales OCR has a handwritten/full-text fallback: "+forbidden)
+          print("Printed-only sales OCR static checks passed")
+          PY
           python3 -m json.tool android/app/src/main/assets/www/ocr-coordinate-map.v1.json > /dev/null
           python3 - <<'PY'
           import json, pathlib, re
@@ -134,7 +153,7 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='23' versionName='1.2.6'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='24' versionName='1.2.7'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
       - name: Build signed release APK
