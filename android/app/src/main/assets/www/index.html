@@ -1777,11 +1777,12 @@ function assistantRenderSources(r){
 }
 function assistantShowDocuments(){const r=assistantGetSnapshot();if(!r.range.ok){document.getElementById('assistantAnswer').textContent='開始日は終了日以前にしてください。';return}document.getElementById('assistantAnswer').textContent='指定期間に保存された帳票 '+r.docs.filter(d=>assistantInRange(d.date,r.range)).length+'件、原本写真 '+r.photos.length+'枚を確認しました。下の一覧から写真を開けます。';assistantRenderSources(r)}
 function assistantAsk(){
- const q=(document.getElementById('assistantQuestion').value||'').trim(),r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
+ const q=(document.getElementById('assistantQuestion').value||'').trim(),el=document.getElementById('assistantAnswer');
  if(!q){assistantAnalyzePeriod();return}
- if(!r.range.ok){el.textContent='開始日は終了日以前にしてください。';return}
+ if(!assistantDateRange().ok){el.textContent='開始日は終了日以前にしてください。';return}
  const dateMatch=q.match(/(20\d{2})[年\/-](\d{1,2})[月\/-](\d{1,2})/);
  if(dateMatch){const d=dateMatch[1]+'-'+dateMatch[2].padStart(2,'0')+'-'+dateMatch[3].padStart(2,'0');document.getElementById('assistantFrom').value=d;document.getElementById('assistantTo').value=d}
+ const r=assistantGetSnapshot();
  const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
