@@ -1,5 +1,5 @@
 {
-  "version": "1.3.2",
-  "releaseNotes": "OCRの傾き判定で発生する未定義変数エラーを修正。",
+  "version": "1.3.3",
+  "releaseNotes": "営業日報OCRの起動負荷を軽減し、失敗時に処理段階とエラー内容を表示。",
   "updatedAt": "2026-12-03"
 }
