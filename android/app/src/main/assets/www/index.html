@@ -896,7 +896,7 @@ async function readReportPhoto(){
   // 固定座標OCR：基準写真と同じページ配置に近い場合だけ実行し、複数回一致した値だけ採用する。
   // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
   const coordinateConflictFields=[];
-  const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
+  const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
   if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
@@ -906,7 +906,7 @@ async function readReportPhoto(){
    const estimatedSkew=estimateOcrTextSkewDegrees(bestOcrData);
    const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
    if(skewOk){
-    const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
+    const fields=['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'];
     for(const imageIndex of [0]){
      const coordinatePass=1;
      ocrStage='固定座標用画像の準備 '+coordinatePass+'/2';
@@ -1352,19 +1352,26 @@ function extractSalesSummary(lines,geometryData){
  // 固定座標OCRを最優先し、座標が取れなかった項目だけページ全体OCRの印字見出し・文字位置から補完する。
  // 営業回数は指数表の「差引」欄の位置情報を使い、累計値や手書き欄は採用しない。
  const operatingCoordinate=Number.isInteger(currentOcrCoordinateValues.operating_count)?currentOcrCoordinateValues.operating_count:null;
+ const operatingEndIndex=Number.isInteger(currentOcrCoordinateValues.operating_end_index)?currentOcrCoordinateValues.operating_end_index:null;
+ const operatingStartIndex=Number.isInteger(currentOcrCoordinateValues.operating_start_index)?currentOcrCoordinateValues.operating_start_index:null;
+ const dispatchEndIndex=Number.isInteger(currentOcrCoordinateValues.dispatch_end_index)?currentOcrCoordinateValues.dispatch_end_index:null;
+ const dispatchStartIndex=Number.isInteger(currentOcrCoordinateValues.dispatch_start_index)?currentOcrCoordinateValues.dispatch_start_index:null;
+ const operatingIndexDifference=operatingEndIndex!==null&&operatingStartIndex!==null&&operatingEndIndex>=operatingStartIndex?operatingEndIndex-operatingStartIndex:null;
+ const dispatchIndexDifference=dispatchEndIndex!==null&&dispatchStartIndex!==null&&dispatchEndIndex>=dispatchStartIndex?dispatchEndIndex-dispatchStartIndex:null;
  const totalCoordinate=Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null;
  const salaryCoordinate=Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null;
- const operatingFallback=operatingCount!==null?operatingCount:null;
+ const operatingFallback=operatingIndexDifference!==null&&operatingIndexDifference<=100?operatingIndexDifference:(operatingCoordinate!==null?operatingCoordinate:operatingCount);
  const totalFallback=extractAmountNearLabel(raw,'総営収');
  const salaryFallback=extractAmountNearLabel(raw,'給与対象営収');
  // 迎車回数は手書き欄ではなく、印字された指数表の5列目（終業時−始業時）だけを採用。
- const dispatchFromIndex=Number.isInteger(timeCounts.dispatch)&&timeCounts.dispatch>=0&&timeCounts.dispatch<=100&&
-  (operatingCoordinate!==null?timeCounts.dispatch<=operatingCoordinate:(operatingFallback===null||timeCounts.dispatch<=operatingFallback))
-  ?timeCounts.dispatch:null;
+ const dispatchCandidate=dispatchIndexDifference!==null?dispatchIndexDifference:dispatch;
+ const dispatchFromIndex=Number.isInteger(dispatchCandidate)&&dispatchCandidate>=0&&dispatchCandidate<=100&&
+  (operatingFallback===null||dispatchCandidate<=operatingFallback)
+  ?dispatchCandidate:null;
  return {
-  operatingCount:operatingCoordinate!==null?operatingCoordinate:operatingFallback,
+  operatingCount:operatingFallback,
   dispatch:dispatchFromIndex,
-  countReadReason:operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
+  countReadReason:operatingIndexDifference!==null?'印字された終業時・始業時の累計値の差分':operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
   totalRevenue:totalCoordinate!==null?totalCoordinate:totalFallback,
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
