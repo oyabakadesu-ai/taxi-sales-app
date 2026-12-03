@@ -227,6 +227,7 @@ let pendingDraftPhotoSave=Promise.resolve();
 let savedPhotoUrl=null;
 let currentDocumentData=null;
 let currentOcrDetailTimes=[];
+let currentOcrDetailDate='';
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a))}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -563,6 +564,29 @@ async function readDetailTimesByFixedRows(worker,sourceCanvas){
  }
  return rows;
 }
+async function readDetailHeaderDate(worker,imageUrl){
+ if(!worker||!imageUrl)return '';
+ // 11/28・11/29の実サンプルを確認すると、用紙上端の位置に差がある。
+ // 右上の氏名横の日付は上端から約0〜8%の範囲にあるため、
+ // ページ全体の固定Y座標ではなく、上部ヘッダー帯を広めに走査する。
+ const source=await makeOcrCanvas(imageUrl,'original');
+ const x=Math.floor(source.width*.62),y=0;
+ const width=Math.max(1,source.width-x),height=Math.max(1,Math.floor(source.height*.14));
+ const crop=document.createElement('canvas'),scale=3;
+ crop.width=width*scale;crop.height=height*scale;
+ const ctx=crop.getContext('2d',{willReadFrequently:true});
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
+ for(const psm of ['6','11']){
+  await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789/.-'});
+  const result=await worker.recognize(crop);
+  const raw=normalizeOcrDigits(result?.data?.text||'');
+  const date=extractDocDate(raw);
+  if(date)return date;
+ }
+ return '';
+}
 function makeOcrCanvas(imageUrl,mode='contrast'){
  return new Promise((resolve,reject)=>{
   const img=new Image();
@@ -681,7 +705,7 @@ async function readReportPhoto(){
  ocrReadingActive=true;await requestOcrWakeLock();
  status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
- currentDocumentData=null;currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrCoordinateValues={};currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;currentOcrDetailDate='';currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrCoordinateValues={};currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
@@ -870,6 +894,10 @@ async function readReportPhoto(){
    }
   }
   if(type==='detail'){
+   try{
+    status.textContent='明細右上の日付を確認しています…';
+    currentOcrDetailDate=await readDetailHeaderDate(worker,reportPhotoUrl);
+   }catch(detailDateError){console.warn('Detail header date OCR failed',detailDateError);currentOcrDetailDate='';}
    try{
     const detailCanvas=await makeCoordinateCanvas(reportPhotoUrl,'original',1100/1536);
     currentOcrDetailTimes=await readDetailTimesByFixedRows(worker,detailCanvas);
@@ -1423,6 +1451,8 @@ function analyzeDocumentText(){
   parsed.dispatchCoordinateCandidate=null;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
+  parsed.date=currentOcrDetailDate||extractDocDate(t);
+  if(parsed.date)document.getElementById('documentDate').value=parsed.date;
   parsed.rows=lines.map((line,index)=>{
    const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
    const withoutTimes=line.replace(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g,' ');
@@ -1493,6 +1523,7 @@ function renderDocumentPreview(d){
   html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
  }
  if(d.type==='detail'){
+  html+=row('営業日',d.date||'（右上の日付を読み取れません。原本で確認してください）');
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます</td></tr>';
