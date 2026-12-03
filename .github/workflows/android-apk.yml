@@ -94,11 +94,16 @@ jobs:
           if(!Number.isFinite(horizontalAngle)||Math.abs(horizontalAngle)>0.15)
             throw new Error("Horizontal skew estimate outside tolerance: "+horizontalAngle);
           console.log("OCR skew estimator synthetic tests passed: positive="+angle.toFixed(2)+", negative="+negativeAngle.toFixed(2)+", horizontal="+horizontalAngle.toFixed(2));
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+              f.write(helper + "\\n" + test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
           helper_start = source.find("function hasRequiredSalesOcrFields(")
           helper_end = source.find("\\nasync function readReportPhoto()", helper_start)
           if helper_start < 0 or helper_end < 0:
               raise SystemExit("Sales OCR completion helper was not found")
-          helper = source[helper_start:helper_end]
+          sales_helper = source[helper_start:helper_end]
           completion_test = r"""
           const complete={sales:36800,operatingCount:24,dispatch:null};
           if(!hasRequiredSalesOcrFields(complete,true,"05:44","16:21"))
@@ -112,12 +117,7 @@ jobs:
           console.log("Sales OCR completion tests passed: manual dispatch excluded; required printed fields enforced");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
-              f.write(helper + "\\n" + completion_test)
-              f.flush()
-              subprocess.run(["node", f.name], check=True)
-          """
-          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
-              f.write(helper + "\n" + test)
+              f.write(sales_helper + "\\n" + completion_test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
