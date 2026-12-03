@@ -73,6 +73,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2 style="margin-top:18px">曜日別の売上</h2><div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
  <h2 style="margin-top:18px">日勤・夜勤の比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
 </section>
+<section class="panel" id="currentAdvicePanel"><h2>今の時間帯の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="assistantPanel">
  <h2>専属アシスタント</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
@@ -1840,6 +1841,11 @@ async function viewSavedPhoto(id){
 }
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
+function assistantRefreshCurrentAdvice(){
+ const el=document.getElementById('currentAdvice');
+ if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
+ window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date());
+}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
@@ -2289,6 +2295,7 @@ document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
 restoreEntryDraft();
 updateEntryBusinessHours();refresh();
+assistantRefreshCurrentAdvice();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
