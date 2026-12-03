@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
   private static final int PICK_FILE = 42;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
-  private static final String APK_URL = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/latest/download/tsubame-taxi.apk";
+  private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
   private static final String PREFS = "tsubame_auto_update";
   private static final String KEY_VERSION = "asset_version";
@@ -103,10 +103,17 @@ public class MainActivity extends Activity {
     web.loadDataWithBaseURL(BASE_URL,html,"text/html","UTF-8",null);
   }
 
+  private void showUpdateStatus(String message) {
+    runOnUiThread(() -> {
+      if(!isFinishing()) Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+    });
+  }
+
   private void checkForUpdates() {
+    showUpdateStatus("更新を確認しています…");
     new Thread(() -> {
       try {
-        String manifest=download(RAW+"version.json",MAX_MANIFEST_BYTES);
+        String manifest=download(RAW+"version.json?check="+System.currentTimeMillis(),MAX_MANIFEST_BYTES);
         org.json.JSONObject v=new org.json.JSONObject(manifest);
         String latest=v.getString("version");
         if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
@@ -133,7 +140,10 @@ public class MainActivity extends Activity {
         }
         checkForApkUpdate(latest);
       } catch(Exception e) {
+        String reason=e.getMessage();
+        if(reason==null || reason.trim().isEmpty()) reason=e.getClass().getSimpleName();
         android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
+        showUpdateStatus("自動更新に失敗しました: "+reason);
       }
     }).start();
   }
@@ -142,19 +152,27 @@ public class MainActivity extends Activity {
   // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
   private void checkForApkUpdate(String latestVersion) throws Exception {
     String installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
-    if(compareVersions(latestVersion,installedVersion)<=0) return;
+    if(compareVersions(latestVersion,installedVersion)<=0) {
+      showUpdateStatus("アプリは最新版です（"+installedVersion+"）");
+      return;
+    }
+    showUpdateStatus("新しい版 "+latestVersion+" を取得しています…");
+    String apkUrl=APK_URL_BASE+latestVersion+"/tsubame-taxi.apk";
     File dir=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
     if(dir==null) throw new IOException("更新ファイルの保存先がありません");
     if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
     File apk=new File(dir,"tsubame-update.apk");
-    downloadToFile(APK_URL,apk,120*1024*1024);
+    downloadToFile(apkUrl,apk,120*1024*1024);
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),0);
     if(info==null || !getPackageName().equals(info.packageName) ||
        compareVersions(latestVersion,info.versionName)!=0) {
       apk.delete();
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
     }
-    runOnUiThread(() -> promptInstallUpdate(apk,latestVersion));
+    runOnUiThread(() -> {
+      Toast.makeText(this,"更新版 "+latestVersion+" を取得しました",Toast.LENGTH_LONG).show();
+      promptInstallUpdate(apk,latestVersion);
+    });
   }
 
   private void downloadToFile(String address,File target,int maxBytes) throws IOException {
