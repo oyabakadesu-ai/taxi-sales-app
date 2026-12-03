@@ -55,6 +55,22 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importFullBackup(this.files&&this.files[0])">
  </div>
 </section>
+<section class="panel" id="assistant">
+ <h2>🤖 専属アシスタント（無料・端末内）</h2>
+ <p class="muted">保存済みの日報と目標を使って回答します。入力内容や日報データを外部AIへ送信しません。</p>
+ <div id="assistantMessages" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;margin:10px 0">
+  <div style="background:#eef4f7;border-radius:10px;padding:11px;font-size:13px">こんにちは！日報データについて何でも聞いてね。例えば「今月の売上は？」「目標まであといくら？」「売上が一番多い曜日は？」など。</div>
+ </div>
+ <label for="assistantQuestion">質問</label>
+ <input id="assistantQuestion" type="text" maxlength="200" placeholder="例：今月の売上と目標との差は？">
+ <div class="row" style="margin-top:9px"><button onclick="askLocalAssistant()">質問する</button><button class="secondary" onclick="clearAssistantChat()">会話をクリア</button></div>
+ <div class="row" style="margin-top:8px">
+  <button class="secondary" onclick="askAssistantPreset('今月の売上は？')">今月の売上</button>
+  <button class="secondary" onclick="askAssistantPreset('目標まであといくら？')">目標との差</button>
+  <button class="secondary" onclick="askAssistantPreset('売上が一番多い曜日は？')">曜日別分析</button>
+ </div>
+ <p class="muted" id="assistantStatus">回答は登録済みデータの範囲内です。まだ登録されていない情報は推測しません。</p>
+</section>
 <section class="panel" id="analytics">
  <h2>売上分析</h2>
  <div class="formgrid">
@@ -171,6 +187,72 @@ function refresh(){
  renderAnalytics(rs,p);
  renderRecords();
 }
+
+
+// 無料の端末内アシスタント：保存済み日報のみを参照し、外部通信は行わない。
+function assistantPeriodRecords(){const p=currentPeriod();return {p,rs:records.filter(r=>inPeriod(r,p))};}
+function assistantYen(n){return '¥'+Math.round(Number(n)||0).toLocaleString('ja-JP');}
+function assistantWeekdayStats(rs){
+ const names=['日','月','火','水','木','金','土'];
+ return names.map((name,i)=>{const a=rs.filter(r=>new Date(r.date+'T12:00:00').getDay()===i);return {name,count:a.length,total:a.reduce((v,r)=>v+Number(r.sales||0),0)};});
+}
+function localAssistantAnswer(question){
+ const q=String(question||'').toLowerCase().replace(/[？?！!。、\s　]/g,'');
+ const {p,rs}=assistantPeriodRecords(),total=rs.reduce((v,r)=>v+Number(r.sales||0),0);
+ const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
+ const day=rs.filter(r=>r.shift==='日勤'),night=rs.filter(r=>r.shift==='夜勤');
+ const count=rs.length,avg=count?Math.round(total/count):0;
+ const targetGap=goal>0?goal-total:null;
+ const periodLabel=p.label;
+ if(!count)return 'この集計期間（'+periodLabel+'）の日報はまだ登録されていないよ。日報を保存すると、売上や勤務状況を分析できるよ。';
+ if(/曜日|何曜|週/.test(q)){
+  const stats=assistantWeekdayStats(rs).filter(x=>x.count).sort((a,b)=>b.total-a.total);
+  if(!stats.length)return '曜日別に集計できる日報がまだないよ。';
+  const top=stats[0],bottom=stats[stats.length-1];
+  return periodLabel+'の曜日別売上だよ。\n最も売上が多いのは'+top.name+'曜日で、'+assistantYen(top.total)+'（'+top.count+'勤務）。\n登録のある曜日の中で最も少ないのは'+bottom.name+'曜日で、'+assistantYen(bottom.total)+'（'+bottom.count+'勤務）。';
+ }
+ if(/目標|あといくら|残り/.test(q)){
+  if(goal<=0)return '月間売上目標がまだ設定されていないよ。「売上分析」で目標額を設定してね。現在の売上は'+assistantYen(total)+'だよ。';
+  return periodLabel+'の売上は'+assistantYen(total)+'。目標は'+assistantYen(goal)+'で、達成率は'+(total/goal*100).toFixed(1)+'%。'+(targetGap>0?'目標まであと'+assistantYen(targetGap)+'だよ。':'目標を'+assistantYen(-targetGap)+'上回っているよ！');
+ }
+ if(/日勤|夜勤|勤務区分|比較/.test(q)){
+  const sum=a=>a.reduce((v,r)=>v+Number(r.sales||0),0);
+  return periodLabel+'の勤務区分別結果だよ。\n日勤：'+day.length+'回、売上'+assistantYen(sum(day))+'、平均'+assistantYen(day.length?sum(day)/day.length:0)+'。\n夜勤：'+night.length+'回、売上'+assistantYen(sum(night))+'、平均'+assistantYen(night.length?sum(night)/night.length:0)+'。';
+ }
+ if(/一番|最高|最大|トップ|最も/.test(q)&&/日|売上/.test(q)){
+  const sorted=rs.slice().sort((a,b)=>Number(b.sales||0)-Number(a.sales||0)),r=sorted[0];
+  return 'この集計期間で最も売上が高い日は'+r.date+'（'+r.shift+'）で、'+assistantYen(r.sales)+'だよ。';
+ }
+ if(/営業回数|営業件数|乗車回数/.test(q)){
+  return periodLabel+'の登録営業回数は合計'+rs.reduce((v,r)=>v+Number(r.operatingCount||0),0)+'回だよ。';
+ }
+ if(/迎車/.test(q)){
+  return periodLabel+'の登録迎車回数は合計'+rs.reduce((v,r)=>v+Number(r.dispatch||0),0)+'回だよ。';
+ }
+ if(/平均/.test(q)){
+  return 'この集計期間の勤務あたり平均売上は'+assistantYen(avg)+'だよ（'+count+'勤務、売上合計'+assistantYen(total)+'）。';
+ }
+ if(/何回|勤務回数|出勤/.test(q)){
+  return periodLabel+'の勤務回数は'+count+'回。目標は'+g.work+'回で、あと'+Math.max(0,g.work-count)+'回だよ。日勤'+day.length+'/'+g.day+'回、夜勤'+night.length+'/'+g.night+'回。';
+ }
+ if(/売上|いくら|合計/.test(q)){
+  return periodLabel+'の売上合計は'+assistantYen(total)。replace('。','。')+'\n勤務は'+count+'回、1勤務あたり平均は'+assistantYen(avg)+'だよ。'+(goal>0?'売上目標'+assistantYen(goal)+'に対して'+(targetGap>0?'あと'+assistantYen(targetGap):assistantYen(-targetGap)+'超過')+'だよ。':'売上目標は未設定だよ。');
+ }
+ return '今は保存済み日報から、売上合計・目標との差・勤務回数・日勤夜勤比較・曜日別売上・最高売上日・営業回数・迎車回数・平均売上を答えられるよ。例えば「今月の売上は？」と聞いてね。';
+}
+function addAssistantMessage(textValue,who){
+ const box=document.getElementById('assistantMessages'),item=document.createElement('div');
+ item.style.cssText='max-width:95%;align-self:'+(who==='user'?'flex-end':'flex-start')+';background:'+(who==='user'?'#dcecf7':'#eef4f7')+';border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.65;white-space:pre-wrap';
+ item.textContent=textValue;box.appendChild(item);item.scrollIntoView({block:'nearest'});
+}
+function askLocalAssistant(){
+ const input=document.getElementById('assistantQuestion'),q=input.value.trim();if(!q)return;
+ addAssistantMessage(q,'user');const answer=localAssistantAnswer(q);addAssistantMessage(answer,'assistant');
+ document.getElementById('assistantStatus').textContent='端末内の日報データを使って回答しました。';input.value='';
+}
+function askAssistantPreset(q){document.getElementById('assistantQuestion').value=q;askLocalAssistant();}
+function clearAssistantChat(){document.getElementById('assistantMessages').innerHTML='';document.getElementById('assistantStatus').textContent='会話をクリアしました。保存済みの日報データは変更していません。';}
+document.getElementById('assistantQuestion').addEventListener('keydown',e=>{if(e.key==='Enter')askLocalAssistant();});
 
 function saveGoal(){
  const v=Number(document.getElementById('salesGoal').value||0);
