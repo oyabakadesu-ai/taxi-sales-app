@@ -153,7 +153,13 @@ async function readFixedCoordinateField(worker, canvas, fieldName) {
     });
     const result = await worker.recognize(crop);
     const raw = String(result?.data?.text || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
-    if (field.format === 'integer' || field.format === 'integer_yen') {
+    if (field.format === 'index_integer') {
+      // 終業時・始業時の累計指数は100を超えるため、通常の回数欄とは別に最大5桁で読む。
+      // 桁区切りカンマやOCRが混ぜた空白・記号だけを除去する。
+      const digits = raw.replace(/[^0-9]/g, '');
+      const value = digits ? Number(digits) : NaN;
+      if (Number.isInteger(value) && value >= 0 && value <= 99999) values.push(value);
+    } else if (field.format === 'integer' || field.format === 'integer_yen') {
       const digits = raw.replace(/[^0-9]/g, '');
       const value = digits ? Number(digits) : NaN;
       if (Number.isInteger(value) && value >= 0 && (field.format !== 'integer' || value <= 100)) values.push(value);
