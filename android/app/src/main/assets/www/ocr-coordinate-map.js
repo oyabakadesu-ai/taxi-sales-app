@@ -43,6 +43,30 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "format": "HH:mm",
       "whitelist": "0123456789:"
     },
+    "operating_end_index": {
+      "label": "営業回数・終業時累計",
+      "rect": {"x": 0.385, "y": 0.231, "width": 0.065, "height": 0.022},
+      "format": "index_integer",
+      "whitelist": "0123456789"
+    },
+    "operating_start_index": {
+      "label": "営業回数・始業時累計",
+      "rect": {"x": 0.385, "y": 0.259, "width": 0.065, "height": 0.022},
+      "format": "index_integer",
+      "whitelist": "0123456789"
+    },
+    "dispatch_end_index": {
+      "label": "迎車回数・終業時累計",
+      "rect": {"x": 0.570, "y": 0.231, "width": 0.070, "height": 0.022},
+      "format": "index_integer",
+      "whitelist": "0123456789"
+    },
+    "dispatch_start_index": {
+      "label": "迎車回数・始業時累計",
+      "rect": {"x": 0.570, "y": 0.259, "width": 0.070, "height": 0.022},
+      "format": "index_integer",
+      "whitelist": "0123456789"
+    },
     "operating_count": {
       "label": "営業回数",
       "rect": {
