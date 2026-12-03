@@ -1758,6 +1758,36 @@ function hasMojibake(text){
  const value=String(text||'');
  return value.includes('\uFFFD') || /(?:Ã.|Â.|â€|ï¿½|æ—¥æœ¬)/.test(value);
 }
+function reflectSalesDocument(d){
+ // 営業日と給与対象営収が取れている場合は、帳票保存と同時に日報・ホーム集計へ反映する。
+ // 同じ営業日の既存レコードは上書き確認を挟まず更新し、勤務区分・メモなどOCR対象外の値は保持する。
+ if(d.type!=='sales'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(d.date||''))||
+    d.sales===null||d.sales===undefined||d.sales===''||!Number.isFinite(Number(d.sales))||Number(d.sales)<0)return {reflected:false,issues:['営業日または給与対象営収が未確定']};
+ const issues=[];
+ if(!d.startTime)issues.push('始業時刻');
+ if(!d.endTime)issues.push('終業時刻');
+ if(d.operatingCount===null||d.operatingCount===undefined||d.operatingCount==='')issues.push('営業回数');
+ if(d.dispatch===null||d.dispatch===undefined||d.dispatch==='')issues.push('迎車回数');
+ const index=records.findIndex(r=>r.date===d.date);
+ const previous=index>=0?records[index]:{};
+ const next={
+  ...previous,
+  id:previous.id||Date.now(),
+  date:d.date,
+  shift:previous.shift||d.shift||'日勤',
+  startTime:d.startTime||previous.startTime||'',
+  endTime:d.endTime||previous.endTime||'',
+  sales:Number(d.sales),
+  operatingCount:d.operatingCount!==null&&d.operatingCount!==undefined&&d.operatingCount!==''?Number(d.operatingCount):Number(previous.operatingCount||0),
+  dispatch:d.dispatch!==null&&d.dispatch!==undefined&&d.dispatch!==''?Number(d.dispatch):Number(previous.dispatch||0),
+  sourceDocumentId:d.id,
+  verificationStatus:issues.length?'needs_review':'rule_checked'
+ };
+ if(index>=0)records[index]=next;else records.push(next);
+ records.sort((a,b)=>a.date.localeCompare(b.date));
+ persist();refresh();
+ return {reflected:true,issues};
+}
 async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
  if(!currentDocumentData)return;
@@ -1765,18 +1795,27 @@ async function saveDocument(){
  const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
+  let reflectResult={reflected:false,issues:[]};
+  if(d.type==='sales')reflectResult=reflectSalesDocument(d);
+  d.reflectionStatus=reflectResult.reflected?'reflected':'not_reflected';
+  d.verificationStatus=reflectResult.reflected?(reflectResult.issues.length?'needs_review':'rule_checked'):'needs_review';
+  d.verificationIssues=reflectResult.issues;
   docs.push(d);
   const pairingResult=window.TSUBAME_DOCUMENT_PAIRING?.reconcile(docs);
   setSavedDocuments(docs);
-  const matched=(pairingResult?.outcomes||[]).filter(x=>x.status==='matched').length;
-  document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  let message=currentPhotoFile?'原本写真と読み取りデータを保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  if(d.type==='sales'){
+   message+=reflectResult.reflected?' 日報・ホーム集計へ自動反映しました。':' 日報への自動反映はできませんでした。項目を確認してください。';
+   message+=reflectResult.issues.length?' 確認待ち：'+reflectResult.issues.join('・')+'。':' 読み取り項目の基本チェックは完了しました。';
+  }
   if(d.type==='detail'||d.type==='handwritten'){
    const own=(pairingResult?.outcomes||[]).find(x=>x.id===d.id);
-   if(own?.status==='matched')document.getElementById('documentSaveStatus').textContent+=' 手書き裏面の全金額が一致し、営業日を自動紐付けしました。';
-   else if(d.type==='handwritten')document.getElementById('documentSaveStatus').textContent+=' 照合状態：'+(d.pairingMessage||'金額データ待ち')+'。不一致のまま日付は確定しません。';
+   if(own?.status==='matched')message+=' 手書き裏面の全金額が一致し、営業日を自動紐付けしました。';
+   else if(d.type==='handwritten')message+=' 照合状態：'+(d.pairingMessage||'金額データ待ち')+'。不一致のまま日付は確定しません。';
   }
+  document.getElementById('documentSaveStatus').textContent=message;
   renderSavedDocuments();clearDraftPhoto();clearOcrDraft();
- }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
+ }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';}
 }
 async function viewSavedPhoto(id){
  try{
@@ -1981,7 +2020,7 @@ function renderSavedDocuments(){
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
  setSavedDocuments(docs);
  const ordered=docs.slice().reverse();
- document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+ordered.length+'件</b>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+ordered.length+'件</b>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
 const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
