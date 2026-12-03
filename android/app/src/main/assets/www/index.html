@@ -1799,8 +1799,6 @@ async function assistantHandleImport(file){
  const out=document.getElementById('assistantImportPreview'),name=file.name||'';
  if(/\\.json$/i.test(name)||String(file.type||'').includes('json')){try{await importFullBackup(file);out.textContent='バックアップの取り込み処理を実行しました。画面上部のお知らせを確認してください。';document.getElementById('assistantImportPicker').value='';}catch(e){out.textContent='バックアップを取り込めませんでした：'+(e.message||e)}return;}
  if(file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|bmp)$/i.test(name)){
-  document.getElementById('documentType').value='sales';
-  updateDocumentHelp();
   show('photo');
   handleReportPhotoFile(file);
   out.textContent='写真を読み込みました。画面の「写真から文字を読み取る」を押し、結果を確認してから「この帳票データを保存」してください。';
@@ -1822,6 +1820,9 @@ async function assistantHandleImport(file){
   const salesI=assistantHeaderIndex(headers,[/給与対象営収|給与対象売上|営収|売上金額|売上|sales/i]);
   const opI=assistantHeaderIndex(headers,[/営業回数|営業件数|乗車回数|operating(count)?/i]);
   const dispatchI=assistantHeaderIndex(headers,[/迎車回数|迎車件数|dispatch/i]);
+  const shiftI=assistantHeaderIndex(headers,[/勤務区分|勤務|shift/i]);
+  const startI=assistantHeaderIndex(headers,[/始業時刻|始業|出庫時刻|starttime/i]);
+  const endI=assistantHeaderIndex(headers,[/終業時刻|終業|帰庫時刻|endtime/i]);
   if(dateI<0||salesI<0)throw new Error('「日付」と「給与対象営収（売上）」の列が見つかりません');
   const parsed=[];
   for(let i=1;i<rows.length;i++){
@@ -1830,7 +1831,10 @@ async function assistantHandleImport(file){
    const numberAt=index=>index<0?0:Number(String(cells[index]||'0').replace(/[¥￥,\s円]/g,''));
    const sales=numberAt(salesI),operatingCount=numberAt(opI),dispatch=numberAt(dispatchI);
    if(!Number.isFinite(sales)||sales<0||!Number.isFinite(operatingCount)||operatingCount<0||!Number.isFinite(dispatch)||dispatch<0)continue;
-   parsed.push({date,sales,operatingCount,dispatch,shift:'',startTime:'',endTime:'',memo:'CSV取込'});
+   const shift=shiftI<0?'':String(cells[shiftI]||'').trim();
+   const startTime=startI<0?'':String(cells[startI]||'').trim();
+   const endTime=endI<0?'':String(cells[endI]||'').trim();
+   parsed.push({date,sales,operatingCount,dispatch,shift:['日勤','夜勤'].includes(shift)?shift:'',startTime,endTime,memo:'CSV取込'});
   }
   if(!parsed.length)throw new Error('有効な日付・売上データがありません');
   assistantPendingCsvRecords=parsed;
