@@ -13,6 +13,7 @@
   if(/つばめ|ツバメ|[ツ本]/.test(s))return 'つばめ';
   if(/迎/.test(s))return '迎';
   if(row&&row.providerChecked===false)return 'つばめ';
+  if(String(mark||'').trim())return 'つばめ';
   return '迎';
  }
  function analyze(documents,from,to){
