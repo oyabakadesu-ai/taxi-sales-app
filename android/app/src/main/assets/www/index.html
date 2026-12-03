@@ -129,6 +129,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
 <script src="./ocr-coordinate-map.js"></script>
+<script src="./document-pairing.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -1684,8 +1685,16 @@ async function saveDocument(){
  const docs=getSavedDocuments(),id=Date.now(),d={...currentDocumentData,id,savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile};
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
-  docs.push(d);setSavedDocuments(docs);
+  docs.push(d);
+  const pairingResult=window.TSUBAME_DOCUMENT_PAIRING?.reconcile(docs);
+  setSavedDocuments(docs);
+  const matched=(pairingResult?.outcomes||[]).filter(x=>x.status==='matched').length;
   document.getElementById('documentSaveStatus').textContent=currentPhotoFile?'原本写真と読み取りデータをこの端末に保存しました。':'読み取りデータを保存しました（写真は未選択です）。';
+  if(d.type==='detail'||d.type==='handwritten'){
+   const own=(pairingResult?.outcomes||[]).find(x=>x.id===d.id);
+   if(own?.status==='matched')document.getElementById('documentSaveStatus').textContent+=' 手書き裏面の全金額が一致し、営業日を自動紐付けしました。';
+   else if(d.type==='handwritten')document.getElementById('documentSaveStatus').textContent+=' 照合状態：'+(d.pairingMessage||'金額データ待ち')+'。不一致のまま日付は確定しません。';
+  }
   renderSavedDocuments();clearDraftPhoto();clearOcrDraft();
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存できませんでした。端末の空き容量を確認してください。';}
 }
@@ -1702,8 +1711,11 @@ async function viewSavedPhoto(id){
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
 function renderSavedDocuments(){
- const docs=getSavedDocuments().slice().reverse();
- document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+docs.length+'件</b>'+(docs.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>原本</th></tr></thead><tbody>'+docs.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.checkItems||[]).length+'チェック')+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ const docs=getSavedDocuments();
+ if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
+ setSavedDocuments(docs);
+ const ordered=docs.slice().reverse();
+ document.getElementById('savedDocuments').innerHTML='<b>保存済み帳票：'+ordered.length+'件</b>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
 const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
