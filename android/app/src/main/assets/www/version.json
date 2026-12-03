@@ -1,5 +1,5 @@
 {
-  "version": "1.4.9",
-  "releaseNotes": "営業明細をExcel形式の編集可能な一覧で表示。",
+  "version": "1.5.1",
+  "releaseNotes": "印字詳細日報の日付読み取りを改善。更新確認情報を修正。",
   "updatedAt": "2026-12-04"
 }
