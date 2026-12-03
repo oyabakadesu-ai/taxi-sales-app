@@ -907,9 +907,10 @@ async function readReportPhoto(){
    if(skewOk){
     const fields=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'];
     const readings=Object.fromEntries(fields.map(k=>[k,[]]));
-    for(const imageIndex of [0,1,2,3]){
-     ocrStage='固定座標用画像の準備 '+(imageIndex+1)+'/2';
-     status.textContent='固定座標用画像を準備しています… '+(imageIndex+1)+'/2';
+    for(const imageIndex of [0,2]){
+     const coordinatePass=imageIndex===0?1:2;
+     ocrStage='固定座標用画像の準備 '+coordinatePass+'/2';
+     status.textContent='固定座標用画像を準備しています… '+coordinatePass+'/2';
      const coordinateCanvas=await makeCoordinateCanvas(reportPhotoUrl,imageModes[imageIndex]);
      for(const fieldName of fields){
       ocrStage='固定座標OCR：'+fieldName;
@@ -971,15 +972,8 @@ async function readReportPhoto(){
    delete currentOcrCoordinateValues.end_time;
    coordinateConflictFields.push('終業時刻');
   }
-  // 営業日報は固定座標で読んだ印字項目だけを解析画面へ渡す。
-  // ページ全体OCRをしていないため、空文字のままだと analyzeDocumentText が終了してしまう。
-  // この固定文字列はOCR結果ではなく、座標結果をプレビューへ渡すための内部マーカー。
-  if(type==='sales'){
-   // 印字欄の座標読み取り結果だけを使う。OCR本文にダミー文字列を混ぜない。
-   recognized='';
-   bestOcrData=null;
-   confidence=100;
-  }
+  // 営業日報もページ全体OCRの認識本文を保持する。
+  // 印字金額・回数の確定値は固定座標OCRのみを使い、本文は日付・時刻の補助と確認用に残す。
   ocrStage='読み取り結果の整理';
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
   variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
