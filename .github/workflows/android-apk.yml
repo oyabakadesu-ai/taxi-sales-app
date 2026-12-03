@@ -28,6 +28,8 @@ jobs:
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
+          node --check android/app/src/main/assets/www/dispatch-analysis.js
+          node --check android/app/src/main/assets/www/time-location-advisor.js
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
           python3 - <<'PY'
           from pathlib import Path
