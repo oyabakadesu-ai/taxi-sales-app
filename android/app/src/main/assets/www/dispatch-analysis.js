@@ -1,19 +1,23 @@
-// Offline dispatch-provider aggregation. No network or paid AI service is used.
+// Conservative offline dispatch-provider aggregation. No network or paid AI service is used.
 (function(){
  'use strict';
  const PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE','迎'];
  function classify(mark,row){
-  const explicit=row&&String(row.dispatchProvider||row.provider||'').trim();
+  const explicit=String(row&&(row.dispatchProvider||row.provider)||'').trim();
   if(PROVIDERS.includes(explicit))return explicit;
-  const s=String(mark||'')+' '+String(row&&(row.dispatchMark||row.rawDispatch||row.note)||'');
-  if(/S[・.\s_-]?RIDE|エスライド/i.test(s))return 'S.RIDE';
-  if(/DiDi|ＤｉＤｉ|ディディ/i.test(s)||/(?:^|[^A-Z])D(?:$|[^A-Z])/.test(s))return 'DiDi';
-  if(/Uber|ウーバー|[ＵU]/.test(s))return 'Uber';
-  if(/GO|ゴー|[ＧG]/.test(s))return 'GO';
-  if(/つばめ|ツバメ|[ツ本]/.test(s))return 'つばめ';
-  if(/迎/.test(s))return '迎';
+  // OCR text is not searched for isolated Latin letters inside arbitrary words.
+  // Only an exact provider label or a single known checkbox mark is accepted.
+  const token=String(mark||'').trim().replace(/[\\s　]/g,'');
+  const exact={
+   'Uber':'Uber','ウーバー':'Uber','Ｕｂｅｒ':'Uber','U':'Uber','Ｕ':'Uber',
+   'GO':'GO','ＧＯ':'GO','ゴー':'GO','G':'GO','Ｇ':'GO',
+   'DiDi':'DiDi','ＤｉＤｉ':'DiDi','ディディ':'DiDi','D':'DiDi','Ｄ':'DiDi',
+   'S.RIDE':'S.RIDE','Ｓ．ＲＩＤＥ':'S.RIDE','エスライド':'S.RIDE','S':'S.RIDE','Ｓ':'S.RIDE',
+   'つばめ':'つばめ','ツバメ':'つばめ','ツ':'つばめ','本':'つばめ'
+  };
+  if(exact[token])return exact[token];
   if(row&&row.providerChecked===false)return 'つばめ';
-  if(String(mark||'').trim())return 'つばめ';
+  if(token==='迎'||token==='迎車')return '迎';
   return '迎';
  }
  function analyze(documents,from,to){
@@ -32,10 +36,11 @@
     const provider=classify(mark,row);
     counts[provider]=(counts[provider]||0)+1;
     if(provider==='迎')unclassified++;
-    const dispatchText=String(row.dispatchStatus||row.dispatchMark||row.rawLine||'');
-    if(/迎/.test(dispatchText))dispatchYes++;
-    else if(row.dispatchStatus==='なし'||row.dispatchStatus==='迎なし')dispatchNo++;
-    rows.push({date:detail.date,index:index+1,provider,boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:['cash','ticket','card'].reduce((a,k)=>a+(Number(row[k])||0),0)});
+    const dispatchText=String(row.dispatchStatus||row.dispatchMark||'').trim();
+    if(/^(迎|迎車|あり|有)$/.test(dispatchText))dispatchYes++;
+    else if(/^(なし|迎なし|無)$/.test(dispatchText))dispatchNo++;
+    const paymentComplete=['cash','ticket','card'].every(k=>row[k]!==null&&row[k]!==undefined&&row[k]!=='');
+    rows.push({date:detail.date,index:index+1,provider,providerSource:row.dispatchProvider||row.provider?'明細の明示値':row.providerChecked===false?'外部配車チェックなし':'チェック情報から特定できず',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
    });
   });
   return {counts,rides,dispatchYes,dispatchNo,unclassified,rows,details:details.length};
