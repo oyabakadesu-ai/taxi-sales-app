@@ -1985,7 +1985,8 @@ function assistantShowDispatchAnalysis(){
  labels.map(k=>'<tr><th>'+k+'</th><td style="text-align:right">'+a.counts[k]+'回</td></tr>').join('')+
  '</tbody></table><p class="muted">対象営業明細：'+a.details+'日分。会社別件数は保存済みチェック情報で判定できた範囲の暫定値です。迎車あり・なしの件数は、各乗車行に迎車状態が保存されている場合のみ別途集計します。</p>';
 }
-\nfunction assistantAnalyzePeriod(){
+
+function assistantAnalyzePeriod(){
  const r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
  if(!r.range.ok){el.textContent='開始日は終了日以前の日付にしてください。';return}
  const unmatched=r.handwritten.filter(d=>!String(d.pairingMessage||'').includes('一致'));
