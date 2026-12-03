@@ -566,24 +566,32 @@ async function readDetailTimesByFixedRows(worker,sourceCanvas){
 }
 async function readDetailHeaderDate(worker,imageUrl){
  if(!worker||!imageUrl)return '';
- // 11/28・11/29の実サンプルを確認すると、用紙上端の位置に差がある。
- // 右上の氏名横の日付は上端から約0〜8%の範囲にあるため、
- // ページ全体の固定Y座標ではなく、上部ヘッダー帯を広めに走査する。
+ // 実サンプル28日はヘッダーが画像最上端、29日は上端から約5%下にある。
+ // 氏名横の日付だけを含む右上帯を2段に分けて走査し、撮影余白の差を吸収する。
  const source=await makeOcrCanvas(imageUrl,'original');
- const x=Math.floor(source.width*.62),y=0;
- const width=Math.max(1,source.width-x),height=Math.max(1,Math.floor(source.height*.14));
- const crop=document.createElement('canvas'),scale=3;
- crop.width=width*scale;crop.height=height*scale;
- const ctx=crop.getContext('2d',{willReadFrequently:true});
- ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
- ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
- for(const psm of ['6','11']){
-  await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789/.-'});
-  const result=await worker.recognize(crop);
-  const raw=normalizeOcrDigits(result?.data?.text||'');
-  const date=extractDocDate(raw);
-  if(date)return date;
+ const x=Math.floor(source.width*.68),width=Math.max(1,Math.floor(source.width*.25));
+ const bands=[[0,.05],[.035,.09]];
+ for(const band of bands){
+  const y=Math.floor(source.height*band[0]),height=Math.max(1,Math.floor(source.height*(band[1]-band[0])));
+  const crop=document.createElement('canvas'),scale=5;
+  crop.width=width*scale;crop.height=height*scale;
+  const ctx=crop.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+  ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
+  for(const psm of ['6','11']){
+   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789/.-'});
+   const result=await worker.recognize(crop);
+   const raw=normalizeOcrDigits(result?.data?.text||'');
+   // 右隣の社員番号が日付に連結されるOCR結果（26/11/296359）も許容する。
+   const match=raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
+   if(match){
+    const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy,month=Number(match[2]),day=Number(match[3]);
+    const d=new Date(year,month-1,day);
+    if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day)
+     return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+   }
+  }
  }
  return '';
 }
