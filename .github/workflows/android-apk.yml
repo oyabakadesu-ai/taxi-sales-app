@@ -211,9 +211,9 @@ jobs:
             addSample("0:12",225,y); // 営業時間欄。乗車・降車時刻へ混入しないことを検証
             addSample("中区栄"+(i+1),340,y); addSample("中区名駅"+(i+1),470,y);
             addSample("2.5",560,y);
-            addSample(String(expectedPayments[i][0]),650,y);
-            addSample(String(expectedPayments[i][1]),715,y);
-            addSample(String(expectedPayments[i][2]),780,y);
+            addSample(String(expectedPayments[i][0]),620,y);
+            addSample(String(expectedPayments[i][1]),675,y);
+            addSample(String(expectedPayments[i][2]),735,y);
           });
           const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"2026-11-27 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
           if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("2026-11-27 regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
