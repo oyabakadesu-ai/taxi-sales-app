@@ -385,7 +385,7 @@ function handleReportPhotoFile(file){
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
  reportPhotoUrl=newPhotoUrl;
  // 新しい帳票では前の帳票の解析結果・文字位置情報・候補を必ず破棄する。
- currentDocumentData=null;reanalysisDocumentId=null;currentOcrDetailTimes=[];currentOcrDetailFirstRowCenterRatio=.076;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.02915;currentOcrDetailLayoutProfile='compact';currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;reanalysisDocumentId=null;currentOcrDetailTimes=[];currentOcrDetailFirstRowCenterRatio=.0788;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.03155;currentOcrDetailLayoutProfile='compact';currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';
  document.getElementById('documentPreview').innerHTML='';
  // 写真選択時に今日の日付を仮入力すると、OCR失敗時に誤日付で保存されるため空欄にする。
@@ -776,7 +776,7 @@ async function readReportPhoto(){
  ocrReadingActive=true;await requestOcrWakeLock();
  status.textContent='読み取り準備中…（対応端末では画面が消えないようにします）';
  // 読み取りを開始するたびに、前回の結果を残さず今回の写真だけを解析する。
- currentDocumentData=null;currentOcrDetailDate='';currentOcrDetailTimes=[];currentOcrDetailFirstRowCenterRatio=.076;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.02915;currentOcrDetailLayoutProfile='compact';currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrCoordinateValues={};currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ currentDocumentData=null;currentOcrDetailDate='';currentOcrDetailTimes=[];currentOcrDetailFirstRowCenterRatio=.0788;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.03155;currentOcrDetailLayoutProfile='compact';currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrCoordinateValues={};currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  document.getElementById('ocrText').value='';document.getElementById('documentPreview').innerHTML='';
  const variant=document.getElementById('ocrVariant');variant.innerHTML='<option value="">自動選択した結果</option>';variant.style.display='none';
  document.getElementById('ocrVariantLabel').style.display='none';
