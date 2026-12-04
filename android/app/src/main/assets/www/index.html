@@ -1549,28 +1549,39 @@ function buildDetailRowsFromGeometry(candidates){
  if(words.length<30)return null;
  const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio,left=currentOcrDetailTableLeftRatio;
  const offset=currentOcrDetailLayoutProfile==='offset';
- // 写真ごとの上下余白・傾きによる行位置のずれを、OCR文字の分布から補正する。
- // 日付から選んだレイアウトを基準に、先頭行と行間だけを小さく探索する。
- const timeAnchorWords=words.filter(w=>/(?:[01]?\\d|2[0-3])\\s*[:：.．]\\s*[0-5]\\d/.test(normalizeOcrDigits(w.text).replace(/[：．]/g,':')));
- const gridWords=timeAnchorWords.length>=8?timeAnchorWords:words;
- let first=nominalFirst,step=nominalStep,bestGridScore=-Infinity;
- for(let firstShift=-.012;firstShift<=.0121;firstShift+=.0015){
-  for(let stepScale=.92;stepScale<=1.0801;stepScale+=.01){
-   const candidateFirst=nominalFirst+firstShift,candidateStep=nominalStep*stepScale;
-   const occupied=new Set();let wordScore=0;
-   for(const w of gridWords){
-    const rowNo=Math.round((w.y/H-candidateFirst)/candidateStep);
-    if(rowNo<0||rowNo>=25)continue;
-    const distance=Math.abs(w.y/H-(candidateFirst+rowNo*candidateStep));
-    if(distance>candidateStep*.46)continue;
-    occupied.add(rowNo);
-    wordScore+=1+Math.max(0,Math.min(100,w.confidence))/100;
-   }
-   const score=occupied.size*4+wordScore-Math.abs(firstShift)*18-Math.abs(stepScale-1)*8;
-   if(score>bestGridScore){bestGridScore=score;first=candidateFirst;step=candidateStep;}
-  }
+ // 横方向の項目座標は固定。縦方向は当日の実データから最大30行を検出する。
+ const timeZone=[.07,.27];
+ const timeWords=words.filter(w=>{
+  const xn=.07+(w.x/W-left)/(1-2*left)*.86;
+  return xn>=timeZone[0]&&xn<=timeZone[1]&&w.y/H>=nominalFirst-nominalStep*.65&&w.y/H<.94;
+ }).sort((a,b)=>a.y-b.y);
+ const anchorClusters=[];
+ const clusterGap=H*nominalStep*.52;
+ for(const w of timeWords){
+  let cluster=anchorClusters[anchorClusters.length-1];
+  if(!cluster||w.y-cluster.lastY>clusterGap){cluster={items:[],lastY:w.y};anchorClusters.push(cluster);}
+  cluster.items.push(w);cluster.lastY=w.y;
  }
-
+ let rowCenters=anchorClusters.filter(c=>c.items.length>0).map(c=>c.items.reduce((n,w)=>n+w.y,0)/c.items.length);
+ // 時刻欄の検出が不十分な場合のみ、行全体の文字の縦分布を補助に使う。
+ if(rowCenters.length<3){
+  const gridWords=words.filter(w=>w.y/H>=nominalFirst-nominalStep*.55&&w.y/H<.94);
+  const bins=new Map();
+  for(const w of gridWords){
+   const k=Math.round((w.y/H-nominalFirst)/nominalStep);
+   if(k<0||k>60)continue;
+   if(!bins.has(k))bins.set(k,[]);
+   bins.get(k).push(w.y);
+  }
+  rowCenters=[...bins.entries()].filter(([,ys])=>ys.length>=2).sort((a,b)=>a[0]-b[0]).map(([,ys])=>ys.reduce((n,y)=>n+y,0)/ys.length);
+ }
+ if(rowCenters.length<3)return null;
+ rowCenters=rowCenters.sort((a,b)=>a-b).reduce((out,y)=>{
+  const last=out[out.length-1];
+  if(last&&y-last.center<H*nominalStep*.48){last.center=(last.center*last.count+y)/(last.count+1);last.count++;}
+  else out.push({center:y,count:1});
+  return out;
+ },[]).map(x=>x.center).slice(0,30);
  const cols=offset?{
   boardTime:[.10,.15],alightTime:[.15,.20],duration:[.20,.245],dispatchMark:[.245,.28],
   boardPlace:[.304,.431],alightPlace:[.431,.533],distance:[.533,.573],people:[.573,.659],
@@ -1580,12 +1591,18 @@ function buildDetailRowsFromGeometry(candidates){
   boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],
   cash:[.60,.666],ticket:[.666,.74],card:[.74,.807],unpaidAccount:[.807,.88]
  };
- const rowsByNo=Array.from({length:25},()=>[]);
+ const rowsByNo=Array.from({length:rowCenters.length},()=>[]);
  for(const w of words){
-  const rowNo=Math.round((w.y/H-first)/step);
-  if(rowNo<0||rowNo>=25||Math.abs(w.y/H-(first+rowNo*step))>step*.46)continue;
+  let nearest=-1,distance=Infinity;
+  for(let r=0;r<rowCenters.length;r++){
+   const d=Math.abs(w.y-rowCenters[r]);
+   if(d<distance){distance=d;nearest=r;}
+  }
+  const prev=nearest>0?(rowCenters[nearest]-rowCenters[nearest-1])/2:H*nominalStep*.46;
+  const next=nearest>=0&&nearest<rowCenters.length-1?(rowCenters[nearest+1]-rowCenters[nearest])/2:H*nominalStep*.46;
+  if(nearest<0||distance>Math.min(prev,next)*1.02)continue;
   w.xNorm=.07+(w.x/W-left)/(1-2*left)*.86;
-  rowsByNo[rowNo].push(w);
+  rowsByNo[nearest].push(w);
  }
  const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim();
  const cell=(row,key)=>join(row.filter(w=>w.xNorm>=cols[key][0]&&w.xNorm<cols[key][1]));
@@ -1613,7 +1630,7 @@ function buildDetailRowsFromGeometry(candidates){
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }
  if(rows.length<3)return null;
- return {rows,source:source.label,sourceRows:rows.length,stepPixels:Math.round(step*H),image:{width:W,height:H},layout:currentOcrDetailLayoutProfile};
+ return {rows,source:source.label,sourceRows:rows.length,detectedRowCount:rowCenters.length,stepPixels:rowCenters.length>1?Math.round((rowCenters[rowCenters.length-1]-rowCenters[0])/(rowCenters.length-1)):0,image:{width:W,height:H},layout:currentOcrDetailLayoutProfile};
 }
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
