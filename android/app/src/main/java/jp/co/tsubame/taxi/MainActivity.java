@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
+    web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
@@ -394,6 +395,36 @@ public class MainActivity extends Activity {
         +"var f=window.__nativeOcrCallbacks['"+callbackId+"'];delete window.__nativeOcrCallbacks['"+callbackId+"'];"
         +"f("+org.json.JSONObject.quote(text)+","+org.json.JSONObject.quote(err)+");}";
       runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+  }
+
+  private class ShareBridge {
+    @JavascriptInterface public void shareImages(String payload) {
+      try {
+        org.json.JSONArray items=new org.json.JSONArray(payload);
+        if(items.length()<1 || items.length()>8) throw new IllegalArgumentException("共有できる写真は1〜8枚です");
+        File dir=new File(getCacheDir(),"shared");
+        if(!dir.exists() && !dir.mkdirs()) throw new IOException("共有用フォルダを作成できません");
+        File[] old=dir.listFiles(); if(old!=null) for(File f:old) try{f.delete();}catch(Exception ignored){}
+        java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
+        long total=0;
+        for(int i=0;i<items.length();i++){
+          org.json.JSONObject item=items.getJSONObject(i); String encoded=item.getString("data");
+          total+=encoded.length();
+          if(encoded.length()>11200000 || total>34000000) throw new IllegalArgumentException("写真の合計サイズが大きすぎます");
+          byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
+          if(bytes.length==0 || bytes.length>8*1024*1024) throw new IllegalArgumentException("写真サイズが上限を超えています");
+          File out=new File(dir,"report_"+(i+1)+".jpg");
+          try(FileOutputStream stream=new FileOutputStream(out)){stream.write(bytes);stream.flush();}
+          uris.add(FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",out));
+        }
+        Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("image/*");
+        send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
+        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報写真を読み取ってください。日付・帳票種類ごとに整理し、複数枚は同じ日付のセットとして確認してください。読めない数字や文字は推測せず不明としてください。");
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(android.os.Build.VERSION.SDK_INT>=16) send.setClipData(android.content.ClipData.newUri(getContentResolver(),"日報写真",uris.get(0)));
+        runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報写真を共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
+      } catch(Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this,"写真の共有に失敗しました："+e.getMessage(),Toast.LENGTH_LONG).show()); }
     }
   }
 
