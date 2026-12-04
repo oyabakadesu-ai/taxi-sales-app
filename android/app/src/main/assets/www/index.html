@@ -1561,7 +1561,8 @@ function buildDetailRowsFromGeometry(candidates){
   const boardTime=parseTime(pick('boardTime')),alightTime=parseTime(pick('alightTime')),boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,''),alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const cash=parseNumber(pick('cash')),ticket=parseNumber(pick('ticket')),card=parseNumber(pick('card')),completePayments=[cash,ticket,card].every(v=>v!==null);
   if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&cash===null&&ticket===null&&card===null)continue;
-  rows.push({lineNo:anchor.no,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),cash,ticket,card,fare:completePayments?cash+ticket+card:null,paymentMethod:pick('unpaidAccount'),paymentReadComplete:completePayments,dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine:join(rowWords),readSource:'tesseract_bbox',readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
+  const rawLine=join(rowWords),isCancelled=/(?:キャンセル|取\s*消|取消|cancel(?:led)?)/i.test(rawLine);
+  rows.push({lineNo:anchor.no,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),cash,ticket,card,fare:completePayments?cash+ticket+card:null,paymentMethod:pick('unpaidAccount'),paymentReadComplete:completePayments,isCancelled,dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine,readSource:'tesseract_bbox',readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }
  if(rows.length<3)return null;return {rows,source:source.label,sourceRows:anchors.length,stepPixels:Math.round(step),image:{width:W,height:H}};
 }
@@ -1578,17 +1579,19 @@ function assistantReviewDetailOcr(parsed){
  }).length;
  const candidateRideCounts=candidates.map(x=>countLines(x.text)).filter(n=>n>0);
  const countSet=[...new Set(candidateRideCounts)];
+ const activeRows=rows.filter(x=>!x.isCancelled);
+ const cancelledRows=rows.filter(x=>x.isCancelled).length;
  const missing={
-  boardTime:rows.filter(x=>!String(x.boardTime||'').trim()).length,
-  alightTime:rows.filter(x=>!String(x.alightTime||'').trim()).length,
-  boardPlace:rows.filter(x=>!String(x.boardPlace||'').trim()).length,
-  alightPlace:rows.filter(x=>!String(x.alightPlace||'').trim()).length,
-  cash:rows.filter(x=>x.cash===null||x.cash===undefined||x.cash==='').length,
-  ticket:rows.filter(x=>x.ticket===null||x.ticket===undefined||x.ticket==='').length,
-  card:rows.filter(x=>x.card===null||x.card===undefined||x.card==='').length
+  boardTime:activeRows.filter(x=>!String(x.boardTime||'').trim()).length,
+  alightTime:activeRows.filter(x=>!String(x.alightTime||'').trim()).length,
+  boardPlace:activeRows.filter(x=>!String(x.boardPlace||'').trim()).length,
+  alightPlace:activeRows.filter(x=>!String(x.alightPlace||'').trim()).length,
+  cash:activeRows.filter(x=>x.cash===null||x.cash===undefined||x.cash==='').length,
+  ticket:activeRows.filter(x=>x.ticket===null||x.ticket===undefined||x.ticket==='').length,
+  card:activeRows.filter(x=>x.card===null||x.card===undefined||x.card==='').length
  };
  const geometryUsed=rows.some(x=>x.readSource==='tesseract_bbox');
- const incompletePaymentRows=rows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='')).length;
+ const incompletePaymentRows=activeRows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='')).length;
  const issues=[];
  if(!geometryUsed)issues.push('列別の文字位置抽出ができず、全文OCRの暫定結果です');
  if(!mlKitUsed)issues.push('端末内ML Kitの追加結果がありません（通常OCRのみ）');
@@ -1598,7 +1601,7 @@ function assistantReviewDetailOcr(parsed){
  if(missing.boardPlace)issues.push('乗車地が未入力 '+missing.boardPlace+'行');
  if(missing.alightPlace)issues.push('降車地が未入力 '+missing.alightPlace+'行');
  if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
- return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:rows.length,candidateRideCounts,missing,issues,needsReview:issues.length>0};
+ return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
