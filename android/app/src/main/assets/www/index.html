@@ -793,8 +793,8 @@ async function readReportPhoto(){
    if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
-  const modes=type==='detail'?['4','6','11']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
-  const imageModes=type==='sales'?['original','contrast']:['original','contrast','binary'];
+  const modes=type==='detail'?['6']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
+  const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']:['original','contrast','binary'];
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
   const labels=type==='sales'?['標準画像','コントラスト補正','大津式白黒','局所適応二値化']:['標準画像','コントラスト補正','白黒二値化'];
@@ -846,12 +846,10 @@ async function readReportPhoto(){
   // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
   let first=await runOne('日本語＋英数字',0);
   let complete=isGoodEnough(first);
-  // 明細は1回目で打ち切らず、3種類の画像処理を比較して最も情報量の多い結果を採用する。
+  // 営業明細は全ページOCRを1回に限定する。詳細な行別認識は下の固定座標処理で行う。
+  // 旧方式は全ページを3画像×3分割方式で最大9回認識し、撮影端末で数分かかっていた。
   if(type==='detail'){
-   for(let attempt=1;attempt<modes.length;attempt++)await runOne('日本語＋英数字',attempt);
-   const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
-   if(best){recognized=best.text;confidence=best.confidence;bestScore=best.score;bestOcrData=best.data;}
-   complete=ocrCandidateResults.some(isGoodEnough);
+   complete=!!first.text;
   }else if(type==='sales'){
    // 営業日報は標準画像とコントラスト補正版の最大2回に限定。
    if(!complete){
@@ -868,7 +866,7 @@ async function readReportPhoto(){
     if(isGoodEnough(item)){complete=true;break;}
    }
   }
-  if(!complete && type!=='sales'){
+  if(!complete && type!=='sales' && type!=='detail'){
    await worker.reinitialize('jpn');
    for(let attempt=0;attempt<modes.length;attempt++){
     const item=await runOne('日本語専用',attempt);
