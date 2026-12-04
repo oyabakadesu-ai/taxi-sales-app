@@ -1698,11 +1698,13 @@ function renderDocumentPreview(d){
   }
   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>距離</th><th>人数</th><th>現収</th><th>チケット</th><th>カード等</th><th>支払方法</th><th>1回売上</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
-   const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');\n   const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
+   const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
+   const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
    html+='<tr><th>'+(x.lineNo||i+1)+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</td></tr>';
    html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
-  const completeRows=rows.filter(x=>[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));\n  const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
+  const completeRows=rows.filter(x=>[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
+  const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
   html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+rows.length+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
