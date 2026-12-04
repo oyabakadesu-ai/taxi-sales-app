@@ -1557,7 +1557,7 @@ function buildDetailRowsFromGeometry(candidates){
  // 時刻欄は両レイアウトの範囲を合わせて検出し、先頭行の高さでレイアウトを判定。
  const timeAnchors=words.filter(w=>
   w.xNorm>=.09&&w.xNorm<.245&&
-  /(?:^|[^0-9])(?:[01]?\\d|2[0-3])[:：.][0-5]\\d/.test(normalizeOcrDigits(w.text))
+  /(?:^|[^0-9])(?:[01]?\d|2[0-3])[:：.][0-5]\d/.test(normalizeOcrDigits(w.text))
  ).map(w=>w.y/H).sort((a,b)=>a-b);
  const anchorGroups=[];
  for(const y of timeAnchors){
