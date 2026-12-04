@@ -161,6 +161,10 @@ jobs:
           helper = source[h0:h1]
           normalizer = source[n0:n1]
           test = r"""
+          const window={TSUBAME_OCR_COORDINATE_MAP:{detailProfiles:{compact:{columns:{
+            boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],
+            boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],cash:[.6,.666],ticket:[.666,.74],card:[.74,.807]
+          }}}}};
           let currentOcrDetailFirstRowCenterRatio=195/1500;
           let currentOcrDetailRowStepRatio=45/1500;
           let currentOcrDetailTableLeftRatio=.063;
