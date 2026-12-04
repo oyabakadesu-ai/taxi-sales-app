@@ -103,8 +103,8 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
   "detailProfiles":   {
       "compact": {
           "row": {
-              "firstCenter": 0.076,
-              "rowStep": 0.02915,
+              "firstCenter": 0.0788,
+              "rowStep": 0.03155,
               "tableLeft": 0.07,
               "maxRows": 30
           },
@@ -153,8 +153,8 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       },
       "offset": {
           "row": {
-              "firstCenter": 0.13,
-              "rowStep": 0.0268,
+              "firstCenter": 0.128,
+              "rowStep": 0.0282,
               "tableLeft": 0.07,
               "maxRows": 30
           },
