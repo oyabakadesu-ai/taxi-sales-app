@@ -1,6 +1,5 @@
 {
-  "version": "1.8.9",
-  "releaseNotes": "営業明細の時刻行を基準に行位置を補正。",
-  "updatedAt": "2026-12-04",
-  "buildNote": "OCR compact profile fallback test fix"
+  "version": "1.9.0",
+  "releaseNotes": "営業明細の列位置を共通化し、営業時間欄が乗車・降車時刻に混入しないよう修正。",
+  "updatedAt": "2026-12-05"
 }
