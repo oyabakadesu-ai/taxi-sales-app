@@ -1193,21 +1193,21 @@ function findLabeledNumber(lines,labels){
  return null;
 }
 function extractDocDate(t){
- const s=normalizeOcrDigits(t);
- // 帳票印字の YY/MM/DD（例：26/11/29）を最優先で読む
- let m=s.match(/(?:^|[^0-9])(\d{2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/m);
- if(m){
-  const yy=Number(m[1]),year=yy>=70?1900+yy:2000+yy,month=Number(m[2]),day=Number(m[3]);
+ const source=normalizeOcrDigits(t);
+ const validDate=(year,month,day)=>{
+  if(!Number.isInteger(year)||year<2000||year>2099||month<1||month>12||day<1||day>31)return '';
   const d=new Date(year,month-1,day);
-  if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day)return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
- }
- m=s.match(/(20\d{2})\s*[年/.-]\s*(\d{1,2})\s*[月/.-]\s*(\d{1,2})\s*日?/);
- if(m)return m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0');
- m=s.match(/[令和Rr]\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
- if(m){const y=2018+Number(m[1]);return y+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0')}
- m=s.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
- if(m){const y=(document.getElementById('documentDate').value||localDateString()).slice(0,4);return y+'-'+String(m[1]).padStart(2,'0')+'-'+String(m[2]).padStart(2,'0')}
- // 読み取れなかった日付を今日の日付で埋めない。未読は空欄のまま手動確認にする。
+  return d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
+ };
+ // 印字の YY/MM/DD を優先。26/11/29 は必ず 2026-11-29 にする。
+ let m=source.match(/(?:^|[^0-9])(\d{2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/m);
+ if(m){const yy=Number(m[1]),year=yy>=70?1900+yy:2000+yy;const date=validDate(year,Number(m[2]),Number(m[3]));if(date)return date;}
+ m=source.match(/(?:^|[^0-9])(20\d{2})\s*[年/.\-]\s*(\d{1,2})\s*[月/.\-]\s*(\d{1,2})\s*日?/);
+ if(m){const date=validDate(Number(m[1]),Number(m[2]),Number(m[3]));if(date)return date;}
+ m=source.match(/[令和Rr]\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+ if(m){const date=validDate(2018+Number(m[1]),Number(m[2]),Number(m[3]));if(date)return date;}
+ m=source.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+ if(m){const existing=document.getElementById('documentDate')?.value||'';const year=Number(existing.slice(0,4))||Number(localDateString().slice(0,4));return validDate(year,Number(m[1]),Number(m[2]));}
  return '';
 }
 function findLabeledTime(text,labels){
@@ -1689,8 +1689,12 @@ function analyzeDocumentText(){
   parsed.dispatchCoordinateCandidate=null;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
-  parsed.date=currentOcrDetailDate||extractDocDate(t);
-  if(parsed.date)document.getElementById('documentDate').value=parsed.date;
+  // ページ全体OCRの日付を優先し、右上切り出しの誤認識で上書きしない。
+  const fullPageDate=extractDocDate(t);
+  const headerDate=currentOcrDetailDate&&/^20\d{2}-\d{2}-\d{2}$/.test(currentOcrDetailDate)?currentOcrDetailDate:'';
+  parsed.date=fullPageDate||headerDate||'';
+  parsed.dateWarning=fullPageDate&&headerDate&&fullPageDate!==headerDate?'日付欄の読み取りが一致しません。印字日付 '+fullPageDate+' を採用しました。原本を確認してください。':'';
+  if(parsed.date)document.getElementById('documentDate').value=parsed.date;else document.getElementById('documentDate').value='';
   const geometry=buildDetailRowsFromGeometry(ocrCandidateResults);
   const fixedFallback=currentOcrDetailTimes.filter(x=>x.boardTime||x.alightTime).map(x=>({
    lineNo:x.lineNo,boardTime:x.boardTime||'',alightTime:x.alightTime||'',fare:null,cash:null,ticket:null,card:null,
@@ -1776,6 +1780,7 @@ function renderDocumentPreview(d){
  }
  if(d.type==='detail'){
   html+=editRow('date');
+  if(d.dateWarning)html+='<tr><td colspan="2"><small style="color:#9a6417">'+escapeHtml(d.dateWarning)+'</small></td></tr>';
   if(!d.date)html+='<tr><td colspan="2"><small style="color:#9a6417">裏面の日付を読み取れませんでした。原本を確認して入力してください。</small></td></tr>';
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
