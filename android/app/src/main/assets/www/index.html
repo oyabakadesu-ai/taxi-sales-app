@@ -1533,6 +1533,39 @@ function extractSalesSummary(lines,geometryData){
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
 }
+// OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
+function assistantReviewDetailOcr(parsed){
+ const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
+ const rows=Array.isArray(parsed?.rows)?parsed.rows:[];
+ const mlKitUsed=candidates.some(x=>/ML Kit/i.test(String(x.label||'')));
+ const tesseractPasses=candidates.filter(x=>!/ML Kit/i.test(String(x.label||''))).length;
+ const countLines=text=>String(text||'').split(/\r?\n/).filter(line=>{
+  const normalized=normalizeOcrDigits(line);
+  const times=(normalized.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[]).length;
+  const amounts=(normalized.replace(/[，,]/g,'').match(/\d{2,}/g)||[]).length;
+  return times>0&&(amounts>0||/現金|現収|カード|チケット|乗車|降車|料金/.test(line));
+ }).length;
+ const candidateRideCounts=candidates.map(x=>countLines(x.text)).filter(n=>n>0);
+ const countSet=[...new Set(candidateRideCounts)];
+ const missing={
+  boardTime:rows.filter(x=>!String(x.boardTime||'').trim()).length,
+  alightTime:rows.filter(x=>!String(x.alightTime||'').trim()).length,
+  boardPlace:rows.filter(x=>!String(x.boardPlace||'').trim()).length,
+  alightPlace:rows.filter(x=>!String(x.alightPlace||'').trim()).length,
+  cash:rows.filter(x=>x.cash===null||x.cash===undefined||x.cash==='').length,
+  ticket:rows.filter(x=>x.ticket===null||x.ticket===undefined||x.ticket==='').length,
+  card:rows.filter(x=>x.card===null||x.card===undefined||x.card==='').length
+ };
+ const issues=[];
+ if(!mlKitUsed)issues.push('端末内ML Kitの追加結果がありません（通常OCRのみ）');
+ if(countSet.length>1)issues.push('OCR方式ごとに乗車候補行数が一致しません');
+ if(missing.boardTime)issues.push('乗車時刻が未入力 '+missing.boardTime+'行');
+ if(missing.alightTime)issues.push('降車時刻が未入力 '+missing.alightTime+'行');
+ if(missing.boardPlace)issues.push('乗車地が未入力 '+missing.boardPlace+'行');
+ if(missing.alightPlace)issues.push('降車地が未入力 '+missing.alightPlace+'行');
+ if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
+ return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,detectedRows:rows.length,candidateRideCounts,missing,issues,needsReview:issues.length>0};
+}
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
@@ -1574,6 +1607,7 @@ function analyzeDocumentText(){
    });
   }
   parsed.lines=lines;
+  parsed.assistantReview=assistantReviewDetailOcr(parsed);
  }else if(type==='driver'){
   parsed.vehicle=(lines.find(x=>/車番|車両|号車|登録番号/.test(x))||'');
   parsed.departureTime=(t.match(/(?:出庫|出発)[^\n\r]{0,12}((?:[01]?\d|2[0-3])[:：][0-5]\d)/)||[])[1]||'';
@@ -1632,6 +1666,12 @@ function renderDocumentPreview(d){
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます</td></tr>';
+  if(d.assistantReview){
+   const a=d.assistantReview,m=a.missing||{};
+   const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
+   const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
+   html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
+  }
   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>距離</th><th>人数</th><th>現収</th><th>チケット</th><th>カード等</th><th>支払方法</th><th>1回売上</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
    const total=(Number(x.cash)||0)+(Number(x.ticket)||0)+(Number(x.card)||0);
