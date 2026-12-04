@@ -1670,7 +1670,8 @@ function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['distance','people','cash','ticket','card'];
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
- saveOcrDraft();renderDocumentPreview(currentDocumentData);renderDocumentPreview(currentDocumentData);
+ if(currentDocumentData.type==='detail')currentDocumentData.assistantReview=assistantReviewDetailOcr(currentDocumentData);
+ saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
