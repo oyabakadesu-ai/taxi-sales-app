@@ -1554,13 +1554,13 @@ function buildDetailRowsFromGeometry(candidates){
  const cols={boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],cash:[.60,.666],ticket:[.666,.74],card:[.74,.807]};
  const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim(),cell=(row,key)=>join(row.filter(w=>w.x/W>=cols[key][0]&&w.x/W<cols[key][1]));
  const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
- const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
+ const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
  const rows=[];
  for(const anchor of anchors){const rowWords=words.filter(w=>Math.abs(w.y-anchor.y)<=step*.47),pick=key=>cell(rowWords,key);
   const boardTime=parseTime(pick('boardTime')),alightTime=parseTime(pick('alightTime')),boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,''),alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const cash=parseNumber(pick('cash')),ticket=parseNumber(pick('ticket')),card=parseNumber(pick('card')),completePayments=[cash,ticket,card].every(v=>v!==null);
   if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&cash===null&&ticket===null&&card===null)continue;
-  rows.push({lineNo:anchor.no,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),cash,ticket,card,fare:completePayments?cash+ticket+card:null,paymentReadComplete:completePayments,dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine:join(rowWords),readSource:'tesseract_bbox',readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
+  rows.push({lineNo:anchor.no,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),cash,ticket,card,fare:completePayments?cash+ticket+card:null,paymentMethod:pick('unpaidAccount'),paymentReadComplete:completePayments,dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine:join(rowWords),readSource:'tesseract_bbox',readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }
  if(rows.length<3)return null;return {rows,source:source.label,sourceRows:anchors.length,stepPixels:Math.round(step),image:{width:W,height:H}};
 }
@@ -1695,12 +1695,12 @@ function renderDocumentPreview(d){
   }
   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>距離</th><th>人数</th><th>現収</th><th>チケット</th><th>カード等</th><th>支払方法</th><th>1回売上</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
-   const total=(Number(x.cash)||0)+(Number(x.ticket)||0)+(Number(x.card)||0);
-   html+='<tr><th>'+(i+1)+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+total.toLocaleString('ja-JP')+'円</td></tr>';
+   const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');\n   const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
+   html+='<tr><th>'+(x.lineNo||i+1)+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</td></tr>';
    html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
-  const sum=rows.reduce((a,x)=>a+(Number(x.cash)||0)+(Number(x.ticket)||0)+(Number(x.card)||0),0);
-  html+='</tbody><tfoot><tr><th colspan="12">明細売上合計（現収＋チケット＋カード等）</th><th>'+sum.toLocaleString('ja-JP')+'円</th></tr></tfoot></table></div></td></tr>';
+  const completeRows=rows.filter(x=>[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));\n  const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
+  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+rows.length+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
