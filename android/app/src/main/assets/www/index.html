@@ -1553,20 +1553,22 @@ function buildDetailRowsFromGeometry(candidates){
  const offset=currentOcrDetailLayoutProfile==='offset';
  // 写真ごとの上下余白・傾きによる行位置のずれを、OCR文字の分布から補正する。
  // 日付から選んだレイアウトを基準に、先頭行と行間だけを小さく探索する。
+ const timeAnchorWords=words.filter(w=>/(?:[01]?\\d|2[0-3])\\s*[:：.．]\\s*[0-5]\\d/.test(normalizeOcrDigits(w.text).replace(/[：．]/g,':')));
+ const gridWords=timeAnchorWords.length>=8?timeAnchorWords:words;
  let first=nominalFirst,step=nominalStep,bestGridScore=-Infinity;
  for(let firstShift=-.012;firstShift<=.0121;firstShift+=.0015){
   for(let stepScale=.92;stepScale<=1.0801;stepScale+=.01){
    const candidateFirst=nominalFirst+firstShift,candidateStep=nominalStep*stepScale;
    const occupied=new Set();let wordScore=0;
-   for(const w of words){
+   for(const w of gridWords){
     const rowNo=Math.round((w.y/H-candidateFirst)/candidateStep);
     if(rowNo<0||rowNo>=25)continue;
     const distance=Math.abs(w.y/H-(candidateFirst+rowNo*candidateStep));
     if(distance>candidateStep*.46)continue;
     occupied.add(rowNo);
-    wordScore+=.5+Math.max(0,Math.min(100,w.confidence))/100;
+    wordScore+=1+Math.max(0,Math.min(100,w.confidence))/100;
    }
-   const score=occupied.size*3+wordScore-Math.abs(firstShift)*18-Math.abs(stepScale-1)*8;
+   const score=occupied.size*4+wordScore-Math.abs(firstShift)*18-Math.abs(stepScale-1)*8;
    if(score>bestGridScore){bestGridScore=score;first=candidateFirst;step=candidateStep;}
   }
  }
