@@ -591,7 +591,7 @@ function makeCoordinateCanvas(imageUrl,mode='contrast',targetRatio=1053/1536){
  });
 }
 async function readDetailTimesByFixedRows(worker,sourceCanvas){
- if(!worker||!sourceCanvas||Math.abs((sourceCanvas.width/sourceCanvas.height)/(1100/1536)-1)>.025)return [];
+ if(!worker||!sourceCanvas||Math.abs((sourceCanvas.width/sourceCanvas.height)/(1100/1536)-1)>.08)return [];
  const rows=[],scale=5;
  const x=currentOcrDetailLayoutProfile==='compact'?.025:.064;
  const width=currentOcrDetailLayoutProfile==='compact'?.095:.125;
@@ -1549,8 +1549,28 @@ function buildDetailRowsFromGeometry(candidates){
  const words=source.data.words.filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&Number(w.confidence??100)>=15)
   .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
  if(words.length<30)return null;
- const first=currentOcrDetailFirstRowCenterRatio,step=currentOcrDetailRowStepRatio,left=currentOcrDetailTableLeftRatio;
+ const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio,left=currentOcrDetailTableLeftRatio;
  const offset=currentOcrDetailLayoutProfile==='offset';
+ // 写真ごとの上下余白・傾きによる行位置のずれを、OCR文字の分布から補正する。
+ // 日付から選んだレイアウトを基準に、先頭行と行間だけを小さく探索する。
+ let first=nominalFirst,step=nominalStep,bestGridScore=-Infinity;
+ for(let firstShift=-.012;firstShift<=.0121;firstShift+=.0015){
+  for(let stepScale=.92;stepScale<=1.0801;stepScale+=.01){
+   const candidateFirst=nominalFirst+firstShift,candidateStep=nominalStep*stepScale;
+   const occupied=new Set();let wordScore=0;
+   for(const w of words){
+    const rowNo=Math.round((w.y/H-candidateFirst)/candidateStep);
+    if(rowNo<0||rowNo>=25)continue;
+    const distance=Math.abs(w.y/H-(candidateFirst+rowNo*candidateStep));
+    if(distance>candidateStep*.46)continue;
+    occupied.add(rowNo);
+    wordScore+=.5+Math.max(0,Math.min(100,w.confidence))/100;
+   }
+   const score=occupied.size*3+wordScore-Math.abs(firstShift)*18-Math.abs(stepScale-1)*8;
+   if(score>bestGridScore){bestGridScore=score;first=candidateFirst;step=candidateStep;}
+  }
+ }
+
  const cols=offset?{
   boardTime:[.10,.15],alightTime:[.15,.20],duration:[.20,.245],dispatchMark:[.245,.28],
   boardPlace:[.304,.431],alightPlace:[.431,.533],distance:[.533,.573],people:[.573,.659],
