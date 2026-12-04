@@ -1610,7 +1610,7 @@ function buildDetailRowsFromGeometry(candidates){
   const rowWords=rowsByNo[i],pick=key=>cell(rowWords,key);
   if(!rowWords.length)continue;
   const rowTimeText=join(rowWords.filter(w=>w.xNorm>=cols.boardTime[0]&&w.xNorm<cols.duration[1]));
-  const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/(?:^|[^0-9])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)(?![0-9])/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
+  const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
   const boardTime=rowTimes[0]||parseTime(pick('boardTime')),alightTime=rowTimes[1]||parseTime(pick('alightTime'));
   const boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
