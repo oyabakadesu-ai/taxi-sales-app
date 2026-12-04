@@ -73,6 +73,18 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div style="height:13px;background:#e8eef2;border-radius:99px;overflow:hidden"><div id="goalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px"></div></div>
  <p class="muted" id="goalText">目標額を設定すると達成率を表示します。</p>
  <h2 style="margin-top:18px">日別売上</h2><div id="dailyChart" class="empty">日報を登録するとグラフが表示されます。</div>
+ <h2 style="margin-top:18px">実績一覧（日別・曜日別）</h2>
+ <div class="row" style="align-items:center;justify-content:space-between;margin:8px 0">
+  <button class="secondary" onclick="changePerformancePeriod(-1)">‹ 前の月度</button>
+  <b id="performancePeriodLabel">月度を読み込み中</b>
+  <button class="secondary" onclick="changePerformancePeriod(1)">次の月度 ›</button>
+ </div>
+ <div class="row" style="margin:8px 0">
+  <button id="performanceDailyTab" onclick="setPerformanceMode('daily')">月内の日別</button>
+  <button id="performanceWeekdayTab" class="secondary" onclick="setPerformanceMode('weekday')">曜日別</button>
+ </div>
+ <div id="performanceList" class="empty">日報を登録すると実績一覧を表示します。</div>
+ <div id="performanceDetail" style="margin-top:12px"></div>
  <h2 style="margin-top:18px">曜日別の売上</h2><div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
  <h2 style="margin-top:18px">日勤・夜勤の比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
 </section>
@@ -219,9 +231,95 @@ function refresh(){
  document.getElementById('workProgress').textContent=rs.length+' / '+g.work+'回';
  document.getElementById('workProgressNote').textContent=`日勤${day}/${g.day}・夜勤${night}/${g.night}`;
  renderAnalytics(rs,p);
+ renderPerformanceBrowser();
  renderRecords();
 }
 
+let performancePeriodOffset=0;
+let performanceMode='daily';
+let performanceWeekdayFilter=null;
+let performanceSelectedDate='';
+function performancePeriod(){
+ const base=currentPeriod();
+ const start=new Date(base.start.getFullYear(),base.start.getMonth()+performancePeriodOffset,16);
+ const end=new Date(start.getFullYear(),start.getMonth()+1,15);
+ return {start,end,label:`${end.getMonth()+1}月度（${start.getMonth()+1}/16〜${end.getMonth()+1}/15）`};
+}
+function changePerformancePeriod(delta){
+ performancePeriodOffset+=delta;performanceWeekdayFilter=null;performanceSelectedDate='';
+ renderPerformanceBrowser();
+}
+function setPerformanceMode(mode){
+ performanceMode=mode;performanceWeekdayFilter=null;performanceSelectedDate='';
+ renderPerformanceBrowser();
+}
+function selectPerformanceWeekday(day){
+ performanceWeekdayFilter=day;performanceSelectedDate='';
+ renderPerformanceBrowser();
+}
+function selectPerformanceDate(date){
+ performanceSelectedDate=date;renderPerformanceBrowser();
+}
+function renderPerformanceBrowser(){
+ const list=document.getElementById('performanceList'),detail=document.getElementById('performanceDetail');
+ if(!list||!detail)return;
+ const p=performancePeriod(),monthRecords=records.filter(r=>{const d=new Date(r.date+'T12:00:00');return d>=p.start&&d<=p.end;});
+ document.getElementById('performancePeriodLabel').textContent=p.label;
+ document.getElementById('performanceDailyTab').className=performanceMode==='daily'?'':'secondary';
+ document.getElementById('performanceWeekdayTab').className=performanceMode==='weekday'?'':'secondary';
+ const weekdays=['日','月','火','水','木','金','土'];
+ if(performanceMode==='weekday'&&!performanceWeekdayFilter){
+  const sums=weekdays.map((name,index)=>{const a=monthRecords.filter(r=>new Date(r.date+'T12:00:00').getDay()===index);return {name,index,items:a,total:a.reduce((v,r)=>v+Number(r.sales||0),0)}});
+  list.innerHTML=sums.map(x=>`<button class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;margin:6px 0;text-align:left" onclick="selectPerformanceWeekday(${x.index})"><span>${x.name}曜日（${x.items.length}日）</span><b>${yen(x.total)}　›</b></button>`).join('');
+  detail.innerHTML='<p class="muted">曜日をタップすると、その曜日の勤務日一覧が表示されます。</p>';return;
+ }
+ let days=[];
+ if(performanceMode==='weekday'&&performanceWeekdayFilter!==null){
+  days=monthRecords.filter(r=>new Date(r.date+'T12:00:00').getDay()===performanceWeekdayFilter).sort((a,b)=>a.date.localeCompare(b.date));
+  list.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><button class="secondary" onclick="selectPerformanceWeekday(null)">‹ 曜日一覧へ</button><b>${weekdays[performanceWeekdayFilter]}曜日の勤務日</b></div>`+
+   (days.length?days.map(r=>performanceDateButton(r,true)).join(''):'<div class="empty">この曜日の勤務記録はありません。</div>');
+ }else{
+  const cursor=new Date(p.start);
+  while(cursor<=p.end){const date=localDateString(cursor),r=monthRecords.find(x=>x.date===date);days.push({date,record:r||null});cursor.setDate(cursor.getDate()+1)}
+  list.innerHTML=days.map(x=>performanceDateButton(x.record||{date:x.date},!!x.record)).join('');
+ }
+ if(!performanceSelectedDate){
+  const preferred=monthRecords.length?monthRecords[monthRecords.length-1].date:localDateString(p.end);
+  performanceSelectedDate=preferred;
+ }
+ renderPerformanceDayDetail(performanceSelectedDate,monthRecords);
+}
+function performanceDateButton(r,hasRecord){
+ const d=new Date(r.date+'T12:00:00'),w=['日','月','火','水','木','金','土'][d.getDay()];
+ const selected=r.date===performanceSelectedDate;
+ return `<button class="${selected?'':'secondary'}" style="width:100%;display:flex;justify-content:space-between;align-items:center;margin:5px 0;text-align:left" onclick="selectPerformanceDate('${r.date}')"><span>${Number(r.date.slice(5,7))}月${Number(r.date.slice(8,10))}日（${w}） ${hasRecord?'・'+(r.shift||'勤務'): '・日報なし'}</span><b>${hasRecord?yen(r.sales):'—'}　›</b></button>`;
+}
+function renderPerformanceDayDetail(date,monthRecords){
+ const detail=document.getElementById('performanceDetail'),r=records.find(x=>x.date===date);
+ const docs=typeof getSavedDocuments==='function'?getSavedDocuments().filter(x=>x.date===date):[];
+ const detailDocs=docs.filter(x=>x.type==='detail');
+ let html=`<div class="panel" style="background:#f7fafc"><b>${date} の実績詳細</b>`;
+ if(!r)html+='<p class="muted">この日の基本日報は未登録です。</p>';
+ else html+=`<div class="formgrid" style="margin-top:9px">
+  <div><span class="muted">勤務区分</span><b>${escapeHtml(r.shift||'—')}</b></div>
+  <div><span class="muted">給与対象営収</span><b>${yen(r.sales)}</b></div>
+  <div><span class="muted">総営収</span><b>${r.totalRevenue===undefined?'—':yen(r.totalRevenue)}</b></div>
+  <div><span class="muted">始業〜終業</span><b>${escapeHtml(r.startTime||'—')}〜${escapeHtml(r.endTime||'—')}</b></div>
+  <div><span class="muted">営業回数</span><b>${Number(r.operatingCount||0)}回</b></div>
+  <div><span class="muted">迎車回数</span><b>${r.dispatch===undefined?'—':Number(r.dispatch||0)+'回'}</b></div>
+ </div>${r.memo?'<p>'+escapeHtml(r.memo)+'</p>':''}`;
+ html+=`<p class="muted" style="margin-top:10px">保存済み営業明細：${detailDocs.length}件</p>`;
+ detailDocs.forEach(doc=>{
+  const rows=Array.isArray(doc.rows)?doc.rows:[];
+  if(!rows.length){html+='<p class="muted">営業明細の帳票データは保存されています（乗車行の詳細表示は未対応の形式です）。</p>';return}
+  html+='<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>迎</th><th>乗車地</th><th>降車地</th><th>km</th><th>売上</th></tr></thead><tbody>';
+  rows.forEach((row,i)=>{const fare=row.fare??(row.cash!==null&&row.cash!==undefined&&row.ticket!==null&&row.ticket!==undefined&&row.card!==null&&row.card!==undefined?Number(row.cash)+Number(row.ticket)+Number(row.card):null);
+   html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(row.dispatchMark||'')}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${row.distance??'—'}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
+  });
+  html+='</tbody></table></div>';
+ });
+ html+='</div>';detail.innerHTML=html;
+}
 function saveGoal(){
  const v=Number(document.getElementById('salesGoal').value||0);
  const work=Number(document.getElementById('workGoal').value);
