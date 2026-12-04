@@ -647,9 +647,9 @@ async function readDetailHeaderDate(worker,imageUrl){
     const d=new Date(year,month-1,day);
     if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day){
      currentOcrDetailLayoutProfile=band[0]===0?'compact':'offset';
-     currentOcrDetailFirstRowCenterRatio=band[0]===0?.076:.115;
+     currentOcrDetailFirstRowCenterRatio=band[0]===0?.076:.13;
      currentOcrDetailTableLeftRatio=band[0]===0?.003:.034;
-     currentOcrDetailRowStepRatio=band[0]===0?.02915:.0275;
+     currentOcrDetailRowStepRatio=band[0]===0?.02915:.0268;
      return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
     }
    }
@@ -1554,7 +1554,7 @@ function buildDetailRowsFromGeometry(candidates){
  const cols=offset?{
   boardTime:[.10,.15],alightTime:[.15,.20],duration:[.20,.245],dispatchMark:[.245,.28],
   boardPlace:[.28,.44],alightPlace:[.44,.57],distance:[.57,.62],people:[.62,.70],
-  cash:[.70,.77],ticket:[.77,.84],card:[.84,.92],unpaidAccount:[.92,.99]
+  cash:[.70,.77],ticket:[.77,.84],card:[.84,.92],unpaidAccount:[.885,.955]
  }:{
   boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],
   boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],
@@ -1575,7 +1575,9 @@ function buildDetailRowsFromGeometry(candidates){
  for(let i=0;i<rowsByNo.length;i++){
   const rowWords=rowsByNo[i],pick=key=>cell(rowWords,key);
   if(!rowWords.length)continue;
-  const boardTime=parseTime(pick('boardTime')),alightTime=parseTime(pick('alightTime'));
+  const rowTimeText=join(rowWords.filter(w=>w.xNorm>=cols.boardTime[0]&&w.xNorm<cols.duration[1]));
+  const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/(?:^|[^0-9])([01]?\\d|2[0-3])\\s*[:.]\\s*([0-5]\\d)(?![0-9])/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
+  const boardTime=rowTimes[0]||parseTime(pick('boardTime')),alightTime=rowTimes[1]||parseTime(pick('alightTime'));
   const boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const cash=parseNumber(pick('cash')),ticket=parseNumber(pick('ticket')),card=parseNumber(pick('card'));
