@@ -1,5 +1,6 @@
 {
   "version": "1.8.9",
   "releaseNotes": "営業明細の時刻行を基準に行位置を補正。",
-  "updatedAt": "2026-12-04"
+  "updatedAt": "2026-12-04",
+  "buildNote": "OCR compact profile fallback test fix"
 }
