@@ -2161,6 +2161,24 @@ async function saveDocument(){
   }
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';}
 }
+async function shareCheckedSavedPhotos(){
+ const checks=Array.from(document.querySelectorAll('.saved-photo-share-check:checked'));
+ if(!checks.length){alert('共有する原本写真にチェックを入れてください。');return}
+ if(checks.length>8){alert('一度に共有できるのは8枚までです。8枚以内に分けてください。');return}
+ const docs=getSavedDocuments(),files=[];
+ try{
+  for(const check of checks){
+   const doc=docs.find(d=>String(d.id)===String(check.value));
+   if(!doc||!doc.hasOriginalPhoto)continue;
+   const blob=await getOriginalPhoto(doc.id);
+   if(!blob)continue;
+   const ext=(blob.type||'image/jpeg').includes('png')?'png':(blob.type||'').includes('webp')?'webp':'jpg';
+   files.push(new File([blob],(doc.date||'日付不明')+'_'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[doc.type]||'日報')+'.'+ext,{type:blob.type||'image/jpeg'}));
+  }
+  if(!files.length){alert('選択した原本写真を読み込めませんでした。');return}
+  await assistantSharePhotoFiles(files);
+ }catch(e){const status=document.getElementById('assistantPhotoShareStatus');if(status)status.textContent='保存写真の読み込みに失敗しました：'+(e.message||e)}
+}
 function renderSavedPhotoBatchControls(){
  let el=document.getElementById('savedPhotoBatchControls');
  if(!el){
@@ -2521,7 +2539,7 @@ function renderSavedDocuments(){
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
  setSavedDocuments(docs);
  const ordered=docs.slice().reverse();
- document.getElementById('savedDocuments').innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">保存写真をまとめて再読み取り</button></div>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button> <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ document.getElementById('savedDocuments').innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">保存写真をまとめて再読み取り</button></div><p class="muted">チャッピーへ送りたい原本写真にチェックを入れてください（最大8枚）。</p><div class="row"><button class="secondary" onclick="shareCheckedSavedPhotos()">チェックした写真をChatGPTへ共有</button></div>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>送信</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の写真を共有">':'—')+'</td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button> <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
 }
 const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
