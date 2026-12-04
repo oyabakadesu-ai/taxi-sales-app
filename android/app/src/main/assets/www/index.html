@@ -1749,7 +1749,7 @@ function updateHandwrittenRow(index,field,value){
 }
 function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
- const numeric=['distance','people','cash','ticket','card'];
+ const numeric=['rowNo','distance','people','cash','ticket','card','fare'];
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
  if(['cash','ticket','card'].includes(field)){const r=currentDocumentData.rows[index];const complete=[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!=='');r.fare=complete?Number(r.cash)+Number(r.ticket)+Number(r.card):null;}
  if(currentDocumentData.type==='detail')currentDocumentData.assistantReview=assistantReviewDetailOcr(currentDocumentData);
@@ -1763,7 +1763,7 @@ function renderDocumentPreview(d){
  const editRow=(field)=>{
   const value=d[field]===null||d[field]===undefined?'':String(d[field]);
   const missing=value==='';
-  return '<tr><th>'+escapeHtml(labels[field])+'</th><td><input type="'+types[field]+'" '+(types[field]==='number'?'min="0" step="1" inputmode="numeric" ':'')+'value="'+escapeHtml(value)+'" placeholder="未入力・ここをタップして入力" aria-label="'+escapeHtml(labels[field])+'" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px;border-color:'+(missing?'#d99a35':'#cbd6dd')+'"><small style="color:'+(missing?'#9a6417':'#687982')+'">'+(missing?'未入力です。タップして手入力できます':'読み取り候補。タップして修正できます')+'</small></td></tr>';
+  return '<tr><th>'+escapeHtml(labels[field])+'</th><td><input type="'+types[field]+'" '+(types[field]==='number'?'min="0" step="1" inputmode="numeric" ':'')+'value="'+escapeHtml(value)+'" placeholder="未入力・ここをタップして入力" aria-label="'+escapeHtml(labels[field])+'" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px;border-color:'+(missing?'#d99a35':'#cbd6dd')+'"><small style="color:'+(missing?'#9a6417':'#687982')+'">'+(missing?'未入力です。タップして手入力できます':'自動入力済み。必要なら修正できます')+'</small></td></tr>';
  };
  let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
  html+=row('帳票',({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き営業チェック表'})[d.type]);
@@ -1787,16 +1787,16 @@ function renderDocumentPreview(d){
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
    html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }
-  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>距離</th><th>人数</th><th>現収</th><th>チケット</th><th>カード等</th><th>支払方法</th><th>取消</th><th>1回売上</th></tr></thead><tbody>';
+  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>迎車欄</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr><th>'+(x.lineNo||i+1)+(x.isCancelled?'<br><small style="color:#a3312c">取消</small>':'')+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number') +cell(i,'paymentMethod',x.paymentMethod)+ '<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td><td data-trip-total="'+i+'">'+('<input type="number" value="'+(total===null?'':total)+'" aria-label="明細'+(i+1)+' 1回売上合計" readonly style="width:100%;min-width:70px;box-sizing:border-box;padding:6px;background:#f2f5f7;border:1px solid #cbd6dd">')+'</td></tr>';
-   html+='<tr><td colspan="14"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
+   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+cell(i,'duration',x.duration)+cell(i,'dispatchMark',x.dispatchMark||'')+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
+   html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
   const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
   const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
-  html+='</tbody><tfoot><tr><th colspan="13">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
+  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
