@@ -112,6 +112,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div><label for="startTime">始業時刻（24時間表記）</label><input id="startTime" type="time" step="60"></div>
   <div><label for="endTime">終業時刻（24時間表記）</label><input id="endTime" type="time" step="60"></div>
   <div><label>営業時間（自動計算）</label><div id="entryBusinessHours" style="padding:11px;border:1px solid #cbd6dd;border-radius:9px;background:#f5f8fa;min-height:44px">—</div></div>
+  <div><label for="totalRevenue">総営収（円）</label><input id="totalRevenue" type="number" min="0" inputmode="numeric" placeholder="例：40410"></div>
   <div><label for="sales">給与対象営収（円）</label><input id="sales" type="number" min="0" inputmode="numeric" placeholder="例：35000"></div>
   <div><label for="operating">営業回数</label><input id="operating" type="number" min="0" inputmode="numeric" placeholder="例：18"></div>
   <div><label for="dispatch">迎車回数（任意）</label><input id="dispatch" type="number" min="0" inputmode="numeric" placeholder="任意"></div>
@@ -1749,6 +1750,7 @@ function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['distance','people','cash','ticket','card'];
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
+ if(['cash','ticket','card'].includes(field)){const r=currentDocumentData.rows[index];const complete=[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!=='');r.fare=complete?Number(r.cash)+Number(r.ticket)+Number(r.card):null;}
  if(currentDocumentData.type==='detail')currentDocumentData.assistantReview=assistantReviewDetailOcr(currentDocumentData);
  saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
@@ -1787,7 +1789,7 @@ function renderDocumentPreview(d){
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr><th>'+(x.lineNo||i+1)+(x.isCancelled?'<br><small style="color:#a3312c">取消</small>':'')+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number') +cell(i,'paymentMethod',x.paymentMethod)+ '<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td><td data-trip-total="'+i+'">'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</td></tr>';
+   html+='<tr><th>'+(x.lineNo||i+1)+(x.isCancelled?'<br><small style="color:#a3312c">取消</small>':'')+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number') +cell(i,'paymentMethod',x.paymentMethod)+ '<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td><td data-trip-total="'+i+'">'+('<input type="number" value="'+(total===null?'':total)+'" aria-label="明細'+(i+1)+' 1回売上合計" readonly style="width:100%;min-width:70px;box-sizing:border-box;padding:6px;background:#f2f5f7;border:1pxpx solid #cbd6dd">')+'</td></tr>';
    html+='<tr><td colspan="14"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
   const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
@@ -1830,6 +1832,7 @@ function applyDocumentToEntry(){
  if(d.endTime)document.getElementById('endTime').value=d.endTime;
  updateEntryBusinessHours();
  document.getElementById('sales').value=d.sales;
+ if(d.totalRevenue!==null&&d.totalRevenue!==undefined)document.getElementById('totalRevenue').value=d.totalRevenue;
  if(d.operatingCount!==null&&d.operatingCount!==undefined)document.getElementById('operating').value=d.operatingCount;
  if(d.dispatch!==null&&d.dispatch!==undefined)document.getElementById('dispatch').value=d.dispatch;
  // 「反映」操作で日報レコードまで登録し、ホーム集計を即時更新する。
@@ -1967,6 +1970,7 @@ function reflectSalesDocument(d){
   startTime:d.startTime||previous.startTime||'',
   endTime:d.endTime||previous.endTime||'',
   sales:Number(d.sales),
+  totalRevenue:d.totalRevenue!==null&&d.totalRevenue!==undefined&&d.totalRevenue!==''?Number(d.totalRevenue):Number(previous.totalRevenue||0),
   operatingCount:d.operatingCount!==null&&d.operatingCount!==undefined&&d.operatingCount!==''?Number(d.operatingCount):Number(previous.operatingCount||0),
   dispatch:d.dispatch!==null&&d.dispatch!==undefined&&d.dispatch!==''?Number(d.dispatch):Number(previous.dispatch||0),
   sourceDocumentId:d.id,
@@ -2428,7 +2432,7 @@ updateDocumentHelp();renderSavedDocuments();
 restoreOcrDraft();
 restoreDraftPhoto();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
-const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','sales','operating','dispatch','memo'];
+const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','totalRevenue','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
  try{
   const draft={};ENTRY_DRAFT_FIELDS.forEach(id=>{draft[id]=document.getElementById(id).value});
@@ -2447,7 +2451,7 @@ function restoreEntryDraft(){
  }catch(e){console.warn('入力中データの復元に失敗しました',e);return false}
 }
 function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
-function clearForm(){['sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
+function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
 const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
 function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});}
 function dataUrlToBlob(dataUrl){const a=String(dataUrl).split(','),mime=(a[0].match(/data:([^;]+)/)||[])[1]||'application/octet-stream',raw=atob(a[1]||''),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
@@ -2543,7 +2547,7 @@ async function importFullBackup(file){
 document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return false}
- const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
+ const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',totalRevenue:Number(document.getElementById('totalRevenue').value||0),sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
  const i=records.findIndex(x=>x.date===date);if(i>=0){if(!confirm('同じ日付の日報があります。上書きしますか？'))return false;r.id=records[i].id;records[i]=r}else records.push(r);
  records.sort((a,b)=>a.date.localeCompare(b.date));persist();refresh();document.getElementById('notice').textContent='保存しました。';clearForm();return true;
 }
@@ -2554,7 +2558,7 @@ function renderRecords(){
 function removeRecord(id){if(!confirm('この日報を削除しますか？'))return;records=records.filter(r=>r.id!==id);persist();refresh()}
 function exportCsv(){
  if(!records.length){alert('書き出す日報がありません');return}
- const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','売上','営業回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.sales,r.operatingCount||0,r.dispatch,r.memo])];
+ const rows=[['日付','勤務区分','始業時刻','終業時刻','営業時間（分）','総営収','給与対象営収','営業回数','迎車回数','メモ'],...records.map(r=>[r.date,r.shift,r.startTime||'',r.endTime||'',durationMinutes(r.startTime,r.endTime)??'',r.totalRevenue??'',r.sales,r.operatingCount||0,r.dispatch,r.memo])];
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
