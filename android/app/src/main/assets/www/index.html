@@ -813,7 +813,7 @@ async function readReportPhoto(){
   async function runOne(languageLabel,attempt){
    await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
    status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/'+modes.length;
-   const result=await worker.recognize(await getCanvas(attempt));
+   const sourceCanvas=await getCanvas(attempt);\n   const result=await worker.recognize(sourceCanvas);
    const candidate=(result?.data?.text||'').trim();
    const conf=Number(result?.data?.confidence||0);
    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
@@ -828,7 +828,7 @@ async function readReportPhoto(){
    const detailRows=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
    const detailSignals=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
    const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2+salesFieldScore-salesPlausibilityPenalty-qualityPenalty;
-   const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null};
+   const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null,imageWidth:sourceCanvas.width,imageHeight:sourceCanvas.height};
    ocrCandidateResults.push(item);
    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
    return item;
@@ -1534,6 +1534,36 @@ function extractSalesSummary(lines,geometryData){
  };
 }
 // OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
+// Tesseractの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
+function buildDetailRowsFromGeometry(candidates){
+ const source=(Array.isArray(candidates)?candidates:[]).filter(x=>x?.data?.words?.length&&Number(x.imageWidth)>0&&Number(x.imageHeight)>0).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0))[0];
+ if(!source)return null;
+ const W=Number(source.imageWidth),H=Number(source.imageHeight);
+ const words=source.data.words.filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&Number(w.confidence??100)>=15)
+  .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
+ if(words.length<30)return null;
+ const median=a=>{const b=a.slice().sort((x,y)=>x-y);return b.length?b[Math.floor(b.length/2)]:0};
+ const threshold=Math.max(median(words.map(w=>w.h))*.9,H*.0075);
+ const sorted=words.slice().sort((a,b)=>a.y-b.y||a.x-b.x),clusters=[];
+ for(const w of sorted){let best=null,dist=Infinity;for(const c of clusters){const d=Math.abs(c.cy-w.y);if(d<=threshold&&d<dist){best=c;dist=d;}}if(!best){best={cy:w.y,words:[]};clusters.push(best);}best.words.push(w);best.cy=best.words.reduce((n,x)=>n+x.y,0)/best.words.length;}
+ const header=clusters.filter(c=>c.cy/H<.24).map(c=>{const txt=c.words.map(w=>w.text).join('');const score=(/乗車地/.test(txt)?2:0)+(/降車地/.test(txt)?2:0)+(/現収/.test(txt)?1:0)+(/チケット|ﾁｹｯﾄ/.test(txt)?1:0)+(/カード|ｶｰﾄﾞ/.test(txt)?1:0);return {c,score};}).sort((a,b)=>b.score-a.score)[0];
+ const headerY=header&&header.score>=2?header.c.cy:H*.065,anchors=[];
+ for(const c of clusters){if(c.cy<=headerY+H*.012)continue;for(const w of c.words){if(w.x/W>.095)continue;const m=w.text.match(/^0*(\d{1,2})$/);if(!m)continue;const n=Number(m[1]);if(n<1||n>25)continue;if(!anchors.some(a=>a.no===n||Math.abs(a.y-c.cy)<H*.012))anchors.push({no:n,y:c.cy});}}
+ anchors.sort((a,b)=>a.y-b.y);if(anchors.length<3)return null;
+ const gaps=anchors.slice(1).map((a,i)=>a.y-anchors[i].y).filter(v=>v>H*.014&&v<H*.06),step=median(gaps)||H*.029;
+ const cols={boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],cash:[.60,.666],ticket:[.666,.74],card:[.74,.807]};
+ const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim(),cell=(row,key)=>join(row.filter(w=>w.x/W>=cols[key][0]&&w.x/W<cols[key][1]));
+ const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
+ const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
+ const rows=[];
+ for(const anchor of anchors){const rowWords=words.filter(w=>Math.abs(w.y-anchor.y)<=step*.47),pick=key=>cell(rowWords,key);
+  const boardTime=parseTime(pick('boardTime')),alightTime=parseTime(pick('alightTime')),boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,''),alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
+  const cash=parseNumber(pick('cash')),ticket=parseNumber(pick('ticket')),card=parseNumber(pick('card')),completePayments=[cash,ticket,card].every(v=>v!==null);
+  if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&cash===null&&ticket===null&&card===null)continue;
+  rows.push({lineNo:anchor.no,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),cash,ticket,card,fare:completePayments?cash+ticket+card:null,paymentReadComplete:completePayments,dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine:join(rowWords),readSource:'tesseract_bbox',readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
+ }
+ if(rows.length<3)return null;return {rows,source:source.label,sourceRows:anchors.length,stepPixels:Math.round(step),image:{width:W,height:H}};
+}
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
  const rows=Array.isArray(parsed?.rows)?parsed.rows:[];
@@ -1586,25 +1616,16 @@ function analyzeDocumentText(){
  }else if(type==='detail'){
   parsed.date=currentOcrDetailDate||extractDocDate(t);
   if(parsed.date)document.getElementById('documentDate').value=parsed.date;
-  parsed.rows=lines.map((line,index)=>{
+  const geometry=buildDetailRowsFromGeometry(ocrCandidateResults);
+  parsed.rows=geometry?geometry.rows:lines.map((line,index)=>{
    const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
-   const withoutTimes=line.replace(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g,' ');
-   const amounts=withoutTimes.replace(/[，,]/g,'').match(/(?:¥|￥)?\s*\d{2,}/g)||[];
-   const fare=amounts.length?Number(amounts[amounts.length-1].replace(/[^\d]/g,'')):null;
-   const paymentMatch=line.match(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/);
-   let placeText=withoutTimes.replace(/(?:¥|￥)?\s*\d{2,}/g,' ').replace(/現金|クレジット|クレカ|カード|電子マネー|交通系|PayPay|ＱＲ|QR|チケット|未収|迎車券|回数券/g,' ').replace(/\s+/g,' ').trim();
-   const sep=placeText.match(/^(.+?)(?:→|➡|から|発)\s*(.+?)(?:まで|着)?$/);
-   return {lineNo:index+1,times,boardTime:times[0]||'',alightTime:times[1]||'',fare,paymentMethod:paymentMatch?paymentMatch[0]:'',boardPlace:sep?sep[1]:'',alightPlace:sep?sep[2]:'',placeText,rawLine:line};
-  }).filter(x=>x.times.length>0||x.fare!==null||x.paymentMethod||x.placeText.length>0);
-  if(currentOcrDetailTimes.length){
+   return {lineNo:index+1,boardTime:times[0]||'',alightTime:times[1]||'',fare:null,cash:null,ticket:null,card:null,paymentReadComplete:false,boardPlace:'',alightPlace:'',placeText:'',rawLine:line,readSource:'fulltext_fallback'};
+  }).filter(x=>x.boardTime||x.alightTime||x.rawLine);
+  parsed.rowReadMode=geometry?'文字位置から列別に抽出':'全文OCRの暫定抽出（列の対応は未確定）';
+  parsed.geometrySource=geometry?.source||'';
+  if(!geometry&&currentOcrDetailTimes.length){
    const byLine=new Map(currentOcrDetailTimes.map(x=>[x.lineNo,x]));
-   parsed.rows.forEach((row,index)=>{
-    const fixed=byLine.get(index+1);if(!fixed)return;
-    if(fixed.boardTime)row.boardTime=fixed.boardTime;
-    if(fixed.alightTime)row.alightTime=fixed.alightTime;
-    row.fixedTimeRead=!!(fixed.boardTime||fixed.alightTime);
-    row.rawFixedTimeText=fixed.rawTimeText;
-   });
+   parsed.rows.forEach((row,index)=>{const fixed=byLine.get(index+1);if(!fixed)return;if(fixed.boardTime)row.boardTime=fixed.boardTime;if(fixed.alightTime)row.alightTime=fixed.alightTime;row.fixedTimeRead=!!(fixed.boardTime||fixed.alightTime);row.rawFixedTimeText=fixed.rawTimeText;});
   }
   parsed.lines=lines;
   parsed.assistantReview=assistantReviewDetailOcr(parsed);
