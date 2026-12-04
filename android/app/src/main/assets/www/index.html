@@ -1571,7 +1571,7 @@ function buildDetailRowsFromGeometry(candidates){
  const fixedDetailProfile=profiles[currentOcrDetailLayoutProfile]||profiles.compact;
  const cols=fixedDetailProfile.columns;
  const rowConfig=fixedDetailProfile.row||{};
- let gridFirst=Number(rowConfig.firstCenter??nominalFirst);
+ let gridFirst=firstAnchor;
  let gridStep=Number(rowConfig.rowStep??nominalStep);
  const maxRows=Math.max(1,Math.min(30,Number(rowConfig.maxRows)||30));
  const anchors=anchorGroups.map(g=>g.reduce((a,b)=>a+b,0)/g.length)
