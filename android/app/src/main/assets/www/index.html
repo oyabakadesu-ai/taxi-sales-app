@@ -659,6 +659,20 @@ async function readDetailHeaderDate(worker,imageUrl){
  }
  return '';
 }
+// OCRの文字行から傾きを推定した後、読み取り専用キャンバスを回転補正する。
+// 元写真・プレビュー・保存画像は変更しない。余白を白で埋め、切り落としを避ける。
+function createDeskewedOcrCanvas(sourceCanvas,angleDegrees){
+ if(!sourceCanvas||!Number.isFinite(angleDegrees)||Math.abs(angleDegrees)<.05)return sourceCanvas;
+ const radians=-angleDegrees*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
+ const width=Math.ceil(sourceCanvas.width*cos+sourceCanvas.height*sin);
+ const height=Math.ceil(sourceCanvas.width*sin+sourceCanvas.height*cos);
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+ ctx.translate(width/2,height/2);ctx.rotate(radians);
+ ctx.drawImage(sourceCanvas,-sourceCanvas.width/2,-sourceCanvas.height/2);
+ return canvas;
+}
 function makeOcrCanvas(imageUrl,mode='contrast'){
  return new Promise((resolve,reject)=>{
   const img=new Image();
@@ -847,6 +861,31 @@ async function readReportPhoto(){
   }
   // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
   let first=await runOne('日本語＋英数字',0);
+  // 明細は初回OCRの文字行から傾きを推定し、必要な場合だけ補正画像でもう一度読む。
+  // 角度が大きすぎる場合は誤推定の可能性があるため、自動回転せず確認に回す。
+  if(type==='detail'&&first?.data?.words?.length){
+   const skew=estimateOcrTextSkewDegrees(first.data);
+   if(Number.isFinite(skew)&&Math.abs(skew)>=.25&&Math.abs(skew)<=4.5){
+    try{
+     status.textContent='明細の傾きを補正して再読み取りしています…';
+     const correctedCanvas=createDeskewedOcrCanvas(await getCanvas(0),skew);
+     await worker.setParameters({tessedit_pageseg_mode:modes[0],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+     const correctedResult=await worker.recognize(correctedCanvas);
+     const correctedText=(correctedResult?.data?.text||'').trim();
+     const correctedConfidence=Number(correctedResult?.data?.confidence||0);
+     if(correctedText&&correctedResult?.data?.words?.length){
+      const correctedDigits=(correctedText.match(/[0-9０-９]/g)||[]).length;
+      const correctedSignals=(correctedText.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|カード|チケット|乗車|降車/g)||[]).length;
+      const correctedScore=correctedConfidence*.15+Math.min(correctedDigits,40)*.35+Math.min(correctedText.length,500)*.01+Math.min(correctedSignals,30)*2+12;
+      const correctedItem={text:correctedText,confidence:Math.round(correctedConfidence),label:'傾き補正画像・日本語＋英数字',score:correctedScore,data:correctedResult.data,imageWidth:correctedCanvas.width,imageHeight:correctedCanvas.height};
+      ocrCandidateResults.push(correctedItem);
+      if(correctedScore>bestScore){
+       recognized=correctedText;confidence=correctedConfidence;bestScore=correctedScore;bestOcrData=correctedResult.data;
+      }
+     }
+    }catch(deskewError){console.warn('Detail OCR deskew retry failed',deskewError);}
+   }
+  }
   let complete=isGoodEnough(first);
   // 営業明細は全ページOCRを1回に限定する。詳細な行別認識は下の固定座標処理で行う。
   // 旧方式は全ページを3画像×3分割方式で最大9回認識し、撮影端末で数分かかっていた。
@@ -1549,12 +1588,12 @@ function buildDetailRowsFromGeometry(candidates){
  const words=source.data.words.filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&Number(w.confidence??100)>=15)
   .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
  if(words.length<30)return null;
- const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio,left=currentOcrDetailTableLeftRatio;
- // 11/29のように明細表がページ途中から始まる帳票と、上端から始まる帳票を
- // OCR文字位置から自動判定する。前回のプロファイル状態を引き継いで誤判定しない。
+ const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio;
+ // 列座標はOCR画像全体に対する正規化座標。tableLeftを再適用すると
+ // compact帳票でX座標が右へずれ、時刻・場所・金額の列が混線するため直接正規化する。
  const profiles=window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles||{};
  if(!profiles.compact)return null;
- for(const w of words)w.xNorm=.07+(w.x/W-left)/(1-2*left)*.86;
+ for(const w of words)w.xNorm=w.x/W;
  // 時刻欄は両レイアウトの範囲を合わせて検出し、先頭行の高さでレイアウトを判定。
  const timeAnchors=words.filter(w=>
   w.xNorm>=.09&&w.xNorm<.245&&
@@ -1575,20 +1614,42 @@ function buildDetailRowsFromGeometry(candidates){
  let gridFirst=firstAnchor;
  let gridStep=Number(rowConfig.rowStep??nominalStep);
  const maxRows=Math.max(1,Math.min(30,Number(rowConfig.maxRows)||30));
- const anchors=anchorGroups.map(g=>g.reduce((a,b)=>a+b,0)/g.length)
-  .map(y=>({index:Math.round((y-gridFirst)/gridStep),y}))
-  .filter(a=>a.index>=0&&a.index<maxRows&&Math.abs(a.y-(gridFirst+a.index*gridStep))<=gridStep*.48);
- if(anchors.length>=5){
-  const mx=anchors.reduce((n,a)=>n+a.index,0)/anchors.length;
-  const my=anchors.reduce((n,a)=>n+a.y,0)/anchors.length;
-  const denom=anchors.reduce((n,a)=>n+(a.index-mx)**2,0);
-  if(denom>0){
+ // 時刻アンカー間の距離から行間隔を推定する。OCRが1行分の時刻を落とした場合も、
+ // 2行・3行分の間隔を割り戻して候補に含め、固定ピッチへの過剰な依存を避ける。
+ const anchorYs=anchorGroups.map(g=>g.reduce((a,b)=>a+b,0)/g.length);
+ const stepCandidates=[gridStep];
+ for(let i=0;i<anchorYs.length;i++)for(let j=i+1;j<anchorYs.length;j++){
+  const gap=anchorYs[j]-anchorYs[i];
+  for(let skipped=1;skipped<=3;skipped++){
+   const candidate=gap/skipped;
+   if(candidate>=gridStep*.72&&candidate<=gridStep*1.28)stepCandidates.push(candidate);
+  }
+ }
+ let bestStepScore=-Infinity,bestStep=gridStep;
+ for(const candidate of stepCandidates){
+  const indices=anchorYs.map(y=>Math.round((y-firstAnchor)/candidate));
+  const residuals=anchorYs.map((y,i)=>Math.abs(y-(firstAnchor+indices[i]*candidate)));
+  const support= residuals.filter(r=>r<=candidate*.27).length;
+  const unique=new Set(indices.filter((n,i)=>residuals[i]<=candidate*.27)).size;
+  const residualPenalty=residuals.reduce((n,r)=>n+Math.min(1,r/candidate),0);
+  const score=support*100+unique*8-residualPenalty*18-Math.abs(candidate-gridStep)/gridStep*8;
+  if(score>bestStepScore){bestStepScore=score;bestStep=candidate;}
+ }
+ gridStep=bestStep;
+ let anchors=anchorYs.map(y=>({index:Math.round((y-gridFirst)/gridStep),y}))
+  .filter(a=>a.index>=0&&a.index<maxRows&&Math.abs(a.y-(gridFirst+a.index*gridStep))<=gridStep*.30);
+ // 外れ値を除いて直線近似し、撮影倍率・わずかな縦方向の伸縮を吸収する。
+ if(anchors.length>=3){
+  for(let pass=0;pass<2;pass++){
+   const mx=anchors.reduce((n,a)=>n+a.index,0)/anchors.length;
+   const my=anchors.reduce((n,a)=>n+a.y,0)/anchors.length;
+   const denom=anchors.reduce((n,a)=>n+(a.index-mx)**2,0);
+   if(denom<=0)break;
    const fittedStep=anchors.reduce((n,a)=>n+(a.index-mx)*(a.y-my),0)/denom;
    const fittedFirst=my-fittedStep*mx;
-   if(fittedStep>=gridStep*.85&&fittedStep<=gridStep*1.15&&Math.abs(fittedFirst-gridFirst)<=gridStep*.45){
-    gridFirst=fittedFirst;
-    gridStep=fittedStep;
-   }
+   if(fittedStep<gridStep*.80||fittedStep>gridStep*1.20||Math.abs(fittedFirst-gridFirst)>gridStep*.65)break;
+   gridFirst=fittedFirst;gridStep=fittedStep;
+   anchors=anchors.filter(a=>Math.abs(a.y-(gridFirst+a.index*gridStep))<=gridStep*.28);
   }
  }
  let lastGridIndex=-1,highestGridIndex=-1;
