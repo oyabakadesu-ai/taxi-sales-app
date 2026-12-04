@@ -1553,7 +1553,7 @@ function buildDetailRowsFromGeometry(candidates){
  // 11/29のように明細表がページ途中から始まる帳票と、上端から始まる帳票を
  // OCR文字位置から自動判定する。前回のプロファイル状態を引き継いで誤判定しない。
  const profiles=window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles||{};
- if(!profiles.compact||!profiles.offset)return null;
+ if(!profiles.compact)return null;
  for(const w of words)w.xNorm=.07+(w.x/W-left)/(1-2*left)*.86;
  // 時刻欄は両レイアウトの範囲を合わせて検出し、先頭行の高さでレイアウトを判定。
  const timeAnchors=words.filter(w=>
