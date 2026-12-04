@@ -82,8 +82,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div><label for="assistantTo">集計終了日</label><input id="assistantTo" type="date"></div>
  </div>
  <div class="row" style="margin-top:9px">
-  <button class="secondary" onclick="assistantAnalyzePeriod()">保存データを集計</button>
-  <button class="secondary" onclick="assistantRunAudit()">保存データを再点検</button>
+  <button class="secondary" onclick="assistantSafeAction('aggregate')">保存データを集計</button>
+  <button class="secondary" onclick="assistantSafeAction('audit')">保存データを再点検</button>
   <button class="secondary" onclick="assistantShowDocuments()">読み取り帳票を確認</button>
  </div>
  <div class="panel" style="margin-top:12px;background:#f7fafc">
@@ -2181,6 +2181,19 @@ function assistantShowDispatchAnalysis(){
  '</tbody></table><p class="muted">対象営業明細：'+a.details+'日分。会社別件数は保存済みチェック情報で判定できた範囲の暫定値です。迎車あり・なしの件数は、各乗車行に迎車状態が保存されている場合のみ別途集計します。</p>';
 }
 
+function assistantSafeAction(action){
+ const el=document.getElementById('assistantAnswer');
+ if(!el)return;
+ el.textContent=action==='audit'?'保存データを再点検しています…':'保存データを集計しています…';
+ try{
+  if(action==='aggregate')assistantAnalyzePeriod();
+  else if(action==='audit')assistantRunAudit();
+  else throw new Error('未対応の処理です');
+ }catch(e){
+  console.error('アシスタント処理エラー',e);
+  el.textContent='処理中にエラーが発生しました。\\n'+(e&&e.message?e.message:String(e))+'\\nアプリを閉じて開き直しても再発する場合は、この表示を教えてください。';
+ }
+}
 function assistantAnalyzePeriod(){
  const r=assistantGetSnapshot(),el=document.getElementById('assistantAnswer');
  if(!r.range.ok){el.textContent='開始日は終了日以前の日付にしてください。';return}
