@@ -1568,7 +1568,7 @@ function buildDetailRowsFromGeometry(candidates){
  const firstAnchor=anchorGroups.length?anchorGroups[0].reduce((a,b)=>a+b,0)/anchorGroups[0].length:null;
  if(firstAnchor===null)return null;
  currentOcrDetailLayoutProfile=firstAnchor>=.105?'offset':'compact';
- const fixedDetailProfile=profiles[currentOcrDetailLayoutProfile];
+ const fixedDetailProfile=profiles[currentOcrDetailLayoutProfile]||profiles.compact;
  const cols=fixedDetailProfile.columns;
  const rowConfig=fixedDetailProfile.row||{};
  let gridFirst=Number(rowConfig.firstCenter??nominalFirst);
