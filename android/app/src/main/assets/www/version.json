@@ -1,5 +1,5 @@
 {
-  "version": "1.8.3",
-  "releaseNotes": "営業明細OCRの行位置補正を改善。自動更新バージョンを修正。",
+  "version": "1.8.4",
+  "releaseNotes": "営業明細OCRを可変30行・固定列座標方式に改善し、行ごとの追加OCRを削減。",
   "updatedAt": "2026-12-04"
 }
