@@ -1596,10 +1596,23 @@ function buildDetailRowsFromGeometry(candidates){
  if(!profiles.compact)return null;
  for(const w of words)w.xNorm=w.x/W;
  // 時刻欄は両レイアウトの範囲を合わせて検出し、先頭行の高さでレイアウトを判定。
- const timeAnchors=words.filter(w=>
-  w.xNorm>=.09&&w.xNorm<.245&&
-  /(?:^|[^0-9])(?:[01]?\d|2[0-3])[:：.][0-5]\d/.test(normalizeOcrDigits(w.text))
- ).map(w=>w.y/H).sort((a,b)=>a-b);
+ // Tesseractが時刻を「05」「:」「32」のように複数wordへ分割する場合がある。
+ // 単語単位の正規表現だけでは全行のアンカーを失い、明細全体が空欄になるため、
+ // 時刻列内の同じ高さのwordを横につないでから時刻を検出する。
+ const timeColumnWords=words.filter(w=>w.xNorm>=.09&&w.xNorm<.245)
+  .sort((a,b)=>a.y-b.y||a.x-b.x);
+ const timeLineGroups=[];
+ for(const w of timeColumnWords){
+  const y=w.y/H;
+  let group=timeLineGroups.find(g=>Math.abs(g.y-y)<=.008);
+  if(!group){group={y,words:[]};timeLineGroups.push(group);}
+  group.words.push(w);
+  group.y=group.words.reduce((n,x)=>n+x.y/H,0)/group.words.length;
+ }
+ const timeAnchors=timeLineGroups.filter(g=>{
+  const line=g.words.slice().sort((a,b)=>a.x-b.x).map(w=>w.text).join('');
+  return /(?:^|[^0-9])(?:[01]?\d|2[0-3])[:：.][0-5]\d/.test(normalizeOcrDigits(line));
+ }).map(g=>g.y).sort((a,b)=>a-b);
  const anchorGroups=[];
  for(const y of timeAnchors){
   const last=anchorGroups[anchorGroups.length-1];
