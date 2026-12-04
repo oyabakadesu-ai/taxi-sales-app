@@ -1621,16 +1621,18 @@ function analyzeDocumentText(){
   parsed.date=currentOcrDetailDate||extractDocDate(t);
   if(parsed.date)document.getElementById('documentDate').value=parsed.date;
   const geometry=buildDetailRowsFromGeometry(ocrCandidateResults);
-  parsed.rows=geometry?geometry.rows:lines.map((line,index)=>{
+  const fixedFallback=currentOcrDetailTimes.filter(x=>x.boardTime||x.alightTime).map(x=>({
+   lineNo:x.lineNo,boardTime:x.boardTime||'',alightTime:x.alightTime||'',fare:null,cash:null,ticket:null,card:null,
+   paymentReadComplete:false,boardPlace:'',alightPlace:'',placeText:'',rawLine:x.rawTimeText||'',readSource:'fixed_time_fallback',fixedTimeRead:true
+  }));
+  const textFallback=lines.map((line,index)=>{
    const times=line.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[];
    return {lineNo:index+1,boardTime:times[0]||'',alightTime:times[1]||'',fare:null,cash:null,ticket:null,card:null,paymentReadComplete:false,boardPlace:'',alightPlace:'',placeText:'',rawLine:line,readSource:'fulltext_fallback'};
-  }).filter(x=>x.boardTime||x.alightTime||x.rawLine);
-  parsed.rowReadMode=geometry?'文字位置から列別に抽出':'全文OCRの暫定抽出（列の対応は未確定）';
+  }).filter(x=>x.boardTime||x.alightTime);
+  parsed.rows=geometry?geometry.rows:(fixedFallback.length?fixedFallback:textFallback);
+  parsed.rowReadMode=geometry?'文字位置から列別に抽出':fixedFallback.length?'固定行の時刻のみ暫定抽出':'全文OCRの時刻行のみ暫定抽出（列の対応は未確定）';
   parsed.geometrySource=geometry?.source||'';
-  if(!geometry&&currentOcrDetailTimes.length){
-   const byLine=new Map(currentOcrDetailTimes.map(x=>[x.lineNo,x]));
-   parsed.rows.forEach((row,index)=>{const fixed=byLine.get(index+1);if(!fixed)return;if(fixed.boardTime)row.boardTime=fixed.boardTime;if(fixed.alightTime)row.alightTime=fixed.alightTime;row.fixedTimeRead=!!(fixed.boardTime||fixed.alightTime);row.rawFixedTimeText=fixed.rawTimeText;});
-  }
+
   parsed.lines=lines;
   parsed.assistantReview=assistantReviewDetailOcr(parsed);
  }else if(type==='driver'){
