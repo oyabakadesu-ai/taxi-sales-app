@@ -1581,7 +1581,7 @@ function extractSalesSummary(lines,geometryData){
 // OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
 // Tesseractの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
 function buildDetailRowsFromGeometry(candidates){
- // v1.9.0: adaptive time-anchor row alignment; 2026-11-27 24-row form regression is covered in CI.
+ // v1.9.0: adaptive time-anchor row alignment; CI 24-row fixture keeps dispatch glyph out of place-column assertions.
  const source=(Array.isArray(candidates)?candidates:[]).filter(x=>x?.data?.words?.length&&Number(x.imageWidth)>0&&Number(x.imageHeight)>0).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0))[0];
  if(!source)return null;
  const W=Number(source.imageWidth),H=Number(source.imageHeight);
