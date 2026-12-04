@@ -1609,7 +1609,9 @@ function buildDetailRowsFromGeometry(candidates){
  if(firstAnchor===null)return null;
  currentOcrDetailLayoutProfile=firstAnchor>=.105?'offset':'compact';
  const fixedDetailProfile=profiles[currentOcrDetailLayoutProfile]||profiles.compact;
- const cols=fixedDetailProfile.columns;
+ // compact/offset は縦方向の行位置だけが異なる。同じ印字帳票なので横列座標は共通の基準を使う。
+ // offset側の旧列座標は全体画像に対して右へ寄っており、乗車地・降車地を取り違える。
+ const cols=profiles.compact.columns;
  const rowConfig=fixedDetailProfile.row||{};
  let gridFirst=firstAnchor;
  let gridStep=Number(rowConfig.rowStep??nominalStep);
