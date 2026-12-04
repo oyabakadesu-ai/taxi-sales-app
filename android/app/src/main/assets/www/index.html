@@ -1654,7 +1654,7 @@ function analyzeDocumentText(){
   parsed.handwrittenRows=[];
   lines.forEach((line,index)=>{
    const no=(line.match(/[①-㉟]/)||[])[0];
-   if(no)parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:(line.match(/[0-9０-９][0-9０-９,，.．]{2,}/g)||[])});
+   if(no)const amounts=(line.match(/[0-9０-９][0-9０-９,，.．]{2,}/g)||[]);\n    parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amountText:amounts.join(' / ')});
   });
   parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
  }
@@ -1672,7 +1672,7 @@ function updateParsedListField(field,value){
  currentDocumentData[field]=String(value||'').split(/[、,，/／\n]+/).map(x=>x.trim()).filter(Boolean);
  saveOcrDraft();
 }
-function updateDetailCell(index,field,value){
+function updateHandwrittenRow(index,field,value){\n if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;\n currentDocumentData.handwrittenRows[index][field]=String(value??'');\n saveOcrDraft();\n}\nfunction updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['distance','people','cash','ticket','card'];
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
@@ -1734,7 +1734,7 @@ function renderDocumentPreview(d){
   const marks=(d.dispatchMarks||[]).join('、'),checks=(d.checkItems||[]).join('、');
   html+='<tr><th>配車記号候補</th><td><textarea oninput="updateParsedListField(\'dispatchMarks\',this.value)" placeholder="ツ、本、G、Uなど" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
   html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
-  html+=row('丸数字No候補',(d.handwrittenRows||[]).length+'行');
+  const handwrittenRows=d.handwrittenRows||[];\n  html+=row('丸数字No候補',handwrittenRows.length+'行');\n  if(handwrittenRows.length){\n   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:520px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th></tr></thead><tbody>';\n   handwrittenRows.forEach((x,i)=>{html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td></tr>';});\n   html+='</tbody></table></div></td></tr>';\n  }
   html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
   html+='<tr><td colspan="2"><small>金額はOCR候補として扱い、推測で確定しません。日付は表面・印字裏面との照合後に確定します。売上への二重計上はしません。</small></td></tr>';
  }
