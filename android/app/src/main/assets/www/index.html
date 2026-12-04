@@ -813,7 +813,8 @@ async function readReportPhoto(){
   async function runOne(languageLabel,attempt){
    await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
    status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/'+modes.length;
-   const sourceCanvas=await getCanvas(attempt);\n   const result=await worker.recognize(sourceCanvas);
+   const sourceCanvas=await getCanvas(attempt);
+   const result=await worker.recognize(sourceCanvas);
    const candidate=(result?.data?.text||'').trim();
    const conf=Number(result?.data?.confidence||0);
    const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
