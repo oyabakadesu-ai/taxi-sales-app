@@ -161,6 +161,10 @@ jobs:
           helper = source[h0:h1]
           normalizer = source[n0:n1]
           test = r"""
+          let currentOcrDetailFirstRowCenterRatio=195/1500;
+          let currentOcrDetailRowStepRatio=45/1500;
+          let currentOcrDetailTableLeftRatio=.063;
+          let currentOcrDetailLayoutProfile='compact';
           const W=1000,H=1500, words=[];
           const add=(text,x,y)=>words.push({text,confidence:95,bbox:{x0:x-12,x1:x+12,y0:y-10,y1:y+10}});
           const headerY=150;
