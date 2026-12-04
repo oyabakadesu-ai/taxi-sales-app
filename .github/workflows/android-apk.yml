@@ -207,7 +207,9 @@ jobs:
           ];
           expectedTimes.forEach((times,i)=>{
             const y=(.111+i*.0282)*H;
-            addSample(times[0],150,y); addSample(times[1],190,y);
+            // 実OCRで起きる「05」「:」「59」の分割を再現し、行アンカーと時刻欄の復元を検証。
+            const splitTime=(value,base)=>{const m=value.match(/^(\\d{2}):(\\d{2})$/);if(!m)throw new Error("Invalid fixture time "+value);addSample(m[1],base-12,y);addSample(":",base,y);addSample(m[2],base+11,y);};
+            splitTime(times[0],145); splitTime(times[1],185);
             addSample("0:12",225,y); // 営業時間欄。乗車・降車時刻へ混入しないことを検証
             addSample("中区栄"+(i+1),340,y); addSample("中区名駅"+(i+1),470,y);
             addSample("2.5",560,y);
