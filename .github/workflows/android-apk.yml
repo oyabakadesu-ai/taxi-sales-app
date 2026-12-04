@@ -143,6 +143,44 @@ jobs:
               f.write(sales_helper + "\n" + completion_test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
+          # Verify the detail-row geometry parser with synthetic coordinates matching the printed form columns.
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, tempfile
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          h0 = source.find("function buildDetailRowsFromGeometry(")
+          h1 = source.find("\\nfunction assistantReviewDetailOcr(", h0)
+          n0 = source.find("function normalizeOcrDigits(")
+          n1 = source.find("\\nfunction findLabeledNumber(", n0)
+          if min(h0,h1,n0,n1) < 0:
+              raise SystemExit("Detail geometry parser or digit normalizer missing")
+          helper = source[h0:h1]
+          normalizer = source[n0:n1]
+          test = r"""
+          const W=1000,H=1500, words=[];
+          const add=(text,x,y)=>words.push({text,confidence:95,bbox:{x0:x-12,x1:x+12,y0:y-10,y1:y+10}});
+          const headerY=150;
+          add("乗車地",310,headerY); add("降車地",440,headerY);
+          add("現収",630,headerY); add("チケット",700,headerY); add("カード",770,headerY);
+          for(let i=1;i<=3;i++){
+            const y=195+(i-1)*45;
+            add(String(i),75,y); add("06:0"+(i-1),110,y); add("06:0"+i,150,y);
+            add("中区栄"+i,310,y); add("中区名駅"+i,440,y);
+            add(String(700*i),630,y); add("0",700,y); add("0",770,y); add("現金",840,y);
+          }
+          const parsed=buildDetailRowsFromGeometry([{score:100,label:"test",imageWidth:W,imageHeight:H,data:{words}}]);
+          if(!parsed || parsed.rows.length!==3) throw new Error("Expected three parsed detail rows");
+          const row=parsed.rows[0];
+          if(row.boardTime!=="06:00"||row.alightTime!=="06:01") throw new Error("Time columns were not separated: "+JSON.stringify(row));
+          if(row.boardPlace!=="中区栄1"||row.alightPlace!=="中区名駅1") throw new Error("Place columns were not separated: "+JSON.stringify(row));
+          if(row.cash!==700||row.ticket!==0||row.card!==0||row.fare!==700) throw new Error("Payment columns or fare total incorrect: "+JSON.stringify(row));
+          if(row.paymentMethod!=="現金") throw new Error("Payment method column missing: "+JSON.stringify(row));
+          console.log("Detail geometry parser synthetic tests passed");
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+              f.write(normalizer + "\n" + helper + "\n" + test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
           PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
