@@ -233,7 +233,6 @@ jobs:
           const matched=sampleParsed.rows.filter((row,i)=>row.fare===handwrittenFareTotals[i]).length;
           if(matched!==24) throw new Error("2026-11-27 handwritten sequence match "+matched+"/24");
           console.log("2026-11-27 24-row printed-to-handwritten payment sequence passed: "+matched+"/24");
-          });
           console.log("2026-11-27 24-row ordering and column regression passed");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
