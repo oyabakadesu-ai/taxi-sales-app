@@ -1586,7 +1586,10 @@ function assistantReviewDetailOcr(parsed){
   ticket:rows.filter(x=>x.ticket===null||x.ticket===undefined||x.ticket==='').length,
   card:rows.filter(x=>x.card===null||x.card===undefined||x.card==='').length
  };
+ const geometryUsed=rows.some(x=>x.readSource==='tesseract_bbox');
+ const incompletePaymentRows=rows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='')).length;
  const issues=[];
+ if(!geometryUsed)issues.push('列別の文字位置抽出ができず、全文OCRの暫定結果です');
  if(!mlKitUsed)issues.push('端末内ML Kitの追加結果がありません（通常OCRのみ）');
  if(countSet.length>1)issues.push('OCR方式ごとに乗車候補行数が一致しません');
  if(missing.boardTime)issues.push('乗車時刻が未入力 '+missing.boardTime+'行');
@@ -1594,7 +1597,7 @@ function assistantReviewDetailOcr(parsed){
  if(missing.boardPlace)issues.push('乗車地が未入力 '+missing.boardPlace+'行');
  if(missing.alightPlace)issues.push('降車地が未入力 '+missing.alightPlace+'行');
  if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
- return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,detectedRows:rows.length,candidateRideCounts,missing,issues,needsReview:issues.length>0};
+ return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:rows.length,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
@@ -1661,7 +1664,7 @@ function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['distance','people','cash','ticket','card'];
  currentDocumentData.rows[index][field]=numeric.includes(field)?(value===''?null:Number(value)):value;
- saveOcrDraft();renderDocumentPreview(currentDocumentData);
+ saveOcrDraft();renderDocumentPreview(currentDocumentData);renderDocumentPreview(currentDocumentData);
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
@@ -1686,7 +1689,7 @@ function renderDocumentPreview(d){
   html+=row('営業日',d.date||'（右上の日付を読み取れません。原本で確認してください）');
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
-  html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます</td></tr>';
+  html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
   if(d.assistantReview){
    const a=d.assistantReview,m=a.missing||{};
    const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
