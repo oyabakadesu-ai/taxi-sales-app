@@ -1554,10 +1554,39 @@ function buildDetailRowsFromGeometry(candidates){
  // 用紙の印字行番号に合わせた固定行グリッドを使う。OCRで読めない行があっても
  // 後続行を詰めず、空欄のまま同じ行番号に残す。
  const rowConfig=fixedDetailProfile.row||{};
- const gridFirst=Number(rowConfig.firstCenter??nominalFirst);
- const gridStep=Number(rowConfig.rowStep??nominalStep);
+ let gridFirst=Number(rowConfig.firstCenter??nominalFirst);
+ let gridStep=Number(rowConfig.rowStep??nominalStep);
  const maxRows=Math.max(1,Math.min(30,Number(rowConfig.maxRows)||30));
  for(const w of words)w.xNorm=.07+(w.x/W-left)/(1-2*left)*.86;
+
+ // 写真のわずかな傾き・台形歪みで下段ほど固定行グリッドからずれるため、
+ // まず時刻欄の文字位置を行アンカーとして拾い、行番号を保ったまま縦位置と行間を補正する。
+ const timeAnchors=words.filter(w=>
+  w.xNorm>=cols.boardTime[0]&&w.xNorm<cols.duration[1]&&
+  /(?:^|[^0-9])(?:[01]?\\d|2[0-3])[:：.][0-5]\\d/.test(normalizeOcrDigits(w.text))
+ ).map(w=>w.y/H).sort((a,b)=>a-b);
+ const anchorGroups=[];
+ for(const y of timeAnchors){
+  const last=anchorGroups[anchorGroups.length-1];
+  if(last&&y-last[last.length-1]<=.0105)last.push(y);
+  else anchorGroups.push([y]);
+ }
+ const anchors=anchorGroups.map(g=>g.reduce((a,b)=>a+b,0)/g.length)
+  .map(y=>({index:Math.round((y-gridFirst)/gridStep),y}))
+  .filter(a=>a.index>=0&&a.index<maxRows&&Math.abs(a.y-(gridFirst+a.index*gridStep))<=gridStep*.48);
+ if(anchors.length>=5){
+  const mx=anchors.reduce((n,a)=>n+a.index,0)/anchors.length;
+  const my=anchors.reduce((n,a)=>n+a.y,0)/anchors.length;
+  const denom=anchors.reduce((n,a)=>n+(a.index-mx)**2,0);
+  if(denom>0){
+   const fittedStep=anchors.reduce((n,a)=>n+(a.index-mx)*(a.y-my),0)/denom;
+   const fittedFirst=my-fittedStep*mx;
+   if(fittedStep>=gridStep*.85&&fittedStep<=gridStep*1.15&&Math.abs(fittedFirst-gridFirst)<=gridStep*.45){
+    gridFirst=fittedFirst;
+    gridStep=fittedStep;
+   }
+  }
+ }
  let lastGridIndex=-1,highestGridIndex=-1;
  for(const w of words){
   const yRatio=w.y/H;
