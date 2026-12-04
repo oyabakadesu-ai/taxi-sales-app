@@ -109,46 +109,16 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
               "maxRows": 30
           },
           "columns": {
-              "boardTime": [
-                  0.09,
-                  0.132
-              ],
-              "alightTime": [
-                  0.132,
-                  0.171
-              ],
-              "duration": [
-                  0.171,
-                  0.207
-              ],
-              "dispatchMark": [
-                  0.207,
-                  0.255
-              ],
-              "boardPlace": [
-                  0.255,
-                  0.382
-              ],
-              "alightPlace": [
-                  0.382,
-                  0.505
-              ],
-              "distance": [
-                  0.505,
-                  0.55
-              ],
-              "cash": [
-                  0.6,
-                  0.666
-              ],
-              "ticket": [
-                  0.666,
-                  0.74
-              ],
-              "card": [
-                  0.74,
-                  0.807
-              ]
+              "boardTime": [0.124, 0.162],
+              "alightTime": [0.162, 0.198],
+              "duration": [0.198, 0.232],
+              "dispatchMark": [0.232, 0.264],
+              "boardPlace": [0.264, 0.383],
+              "alightPlace": [0.383, 0.518],
+              "distance": [0.518, 0.55],
+              "cash": [0.586, 0.648],
+              "ticket": [0.648, 0.701],
+              "card": [0.701, 0.765]
           }
       },
       "offset": {
