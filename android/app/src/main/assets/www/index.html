@@ -1551,7 +1551,7 @@ function buildDetailRowsFromGeometry(candidates){
  for(const c of clusters){if(c.cy<=headerY+H*.012)continue;for(const w of c.words){if(w.x/W>.095)continue;const m=w.text.match(/^0*(\d{1,2})$/);if(!m)continue;const n=Number(m[1]);if(n<1||n>25)continue;if(!anchors.some(a=>a.no===n||Math.abs(a.y-c.cy)<H*.012))anchors.push({no:n,y:c.cy});}}
  anchors.sort((a,b)=>a.y-b.y);if(anchors.length<3)return null;
  const gaps=anchors.slice(1).map((a,i)=>a.y-anchors[i].y).filter(v=>v>H*.014&&v<H*.06),step=median(gaps)||H*.029;
- const cols={boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],cash:[.60,.666],ticket:[.666,.74],card:[.74,.807]};
+ const cols={boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],cash:[.60,.666],ticket:[.666,.74],card:[.74,.807],unpaidAccount:[.807,.88]};
  const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim(),cell=(row,key)=>join(row.filter(w=>w.x/W>=cols[key][0]&&w.x/W<cols[key][1]));
  const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
@@ -1661,7 +1661,7 @@ function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['distance','people','cash','ticket','card'];
  currentDocumentData.rows[index][field]=numeric.includes(field)?(value===''?null:Number(value)):value;
- saveOcrDraft();
+ saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
