@@ -600,7 +600,7 @@ async function readDetailTimesByFixedRows(worker,sourceCanvas){
  const y0=currentOcrDetailFirstRowCenterRatio-.011,rowStep=currentOcrDetailRowStepRatio,rowHeight=.022;
  const parseTimes=value=>{
   const raw=normalizeOcrDigits(value||'').replace(/[：．]/g,':');
-  const matches=[...raw.matchAll(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)];
+  const matches=[...raw.matchAll(/([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)];
   return {raw,times:matches.map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2])};
  };
  for(let i=0;i<25;i++){
