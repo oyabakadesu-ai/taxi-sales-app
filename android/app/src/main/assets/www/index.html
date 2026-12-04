@@ -1584,15 +1584,9 @@ function buildDetailRowsFromGeometry(candidates){
  },[]).map(x=>x.center);
  const overflowRowsDetected=Math.max(0,rowCenters.length-30);
  rowCenters=rowCenters.slice(0,30);
- const cols=offset?{
-  boardTime:[.10,.15],alightTime:[.15,.20],duration:[.20,.245],dispatchMark:[.245,.28],
-  boardPlace:[.304,.431],alightPlace:[.431,.533],distance:[.533,.573],people:[.573,.659],
-  cash:[.659,.718],ticket:[.718,.786],card:[.786,.854],unpaidAccount:[.854,.923]
- }:{
-  boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],
-  boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],
-  cash:[.60,.666],ticket:[.666,.74],card:[.74,.807],unpaidAccount:[.807,.88]
- };
+ const fixedDetailProfile=window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles?.[currentOcrDetailLayoutProfile]||window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles?.compact;
+ const cols=fixedDetailProfile?.columns;
+ if(!cols)return null;
  const rowsByNo=Array.from({length:rowCenters.length},()=>[]);
  for(const w of words){
   let nearest=-1,distance=Infinity;
@@ -1623,11 +1617,11 @@ function buildDetailRowsFromGeometry(candidates){
   const hasPayment=[cash,ticket,card].some(v=>v!==null);
   const rawLine=join(rowWords),isCancelled=/(?:キャンセル|取\s*消|取消|cancel(?:led)?)/i.test(rawLine);
   if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&!hasPayment)continue;
-  rows.push({lineNo:i+1,boardTime,alightTime,duration:pick('duration'),boardPlace,alightPlace,
-   distance:parseNumber(pick('distance')),people:parseNumber(pick('people')),
+  rows.push({rowNo:i+1,lineNo:i+1,boardTime,alightTime,duration:pick('duration'),dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',boardPlace,alightPlace,
+   distance:parseNumber(pick('distance')),
    cash:hasPayment?(cash??0):null,ticket:hasPayment?(ticket??0):null,card:hasPayment?(card??0):null,
    fare:hasPayment?(cash??0)+(ticket??0)+(card??0):null,
-   paymentMethod:pick('unpaidAccount'),paymentReadComplete:hasPayment,isCancelled,
+   paymentReadComplete:hasPayment,isCancelled,
    dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine,readSource:'row_grid_bbox',
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }

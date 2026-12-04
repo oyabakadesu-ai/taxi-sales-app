@@ -1,4 +1,3 @@
-// Fixed-coordinate OCR map for the standalone Android app only.
 window.TSUBAME_OCR_COORDINATE_MAP = {
   "version": 1,
   "document": "sales_report_front",
@@ -7,7 +6,7 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "width": 1053,
     "height": 1536,
     "coordinateSystem": "normalized_0_to_1",
-    "alignment": "reference_photo_only; page_rectification_required_for_other_photos"
+    "alignment": "guided_camera_frame_crop; fixed_normalized_coordinates"
   },
   "fields": {
     "date": {
@@ -101,6 +100,110 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "whitelist": "0123456789,"
     }
   },
+  "detailProfiles":   {
+      "compact": {
+          "row": {
+              "firstCenter": 0.076,
+              "rowStep": 0.02915,
+              "tableLeft": 0.07,
+              "maxRows": 30
+          },
+          "columns": {
+              "boardTime": [
+                  0.09,
+                  0.132
+              ],
+              "alightTime": [
+                  0.132,
+                  0.171
+              ],
+              "duration": [
+                  0.171,
+                  0.207
+              ],
+              "dispatchMark": [
+                  0.207,
+                  0.255
+              ],
+              "boardPlace": [
+                  0.255,
+                  0.382
+              ],
+              "alightPlace": [
+                  0.382,
+                  0.505
+              ],
+              "distance": [
+                  0.505,
+                  0.55
+              ],
+              "cash": [
+                  0.6,
+                  0.666
+              ],
+              "ticket": [
+                  0.666,
+                  0.74
+              ],
+              "card": [
+                  0.74,
+                  0.807
+              ]
+          }
+      },
+      "offset": {
+          "row": {
+              "firstCenter": 0.13,
+              "rowStep": 0.0268,
+              "tableLeft": 0.07,
+              "maxRows": 30
+          },
+          "columns": {
+              "boardTime": [
+                  0.1,
+                  0.15
+              ],
+              "alightTime": [
+                  0.15,
+                  0.2
+              ],
+              "duration": [
+                  0.2,
+                  0.245
+              ],
+              "dispatchMark": [
+                  0.245,
+                  0.28
+              ],
+              "boardPlace": [
+                  0.304,
+                  0.431
+              ],
+              "alightPlace": [
+                  0.431,
+                  0.533
+              ],
+              "distance": [
+                  0.533,
+                  0.573
+              ],
+              "cash": [
+                  0.659,
+                  0.718
+              ],
+              "ticket": [
+                  0.718,
+                  0.786
+              ],
+              "card": [
+                  0.786,
+                  0.854
+              ]
+          }
+      }
+  },
+  "requiredFrontFields": ["date","start_time","end_time","operating_count","dispatch_count","total_revenue","salary_revenue"],
+  "requiredDetailFields": ["rowNo","boardTime","alightTime","duration","dispatchMark","boardPlace","alightPlace","distance","cash","ticket","card"],
   "validation": {
     "reference_expected": {
       "date": "26/11/28",
