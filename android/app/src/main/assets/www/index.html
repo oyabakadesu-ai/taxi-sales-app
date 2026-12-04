@@ -1143,12 +1143,12 @@ async function readReportPhoto(){
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=(type==='handwritten'
-   ?'手書き帳票は読み取り対象外です。写真原本のみ保存できます。'
+   ?(recognized?'手書き裏面のOCR候補を取得しました（参考精度 '+confidence+'%）。丸数字・金額・配車記号は原本と照合してください。':'手書き裏面の文字を十分に認識できませんでした。写真原本は保存されます。')
    :type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length
-    ?'印字欄の固定座標読み取り完了。手書き欄は読み取り対象外です。'
+    ?'印字欄の固定座標読み取り完了。'
     :recognized
     ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
-    :'印字欄を読み取れませんでした。帳票を枠に合わせて撮影し直してください。');
+    :'帳票を十分に読み取れませんでした。写真を確認してください。');
   const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
@@ -1157,11 +1157,8 @@ async function readReportPhoto(){
    status.textContent+='\\n座標OCR候補数：'+diagnostic+'。読み取りなしの項目は空欄で表示し、手入力で補えます。';
   }
   if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
-  if(type==='handwritten'){
-   document.getElementById('documentPreview').textContent='手書き帳票は文字認識・自動入力を行いません。写真原本を確認用に保存します。';
-  }else{
-   analyzeDocumentText();
-  }
+  // 手書き裏面も通常OCRを実行し、認識文字を確認・修正できるようにする。
+  analyzeDocumentText();
  }catch(err){
   console.error('OCR failed at stage:',ocrStage,err);
   status.textContent='読み取りに失敗しました（'+ocrStage+'）：'+(err?.name?err.name+' / ':'')+(err?.message||String(err));
@@ -1653,7 +1650,13 @@ function analyzeDocumentText(){
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
-  parsed.note='手書き帳票は日付・チェック項目のみ集計対象。売上金額は集計しない。';
+  // 丸数字Noを含む行と金額候補を保持。認識値は確定せず原文照合用に使う。
+  parsed.handwrittenRows=[];
+  lines.forEach((line,index)=>{
+   const no=(line.match(/[①-㉟]/)||[])[0];
+   if(no)parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:(line.match(/[0-9０-９][0-9０-９,，.．]{2,}/g)||[])});
+  });
+  parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
 }
@@ -1729,10 +1732,11 @@ function renderDocumentPreview(d){
  }
  if(d.type==='handwritten'){
   const marks=(d.dispatchMarks||[]).join('、'),checks=(d.checkItems||[]).join('、');
-  html+='<tr><th>配車記号</th><td><textarea oninput="updateParsedListField(\'dispatchMarks\',this.value)" placeholder="ツ、本などを入力" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
-  html+='<tr><th>チェック項目</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
-  html+=row('売上集計','対象外');
-  html+='<tr><td colspan="2"><small>手書き裏面の日付はここでは確定しません。印字明細・表面日報との照合ルールを維持します。</small></td></tr>';
+  html+='<tr><th>配車記号候補</th><td><textarea oninput="updateParsedListField(\\'dispatchMarks\\',this.value)" placeholder="ツ、本、G、Uなど" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
+  html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\\'checkItems\\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
+  html+=row('丸数字No候補',(d.handwrittenRows||[]).length+'行');
+  html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\\'rawText\\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
+  html+='<tr><td colspan="2"><small>金額はOCR候補として扱い、推測で確定しません。日付は表面・印字裏面との照合後に確定します。売上への二重計上はしません。</small></td></tr>';
  }
  html+='</tbody></table></div>';el.innerHTML=html;
 }
