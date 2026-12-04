@@ -422,7 +422,7 @@ public class MainActivity extends Activity {
         send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
         send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報写真を読み取ってください。日付・帳票種類ごとに整理し、複数枚は同じ日付のセットとして確認してください。読めない数字や文字は推測せず不明としてください。");
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if(android.os.Build.VERSION.SDK_INT>=16) send.setClipData(android.content.ClipData.newUri(getContentResolver(),"日報写真",uris.get(0)));
+        if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報写真",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
         runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報写真を共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
       } catch(Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this,"写真の共有に失敗しました："+e.getMessage(),Toast.LENGTH_LONG).show()); }
     }
