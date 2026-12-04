@@ -1004,10 +1004,9 @@ async function readReportPhoto(){
     status.textContent='明細右上の日付を確認しています…';
     currentOcrDetailDate=await readDetailHeaderDate(worker,reportPhotoUrl);
    }catch(detailDateError){console.warn('Detail header date OCR failed',detailDateError);currentOcrDetailDate='';}
-   try{
-    const detailCanvas=await makeCoordinateCanvas(reportPhotoUrl,'original',1100/1536);
-    currentOcrDetailTimes=await readDetailTimesByFixedRows(worker,detailCanvas);
-   }catch(detailTimeError){console.warn('Detail fixed-row time OCR failed',detailTimeError);currentOcrDetailTimes=[];}
+   // 行ごとの追加OCR（最大25行×複数回）は処理時間が長く、列ずれの原因にもなるため実行しない。
+   // 1回のページOCRで取得した文字位置を、後段の固定X座標・可変Y行グリッドで解析する。
+   currentOcrDetailTimes=[];
   }
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
@@ -1576,12 +1575,15 @@ function buildDetailRowsFromGeometry(candidates){
   rowCenters=[...bins.entries()].filter(([,ys])=>ys.length>=2).sort((a,b)=>a[0]-b[0]).map(([,ys])=>ys.reduce((n,y)=>n+y,0)/ys.length);
  }
  if(rowCenters.length<3)return null;
+ const detectedRowCountBeforeCap=rowCenters.length;
  rowCenters=rowCenters.sort((a,b)=>a-b).reduce((out,y)=>{
   const last=out[out.length-1];
   if(last&&y-last.center<H*nominalStep*.48){last.center=(last.center*last.count+y)/(last.count+1);last.count++;}
   else out.push({center:y,count:1});
   return out;
- },[]).map(x=>x.center).slice(0,30);
+ },[]).map(x=>x.center);
+ const overflowRowsDetected=Math.max(0,rowCenters.length-30);
+ rowCenters=rowCenters.slice(0,30);
  const cols=offset?{
   boardTime:[.10,.15],alightTime:[.15,.20],duration:[.20,.245],dispatchMark:[.245,.28],
   boardPlace:[.304,.431],alightPlace:[.431,.533],distance:[.533,.573],people:[.573,.659],
@@ -1630,7 +1632,10 @@ function buildDetailRowsFromGeometry(candidates){
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }
  if(rows.length<3)return null;
- return {rows,source:source.label,sourceRows:rows.length,detectedRowCount:rowCenters.length,stepPixels:rowCenters.length>1?Math.round((rowCenters[rowCenters.length-1]-rowCenters[0])/(rowCenters.length-1)):0,image:{width:W,height:H},layout:currentOcrDetailLayoutProfile};
+ return {rows,source:source.label,sourceRows:rows.length,detectedRowCount:rowCenters.length,
+  detectedRowCountBeforeCap,overflowRowsDetected,maxRowsPerReport:30,
+  stepPixels:rowCenters.length>1?Math.round((rowCenters[rowCenters.length-1]-rowCenters[0])/(rowCenters.length-1)):0,
+  image:{width:W,height:H},layout:currentOcrDetailLayoutProfile};
 }
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
@@ -1662,6 +1667,7 @@ function assistantReviewDetailOcr(parsed){
  if(!geometryUsed)issues.push('列別の文字位置抽出ができず、全文OCRの暫定結果です');
  if(!mlKitUsed)issues.push('端末内ML Kitの追加結果がありません（通常OCRのみ）');
  if(countSet.length>1)issues.push('OCR方式ごとに乗車候補行数が一致しません');
+ if(Number(parsed?.overflowRowsDetected)>0)issues.push('30行を超える行候補を検出しました。31行目以降は次の日報として別に撮影・読み取りしてください');
  if(missing.boardTime)issues.push('乗車時刻が未入力 '+missing.boardTime+'行');
  if(missing.alightTime)issues.push('降車時刻が未入力 '+missing.alightTime+'行');
  if(missing.boardPlace)issues.push('乗車地が未入力 '+missing.boardPlace+'行');
@@ -1695,6 +1701,8 @@ function analyzeDocumentText(){
    paymentReadComplete:false,boardPlace:'',alightPlace:'',placeText:'',rawLine:x.rawTimeText||'',readSource:'time_only_preview',fixedTimeRead:true
   }));
   parsed.rows=geometry?geometry.rows:[];
+  parsed.overflowRowsDetected=geometry?.overflowRowsDetected||0;
+  parsed.maxRowsPerReport=30;
   parsed.timeOnlyPreview=geometry?[]:fixedFallback;
   parsed.rowReadMode=geometry?'写真レイアウト別の行グリッド＋列座標で抽出':'列の対応を確定できず（時刻だけの結果は参考表示・明細には保存しない）';
   parsed.geometrySource=geometry?.source||'';
