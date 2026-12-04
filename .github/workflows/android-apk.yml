@@ -199,13 +199,21 @@ jobs:
           ];
           const sampleWords=[];
           const addSample=(text,x,y)=>sampleWords.push({text,confidence:96,bbox:{x0:x-12,x1:x+12,y0:y-9,y1:y+9}});
+          const expectedPayments=[
+            [0,0,2500],[0,0,2100],[0,120,1180],[0,0,900],[0,0,1000],[0,0,800],
+            [1100,0,0],[0,1600,0],[0,1900,0],[0,0,1500],[0,0,1400],[0,0,2200],
+            [0,800,0],[1900,0,0],[700,0,0],[0,0,1800],[0,0,1900],[0,1700,0],
+            [80,1000,0],[1100,0,0],[0,2250,0],[1000,0,0],[0,0,3500],[0,10130,0]
+          ];
           expectedTimes.forEach((times,i)=>{
-            const y=(.12+i*.0282)*H;
+            const y=(.111+i*.0282)*H;
             addSample(times[0],150,y); addSample(times[1],190,y);
             addSample("0:12",225,y); // 営業時間欄。乗車・降車時刻へ混入しないことを検証
-            // Actual 11/27 horizontal positions: place columns are left of the legacy offset profile.
             addSample("中区栄"+(i+1),340,y); addSample("中区名駅"+(i+1),470,y);
-            addSample("2.5",560,y); addSample("0",650,y); addSample("120",715,y); addSample("2500",780,y);
+            addSample("2.5",560,y);
+            addSample(String(expectedPayments[i][0]),650,y);
+            addSample(String(expectedPayments[i][1]),715,y);
+            addSample(String(expectedPayments[i][2]),780,y);
           });
           const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"2026-11-27 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
           if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("2026-11-27 regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
@@ -215,8 +223,16 @@ jobs:
               throw new Error("2026-11-27 row order mismatch at "+(i+1)+": "+JSON.stringify(actual));
             if(actual.boardPlace!=="中区栄"+(i+1)||actual.alightPlace!=="中区名駅"+(i+1))
               throw new Error("2026-11-27 place-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
-            if(actual.cash!==0||actual.ticket!==120||actual.card!==2500||actual.fare!==2620)
+            const expected=expectedPayments[i],expectedFare=expected.reduce((a,b)=>a+b,0);
+            if(actual.cash!==expected[0]||actual.ticket!==expected[1]||actual.card!==expected[2]||actual.fare!==expectedFare)
               throw new Error("2026-11-27 payment-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
+          });
+          const detailFareTotal=sampleParsed.rows.reduce((sum,row)=>sum+Number(row.fare||0),0);
+          if(detailFareTotal!==46160) throw new Error("2026-11-27 printed detail fare total mismatch: "+detailFareTotal);
+          const handwrittenFareTotals=[2500,2100,1300,900,1000,800,1100,1600,1900,1500,1400,2200,800,1900,700,1800,1900,1700,1080,1100,2250,1000,3500,10130];
+          const matched=sampleParsed.rows.filter((row,i)=>row.fare===handwrittenFareTotals[i]).length;
+          if(matched!==24) throw new Error("2026-11-27 handwritten sequence match "+matched+"/24");
+          console.log("2026-11-27 24-row printed-to-handwritten payment sequence passed: "+matched+"/24");
           });
           console.log("2026-11-27 24-row ordering and column regression passed");
           """
