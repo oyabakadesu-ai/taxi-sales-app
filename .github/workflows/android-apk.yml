@@ -203,8 +203,9 @@ jobs:
             const y=(.12+i*.0282)*H;
             addSample(times[0],125,y); addSample(times[1],175,y);
             addSample("0:12",215,y);
-            addSample("中区栄"+(i+1),360,y); addSample("中区名駅"+(i+1),480,y);
-            addSample("2.5",560,y); addSample("0",700,y); addSample("120",760,y); addSample("2500",850,y);
+            // Actual 11/27 horizontal positions: place columns are left of the legacy offset profile.
+            addSample("中区栄"+(i+1),300,y); addSample("中区名駅"+(i+1),430,y);
+            addSample("2.5",530,y); addSample("0",630,y); addSample("120",700,y); addSample("2500",770,y);
           });
           const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"2026-11-27 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
           if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("2026-11-27 regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
@@ -214,6 +215,8 @@ jobs:
               throw new Error("2026-11-27 row order mismatch at "+(i+1)+": "+JSON.stringify(actual));
             if(actual.boardPlace!=="中区栄"+(i+1)||actual.alightPlace!=="中区名駅"+(i+1))
               throw new Error("2026-11-27 place-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
+            if(actual.cash!==0||actual.ticket!==120||actual.card!==2500||actual.fare!==2620)
+              throw new Error("2026-11-27 payment-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
           });
           console.log("2026-11-27 24-row ordering and column regression passed");
           """
