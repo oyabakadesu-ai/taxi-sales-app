@@ -201,7 +201,7 @@ jobs:
           const addSample=(text,x,y)=>sampleWords.push({text,confidence:96,bbox:{x0:x-12,x1:x+12,y0:y-9,y1:y+9}});
           expectedTimes.forEach((times,i)=>{
             const y=(.12+i*.0282)*H;
-            addSample(times[0],125,y); addSample(times[1],175,y);
+            addSample(times[0],125,y); addSample(times[1],150,y);
             addSample("0:12",190,y); // 営業時間欄。乗車・降車時刻へ混入しないことを検証
             // Actual 11/27 horizontal positions: place columns are left of the legacy offset profile.
             addSample("中区栄"+(i+1),300,y); addSample("中区名駅"+(i+1),430,y);
