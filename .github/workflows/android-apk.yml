@@ -188,6 +188,34 @@ jobs:
           if(row.cash!==700||row.ticket!==0||row.card!==0||row.fare!==700) throw new Error("Payment columns or fare total incorrect: "+JSON.stringify(row));
           if(row.paymentMethod!=="現金") throw new Error("Payment method column missing: "+JSON.stringify(row));
           console.log("Detail geometry parser synthetic tests passed");
+          // 2026-11-27 actual printed form regression: all 24 trip rows must retain order.
+          const expectedTimes=[
+            ["05:59","06:11"],["06:34","06:45"],["06:53","07:00"],["07:12","07:20"],
+            ["07:50","07:56"],["08:08","08:13"],["08:24","08:29"],["08:33","08:43"],
+            ["08:47","08:59"],["09:22","09:31"],["09:44","09:55"],["10:04","10:16"],
+            ["10:33","10:36"],["10:42","10:54"],["11:25","11:28"],["11:37","11:47"],
+            ["12:09","12:17"],["12:25","12:36"],["13:25","13:36"],["13:40","13:45"],
+            ["13:53","14:08"],["14:25","14:31"],["14:42","15:06"],["15:31","16:00"]
+          ];
+          const sampleWords=[];
+          const addSample=(text,x,y)=>sampleWords.push({text,confidence:96,bbox:{x0:x-12,x1:x+12,y0:y-9,y1:y+9}});
+          expectedTimes.forEach((times,i)=>{
+            const y=(.12+i*.0282)*H;
+            addSample(times[0],125,y); addSample(times[1],175,y);
+            addSample("0:12",215,y); addSample("迎",270,y);
+            addSample("中区栄"+(i+1),360,y); addSample("中区名駅"+(i+1),480,y);
+            addSample("2.5",560,y); addSample("0",700,y); addSample("120",760,y); addSample("2500",850,y);
+          });
+          const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"2026-11-27 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
+          if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("2026-11-27 regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
+          expectedTimes.forEach((times,i)=>{
+            const actual=sampleParsed.rows[i];
+            if(!actual||actual.boardTime!==times[0]||actual.alightTime!==times[1])
+              throw new Error("2026-11-27 row order mismatch at "+(i+1)+": "+JSON.stringify(actual));
+            if(actual.boardPlace!=="中区栄"+(i+1)||actual.alightPlace!=="中区名駅"+(i+1))
+              throw new Error("2026-11-27 place-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
+          });
+          console.log("2026-11-27 24-row ordering and column regression passed");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
               f.write(normalizer + "\n" + helper + "\n" + test)
