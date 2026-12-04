@@ -1695,7 +1695,8 @@ function renderDocumentPreview(d){
   html+=row('営業日',d.date||'（右上の日付を読み取れません。原本で確認してください）');
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
-  html+='<tr><th>明細</th><td>'+rows.length+'行検出・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
+  const cancelledCount=rows.filter(x=>x.isCancelled).length;
+  html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
   if(d.assistantReview){
    const a=d.assistantReview,m=a.missing||{};
    const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
@@ -1706,12 +1707,12 @@ function renderDocumentPreview(d){
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr><th>'+(x.lineNo||i+1)+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</td></tr>';
+   html+='<tr><th>'+(x.lineNo||i+1)+(x.isCancelled?'<br><small style="color:#a3312c">取消</small>':'')+'</th>'+cell(i,'boardTime',x.boardTime)+cell(i,'alightTime',x.alightTime)+cell(i,'duration',x.duration)+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'people',x.people,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'paymentMethod',x.paymentMethod)+ '<td data-trip-total="'+i+'">'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</td></tr>';
    html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
-  const completeRows=rows.filter(x=>[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
+  const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
   const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
-  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+rows.length+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
+  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
@@ -2033,7 +2034,7 @@ function assistantGetSnapshot(){
  const bestDate=dailySales.slice().sort((a,b)=>b.sales-a.sales)[0]||null;
  const details=docs.filter(d=>d.type==='detail'&&assistantInRange(d.date,range));
  let detailTotal=0,detailRows=0,detailComplete=0;
- details.forEach(d=>(d.rows||[]).forEach(row=>{
+ details.forEach(d=>(d.rows||[]).filter(row=>!row.isCancelled).forEach(row=>{
   const vals=['cash','ticket','card'].map(k=>row[k]);
   if(vals.some(v=>v!==null&&v!==undefined&&v!=='')){
    detailTotal+=vals.reduce((a,v)=>a+Number(v||0),0);detailRows++;
@@ -2263,7 +2264,7 @@ function assistantAsk(){
  if(/配車会社|会社別|Uber|ウーバー|DiDi|S\\.RIDE|GO別|つばめ別|迎車会社/.test(q)){assistantShowDispatchAnalysis();el.textContent='保存済みの手書きチェック表と営業明細を使った配車会社別の暫定集計を表示しました。\\n会社を特定できない乗車は「迎」として分けています。';return}
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
- if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、明細行 '+rows.length+'行を確認しました。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
+ if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).filter(x=>!x.isCancelled).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、有効明細行 '+rows.length+'行を確認しました（取消行は除外）。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
  if(/曜日/.test(q)){const names=['日','月','火','水','木','金','土'];el.textContent='曜日別の給与対象営収（保存済み営業日報・未重複の手入力分）\n'+r.weekdayTotals.filter(x=>x.count).sort((a,b)=>b.total-a.total).map(x=>names[x.day]+'曜日：'+yen(x.total)+'（'+x.count+'日）').join('\n');assistantRenderSources(r);return}
  if(hasDetail){el.textContent='印字明細の支払欄合計は '+yen(r.detailTotal)+' です。対象 '+r.detailRows+'行、現収・チケット・カードの3項目すべて入力済み '+r.detailComplete+'行。これは給与対象営収とは別集計です。';assistantRenderSources(r);return}
  assistantAnalyzePeriod();
