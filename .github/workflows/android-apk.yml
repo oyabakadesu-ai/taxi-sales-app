@@ -146,8 +146,9 @@ jobs:
               f.write(sales_helper + "\n" + completion_test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
-          # Verify the detail-row geometry parser with synthetic coordinates matching the printed form columns.
+          PY
           python3 - <<'PY'
+          # Verify the detail-row geometry parser with synthetic coordinates matching the printed form columns.
           from pathlib import Path
           import subprocess, tempfile
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
