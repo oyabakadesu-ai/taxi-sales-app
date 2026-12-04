@@ -202,7 +202,7 @@ jobs:
           expectedTimes.forEach((times,i)=>{
             const y=(.12+i*.0282)*H;
             addSample(times[0],125,y); addSample(times[1],175,y);
-            addSample("0:12",215,y); addSample("迎",270,y);
+            addSample("0:12",215,y);
             addSample("中区栄"+(i+1),360,y); addSample("中区名駅"+(i+1),480,y);
             addSample("2.5",560,y); addSample("0",700,y); addSample("120",760,y); addSample("2500",850,y);
           });
