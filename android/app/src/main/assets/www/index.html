@@ -1615,14 +1615,16 @@ function buildDetailRowsFromGeometry(candidates){
   const boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const cash=parseNumber(pick('cash')),ticket=parseNumber(pick('ticket')),card=parseNumber(pick('card'));
-  const hasPayment=[cash,ticket,card].some(v=>v!==null);
+  const hasAnyPayment=[cash,ticket,card].some(v=>v!==null);
+  const paymentComplete=[cash,ticket,card].every(v=>v!==null);
   const rawLine=join(rowWords),isCancelled=/(?:キャンセル|取\s*消|取消|cancel(?:led)?)/i.test(rawLine);
-  if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&!hasPayment)continue;
+  if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&!hasAnyPayment)continue;
   rows.push({rowNo:i+1,lineNo:i+1,boardTime,alightTime,duration:pick('duration'),dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',boardPlace,alightPlace,
    distance:parseNumber(pick('distance')),
-   cash:hasPayment?(cash??0):null,ticket:hasPayment?(ticket??0):null,card:hasPayment?(card??0):null,
-   fare:hasPayment?(cash??0)+(ticket??0)+(card??0):null,
-   paymentReadComplete:hasPayment,isCancelled,
+   // 読めなかった支払欄を 0 円で埋めない。3欄すべて読めた行だけ合計する。
+   cash,ticket,card,
+   fare:paymentComplete?cash+ticket+card:null,
+   paymentReadComplete:paymentComplete,isCancelled,
    paymentMethod:/現金/.test(rawLine)?'現金':/チケット/.test(rawLine)?'チケット':/(?:カード|プリペイド)/.test(rawLine)?'カード／プリペイド':'',
    dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine,readSource:'row_grid_bbox',
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
