@@ -1623,6 +1623,7 @@ function buildDetailRowsFromGeometry(candidates){
    cash:hasPayment?(cash??0):null,ticket:hasPayment?(ticket??0):null,card:hasPayment?(card??0):null,
    fare:hasPayment?(cash??0)+(ticket??0)+(card??0):null,
    paymentReadComplete:hasPayment,isCancelled,
+   paymentMethod:/現金/.test(rawLine)?'現金':/チケット/.test(rawLine)?'チケット':/(?:カード|プリペイド)/.test(rawLine)?'カード／プリペイド':'',
    dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine,readSource:'row_grid_bbox',
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
  }
@@ -1756,7 +1757,7 @@ function updateDetailCell(index,field,value){
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'営業日',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
+ const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
@@ -1774,7 +1775,8 @@ function renderDocumentPreview(d){
   html+='<tr><td colspan="2"><small>※営業回数・迎車回数は指数の表の差引欄3段目を確認してください。読み取り間違いもここで修正できます。</small></td></tr>';
  }
  if(d.type==='detail'){
-  html+=row('営業日',d.date||'（右上の日付を読み取れません。原本で確認してください）');
+  html+=editRow('date');
+  if(!d.date)html+='<tr><td colspan="2"><small style="color:#9a6417">裏面の日付を読み取れませんでした。原本を確認して入力してください。</small></td></tr>';
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   const cancelledCount=rows.filter(x=>x.isCancelled).length;
