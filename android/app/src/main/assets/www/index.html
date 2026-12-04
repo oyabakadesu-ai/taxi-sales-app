@@ -1151,12 +1151,12 @@ async function readReportPhoto(){
     :'帳票を十分に読み取れませんでした。写真を確認してください。');
   const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
-  if(coordinateSummary)status.textContent+='\\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
+  if(coordinateSummary)status.textContent+='\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
   if(type==='sales'){
    const diagnostic=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].map(k=>k+' '+(readings[k]?.length||0)+'候補').join(' / ');
-   status.textContent+='\\n座標OCR候補数：'+diagnostic+'。読み取りなしの項目は空欄で表示し、手入力で補えます。';
+   status.textContent+='\n座標OCR候補数：'+diagnostic+'。読み取りなしの項目は空欄で表示し、手入力で補えます。';
   }
-  if(coordinateConflictFields.length)status.textContent+='\\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
+  if(coordinateConflictFields.length)status.textContent+='\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
   // 手書き裏面も通常OCRを実行し、認識文字を確認・修正できるようにする。
   analyzeDocumentText();
  }catch(err){
@@ -1835,7 +1835,7 @@ async function restoreDraftPhoto(){
 }
 
 async function resetPhotoWorkData(){
- if(!confirm('未保存の写真・OCR結果・整理中の項目をリセットしますか？\\n\\n保存済みの日報・帳票・原本写真は残ります。'))return;
+ if(!confirm('未保存の写真・OCR結果・整理中の項目をリセットしますか？\n\n保存済みの日報・帳票・原本写真は残ります。'))return;
  try{
   // 現在の未保存作業だけを消去。保存済み帳票・写真のIndexedDBレコードは触らない。
   currentPhotoFile=null;
@@ -2269,7 +2269,7 @@ function assistantAsk(){
  const r=assistantGetSnapshot();
  if(/確認待ち|未入力|不足|点検|再確認/.test(q)){assistantShowReviewItems();return}
  const hasPhoto=/写真|画像|原本/.test(q),hasTime=/時刻|時間|乗車|降車/.test(q),hasDetail=/明細|現収|チケット|カード|支払/.test(q);
- if(/配車会社|会社別|Uber|ウーバー|DiDi|S\\.RIDE|GO別|つばめ別|迎車会社/.test(q)){assistantShowDispatchAnalysis();el.textContent='保存済みの手書きチェック表と営業明細を使った配車会社別の暫定集計を表示しました。\\n会社を特定できない乗車は「迎」として分けています。';return}
+ if(/配車会社|会社別|Uber|ウーバー|DiDi|S\\.RIDE|GO別|つばめ別|迎車会社/.test(q)){assistantShowDispatchAnalysis();el.textContent='保存済みの手書きチェック表と営業明細を使った配車会社別の暫定集計を表示しました。\n会社を特定できない乗車は「迎」として分けています。';return}
  if(/帳票|写真|画像|日報/.test(q)&&!hasDetail&&!hasTime){assistantShowDocuments();return}
  if(hasPhoto){const rr=assistantGetSnapshot();el.textContent='原本写真 '+rr.photos.length+'枚が保存されています。下の一覧から「写真を見る」を押してください。';assistantRenderSources(rr);return}
  if(hasTime){const docs=r.details;const rows=docs.flatMap(d=>(d.rows||[]).filter(x=>!x.isCancelled).map(x=>({date:d.date,row:x})));el.textContent='印字明細 '+docs.length+'件、有効明細行 '+rows.length+'行を確認しました（取消行は除外）。時刻が記録されている行 '+rows.filter(x=>x.row.boardTime||x.row.alightTime||x.row.times?.length).length+'行です。';assistantRenderSources(r);return}
