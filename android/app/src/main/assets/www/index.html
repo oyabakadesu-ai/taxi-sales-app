@@ -1548,12 +1548,15 @@ function buildDetailRowsFromGeometry(candidates){
  const sorted=words.slice().sort((a,b)=>a.y-b.y||a.x-b.x),clusters=[];
  for(const w of sorted){let best=null,dist=Infinity;for(const c of clusters){const d=Math.abs(c.cy-w.y);if(d<=threshold&&d<dist){best=c;dist=d;}}if(!best){best={cy:w.y,words:[]};clusters.push(best);}best.words.push(w);best.cy=best.words.reduce((n,x)=>n+x.y,0)/best.words.length;}
  const header=clusters.filter(c=>c.cy/H<.24).map(c=>{const txt=c.words.map(w=>w.text).join('');const score=(/乗車地/.test(txt)?2:0)+(/降車地/.test(txt)?2:0)+(/現収/.test(txt)?1:0)+(/チケット|ﾁｹｯﾄ/.test(txt)?1:0)+(/カード|ｶｰﾄﾞ/.test(txt)?1:0);return {c,score};}).sort((a,b)=>b.score-a.score)[0];
- const headerY=header&&header.score>=2?header.c.cy:H*.065,anchors=[];
- for(const c of clusters){if(c.cy<=headerY+H*.012)continue;for(const w of c.words){if(w.x/W>.095)continue;const m=w.text.match(/^0*(\d{1,2})$/);if(!m)continue;const n=Number(m[1]);if(n<1||n>25)continue;if(!anchors.some(a=>a.no===n||Math.abs(a.y-c.cy)<H*.012))anchors.push({no:n,y:c.cy});}}
+ const headerY=header&&header.score>=2?header.c.cy:H*.065,anchors=[],anchorXs=[];
+ for(const c of clusters){if(c.cy<=headerY+H*.012)continue;for(const w of c.words){if(w.x/W>.095)continue;const m=w.text.match(/^0*(\d{1,2})$/);if(!m)continue;const n=Number(m[1]);if(n<1||n>25)continue;if(!anchors.some(a=>a.no===n||Math.abs(a.y-c.cy)<H*.012)){anchors.push({no:n,y:c.cy});anchorXs.push(w.x);}}}
  anchors.sort((a,b)=>a.y-b.y);if(anchors.length<3)return null;
+ // 用行号位置估计纸张左右余白，适配不同拍摄缩放与居中位置。
+ const anchorX=median(anchorXs),tableLeft=Math.max(0,Math.min(W*.12,anchorX-W*.012));
+ words.forEach(w=>{w.xNorm=.07+(w.x-tableLeft)/(W-2*tableLeft)*.86;});
  const gaps=anchors.slice(1).map((a,i)=>a.y-anchors[i].y).filter(v=>v>H*.014&&v<H*.06),step=median(gaps)||H*.029;
  const cols={boardTime:[.09,.132],alightTime:[.132,.171],duration:[.171,.207],dispatchMark:[.207,.255],boardPlace:[.255,.382],alightPlace:[.382,.505],distance:[.505,.55],people:[.55,.60],cash:[.60,.666],ticket:[.666,.74],card:[.74,.807],unpaidAccount:[.807,.88]};
- const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim(),cell=(row,key)=>join(row.filter(w=>w.x/W>=cols[key][0]&&w.x/W<cols[key][1]));
+ const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim(),cell=(row,key)=>join(row.filter(w=>w.xNorm>=cols[key][0]&&w.xNorm<cols[key][1]));
  const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
  const rows=[];
