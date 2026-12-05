@@ -3493,7 +3493,7 @@ function setupAppNavigation(){
  const updateClock=()=>{const d=new Date();clock.textContent=d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'　'+d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})};
  updateClock();setInterval(updateClock,30000);
 }
-function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
+function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');}
 const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
 function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});}
 function dataUrlToBlob(dataUrl){const a=String(dataUrl).split(','),mime=(a[0].match(/data:([^;]+)/)||[])[1]||'application/octet-stream',raw=atob(a[1]||''),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
@@ -3676,7 +3676,7 @@ function queueCloudBackupSync(){
 })();
 
 if(window.AndroidCloudBackupBridge&&AndroidCloudBackupBridge.hasFolder())setTimeout(()=>syncCloudBackupNow(),1200);
-document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
+document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours();
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return false}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',totalRevenue:Number(document.getElementById('totalRevenue').value||0),sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
