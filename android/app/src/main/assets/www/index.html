@@ -593,7 +593,7 @@ function assistantFileToBase64(file){
  });
 }
 async function assistantSharePhotoFiles(files){
- const status=document.getElementById('assistantPhotoShareStatus');
+ const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')||document.getElementById('assistantPhotoShareStatus');
  const list=Array.from(files||[]).filter(f=>f&&(
   String(f.type||'').startsWith('image/') ||
   ['application/pdf','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain','application/json'].includes(String(f.type||'')) ||
@@ -3106,7 +3106,7 @@ function prepareSavedPhotoShareQueue(){
  if(!ids.length){alert('先に全件選択または期間選択をしてください。');return}
  savedPhotoShareQueue=ids.slice();savedPhotoShareBatchNumber=0;
  const el=document.getElementById('savedPhotoSelectionStatus');
- if(el)el.textContent='一括共有の準備ができました：'+ids.length+'枚。「次の9枚をChatGPTへ共有」を押してください。';
+ if(el)el.textContent='一括共有の準備ができました：'+ids.length+'枚。「次の9枚を共有」を押してください。';
 }
 async function shareNextSavedPhotoBatch(){
  if(!savedPhotoShareQueue.length){alert('共有待ちの写真はありません。全件選択または期間選択から始めてください。');return}
