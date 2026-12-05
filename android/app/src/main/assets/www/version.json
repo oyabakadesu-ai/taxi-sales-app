@@ -1,5 +1,5 @@
 {
-  "version": "1.9.25",
-  "releaseNotes": "一括反映時に編集済みJSONをそのまま保存対象にする修正。日付形式・帳票種類の検証を修正し、保存結果の確認を強化。",
+  "version": "1.9.26",
+  "releaseNotes": "Androidの複数ファイル選択でClipDataの全URIを取得するよう修正。",
   "updatedAt": "2026-12-05"
 }
