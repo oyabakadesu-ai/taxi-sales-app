@@ -1,5 +1,5 @@
 {
-  "version":"1.9.52",
-  "releaseNotes":"Googleドライブ手動同期のクリック処理を修正し、保存開始・完了・エラーを画面に表示",
-  "updatedAt":"2026-12-06"
+  "version": "1.9.53",
+  "releaseNotes": "Googleドライブ同期とアプリ内更新のバージョン照合を修正",
+  "updatedAt": "2026-12-06"
 }
