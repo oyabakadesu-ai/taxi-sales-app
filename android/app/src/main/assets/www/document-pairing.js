@@ -1,5 +1,5 @@
-// Safe pairing of printed detail sheets and handwritten check sheets.
-// Dates are assigned only when every per-trip amount matches in the same order.
+// Conservative pairing of printed detail sheets and handwritten check sheets.
+// Handwritten date wins after at least 80% of trip amounts match in row order.
 (function(){
   'use strict';
   function integerAmount(v){
@@ -7,31 +7,40 @@
     const n=Number(String(v).replace(/[，,円¥￥\s]/g,''));
     return Number.isSafeInteger(n)&&n>=0?n:null;
   }
+  function rowList(doc){
+    if(Array.isArray(doc&&doc.rows))return doc.rows;
+    if(Array.isArray(doc&&doc.handwrittenRows))return doc.handwrittenRows;
+    return [];
+  }
   function printedSequence(doc){
-    if(!doc||doc.type!=='detail'||!Array.isArray(doc.rows)||!doc.rows.length)return null;
-    const out=[];
-    for(const row of doc.rows){
+    if(!doc||doc.type!=='detail')return null;
+    const rows=rowList(doc);if(!rows.length)return null;
+    return rows.map(row=>{
       const cash=integerAmount(row.cash),ticket=integerAmount(row.ticket),card=integerAmount(row.card);
       if(cash===null||ticket===null||card===null)return null;
       const total=cash+ticket+card;
-      if(!Number.isSafeInteger(total)||total<=0)return null;
-      out.push(total);
-    }
-    return out;
+      return Number.isSafeInteger(total)&&total>0?total:null;
+    });
   }
   function handwrittenSequence(doc){
-    if(!doc||doc.type!=='handwritten'||!Array.isArray(doc.rows)||!doc.rows.length)return null;
-    const out=[];
-    for(const row of doc.rows){
-      const fare=integerAmount(row.fare);
-      if(fare===null||fare<=0)return null;
-      out.push(fare);
-    }
-    return out;
+    if(!doc||doc.type!=='handwritten')return null;
+    const rows=rowList(doc);if(!rows.length)return null;
+    return rows.map(row=>{
+      const direct=integerAmount(row.fare??row.amount??row.total);
+      if(direct!==null&&direct>0)return direct;
+      const candidates=Array.isArray(row.amounts)?row.amounts:[];
+      for(const value of candidates){const n=integerAmount(value);if(n!==null&&n>0)return n;}
+      return null;
+    });
   }
-  function sameSequence(a,b){
-    return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+  function compareSequences(a,b){
+    if(!Array.isArray(a)||!Array.isArray(b)||!a.length||!b.length)return {matched:0,total:0,ratio:0};
+    const total=Math.max(a.length,b.length),length=Math.min(a.length,b.length);
+    let matched=0;
+    for(let i=0;i<length;i++)if(a[i]!==null&&b[i]!==null&&a[i]===b[i])matched++;
+    return {matched,total,ratio:matched/total};
   }
+  function sameSequence(a,b){const x=compareSequences(a,b);return x.total>=5&&x.ratio>=0.8;}
   function reconcile(documents){
     const docs=Array.isArray(documents)?documents:[];
     const printed=docs.filter(d=>d.type==='detail');
@@ -40,42 +49,40 @@
     for(const hand of handwritten){
       const handSeq=handwrittenSequence(hand);
       if(!printed.length){
-        hand.pairingStatus='waiting_detail';
-        hand.pairingMessage='印字詳細日報待ち';
-        outcomes.push({id:hand.id,status:hand.pairingStatus});
-        continue;
+        hand.pairingStatus='waiting_detail';hand.pairingMessage='印字詳細日報待ち';
+        outcomes.push({id:hand.id,status:hand.pairingStatus});continue;
       }
-      const usable=printed.map(d=>({doc:d,seq:printedSequence(d)})).filter(x=>x.seq);
+      const usable=printed.map(doc=>({doc,seq:printedSequence(doc)})).filter(x=>x.seq);
       if(!handSeq||!usable.length){
-        hand.pairingStatus='needs_data';
-        hand.pairingMessage='1回ごとの金額データが不足';
-        if(hand.pairingDateSource==='pairing'){hand.date='';delete hand.pairingDateSource;delete hand.pairedDetailId;}
-        outcomes.push({id:hand.id,status:hand.pairingStatus});
-        continue;
+        hand.pairingStatus='needs_data';hand.pairingMessage='1回ごとの金額データが不足';
+        if(hand.pairingDateSource==='pairing'){delete hand.pairedDetailId;delete hand.pairingDateSource;}
+        outcomes.push({id:hand.id,status:hand.pairingStatus});continue;
       }
-      const matches=usable.filter(x=>sameSequence(handSeq,x.seq));
+      const matches=usable.map(x=>({...x,comparison:compareSequences(handSeq,x.seq)}))
+        .filter(x=>x.comparison.total>=5&&x.comparison.ratio>=0.8);
       if(matches.length===1){
-        const detail=matches[0].doc;
+        const detail=matches[0].doc,score=matches[0].comparison;
         hand.pairingStatus='matched';
-        hand.pairingMessage='全'+handSeq.length+'件の金額・順番が一致';
+        hand.pairingMessage='金額 '+score.matched+'/'+score.total+'件一致（80%以上）';
         hand.pairedDetailId=detail.id;
-        if(!hand.date||hand.pairingDateSource==='pairing'){
-          hand.date=detail.date||'';
-          hand.pairingDateSource='pairing';
+        // 手書き裏面の日付を優先し、印字裏面の日付にも反映する。
+        if(/^\d{4}-\d{2}-\d{2}$/.test(String(hand.date||''))){
+          if(detail.pairingDateSource!=='handwritten')detail.printedDateBeforePairing=detail.date||'';
+          detail.date=hand.date;detail.pairingDateSource='handwritten';
         }
+        hand.pairingDateSource='pairing';
       }else if(matches.length>1){
-        hand.pairingStatus='ambiguous';
-        hand.pairingMessage='複数の印字詳細日報に一致。日付は確定しません';
-        if(hand.pairingDateSource==='pairing'){hand.date='';delete hand.pairingDateSource;delete hand.pairedDetailId;}
+        hand.pairingStatus='ambiguous';hand.pairingMessage='複数の印字詳細日報に80%以上一致。日付は確定しません';
+        delete hand.pairedDetailId;
       }else{
         hand.pairingStatus='mismatch';
-        const sameCount=usable.filter(x=>x.seq.length===handSeq.length).length;
-        hand.pairingMessage=sameCount?'金額または並び順が不一致':'明細件数が不一致';
-        if(hand.pairingDateSource==='pairing'){hand.date='';delete hand.pairingDateSource;delete hand.pairedDetailId;}
+        const best=usable.map(x=>compareSequences(handSeq,x.seq)).sort((a,b)=>b.ratio-a.ratio)[0];
+        hand.pairingMessage=best?'金額一致 '+best.matched+'/'+best.total+'件（80%未満）':'金額を照合できません';
+        if(hand.pairingDateSource==='pairing')delete hand.pairedDetailId;
       }
       outcomes.push({id:hand.id,status:hand.pairingStatus,message:hand.pairingMessage,date:hand.date||''});
     }
     return {outcomes};
   }
-  window.TSUBAME_DOCUMENT_PAIRING={printedSequence,handwrittenSequence,sameSequence,reconcile};
+  window.TSUBAME_DOCUMENT_PAIRING={printedSequence,handwrittenSequence,compareSequences,sameSequence,reconcile};
 })();
