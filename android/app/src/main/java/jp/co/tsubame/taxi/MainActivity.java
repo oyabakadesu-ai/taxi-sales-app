@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
   }
 
   private void handleIncomingShare(Intent intent){
-    if(intent==null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+    if(intent==null || !(Intent.ACTION_SEND.equals(intent.getAction()) || "android.intent.action.PROCESS_TEXT".equals(intent.getAction()))) return;
     String incoming=null;
     try{
       CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
