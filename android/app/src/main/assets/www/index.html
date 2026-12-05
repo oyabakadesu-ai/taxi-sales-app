@@ -2725,11 +2725,17 @@ async function readAllStoredPhotos(){
 async function exportFullBackup(){
  const status=document.getElementById('notice');
  try{
-  status.textContent='全データをまとめています…';
+  status.textContent='日報・設定・原本写真をまとめています…';
   const local={};BACKUP_LOCAL_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)local[k]=v});
   const photos=await readAllStoredPhotos(),backup={app:'tsubame-taxi-sales',formatVersion:1,createdAt:new Date().toISOString(),localStorage:local,photos};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(backup)],{type:'application/json'})),a=document.createElement('a');
-  a.href=url;a.download='つばめタクシー日報_全データバックアップ_'+localDateString()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const json=JSON.stringify(backup),filename='つばめタクシー日報_全データバックアップ_'+localDateString()+'.json';
+  if(window.AndroidBackupBridge&&typeof AndroidBackupBridge.saveBackup==='function'){
+   AndroidBackupBridge.saveBackup(json,filename);
+   status.textContent='保存先を選択してください。写真 '+photos.length+' 枚を含むバックアップを作成します。';
+   return;
+  }
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   status.textContent='バックアップを書き出しました。写真 '+photos.length+' 枚を含みます。';
  }catch(e){console.error(e);status.textContent='バックアップ失敗：'+(e.message||e)}
 }
