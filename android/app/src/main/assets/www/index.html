@@ -2709,13 +2709,13 @@ async function loadNearbyStations(lat,lon){
   if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;
   const distance=eventDistanceKm(lat,lon,p.lat,p.lon);if(distance>10)continue;
   const key=name+'|'+(tags.operator||'')+'|'+p.lat.toFixed(4)+'|'+p.lon.toFixed(4);
-  if(!unique.has(key))unique.set(key,{name,operator:tags.operator||'',line:tags['railway:ref']||tags.ref||'',lat:p.lat,lon:p.lon,distance});
+  if(!unique.has(key))unique.set(key,{name,operator:tags.operator||tags['operator:short']||tags.brand||tags.network||'',network:tags.network||'',brand:tags.brand||'',line:tags['railway:ref']||tags.ref||'',lat:p.lat,lon:p.lon,distance});
  }
  nearbyStationResults=Array.from(unique.values()).sort((a,b)=>a.distance-b.distance).slice(0,15);
  if(!box)return;
  if(!nearbyStationResults.length){box.textContent='10km圏内に駅が見つかりませんでした。';return}
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape(st.operator||st.line||'鉄道駅')+'</div><button class="secondary" type="button" style="margin-top:4px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><button class="secondary" type="button" style="margin-top:4px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
  }).join('')+'</ol>';
  if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜10km圏内 '+nearbyStationResults.length+'駅を検出';
 }
@@ -2742,20 +2742,20 @@ function searchNearbyEvents(){
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 function getOfficialStationTimetable(st){
- const operator=String(st.operator||'');
- if(/名古屋市交通局/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
- if(/名古屋鉄道|名鉄/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
+ const operator=[st.operator,st.network,st.brand].filter(Boolean).join(' ');
+ if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
+ if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
  if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
- if(/近畿日本鉄道|近鉄/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
- if(/愛知環状鉄道/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/'};
- if(/豊橋鉄道/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
+ if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
+ if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
+ if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
  return null;
 }
 function openStationLastTrainSearch(index){
  const st=nearbyStationResults[index];if(!st)return;
  const official=getOfficialStationTimetable(st);
  if(official){openNearbyExternal(official.url);return}
- const q=st.name+' '+(st.operator||'')+' 公式 終電 最終列車 時刻表';
+ const q=st.name+' '+([st.operator,st.network,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
