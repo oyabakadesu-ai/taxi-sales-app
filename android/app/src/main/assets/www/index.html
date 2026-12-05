@@ -27,6 +27,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .muted{font-size:12px;color:#687982;line-height:1.6}.hidden{display:none!important}.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
 #notice{margin-top:10px;color:#287044;font-size:13px}.empty{color:#74838b;font-size:13px;padding:12px 0}
 footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
+#appNav{position:sticky;top:0;z-index:100;background:#fff;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:7px 8px;box-shadow:0 2px 7px #142c3a0a}
+#appNav button{padding:10px 3px;font-size:12px;border-radius:9px;background:#edf2f5;color:#385363;white-space:nowrap}
+#appNav button[aria-current="page"]{background:var(--navy);color:#fff}
+.app-page{display:none;animation:pageIn .16s ease-out}.app-page.active{display:block}
+@keyframes pageIn{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:none}}
+#headerDateTime{font-size:12px;margin-top:5px;opacity:.9;font-variant-numeric:tabular-nums}
+@media(max-width:360px){#appNav{padding:6px 4px;gap:3px}#appNav button{font-size:11px;padding:9px 1px}}
+
 .original-photo{display:block;width:auto;max-width:100%;max-height:68vh;margin:10px auto;border:1px solid var(--line);border-radius:8px;object-fit:contain;background:#f7f9fa}.photo-tools{display:flex;gap:8px;flex-wrap:wrap}.photo-tools button{flex:1}
 #cameraGuide{position:fixed;inset:0;z-index:9999;background:#07131eee;color:white;display:flex;flex-direction:column;padding:7px;gap:6px}#cameraGuide.hidden{display:none!important}#cameraPreviewArea{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;border-radius:8px}#cameraVideo{width:100%;height:100%;object-fit:contain}#cameraFrame{position:absolute;border:3px solid #65e6a5;border-radius:3px;box-shadow:0 0 0 9999px #0008;pointer-events:none}#cameraGuide .cameraHint{font-size:12px;line-height:1.3;margin:0}#cameraGuide .cameraActions{display:flex;gap:8px}#cameraGuide .cameraActions button{flex:1;min-height:48px}#cameraGuide .cameraActions .secondary{background:#e8f0f5;color:#173b57}
 @media(min-width:600px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.formgrid{grid-template-columns:repeat(3,1fr)}}
@@ -35,6 +43,14 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </head>
 <body>
 <header><img class="app-icon" src="./icon-192.webp" alt=""><div><h1>つばめタクシー日報</h1><p>日報を記録して、売上と勤務実績を確認</p></div></header>
+<div id="headerDateTime" aria-live="off"></div>
+<nav id="appNav" aria-label="メインメニュー">
+ <button type="button" data-page="home" aria-current="page">ホーム</button>
+ <button type="button" data-page="performance">実績一覧</button>
+ <button type="button" data-page="analysis">実績分析</button>
+ <button type="button" data-page="reports">日報・写真</button>
+ <button type="button" data-page="settings">設定</button>
+</nav>
 <main>
 <section class="panel" id="currentAdvicePanel"><h2>今日の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <div class="period" id="period"></div>
@@ -2709,7 +2725,52 @@ function restoreEntryDraft(){
   return true;
  }catch(e){console.warn('入力中データの復元に失敗しました',e);return false}
 }
-function show(id){['entry','records','photo'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'})}
+let activeAppPage='home';
+function setAppPage(page,addHistory=true){
+ const allowed=['home','performance','analysis','reports','settings'];
+ if(!allowed.includes(page))page='home';
+ activeAppPage=page;
+ document.querySelectorAll('.app-page').forEach(el=>el.classList.toggle('active',el.dataset.appPage===page));
+ document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
+  if(btn.dataset.page===page)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+ });
+ if(addHistory){try{history.pushState({appPage:page},'',location.href)}catch(e){}}
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function show(id){
+ const pageMap={entry:'reports',records:'reports',photo:'reports'};
+ if(pageMap[id])setAppPage(pageMap[id]);
+ const target=document.getElementById(id);
+ if(target){target.classList.remove('hidden');target.scrollIntoView({behavior:'smooth',block:'start'})}
+}
+function setupAppNavigation(){
+ const main=document.querySelector('main');
+ const groups={
+  home:['currentAdvicePanel','period',null],
+  performance:['analytics'],
+  analysis:['assistantPanel','dispatchAnalysisPanel'],
+  reports:['entry','cameraGuide','records','photo'],
+  settings:[]
+ };
+ const pages={};
+ Object.keys(groups).forEach(key=>{
+  const page=document.createElement('section');page.className='app-page'+(key==='home'?' active':'');page.dataset.appPage=key;page.id='appPage-'+key;
+  main.insertBefore(page,main.firstChild);pages[key]=page;
+ });
+ const cards=main.querySelector('.cards');if(cards)pages.home.appendChild(cards);
+ groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
+ ['analytics'].forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
+ groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
+ groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
+ const menuPanel=Array.from(main.querySelectorAll(':scope > section.panel')).find(el=>el.querySelector('h2')?.textContent.trim()==='メニュー');
+ if(menuPanel)pages.settings.appendChild(menuPanel);
+ document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
+ window.addEventListener('popstate',event=>{if(event.state&&event.state.appPage)setAppPage(event.state.appPage,false);else setAppPage('home',false)});
+ setAppPage('home',false);
+ const clock=document.getElementById('headerDateTime');
+ const updateClock=()=>{const d=new Date();clock.textContent=d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'　'+d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})};
+ updateClock();setInterval(updateClock,30000);
+}
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
 const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
 function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});}
@@ -2827,6 +2888,7 @@ function exportCsv(){
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
+setupAppNavigation();
 document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
 restoreEntryDraft();
