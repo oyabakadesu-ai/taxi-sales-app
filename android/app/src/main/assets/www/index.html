@@ -88,13 +88,13 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   </div>
  </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
- <h2>周辺駅・終電情報</h2>
- <p class="muted">現在地から10km以内の駅と、最終電車の到着時刻を確認します。</p>
+ <h2>最寄り駅・終電情報</h2>
+ <p class="muted">アプリ起動時に取得した現在地から、近い駅を3件表示します（電車のみ）。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
-  <b>🚉 最寄り駅・周辺の駅（10km以内）</b>
-  <div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると駅を検索します。</div>
+  <b>🚉 近い駅・最大3件</b>
+  <div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
- <p class="muted" style="margin-top:8px">終電は曜日・祝日・臨時ダイヤで変わります。鉄道会社の公式時刻表を優先し、遅延情報は確認できた場合に表示します。</p>
+ <p class="muted" style="margin-top:8px">終電時刻はアプリ内で表示します。時刻データがない駅は未対応と表示し、推測した時刻は表示しません。</p>
 </section>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -2904,8 +2904,8 @@ function onTsubameLocation(lat,lon,accuracy){
 }
 async function loadNearbyStations(lat,lon){
  const box=document.getElementById('nearbyStationsList');
- if(box)box.textContent='10km圏内の駅を検索しています…';
- const q='[out:json][timeout:25];(node["railway"~"station|halt|tram_stop"](around:10000,'+lat+','+lon+');way["railway"~"station|halt|tram_stop"](around:10000,'+lat+','+lon+');relation["railway"~"station|halt|tram_stop"](around:10000,'+lat+','+lon+');node["public_transport"="station"](around:10000,'+lat+','+lon+'););out center tags;';
+ if(box)box.textContent='近くの駅を検索しています…';
+ const q='[out:json][timeout:25];(node["railway"~"station|halt"](around:10000,'+lat+','+lon+');way["railway"~"station|halt"](around:10000,'+lat+','+lon+');relation["railway"~"station|halt"](around:10000,'+lat+','+lon+');node["public_transport"="station"](around:10000,'+lat+','+lon+'););out center tags;';
  const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let payload=null;
  for(const endpoint of endpoints){
@@ -2925,13 +2925,13 @@ async function loadNearbyStations(lat,lon){
   const key=name+'|'+(tags.operator||'')+'|'+p.lat.toFixed(4)+'|'+p.lon.toFixed(4);
   if(!unique.has(key))unique.set(key,{name,operator:tags.operator||tags['operator:short']||tags.brand||tags.network||'',network:tags.network||'',brand:tags.brand||'',line:tags['railway:ref']||tags.ref||'',lat:p.lat,lon:p.lon,distance});
  }
- nearbyStationResults=Array.from(unique.values()).sort((a,b)=>a.distance-b.distance).slice(0,15);
+ nearbyStationResults=Array.from(unique.values()).sort((a,b)=>a.distance-b.distance).slice(0,3);
  if(!box)return;
- if(!nearbyStationResults.length){box.textContent='10km圏内に駅が見つかりませんでした。';return}
- box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div>'+renderNagoyaLastTrain(st)+'<button class="secondary" type="button" style="margin-top:6px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
+ if(!nearbyStationResults.length){box.textContent='近くに鉄道駅が見つかりませんでした。';return}
+ box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st)=>{
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div>'+renderNagoyaLastTrain(st)+'</li>';
  }).join('')+'</ol>';
- if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜10km圏内 '+nearbyStationResults.length+'駅を検出';
+ if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜近い駅を3件表示';
 }
 function onTsubameLocationError(message){
  const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent=message+'（位置情報を許可すると10km圏内を検索できます）';
@@ -2980,10 +2980,10 @@ function getNagoyaSubwayLastTrain(st){
 }
 function renderNagoyaLastTrain(st){
  const schedules=getNagoyaSubwayLastTrain(st);
- if(!schedules.length)return '';
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:var(--surface-2,#eef3f6);font-size:12px"><b>公式掲載の終発時刻</b>'+
+ if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">終電時刻：アプリ内時刻表データ未対応の駅です</div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電到着時刻（登録済み時刻表）</b>'+
  schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>eventEscape(t.direction)+'：<strong>'+eventEscape(t.time)+'</strong>').join('<br>')+'</div>').join('')+
- '<div class="muted" style="margin-top:5px">駅別の終発時刻です。遅延・臨時変更は含みません。公式ページで当日の運行を確認してください。</div></div>';
+ '<div class="muted" style="margin-top:5px">登録済みの時刻表情報です。曜日・祝日・臨時変更や遅延は反映されない場合があります。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
