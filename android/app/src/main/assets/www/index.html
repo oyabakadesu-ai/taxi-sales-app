@@ -63,6 +63,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
  <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
 </section>
+<section class="panel" id="homeGoalPanel">
+ <h2>今月度の売上目標</h2>
+ <div class="cards">
+  <div class="card metric"><small>給与対象営収</small><strong id="homeGoalCurrent">¥0</strong><em id="homeGoalPercent">目標未設定</em></div>
+  <div class="card metric"><small>目標まで残り</small><strong id="homeGoalRemaining">¥0</strong><em id="homeGoalAmount">目標 ¥0</em></div>
+  <div class="card metric"><small>残りの日勤</small><strong id="homeDayRemaining">0回</strong><em id="homeDayAverage">必要平均 —</em></div>
+  <div class="card metric"><small>残りの夜勤</small><strong id="homeNightRemaining">0回</strong><em id="homeNightAverage">必要平均 —</em></div>
+ </div>
+</section>
 <section class="panel">
  <h2>メニュー</h2>
  <div class="actions">
@@ -242,6 +251,17 @@ function refresh(){
   const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
  document.getElementById('averageSales').textContent=yen(rs.length?Math.round(total/rs.length):0);
  const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length,g=workGoals();
+ const goal=Number(localStorage.getItem(GOAL_KEY)||0),remaining=Math.max(0,goal-total),dayLeft=Math.max(0,g.day-day),nightLeft=Math.max(0,g.night-night),leftShifts=dayLeft+nightLeft;
+ const percent=goal>0?(total/goal*100):0;
+ document.getElementById('homeGoalCurrent').textContent=yen(total);
+ document.getElementById('homeGoalPercent').textContent=goal>0?'達成 '+percent.toFixed(1)+'%':'目標未設定';
+ document.getElementById('homeGoalRemaining').textContent=yen(remaining);
+ document.getElementById('homeGoalAmount').textContent=goal>0?'目標 '+yen(goal):'設定画面で目標を入力';
+ document.getElementById('homeDayRemaining').textContent=dayLeft+'回';
+ document.getElementById('homeNightRemaining').textContent=nightLeft+'回';
+ const average=leftShifts>0?Math.ceil(remaining/leftShifts):0;
+ document.getElementById('homeDayAverage').textContent=dayLeft>0?'必要平均 '+yen(average):'残り勤務なし';
+ document.getElementById('homeNightAverage').textContent=nightLeft>0?'必要平均 '+yen(average):'残り勤務なし';
  document.getElementById('workTargetLabel').textContent='目標 '+g.work+'回';
  document.getElementById('shiftTargetLabel').textContent='目標 日勤'+g.day+'回・夜勤'+g.night+'回';
  document.getElementById('workProgress').textContent=rs.length+' / '+g.work+'回';
@@ -2746,7 +2766,7 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','period',null],
+  home:['currentAdvicePanel','period','homeGoalPanel'],
   performance:['analytics'],
   analysis:['assistantPanel','dispatchAnalysisPanel'],
   reports:['entry','cameraGuide','records','photo'],
@@ -2757,8 +2777,9 @@ function setupAppNavigation(){
   const page=document.createElement('section');page.className='app-page'+(key==='home'?' active':'');page.dataset.appPage=key;page.id='appPage-'+key;
   main.insertBefore(page,main.firstChild);pages[key]=page;
  });
- const cards=main.querySelector('.cards');if(cards)pages.home.appendChild(cards);
+ const cards=main.querySelector('.cards');
  groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
+ if(cards)pages.home.appendChild(cards);
  ['analytics'].forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
  groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
  groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
