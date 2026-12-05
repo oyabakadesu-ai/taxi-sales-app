@@ -696,7 +696,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         try{
           Uri tree=Uri.parse(raw);
-          String name=(filename==null || filename.trim().isEmpty())?"tsubame-chatgpt-data.json":filename.replaceAll("[\\\\/:*?\\"<>|]","_");
+          String name="つばめタクシー日報_ChatGPT用データ.json";
           Uri fileUri=null;
           String parentId=android.provider.DocumentsContract.getTreeDocumentId(tree);
           Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);
