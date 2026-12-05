@@ -3,22 +3,23 @@
  'use strict';
  const PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE','迎'];
  function classify(mark,row){
-  const explicit=String(row&&(row.dispatchProvider||row.provider)||'').trim();
+  const explicit=String(row&&(row.dispatchProvider||row.provider||row.dispatchLabel)||'').trim();
   if(PROVIDERS.includes(explicit))return explicit;
-  // OCR text is not searched for isolated Latin letters inside arbitrary words.
-  // Only an exact provider label or a single known checkbox mark is accepted.
   const token=String(mark||'').trim().replace(/[\\s　]/g,'');
   const exact={
    'Uber':'Uber','ウーバー':'Uber','Ｕｂｅｒ':'Uber','U':'Uber','Ｕ':'Uber',
    'GO':'GO','ＧＯ':'GO','ゴー':'GO','G':'GO','Ｇ':'GO',
    'DiDi':'DiDi','ＤｉＤｉ':'DiDi','ディディ':'DiDi','D':'DiDi','Ｄ':'DiDi',
    'S.RIDE':'S.RIDE','Ｓ．ＲＩＤＥ':'S.RIDE','エスライド':'S.RIDE','S':'S.RIDE','Ｓ':'S.RIDE',
-   'つばめ':'つばめ','ツバメ':'つばめ','ツ':'つばめ','本':'つばめ'
+   'つばめ':'つばめ','ツバメ':'つばめ','ツ':'つばめ','ス':'つばめ','本':'つばめ'
   };
   if(exact[token])return exact[token];
   if(row&&row.providerChecked===false)return 'つばめ';
-  if(token==='迎'||token==='迎車')return '迎';
-  return '迎';
+  const printedDispatch=String(row&&(row.dispatchStatus||row.dispatchMark||row.dispatchLabel)||'').trim();
+  if(/^(迎|迎車|あり|有|迎なし)$/.test(printedDispatch))return '迎';
+  // 外部配車会社のチェックがなければ、下車マークの有無に関係なく「つばめ」。
+  // 数字や〇だけの記入はDiDi/S.RIDEの配車記号として扱わない。
+  return 'つばめ';
  }
  function analyze(documents,from,to){
   const docs=Array.isArray(documents)?documents:[];
