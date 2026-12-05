@@ -15,6 +15,9 @@ import android.os.Environment;
 import android.content.pm.PackageInfo;
 import androidx.core.content.FileProvider;
 import android.webkit.*;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -33,6 +36,11 @@ public class MainActivity extends Activity {
   private ValueCallback<Uri[]> upload;
   private PermissionRequest pendingCameraPermission;
   private static final int CAMERA_PERMISSION_REQUEST = 73;
+  private static final int LOCATION_PERMISSION_REQUEST = 74;
+  private boolean activityResumed=false;
+  private boolean locationFeatureEnabled=false;
+  private LocationManager locationManager;
+  private LocationListener activeLocationListener;
   private static final int PICK_FILE = 42;
   private static final int CREATE_BACKUP_FILE = 43;
   private String pendingBackupJson;
@@ -61,6 +69,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
+    web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -447,6 +456,10 @@ public class MainActivity extends Activity {
         request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
       else request.deny();
     }
+    if(requestCode==LOCATION_PERMISSION_REQUEST){
+      if(hasLocationPermission() && activityResumed)startOneShotLocation();
+      else deliverLocationUnavailable("位置情報が許可されていません。エリアは手動で確認できます。");
+    }
   }
 
   @Override protected void onActivityResult(int req,int result,Intent data){
@@ -470,6 +483,101 @@ public class MainActivity extends Activity {
         }catch(Exception e){showUpdateStatus("バックアップ保存に失敗しました: "+e.getMessage());}
       }).start();
     }
+  }
+
+  // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
+  private class LocationBridge {
+    @JavascriptInterface public void requestLocation(){
+      runOnUiThread(() -> {
+        locationFeatureEnabled=true;
+        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("location_feature_enabled",true).apply();
+        if(!activityResumed)return;
+        if(android.os.Build.VERSION.SDK_INT>=23 &&
+          (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED &&
+           checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=PackageManager.PERMISSION_GRANTED)){
+          requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION_PERMISSION_REQUEST);
+          return;
+        }
+        startOneShotLocation();
+      });
+    }
+    @JavascriptInterface public void stopLocation(){runOnUiThread(() -> stopOneShotLocation());}
+  }
+
+  private boolean hasLocationPermission(){
+    return android.os.Build.VERSION.SDK_INT<23 ||
+      checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED ||
+      checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+  }
+  private void startOneShotLocation(){
+    if(!activityResumed || !locationFeatureEnabled || !hasLocationPermission())return;
+    stopOneShotLocation();
+    try{
+      if(locationManager==null)locationManager=(LocationManager)getSystemService(LOCATION_SERVICE);
+      if(locationManager==null)return;
+      Location last=null;
+      if(android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
+        try{last=locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);}catch(Exception ignored){}
+      }
+      if(last==null){
+        try{last=locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);}catch(Exception ignored){}
+      }
+      if(last!=null && System.currentTimeMillis()-last.getTime()<15*60*1000L){
+        deliverLocation(last);
+        return;
+      }
+      activeLocationListener=new LocationListener(){
+        @Override public void onLocationChanged(Location location){deliverLocation(location);stopOneShotLocation();}
+        @Override public void onProviderEnabled(String provider){}
+        @Override public void onProviderDisabled(String provider){}
+        @SuppressWarnings("deprecation") @Override public void onStatusChanged(String provider,int status,android.os.Bundle extras){}
+      };
+      boolean requested=false;
+      if(android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
+        if(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)){
+          locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,0L,0f,activeLocationListener,Looper.getMainLooper());
+          requested=true;
+        }
+      }
+      if(!requested && (android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)){
+        if(locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)){
+          locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,0L,0f,activeLocationListener,Looper.getMainLooper());
+          requested=true;
+        }
+      }
+      if(!requested)deliverLocationUnavailable("位置情報サービスがオフです。端末の位置情報をオンにしてください。");
+      mainHandler.postDelayed(() -> {
+        if(activeLocationListener!=null){
+          stopOneShotLocation();
+          deliverLocationUnavailable("現在地を取得できませんでした。GPSの受信状態を確認してください。");
+        }
+      },20000L);
+    }catch(SecurityException e){deliverLocationUnavailable("位置情報の許可が必要です。");}
+    catch(Exception e){deliverLocationUnavailable("位置情報を取得できませんでした。");}
+  }
+  private void stopOneShotLocation(){
+    if(locationManager!=null && activeLocationListener!=null){
+      try{locationManager.removeUpdates(activeLocationListener);}catch(Exception ignored){}
+    }
+    activeLocationListener=null;
+  }
+  private void deliverLocation(Location location){
+    if(location==null || !activityResumed)return;
+    final double lat=location.getLatitude(),lon=location.getLongitude(),accuracy=location.hasAccuracy()?location.getAccuracy():0d;
+    runOnUiThread(() -> {
+      if(web!=null && activityResumed){
+        String script=String.format(java.util.Locale.US,"if(window.onTsubameLocation)window.onTsubameLocation(%.7f,%.7f,%.1f);",lat,lon,accuracy);
+        web.evaluateJavascript(script,null);
+      }
+    });
+  }
+  private void deliverLocationUnavailable(String message){
+    runOnUiThread(() -> {
+      if(web!=null && activityResumed){
+        String quoted=org.json.JSONObject.quote(message);
+        web.evaluateJavascript("if(window.onTsubameLocationError)window.onTsubameLocationError("+quoted+");",null);
+      }
+    });
   }
 
   // WebViewで選択・撮影した帳票画像を、端末内のML Kit日本語OCRで解析する。
@@ -573,6 +681,8 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onPause(){
+    activityResumed=false;
+    stopOneShotLocation();
     if(web!=null){
       // 保存完了通知が届かない場合も、最大2.5秒でWebViewを停止する。
       pendingWebPause=()->{ if(web!=null)web.onPause(); };
@@ -584,6 +694,9 @@ public class MainActivity extends Activity {
 
   @Override protected void onResume(){
     super.onResume();
+    activityResumed=true;
+    locationFeatureEnabled=getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("location_feature_enabled",false);
+    if(locationFeatureEnabled && hasLocationPermission())mainHandler.postDelayed(() -> startOneShotLocation(),700L);
     if(pendingWebPause!=null){
       mainHandler.removeCallbacks(pendingWebPause);
       pendingWebPause=null;
@@ -592,6 +705,12 @@ public class MainActivity extends Activity {
     if(pendingUpdateApk!=null && android.os.Build.VERSION.SDK_INT>=26 && getPackageManager().canRequestPackageInstalls()) {
       File apk=pendingUpdateApk; pendingUpdateApk=null; promptInstallUpdate(apk,"更新版");
     }
+  }
+
+  @Override protected void onDestroy(){
+    activityResumed=false;
+    stopOneShotLocation();
+    super.onDestroy();
   }
 
   @Override public void onBackPressed(){
