@@ -2127,10 +2127,8 @@ async function applyAssistantStructuredReport(){
  }catch(e){status.textContent='帳票JSONに誤りがあります。赤字ではなく入力内容を確認し、JSONの形式を直してください。 ('+(e.message||e)+')';return}
  if(!edited.length&&pendingChatGPTDocuments.length)edited=pendingChatGPTDocuments.map(x=>assistantNormalizeResponseObject(x));
  if(!edited.length){status.textContent='先にChatGPTの回答を取り込んでください。';return}
- currentDocumentData=edited[0];
- const first=buildAssistantStructuredDocument();
- const queue=[first,...edited.slice(1)];
- const invalid=queue.findIndex(item=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date||'')||(item.type==='sales'&&(item.sales===null||item.sales===undefined||!Number.isFinite(Number(item.sales)))));
+ const queue=edited;
+ const invalid=queue.findIndex(item=>!/^\d{4}-\d{2}-\d{2}$/.test(item.date||'')||!['sales','detail','driver','handwritten'].includes(item.type)||(item.type==='sales'&&(item.sales===null||item.sales===undefined||!Number.isFinite(Number(item.sales)))));
  if(invalid>=0){status.textContent=(invalid+1)+'件目の帳票で営業日または給与対象営収が不明です。日付・金額を確認してください。1件も登録していません。';return}
  if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存します。各帳票のJSONを確認・修正しましたか？'))return;
  let saved=0;
@@ -2140,9 +2138,9 @@ async function applyAssistantStructuredReport(){
   document.getElementById('documentType').value=item.type;
   document.getElementById('documentDate').value=item.date;
   const before=getSavedDocuments().length;
-  await saveDocument();
+  const saveResult=await saveDocument();
   const after=getSavedDocuments().length;
-  if(after<before || !getSavedDocuments().some(d=>String(d.id)===String(item.importId))){
+  if(saveResult!==true || after<before || !getSavedDocuments().some(d=>String(d.id)===String(item.importId))){
    status.textContent=(saved+1)+'件目の保存を確認できませんでした。ここで停止しました。保存済み '+saved+'件。';return;
   }
   saved++;
