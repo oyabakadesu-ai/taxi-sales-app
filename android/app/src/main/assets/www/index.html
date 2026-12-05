@@ -89,7 +89,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
    <p class="muted" style="margin:7px 0">現在地に近い駅・エリア名を使って、本日のイベントを検索します。名古屋周辺では公式観光情報も確認できます。</p>
    <div class="row"><button type="button" onclick="searchNearbyEvents()">現在地周辺のイベントを検索</button><button class="secondary" type="button" onclick="openNagoyaEventsOfficial()">名古屋公式イベント</button></div>
   </div>
-  <p class="muted" style="margin-top:8px">終電時刻は曜日・祝日・臨時ダイヤで変わります。駅ごとの正確な最終列車の到着時刻は、各鉄道会社の公式時刻表で確認できるようにします。</p>
+  <p class="muted" style="margin-top:8px">終電は曜日・祝日・臨時ダイヤで変わります。鉄道会社を判別できる駅は公式時刻表へ直接案内し、判別できない駅は公式情報を検索します。アプリ内の時刻表示は、公式データを確認できた路線から順次追加します。</p>
  </section>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -2715,7 +2715,7 @@ async function loadNearbyStations(lat,lon){
  if(!box)return;
  if(!nearbyStationResults.length){box.textContent='10km圏内に駅が見つかりませんでした。';return}
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape(st.operator||st.line||'鉄道駅')+'</div><button class="secondary" type="button" style="margin-top:4px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">この駅の終電・到着時刻を確認</button></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape(st.operator||st.line||'鉄道駅')+'</div><button class="secondary" type="button" style="margin-top:4px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
  }).join('')+'</ol>';
  if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜10km圏内 '+nearbyStationResults.length+'駅を検出';
 }
@@ -2741,9 +2741,21 @@ function searchNearbyEvents(){
  const q='本日 開催中 イベント '+place+' 10km以内';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
+function getOfficialStationTimetable(st){
+ const operator=String(st.operator||'');
+ if(/名古屋市交通局/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
+ if(/名古屋鉄道|名鉄/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
+ if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
+ if(/近畿日本鉄道|近鉄/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
+ if(/愛知環状鉄道/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/'};
+ if(/豊橋鉄道/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
+ return null;
+}
 function openStationLastTrainSearch(index){
  const st=nearbyStationResults[index];if(!st)return;
- const q=st.name+' '+(st.operator||'')+' 終電 最終列車 駅 到着時刻 時刻表';
+ const official=getOfficialStationTimetable(st);
+ if(official){openNearbyExternal(official.url);return}
+ const q=st.name+' '+(st.operator||'')+' 公式 終電 最終列車 時刻表';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
