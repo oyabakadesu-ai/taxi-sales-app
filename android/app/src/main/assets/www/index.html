@@ -223,16 +223,28 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
 const WORK_GOALS_KEY='taxiSalesWorkGoalsV1';
+const CLOSE_DAY_KEY='taxiSalesClosingDayV1';
 let records=load();
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
 function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
+function closingDay(){const n=Number(localStorage.getItem(CLOSE_DAY_KEY)||15);return Number.isInteger(n)&&n>=1&&n<=31?n:15}
+function closingDate(year,month){return new Date(year,month,Math.min(closingDay(),new Date(year,month+1,0).getDate()))}
 function periodFor(d){
- let x=new Date(d+'T12:00:00'),y=x.getFullYear(),m=x.getMonth();
- let start,end;
- if(x.getDate()>=16){start=new Date(y,m,16);end=new Date(y,m+1,15)}
- else{start=new Date(y,m-1,16);end=new Date(y,m,15)}
+ const x=new Date(d+'T12:00:00');
+ let end=closingDate(x.getFullYear(),x.getMonth());
+ if(x>end)end=closingDate(x.getFullYear(),x.getMonth()+1);
+ const start=new Date(end.getFullYear(),end.getMonth()-1,Math.min(closingDay(),new Date(end.getFullYear(),end.getMonth(),0).getDate())+1);
  const labelMonth=end.getMonth()+1;
- return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月16日〜${end.getFullYear()}年${end.getMonth()+1}月15日（${labelMonth}月度）`};
+ return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月${start.getDate()}日〜${end.getFullYear()}年${end.getMonth()+1}月${end.getDate()}日（${labelMonth}月度）`};
+}
+function saveClosingDay(){
+ const input=document.getElementById('closingDayInput'),n=Number(input?.value);
+ if(!Number.isInteger(n)||n<1||n>31){alert('締め日は1日〜31日の範囲で入力してください。');return}
+ localStorage.setItem(CLOSE_DAY_KEY,String(n));
+ performancePeriodOffset=0;performanceSelectedDate='';performanceWeekdayFilter=null;
+ refresh();
+ const status=document.getElementById('closingDayStatus');
+ if(status)status.textContent='締め日を毎月'+n+'日に変更しました。集計期間とホーム画面に反映しました。';
 }
 function yen(n){return '¥'+Number(n||0).toLocaleString('ja-JP')}
 function localDateString(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
@@ -2890,7 +2902,11 @@ function setupAppNavigation(){
   if(saveRow)settingsCard.appendChild(saveRow);
   const note=Array.from(analytics.children).find(el=>el.tagName==='P'&&el.textContent.includes('初期設定は月22回'));
   if(note)settingsCard.appendChild(note);
+  const closeDayBox=document.createElement('div');closeDayBox.style.marginTop='14px';
+  closeDayBox.innerHTML='<h3 style="font-size:15px;margin:0 0 8px">締め日の設定</h3><p class="muted">初期設定は毎月15日締め（16日〜翌15日）。変更すると集計期間・目標・ホーム画面に反映します。</p><div class="row" style="align-items:center"><label for="closingDayInput" style="margin:0">毎月の締め日</label><input id="closingDayInput" type="number" min="1" max="31" step="1" inputmode="numeric" style="max-width:100px" value="15"><span>日</span><button type="button" class="secondary" onclick="saveClosingDay()">締め日を保存</button></div><p id="closingDayStatus" class="muted" role="status"></p>';
+  settingsCard.appendChild(closeDayBox);
   pages.settings.appendChild(settingsCard);
+  const closingInput=document.getElementById('closingDayInput');if(closingInput)closingInput.value=closingDay();
  }
  ['dailyChart','weekdayChart','shiftAnalysis'].forEach(id=>{
   const chart=document.getElementById(id);if(!chart)return;
@@ -2911,7 +2927,7 @@ function setupAppNavigation(){
  updateClock();setInterval(updateClock,30000);
 }
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');
-const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
+const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
 function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});}
 function dataUrlToBlob(dataUrl){const a=String(dataUrl).split(','),mime=(a[0].match(/data:([^;]+)/)||[])[1]||'application/octet-stream',raw=atob(a[1]||''),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
 async function readAllStoredPhotos(){
