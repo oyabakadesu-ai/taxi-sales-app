@@ -32,6 +32,9 @@ public class MainActivity extends Activity {
   private PermissionRequest pendingCameraPermission;
   private static final int CAMERA_PERMISSION_REQUEST = 73;
   private static final int PICK_FILE = 42;
+  private static final int CREATE_BACKUP_FILE = 43;
+  private String pendingBackupJson;
+  private String pendingBackupName;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
   private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
@@ -54,6 +57,7 @@ public class MainActivity extends Activity {
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
     web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
+    web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
@@ -363,6 +367,21 @@ public class MainActivity extends Activity {
       Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);
       upload.onReceiveValue(r); upload=null;
     }
+    if(req==CREATE_BACKUP_FILE){
+      String json=pendingBackupJson; pendingBackupJson=null;
+      if(result!=RESULT_OK || data==null || data.getData()==null){
+        showUpdateStatus("バックアップ保存をキャンセルしました"); return;
+      }
+      if(json==null){showUpdateStatus("バックアップデータが見つかりません");return;}
+      Uri destination=data.getData();
+      new Thread(() -> {
+        try(OutputStream out=getContentResolver().openOutputStream(destination,"w")){
+          if(out==null)throw new IOException("保存先を開けません");
+          out.write(json.getBytes("UTF-8"));out.flush();
+          showUpdateStatus("バックアップを保存しました。新しいスマホでもこのファイルから復元できます");
+        }catch(Exception e){showUpdateStatus("バックアップ保存に失敗しました: "+e.getMessage());}
+      }).start();
+    }
   }
 
   // WebViewで選択・撮影した帳票画像を、端末内のML Kit日本語OCRで解析する。
@@ -395,6 +414,25 @@ public class MainActivity extends Activity {
         +"var f=window.__nativeOcrCallbacks['"+callbackId+"'];delete window.__nativeOcrCallbacks['"+callbackId+"'];"
         +"f("+org.json.JSONObject.quote(text)+","+org.json.JSONObject.quote(err)+");}";
       runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+  }
+
+  private class BackupBridge {
+    @JavascriptInterface public void saveBackup(String json,String filename) {
+      if(json==null || json.length()>350*1024*1024){
+        showUpdateStatus("バックアップが大きすぎます。写真を整理してから再試行してください");return;
+      }
+      runOnUiThread(() -> {
+        try{
+          pendingBackupJson=json;
+          pendingBackupName=(filename==null || filename.trim().isEmpty())?"taxi-backup.json":filename.replaceAll("[\\\\/:*?\"<>|]","_");
+          Intent create=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+          create.addCategory(Intent.CATEGORY_OPENABLE);
+          create.setType("application/json");
+          create.putExtra(Intent.EXTRA_TITLE,pendingBackupName);
+          startActivityForResult(create,CREATE_BACKUP_FILE);
+        }catch(Exception e){pendingBackupJson=null;showUpdateStatus("保存先を開けませんでした: "+e.getMessage());}
+      });
     }
   }
 
