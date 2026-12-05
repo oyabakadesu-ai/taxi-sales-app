@@ -595,30 +595,31 @@ function assistantFileToBase64(file){
  });
 }
 async function assistantSharePhotoFiles(files){
- const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')||(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
+ const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
+ const setStatus=message=>{if(status)status.textContent=message;};
  const list=Array.from(files||[]).filter(f=>f&&(
   String(f.type||'').startsWith('image/') ||
   ['application/pdf','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain','application/json'].includes(String(f.type||'')) ||
-  /\\.(pdf|csv|xls|xlsx|txt|json)$/i.test(String(f.name||''))
+  /\.(pdf|csv|xls|xlsx|txt|json)$/i.test(String(f.name||''))
  ));
- if(!list.length){status.textContent='画像・PDF・CSV・Excel・テキストファイルを選択してください。';return}
- if(list.length>9){status.textContent='一度に共有できるのは9枚までです。分けて共有してください。';return}
+ if(!list.length){setStatus('画像・PDF・CSV・Excel・テキストファイルを選択してください。');return}
+ if(list.length>9){setStatus('一度に共有できるのは9枚までです。分けて共有してください。');return}
  const total=list.reduce((n,f)=>n+(f.size||0),0);
- if(total>24*1024*1024||list.some(f=>f.size>8*1024*1024)){status.textContent='一度に共有できるのは9枚・合計24MB以内（1枚8MB以内）です。';return}
- status.textContent=list.length+'件のファイルを共有用に準備しています…';
+ if(total>24*1024*1024||list.some(f=>f.size>8*1024*1024)){setStatus('一度に共有できるのは9枚・合計24MB以内（1枚8MB以内）です。');return}
+ setStatus(list.length+'件のファイルを共有用に準備しています…');
  try{
   const payload=[];
   for(let i=0;i<list.length;i++){const f=list[i];payload.push({name:(f.name||('report_'+(i+1))).replace(/[^a-zA-Z0-9._-]/g,'_'),type:f.type||'application/octet-stream',data:await assistantFileToBase64(f)});}
   if(window.AndroidShareBridge&&typeof AndroidShareBridge.shareImages==='function'){
    AndroidShareBridge.shareImages(JSON.stringify(payload));
-   status.textContent=list.length+'件をAndroidの共有画面に渡しました。共有先を選んでください。';return;
+   setStatus(list.length+'件をAndroidの共有画面に渡しました。共有先を選んでください。');return;
   }
   if(navigator.canShare&&navigator.share){
    const filesToShare=list.map((f,i)=>new File([f],f.name||('report_'+(i+1)),{type:f.type||'application/octet-stream'}));
-   if(navigator.canShare({files:filesToShare})){await navigator.share({files:filesToShare,title:'日報データ',text:'添付したタクシー日報の写真・ファイルを読み取り、日付・帳票種類ごとに整理してください。複数枚は同じ日付のセットとして確認し、読めない箇所は推測せず不明としてください。'});status.textContent='共有画面を開きました。共有先を選んでください。';return}
+   if(navigator.canShare({files:filesToShare})){await navigator.share({files:filesToShare,title:'日報データ',text:'添付したタクシー日報の写真・ファイルを読み取り、日付・帳票種類ごとに整理してください。複数枚は同じ日付のセットとして確認し、読めない箇所は推測せず不明としてください。'});setStatus('共有画面を開きました。共有先を選んでください。');return}
   }
-  status.textContent='この端末では共有機能を利用できません。ファイルアプリから共有してください。';
- }catch(e){status.textContent='共有を開始できませんでした：'+(e.message||e)}
+  setStatus('この端末では共有機能を利用できません。ファイルアプリから共有してください。');
+ }catch(e){setStatus('共有を開始できませんでした：'+(e.message||e))}
 }
 function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
 let assistantSharePreviewUrls=[];
