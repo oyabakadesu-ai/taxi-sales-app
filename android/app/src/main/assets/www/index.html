@@ -2760,8 +2760,9 @@ function setAppPage(page,addHistory=true){
 function show(id){
  const pageMap={entry:'reports',records:'reports',photo:'reports'};
  if(pageMap[id])setAppPage(pageMap[id]);
+ ['entry','records','photo'].forEach(key=>{const el=document.getElementById(key);if(el)el.classList.toggle('hidden',key!==id)});
  const target=document.getElementById(id);
- if(target){target.classList.remove('hidden');target.scrollIntoView({behavior:'smooth',block:'start'})}
+ if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function setupAppNavigation(){
  const main=document.querySelector('main');
