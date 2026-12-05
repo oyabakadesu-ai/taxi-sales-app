@@ -74,9 +74,11 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <p id="nagoyaLocalEventHint" style="margin:6px 0 0;font-weight:600">現在地を取得すると、近いエリアと現在時刻に合わせた確認ポイントを表示します。</p>
   <small class="muted">位置情報は端末内で周辺エリアの判定にだけ使い、保存・送信しません。アプリを閉じると取得を停止します。</small>
  </div>
- <p class="muted">名古屋市公式観光情報「名古屋コンシェルジュ」の本日開催イベントを表示します。会場周辺・開催時間・終了後の人の流れを確認して、営業場所の参考にしてください。開催中止や時間変更は主催者の最新案内も確認してください。</p>
- <div style="border:1px solid #dce4e9;border-radius:10px;overflow:hidden;background:#fff">
-  <iframe id="nagoyaEventsFrame" title="名古屋の本日開催イベント（公式情報）" src="https://www.nagoya-info.jp/event/today/" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:560px;border:0;background:#fff"></iframe>
+ <p class="muted">公式サイト側の設定により、アプリ内への埋め込み表示はできないため、イベントページは外部ブラウザで開く方式にしました。下のボタンから公式の「本日開催イベント」を確認できます。</p>
+ <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:14px">
+  <b>名古屋コンシェルジュ｜本日開催イベント</b>
+  <p class="muted" style="margin:7px 0">開催エリア・イベント名・開催期間・会場を公式ページで確認できます。イベントの詳細や開催変更は主催者の案内も確認してください。</p>
+  <button type="button" onclick="openNagoyaEventsOfficial()">公式イベント一覧をブラウザで開く</button>
  </div>
  <p class="muted" style="margin-top:8px">営業区域の目安：名古屋市・瀬戸市・津島市・尾張旭市・豊明市・日進市・愛西市・清須市・北名古屋市・弥富市・あま市・長久手市・東郷町・豊山町・大治町・蟹江町・飛島村。名古屋近郊の表示には区域外も含まれる場合があるため、会場所在地を確認してください。</p>
  <div class="row"><button class="secondary" type="button" onclick="openNagoyaEventsOfficial()">公式イベント情報を開く</button></div>
@@ -2679,13 +2681,15 @@ function requestNearbyEventLocation(silent){
  }else onTsubameLocationError('この端末では位置情報を利用できません');
 }
 function refreshNagoyaEvents(){
- const frame=document.getElementById('nagoyaEventsFrame');
  const date=document.getElementById('nagoyaEventsDate');
- if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'（公式ページを表示中）';
- if(frame){frame.src='https://www.nagoya-info.jp/event/today/';}
+ if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'（公式イベントページへのリンクを確認しました）';
  if(nagoyaLastLocation)onTsubameLocation(nagoyaLastLocation.lat,nagoyaLastLocation.lon,nagoyaLastLocation.accuracy);
 }
-function openNagoyaEventsOfficial(){window.location.href='https://www.nagoya-info.jp/event/today/';}
+function openNagoyaEventsOfficial(){
+ const url='https://db.nagoya-info.jp/event/today/';
+ if(window.AndroidLocationBridge&&AndroidLocationBridge.openExternalUrl){AndroidLocationBridge.openExternalUrl(url);return;}
+ window.open(url,'_blank');
+}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
  else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation(true)},5*60*1000);}
