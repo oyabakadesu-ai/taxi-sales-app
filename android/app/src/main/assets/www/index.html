@@ -213,6 +213,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
   <b>選択・撮影した写真</b>
   <img id="photoPreview" alt="選択した日報写真のプレビュー" style="display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px;border-radius:8px;background:#eef2f5">
+  <button type="button" class="secondary" style="margin-top:9px;width:100%" onclick="clearReportPhotoSelection()">この写真をクリア</button>
  </div>
  <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
  <div class="panel" style="margin:10px 0;background:#f5f9fc">
@@ -221,7 +222,10 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <label for="reportFiles">日報ファイルを選択</label>
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
-  <div class="row" style="margin-top:9px"><button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button></div>
+  <div class="row" style="margin-top:9px">
+   <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
+   <button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button>
+  </div>
   <p id="rawFileSaveStatus" class="muted" role="status"></p>
  </div>
  <div class="panel" id="todayPhotoSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
@@ -674,6 +678,28 @@ function renderAssistantShareSelection(){
   return '<div style="border:1px solid #b8cbd8;border-radius:9px;padding:8px;min-width:0;background:#fff">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:6px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px;overflow-wrap:anywhere">'+escapeHtml(type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
  });
  box.innerHTML='<div style="padding:9px;border-radius:8px;background:#e7f2f8"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted" style="float:right">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:9px">'+cards.join('')+'</div><p class="muted" style="margin:8px 0 0">最大9件・合計24MB（1件8MB以内）。この一覧に表示されたファイルが送信対象です。</p>';
+}
+function clearReportPhotoSelection(){
+ const status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
+ currentPhotoFile=null;
+ if(reportPhotoInput)reportPhotoInput.value='';
+ if(img){img.onload=null;img.onerror=null;img.removeAttribute('src')}
+ if(wrap)wrap.classList.add('hidden');
+ const ocrButton=document.getElementById('ocrButton');if(ocrButton)ocrButton.disabled=true;
+ const rawSave=document.getElementById('savePhotoOnlyButton');if(rawSave)rawSave.disabled=true;
+ currentDocumentData=null;reanalysisDocumentId=null;currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ const text=document.getElementById('ocrText');if(text)text.value='';
+ const preview=document.getElementById('documentPreview');if(preview)preview.innerHTML='';
+ const date=document.getElementById('documentDate');if(date)date.value='';
+ clearOcrDraft();
+ if(status)status.textContent='写真をクリアしました。保存済みの日報データは削除されません。';
+ pendingDraftPhotoSave.then(()=>clearDraftPhoto()).catch(e=>console.warn('写真の一時保存を消去できませんでした',e));
+}
+function clearReportFilesSelection(){
+ const input=document.getElementById('reportFiles');if(input)input.value='';
+ renderReportFilesPreview();
+ const status=document.getElementById('rawFileSaveStatus');if(status)status.textContent='選択ファイルをクリアしました。保存済みファイルは削除されません。';
 }
 function renderReportFilesPreview(){
  const input=document.getElementById('reportFiles'),box=document.getElementById('reportFilesPreview');
