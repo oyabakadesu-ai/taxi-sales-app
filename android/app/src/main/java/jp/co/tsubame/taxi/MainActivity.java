@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
   private static final String KEY_VERSION = "asset_version";
   private static final String KEY_HTML = "cached_html";
   private static final String KEY_JS = "cached_ocr_js";
+  private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
   private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
   private static final int MAX_HELPER_BYTES = 1024 * 1024;
@@ -125,7 +126,12 @@ public class MainActivity extends Activity {
     setContentView(web);
     loadCachedOrBundled();
     handleIncomingShare(getIntent());
-    checkForUpdates();
+    String previousUpdateError=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
+    if(previousUpdateError!=null && !previousUpdateError.trim().isEmpty()){
+      showUpdateFailure(previousUpdateError);
+    }else{
+      checkForUpdates();
+    }
   }
 
   private void handleIncomingShare(Intent intent){
@@ -193,6 +199,7 @@ public class MainActivity extends Activity {
   private void checkForUpdates() {
     showUpdateStatus("更新を確認しています…");
     new Thread(() -> {
+      String stage="更新情報の取得";
       try {
         String manifest=download(RAW+"version.json?check="+System.currentTimeMillis(),MAX_MANIFEST_BYTES);
         org.json.JSONObject v=new org.json.JSONObject(manifest);
@@ -206,6 +213,7 @@ public class MainActivity extends Activity {
         boolean cachedAssetsInvalid=cachedHtml==null || cachedHtml.length()<1000
             || !cachedHtml.contains(helperTag) || cachedJs==null || cachedJs.length()<100;
         if(cachedAssetsInvalid || compareVersions(latest,current)>0) {
+          stage="アプリ画面データの取得";
           String html=download(RAW+"index.html",MAX_HTML_BYTES);
           String js=download(RAW+"ocr-coordinate-map.js",MAX_HELPER_BYTES);
           if(html==null || html.length()<1000 || !html.contains(helperTag) ||
@@ -219,12 +227,15 @@ public class MainActivity extends Activity {
               "更新データを保存しました。次回起動時に最新版が反映されます",
               Toast.LENGTH_LONG).show());
         }
+        stage="Androidアプリ本体の更新確認・取得";
         checkForApkUpdate(latest);
       } catch(Exception e) {
         String reason=e.getMessage();
         if(reason==null || reason.trim().isEmpty()) reason=e.getClass().getSimpleName();
-        android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します",e);
-        showUpdateFailure("自動更新に失敗しました: "+reason);
+        String diagnostic="失敗した処理: "+stage+"\n原因: "+reason;
+        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_LAST_UPDATE_ERROR,diagnostic).commit();
+        android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します。"+diagnostic,e);
+        showUpdateFailure(diagnostic);
       }
     }).start();
   }
@@ -374,11 +385,19 @@ public class MainActivity extends Activity {
     dismissUpdateProgress();
     runOnUiThread(() -> {
       if(isFinishing()) return;
-      new android.app.AlertDialog.Builder(this)
+      android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
         .setTitle("アプリの自動更新に失敗しました")
-        .setMessage(message+"\\n現在のアプリはそのまま使用できます。必要な場合は公式ダウンロードから更新できます。")
-        .setPositiveButton("閉じる",null)
-        .show();
+        .setMessage(message+"\\n\\nこの画面は「閉じる」を押すまで消えません。内容をコピーして問い合わせることもできます。")
+        .setNeutralButton("内容をコピー",(d,w)->{
+          android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+          if(clipboard!=null) clipboard.setPrimaryClip(ClipData.newPlainText("更新エラー",message));
+          Toast.makeText(this,"エラー内容をコピーしました",Toast.LENGTH_SHORT).show();
+        })
+        .setPositiveButton("閉じる",(d,w)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_LAST_UPDATE_ERROR).apply())
+        .create();
+      dialog.setCancelable(false);
+      dialog.setCanceledOnTouchOutside(false);
+      dialog.show();
     });
   }
 
