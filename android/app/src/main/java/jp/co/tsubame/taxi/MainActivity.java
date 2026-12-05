@@ -91,10 +91,17 @@ public class MainActivity extends Activity {
       }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
         if(upload!=null) upload.onReceiveValue(null); upload=cb;
-        Intent i=params.createIntent();
-        // HTML input[multiple] を Android のファイル選択画面にも明示的に伝える。
+        Intent i;
         if(params.getMode()==WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE){
+          // 一部端末のWebView標準Chooserは複数選択指定を無視するため、
+          // ACTION_OPEN_DOCUMENTを明示してClipDataで複数URIを受け取る。
+          i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+          i.addCategory(Intent.CATEGORY_OPENABLE);
+          i.setType("*/*");
           i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+          i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","application/pdf","text/csv","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/plain","application/json"});
+        }else{
+          i=params.createIntent();
         }
         try { startActivityForResult(i,PICK_FILE); }
         catch(Exception e){ upload=null; return false; }
@@ -541,7 +548,7 @@ public class MainActivity extends Activity {
         }
         Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("*/*");
         send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
-        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後に必ずJSONコードブロックを1つ付け、同じ営業日の複数帳票は {\"documents\":[帳票オブジェクト,帳票オブジェクト]} の形式でまとめてください。各帳票はアプリ取り込み用に次のキーで出力してください。営業日報: {"type":"sales","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","operatingCount":0,"landingCount":0,"dispatch":0,"totalRevenue":0,"sales":0}。営業明細: {"type":"detail","date":"YYYY-MM-DD","rows":[{"lineNo":1,"boardTime":"HH:MM","alightTime":"HH:MM","duration":"","boardPlace":"","alightPlace":"","distance":0,"dispatchLabel":"","cash":0,"ticket":0,"card":0,"fare":0,"isCancelled":false}]}。複数枚は同じ日付のセットとして照合し、現収+チケット+カード/プリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
+        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後にJSONコードブロックを1つ付けてください。同じ営業日の複数帳票はdocuments配列にまとめてください。営業日報はtype=sales、date、startTime、endTime、operatingCount、landingCount、dispatch、totalRevenue、salesを出力してください。営業明細はtype=detail、date、rows配列を出力してください。各行にはlineNo、boardTime、alightTime、duration、boardPlace、alightPlace、distance、dispatchLabel、cash、ticket、card、fare、isCancelledを含めてください。現収+チケット+カードまたはプリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報データ",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
         runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報データを共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
