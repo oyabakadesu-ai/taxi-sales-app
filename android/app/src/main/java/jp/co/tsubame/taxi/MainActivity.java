@@ -510,7 +510,7 @@ public class MainActivity extends Activity {
       try{
         Uri uri=Uri.parse(rawUrl);
         String host=uri.getHost();
-        if(!"db.nagoya-info.jp".equals(host) && !"www.nagoya-info.jp".equals(host)) return;
+        if(!"db.nagoya-info.jp".equals(host) && !"www.nagoya-info.jp".equals(host) && !"google.com".equals(host) && !"www.google.com".equals(host) && !"google.co.jp".equals(host) && !"www.google.co.jp".equals(host)) return;
         if(uri.getPath()==null || !uri.getPath().startsWith("/event/")) return;
         Intent intent=new Intent(Intent.ACTION_VIEW,uri);
         startActivity(intent);
