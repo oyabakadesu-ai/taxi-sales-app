@@ -79,8 +79,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button class="secondary" onclick="show('records')">日報一覧・修正</button>
   <button class="secondary" onclick="exportCsv()">CSVを書き出す</button>
   <button class="secondary" onclick="show('photo')">日報写真の取込準備</button>
-  <button class="secondary" onclick="exportFullBackup()">全データをバックアップ</button>
-  <button class="secondary" onclick="document.getElementById('backupImportFile').click()">バックアップを取り込む</button>
+  <button class="secondary" onclick="exportFullBackup()">機種変更用バックアップを作成</button>
+  <button class="secondary" onclick="document.getElementById('backupImportFile').click()">機種変更データを復元</button>
   <input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importFullBackup(this.files&&this.files[0])">
  </div>
 </section>
@@ -175,11 +175,11 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <input id="reportPhoto" type="file" accept="image/*">
  <p class="muted">カメラ撮影は緑の枠に日報の四隅を合わせてください。ギャラリーからの選択も使えます。</p>
  <div class="panel" style="margin:10px 0;background:#f7fafc">
-  <b>📤 写真をまとめてチャッピーに送る</b>
+  <b>📤 チャッピーに日報写真を読み取らせる</b>
   <p class="muted">端末に保存した日報写真を複数選択し、共有先でChatGPTを選びます。1日分の4枚などをまとめて送れます。</p>
-  <input id="assistantPhotoSharePicker" type="file" accept="image/*" multiple>
-  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">選んだ写真をChatGPTへ共有</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">表示中の写真を共有</button></div>
-  <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">共有後、ChatGPTで写真を読み取ってもらい、結果をアプリに取り込む流れです。</p>
+  <label for="assistantPhotoSharePicker">ChatGPTに読ませる写真（複数選択可）</label><input id="assistantPhotoSharePicker" type="file" accept="image/*" multiple>
+  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">チャッピーに読み取らせる（選んだ写真）</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">チャッピーに読み取らせる（表示中の写真）</button></div>
+  <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">ボタンを押すとAndroidの共有画面が開きます。ChatGPTを選ぶと写真を送れます。最大8枚・合計24MBまで。読み取り結果はアプリに戻して登録します。</p>
  </div>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
