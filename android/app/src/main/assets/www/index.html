@@ -2100,6 +2100,7 @@ async function applyAssistantStructuredReport(){
  for(const item of queue){
   if(!item.date){status.textContent='営業日が不明の帳票があるため、一括登録を中止しました。';return}
   if(item.type==='sales'&&(item.sales===null||item.sales===undefined)){status.textContent='給与対象営収が不明の営業日報があるため、一括登録を中止しました。';return}
+  item.importId=Date.now()+saved;
   currentDocumentData=item;reanalysisDocumentId=null;
   document.getElementById('documentType').value=item.type;
   document.getElementById('documentDate').value=item.date;
@@ -2463,7 +2464,7 @@ async function saveDocument(){
  if(!currentDocumentData)return;
  if(hasMojibake(currentDocumentData.rawText)){document.getElementById('documentSaveStatus').textContent='文字化けの可能性があるため保存を中止しました。読み取り文字を確認してください。';return}
  const docs=getSavedDocuments(),existing=reanalysisDocumentId?docs.find(x=>String(x.id)===String(reanalysisDocumentId)):null;
- const id=existing?existing.id:Date.now();
+ const id=existing?existing.id:(Number(currentDocumentData.importId)||Date.now());
  const d={...(existing||{}),...currentDocumentData,id,date:currentDocumentData.date||existing?.date||'',savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile||!!existing?.hasOriginalPhoto};
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
