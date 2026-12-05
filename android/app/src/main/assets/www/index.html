@@ -2667,7 +2667,68 @@ function renderSavedDocuments(){
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
  setSavedDocuments(docs);
  const ordered=docs.slice().reverse();
- document.getElementById('savedDocuments').innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">保存写真をまとめて再読み取り</button></div><p class="muted">チャッピーへ送りたい原本写真にチェックを入れてください（最大8枚）。</p><div class="row"><button class="secondary" onclick="shareCheckedSavedPhotos()">チェックした写真をChatGPTへ共有</button></div>'+(ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>送信</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+ordered.slice(0,30).map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の写真を共有">':'—')+'</td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button> <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ document.getElementById('savedDocuments').innerHTML=
+ '<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">端末内で順番に再読み取り</button></div>'+
+ '<p class="muted">ChatGPTに渡す写真を全件または指定期間で選べます。写真は8枚ずつ共有します（1回8MB/枚・合計24MB以内）。</p>'+
+ '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
+ '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の8枚をChatGPTへ共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（8枚以内）</button></div>'+
+ '<p id="savedPhotoSelectionStatus" class="muted" role="status">全件選択または期間選択を押してください。</p>'+
+ (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>対象</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+
+ ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の写真を共有">':'—')+'</td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">写真を見る</button> <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'—')+'</td></tr>').join('')+
+ '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
+ updateSavedPhotoSelectionStatus();
+}
+let savedPhotoShareQueue=[];
+let savedPhotoShareBatchNumber=0;
+function selectedSavedPhotoIds(){return Array.from(document.querySelectorAll('.saved-photo-share-check:checked')).map(x=>String(x.value))}
+function updateSavedPhotoSelectionStatus(){
+ const el=document.getElementById('savedPhotoSelectionStatus');
+ if(!el)return;
+ const selected=selectedSavedPhotoIds().length;
+ el.textContent='現在の選択：'+selected+'枚'+(savedPhotoShareQueue.length?'／共有待ち：'+savedPhotoShareQueue.length+'枚／共有済み扱い：'+savedPhotoShareBatchNumber+'枚':'');
+}
+function selectSavedPhotosAll(){
+ document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=true);
+ savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
+}
+function selectSavedPhotosInRange(){
+ const range=assistantDateRange();
+ if(!range.ok){alert('開始日は終了日以前にしてください。');return}
+ const docs=getSavedDocuments(),ids=new Set(docs.filter(d=>d.hasOriginalPhoto&&assistantInRange(d.date,range)).map(d=>String(d.id)));
+ document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=ids.has(String(x.value)));
+ savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
+}
+function clearSavedPhotoSelection(){
+ document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=false);
+ savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
+}
+function prepareSavedPhotoShareQueue(){
+ const ids=selectedSavedPhotoIds();
+ if(!ids.length){alert('先に全件選択または期間選択をしてください。');return}
+ savedPhotoShareQueue=ids.slice();savedPhotoShareBatchNumber=0;
+ const el=document.getElementById('savedPhotoSelectionStatus');
+ if(el)el.textContent='一括共有の準備ができました：'+ids.length+'枚。「次の8枚をChatGPTへ共有」を押してください。';
+}
+async function shareNextSavedPhotoBatch(){
+ if(!savedPhotoShareQueue.length){alert('共有待ちの写真はありません。全件選択または期間選択から始めてください。');return}
+ const ids=savedPhotoShareQueue.splice(0,8),docs=getSavedDocuments(),files=[];
+ try{
+  for(const id of ids){
+   const doc=docs.find(d=>String(d.id)===id);if(!doc||!doc.hasOriginalPhoto)continue;
+   const blob=await getOriginalPhoto(doc.id);if(!blob)continue;
+   const ext=(blob.type||'image/jpeg').includes('png')?'png':(blob.type||'').includes('webp')?'webp':'jpg';
+   files.push(new File([blob],(doc.date||'日付不明')+'_'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[doc.type]||'日報')+'.'+ext,{type:blob.type||'image/jpeg'}));
+  }
+  if(!files.length)throw new Error('共有できる原本写真がありません。');
+  await assistantSharePhotoFiles(files);savedPhotoShareBatchNumber+=files.length;
+  updateSavedPhotoSelectionStatus();
+  const el=document.getElementById('assistantPhotoShareStatus');
+  if(el)el.textContent='今回 '+files.length+'枚を共有画面に渡しました。残り '+savedPhotoShareQueue.length+'枚です。ChatGPTで読み取りを終えたらアプリに戻り、次の8枚を共有してください。';
+ }catch(e){
+  savedPhotoShareQueue=ids.concat(savedPhotoShareQueue);
+  const el=document.getElementById('assistantPhotoShareStatus');
+  if(el)el.textContent='共有準備に失敗しました。対象を共有待ちに戻しました：'+(e.message||e);
+ }
 }
 const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
