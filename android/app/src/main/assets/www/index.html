@@ -3550,15 +3550,24 @@ function cloudBackupStatus(ok,message){
  const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
 }
 function chooseCloudBackupFolder(){
- if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ版で利用できます');return}
- AndroidCloudBackupBridge.chooseFolder();
+ const status=document.getElementById('cloudSyncStatus');
+ if(status)status.textContent='保存先の選択画面を開いています…';
+ if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ本体との接続が確認できません。アプリを再起動してください。');return}
+ try{AndroidCloudBackupBridge.chooseFolder();}
+ catch(e){cloudBackupStatus(false,'保存先を開けませんでした: '+(e&&e.message?e.message:'不明なエラー'));}
 }
 function syncCloudBackupNow(){
- if(!window.AndroidCloudBackupBridge || !AndroidCloudBackupBridge.hasFolder()){cloudBackupStatus(false,'先にクラウド保存先を選択してください');return}
- AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');
+ if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ本体との接続が確認できません。');return}
+ try{
+  if(!AndroidCloudBackupBridge.hasFolder()){cloudBackupStatus(false,'先に「Googleドライブの保存先を選ぶ」を押してください');return}
+  cloudBackupStatus(false,'Googleドライブへ同期しています…');
+  AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');
+ }catch(e){cloudBackupStatus(false,'同期を開始できませんでした: '+(e&&e.message?e.message:'不明なエラー'));}
 }
 function disconnectCloudBackup(){
- if(window.AndroidCloudBackupBridge)AndroidCloudBackupBridge.disconnect();
+ if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ本体との接続が確認できません。');return}
+ try{AndroidCloudBackupBridge.disconnect();}
+ catch(e){cloudBackupStatus(false,'同期解除に失敗しました: '+(e&&e.message?e.message:'不明なエラー'));}
 }
 function queueCloudBackupSync(){
  if(!window.AndroidCloudBackupBridge || !AndroidCloudBackupBridge.hasFolder())return;
