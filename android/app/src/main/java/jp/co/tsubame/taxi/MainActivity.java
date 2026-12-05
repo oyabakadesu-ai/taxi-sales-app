@@ -692,17 +692,22 @@ public class MainActivity extends Activity {
       return getSharedPreferences(PREFS,MODE_PRIVATE).contains(KEY_CLOUD_FOLDER_URI);
     }
     @JavascriptInterface public void chooseFolder(){
+      // WebView JavaScript bridge から呼ばれるため、Activity起動は必ずUIスレッドで行う。
       runOnUiThread(() -> {
         try{
           Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-          pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-          if(pick.resolveActivity(getPackageManager())==null)
-            throw new IOException("この端末でフォルダ選択画面を利用できません。Filesアプリを確認してください。");
+          pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+              |Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+              |Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+          // resolveActivity() は端末のパッケージ可視性・DocumentsProvider構成により
+          // 誤って null を返す場合がある。事前判定せず起動し、実際の例外で判定する。
+          Toast.makeText(MainActivity.this,"フォルダ選択画面を開いています…",Toast.LENGTH_LONG).show();
+          android.util.Log.i("TsubameCloudBackup","ACTION_OPEN_DOCUMENT_TREE を起動します");
           startActivityForResult(pick,PICK_CLOUD_FOLDER);
-          Toast.makeText(MainActivity.this,"保存先フォルダを選択してください。Googleドライブを開いてフォルダを選びます。",Toast.LENGTH_LONG).show();
         }catch(Exception e){
           String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
-          notifyCloudBackupStatus(false,"Googleドライブの保存先を開けませんでした: "+reason);
+          android.util.Log.e("TsubameCloudBackup","フォルダ選択画面を起動できません",e);
+          notifyCloudBackupStatus(false,"フォルダ選択画面を起動できません: "+reason);
           Toast.makeText(MainActivity.this,"保存先を開けませんでした: "+reason,Toast.LENGTH_LONG).show();
         }
       });
