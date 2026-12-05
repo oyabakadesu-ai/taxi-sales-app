@@ -2224,20 +2224,48 @@ function importAssistantResponse(){
 }
 function renderAssistantImportedDetails(documents){
  const host=document.getElementById('assistantDetailPreview');if(!host)return;
- const details=(documents||[]).filter(x=>String(x.type||'').toLowerCase()==='detail'||/明細/.test(String(x.type||x.帳票種類||'')));
+ const details=(documents||[]).map((obj,docIndex)=>({obj,docIndex})).filter(x=>String(x.obj.type||'').toLowerCase()==='detail'||/明細/.test(String(x.obj.type||x.obj.帳票種類||'')));
  if(!details.length){host.innerHTML='';return}
- const esc=v=>escapeHtml(v===null||v===undefined||v===''?'—':String(v));
- host.innerHTML='<h4 style="margin:12px 0 8px">営業明細の内容</h4>'+details.map((obj,index)=>{
+ const esc=v=>escapeHtml(v===null||v===undefined?'':String(v));
+ const dispatchOptions=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];
+ let html='<h4 style="margin:12px 0 8px">営業明細の内容（保存前に修正できます）</h4><p class="muted">読み取り間違いがあれば各欄を直接修正してください。修正内容を反映してから保存できます。</p>';
+ details.forEach(({obj,docIndex},detailIndex)=>{
   const d=assistantNormalizeResponseObject(obj),rows=d.rows||[];
-  if(!rows.length)return '<p class="muted">営業明細 '+(index+1)+'：明細行がありません</p>';
-  let html='<div class="panel" style="background:#f7fafc;margin:8px 0"><b>'+esc(d.date)+' の営業明細</b><p class="muted" style="margin:6px 0 10px">'+rows.length+'件</p><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="min-width:760px;white-space:nowrap"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>迎</th><th>乗車地</th><th>降車地</th><th>km</th><th>売上</th></tr></thead><tbody>';
-  rows.forEach((r,i)=>{
-   const fare=r.fare??(r.cash!==null&&r.cash!==undefined&&r.ticket!==null&&r.ticket!==undefined&&r.card!==null&&r.card!==undefined?Number(r.cash)+Number(r.ticket)+Number(r.card):null);
+  if(!rows.length){html+='<p class="muted">営業明細 '+(detailIndex+1)+'：明細行がありません</p>';return}
+  html+='<div class="panel" style="background:#f7fafc;margin:10px 0;padding:10px"><b>'+esc(d.date)+' の営業明細</b><p class="muted" style="margin:6px 0 10px">'+rows.length+'件</p>';
+  rows.forEach((r,rowIndex)=>{
+   const fare=r.fare??(r.cash!==null&&r.cash!==undefined&&r.ticket!==null&&r.ticket!==undefined&&r.card!==null&&r.card!==undefined?Number(r.cash)+Number(r.ticket)+Number(r.card):'');
    const dispatch=r.dispatchLabel||r.dispatchMark||'';
-   html+='<tr><td>'+esc(r.lineNo??r.rowNo??i+1)+'</td><td>'+esc(r.boardTime)+'</td><td>'+esc(r.alightTime)+'</td><td>'+esc(dispatch)+'</td><td>'+esc(r.boardPlace)+'</td><td>'+esc(r.alightPlace)+'</td><td>'+esc(r.distance)+'</td><td>'+(fare===null?'—':yen(Number(fare)))+'</td></tr>';
+   const field=(label,key,value,type='text',wide=false)=>'<label style="display:block;font-size:12px;font-weight:600;color:#425466;'+(wide?'grid-column:1/-1;':'')+'">'+label+'<input class="assistant-detail-edit" data-doc-index="'+docIndex+'" data-row-index="'+rowIndex+'" data-field="'+key+'" type="'+type+'" value="'+esc(value)+'" style="display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid #b8c7d6;border-radius:8px;background:#fff;font-size:14px"></label>';
+   html+='<section style="border:1px solid #d5e0e9;border-radius:10px;background:#fff;padding:10px;margin:8px 0"><b style="display:block;margin-bottom:8px">'+(rowIndex+1)+'件目</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    field('乗車時刻','boardTime',r.boardTime)+field('降車時刻','alightTime',r.alightTime)+
+    field('乗車場所','boardPlace',r.boardPlace,'text',true)+field('降車場所','alightPlace',r.alightPlace,'text',true)+
+    field('営Km','distance',r.distance,'text')+
+    '<label style="display:block;font-size:12px;font-weight:600;color:#425466">配車区分<select class="assistant-detail-edit" data-doc-index="'+docIndex+'" data-row-index="'+rowIndex+'" data-field="dispatchLabel" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:1px solid #b8c7d6;border-radius:8px;background:#fff;font-size:14px">'+dispatchOptions.map(v=>'<option value="'+esc(v)+'" '+(String(dispatch)===v?'selected':'')+'>'+(v||'未判定')+'</option>').join('')+'</select></label>'+
+    field('売上（円）','fare',fare,'number')+'</div></section>';
   });
-  return html+'</tbody></table></div></div>';
- }).join('');
+  html+='<button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="applyAssistantDetailEdits()">この明細の修正を反映</button></div>';
+ });
+ host.innerHTML=html;
+}
+function applyAssistantDetailEdits(){
+ const host=document.getElementById('assistantDetailPreview');
+ if(!host||!Array.isArray(pendingChatGPTDocuments)||!pendingChatGPTDocuments.length)return;
+ host.querySelectorAll('.assistant-detail-edit').forEach(el=>{
+  const docIndex=Number(el.dataset.docIndex),rowIndex=Number(el.dataset.rowIndex),key=el.dataset.field;
+  const doc=pendingChatGPTDocuments[docIndex];if(!doc||!Array.isArray(doc.rows)||!doc.rows[rowIndex])return;
+  let value=el.value;
+  if(key==='fare'){value=value.trim()===''?null:Number(value);if(value!==null&&!Number.isFinite(value))return}
+  doc.rows[rowIndex][key]=value;
+  if(key==='dispatchLabel')doc.rows[rowIndex].dispatchMark=value;
+ });
+ document.querySelectorAll('.assistant-batch-json').forEach(el=>{
+  const i=Number(el.dataset.index);if(pendingChatGPTDocuments[i])el.value=JSON.stringify(assistantNormalizeResponseObject(pendingChatGPTDocuments[i]),null,2);
+ });
+ if(pendingChatGPTDocuments[0])currentDocumentData=assistantNormalizeResponseObject(pendingChatGPTDocuments[0]);
+ renderAssistantImportedDetails(pendingChatGPTDocuments);
+ const status=document.getElementById('assistantImportStatus');
+ if(status)status.textContent='営業明細の修正を読み取り結果に反映しました。内容を確認してから「アプリに反映・保存」を押してください。';
 }
 function receiveChatGPTResult(sharedText){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
