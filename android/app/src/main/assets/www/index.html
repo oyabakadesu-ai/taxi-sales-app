@@ -2206,7 +2206,7 @@ function analyzeDocumentText(){
  }else if(type==='handwritten'){
   parsed.dispatchMarks=[];
   lines.forEach(line=>{
-   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツUＵ本]+)/);
+   const m=line.match(/(?:配車|配車区分)[^\n:：]*[:：]?\s*([GＧツスUＵDＤSＳ本]+)/);
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
