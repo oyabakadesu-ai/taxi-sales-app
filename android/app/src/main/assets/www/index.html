@@ -50,6 +50,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .performance-calendar .day .amount{font-size:10px;line-height:1.15;overflow-wrap:anywhere;color:#17633b}
 .performance-calendar .day .shift{font-size:9px;color:#536575}
 @media(max-width:380px){.performance-calendar{gap:2px}.performance-calendar .day{min-height:60px;padding:4px 1px}.performance-calendar .day .amount{font-size:9px}}
+
+.saved-thumb{width:76px;min-width:76px;display:flex;flex-direction:column;gap:3px;align-items:center;font-size:10px;color:#536575}
+.saved-thumb img{width:72px;height:88px;object-fit:cover;border:1px solid #d5dee5;border-radius:6px;background:#f5f7f8}
+.saved-thumb span{max-width:76px;overflow-wrap:anywhere;text-align:center;line-height:1.2}
+.saved-thumb-file{width:72px;height:88px;display:flex;align-items:center;justify-content:center;border:1px solid #d5dee5;border-radius:6px;background:#f1f5f8;font-weight:700;color:#526879}
+#savedDocuments table{min-width:760px}
 </style>
 <!-- CI trigger: compact/offset detail row geometry validation -->
 </head>
@@ -2985,6 +2991,25 @@ function assistantAsk(){
  if(hasDetail){el.textContent='印字明細の支払欄合計は '+yen(r.detailTotal)+' です。対象 '+r.detailRows+'行、現収・チケット・カードの3項目すべて入力済み '+r.detailComplete+'行。これは給与対象営収とは別集計です。';assistantRenderSources(r);return}
  assistantAnalyzePeriod();
 }
+
+let savedPhotoThumbnailUrls=[];
+async function loadSavedPhotoThumbnails(docs){
+ savedPhotoThumbnailUrls.forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});
+ savedPhotoThumbnailUrls=[];
+ for(const d of docs){
+  if(!d.hasOriginalPhoto)continue;
+  const el=document.getElementById('saved-thumb-'+Number(d.id));if(!el)continue;
+  try{
+   const blob=await getOriginalPhoto(d.id);if(!blob){el.textContent='写真なし';continue}
+   if(String(blob.type||'').startsWith('image/')){
+    const url=URL.createObjectURL(blob);savedPhotoThumbnailUrls.push(url);
+    el.innerHTML='<img src="'+url+'" alt="'+escapeHtml(d.date||'日付不明')+' '+escapeHtml(d.type||'帳票')+'のサムネイル" loading="lazy"><span>'+escapeHtml(({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書き裏面'})[d.type]||'写真')+'</span>';
+   }else{
+    el.innerHTML='<div class="saved-thumb-file">'+(String(blob.type||'').includes('pdf')?'PDF':'FILE')+'</div><span>'+escapeHtml(d.originalFileName||'保存ファイル')+'</span>';
+   }
+  }catch(e){el.textContent='表示不可'}
+ }
+}
 function renderSavedDocuments(){
  const docs=getSavedDocuments();
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
@@ -2998,10 +3023,11 @@ function renderSavedDocuments(){
  '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除対象はアプリ内に取り込んだコピーだけです。スマホ本体の写真・ファイルやGoogleフォト等の原本は削除しません。登録済みの日報・売上集計データも消えません。</p>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の9枚をChatGPTへ共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（9枚以内）</button></div>'+
  '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
- (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>ChatGPT送信</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本をChatGPT送信に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ '<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
+ (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>ChatGPT送信</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
+ ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本をChatGPT送信に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ '<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
  updateSavedPhotoSelectionStatus();
+ loadSavedPhotoThumbnails(ordered);
 }
 function selectedSavedDocumentIds(){return Array.from(document.querySelectorAll('.saved-document-edit-check:checked')).map(x=>String(x.value))}
 function selectAllSavedDocuments(){document.querySelectorAll('.saved-document-edit-check').forEach(x=>x.checked=true)}
