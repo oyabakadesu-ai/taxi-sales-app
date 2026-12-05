@@ -2,59 +2,77 @@
 (function(){
  'use strict';
  const WEEKDAYS=['日','月','火','水','木','金','土'];
- function parseTime(value){
-  const m=String(value||'').match(/^(\d{1,2})[:：](\d{2})$/);
-  if(!m)return null;
-  const h=Number(m[1]),min=Number(m[2]);
-  return h>=0&&h<=23&&min>=0&&min<=59?h*60+min:null;
+ const AREAS=[
+  {name:'名古屋駅・名駅',lat:35.1709,lon:136.8815,words:['名古屋駅','名駅','桜通口','太閤通口','ミッドランド','JPタワー','ルーセント','笹島','則武','椿町','名駅']},
+  {name:'栄・伏見',lat:35.1678,lon:136.9066,words:['栄','錦','伏見','久屋大通','矢場町','オアシス21','中日ビル','広小路','丸の内','テレビ塔','栄町']},
+  {name:'金山・熱田',lat:35.1428,lon:136.9005,words:['金山','熱田','神宮','伝馬町','日比野','西高蔵','沢上']},
+  {name:'大須・上前津',lat:35.1587,lon:136.9055,words:['大須','上前津','矢場','鶴舞']},
+  {name:'千種・今池',lat:35.1694,lon:136.9365,words:['千種','今池','池下','吹上','覚王山','車道','内山']},
+  {name:'東山・星ヶ丘',lat:35.1608,lon:136.9855,words:['東山','星ヶ丘','本山','一社','藤が丘','名東','牧の原']},
+  {name:'港・金城ふ頭',lat:35.0958,lon:136.8815,words:['港','金城ふ頭','名古屋港','築地口','ららぽーと','レゴランド','ガーデンふ頭']},
+  {name:'名古屋城・丸の内',lat:35.1815,lon:136.8992,words:['名古屋城','市役所','県庁','丸の内','浅間町','浄心','名城']},
+  {name:'瑞穂・桜山',lat:35.1318,lon:136.9340,words:['瑞穂','桜山','新瑞橋','八事','御器所','川名']},
+  {name:'守山・大曽根',lat:35.1915,lon:136.9360,words:['大曽根','ナゴヤドーム','バンテリンドーム','矢田','守山','砂田橋']}
+ ];
+ function parseTime(value){const m=String(value||'').match(/^(\\d{1,2})[:：](\\d{2})$/);if(!m)return null;const h=Number(m[1]),min=Number(m[2]);return h>=0&&h<=23&&min>=0&&min<=59?h*60+min:null;}
+ function distanceKm(a,b){const r=Math.PI/180,dx=(b.lat-a.lat)*r,dy=(b.lon-a.lon)*r;return 6371*2*Math.asin(Math.sqrt(Math.sin(dx/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dy/2)**2));}
+ function matchArea(place){const s=String(place||'').replace(/[\\s　]+/g,'');return AREAS.find(a=>a.words.some(w=>s.includes(w)))||null;}
+ function areaFromLocation(location){
+  if(!location||!Number.isFinite(location.lat)||!Number.isFinite(location.lon))return null;
+  return AREAS.map(a=>({...a,distance:distanceKm(location,a)})).sort((a,b)=>a.distance-b.distance)[0];
  }
- function analyze(documents,now){
-  const current=now instanceof Date?now:new Date();
-  const weekday=current.getDay(),slotStart=Math.floor(current.getHours()/2)*2,slotEnd=slotStart+2;
-  const rows=[],byPlace=new Map(),dates=new Set();
+ function rowFare(row){
+  const vals=['cash','ticket','card'].map(k=>row[k]);
+  if(vals.every(v=>v!==null&&v!==undefined&&v!=='')){const n=vals.reduce((sum,v)=>sum+Number(v),0);return Number.isFinite(n)?n:null;}
+  const n=Number(row.fare);return row.fare!==null&&row.fare!==undefined&&row.fare!==''&&Number.isFinite(n)?n:null;
+ }
+ function analyze(documents,now,location){
+  const current=now instanceof Date?now:new Date(),weekday=current.getDay(),slotStart=Math.floor(current.getHours()/2)*2,slotEnd=slotStart+2;
+  const rows=[],byPlace=new Map(),byArea=new Map(),dates=new Set();
   (Array.isArray(documents)?documents:[]).forEach(doc=>{
    if(doc.type!=='detail'||!doc.date||!Array.isArray(doc.rows))return;
-   const date=new Date(doc.date+'T12:00:00');
-   if(Number.isNaN(date.getTime())||date.getDay()!==weekday)return;
+   const date=new Date(doc.date+'T12:00:00');if(Number.isNaN(date.getTime())||date.getDay()!==weekday)return;
    doc.rows.forEach(row=>{
-    const mins=parseTime(row.boardTime);
-    const place=String(row.boardPlace||'').replace(/[\s　]+/g,' ').trim();
+    if(row.isCancelled)return;
+    const mins=parseTime(row.boardTime),place=String(row.boardPlace||'').replace(/[\\s　]+/g,' ').trim();
     if(mins===null||Math.floor(mins/120)*2!==slotStart||!place)return;
-    const paymentKeys=['cash','ticket','card'];
-    const paymentValues=paymentKeys.map(k=>row[k]);
-    const paymentComplete=paymentValues.every(v=>v!==null&&v!==undefined&&v!=='');
-    const paymentPresent=paymentValues.some(v=>v!==null&&v!==undefined&&v!=='');
-    const paymentTotal=paymentComplete?paymentValues.reduce((sum,v)=>sum+Number(v),0):null;
-    const ocrFare=Number.isFinite(Number(row.fare))&&row.fare!==null&&row.fare!==''?Number(row.fare):null;
-    const item={date:doc.date,time:row.boardTime,boardPlace:place,alightTime:row.alightTime||'',alightPlace:String(row.alightPlace||'').trim(),fare:paymentComplete?paymentTotal:null,ocrFare:paymentComplete?null:ocrFare,paymentIncomplete:paymentPresent&&!paymentComplete,provider:row.dispatchProvider||row.provider||'',rawLine:row.rawLine||''};
+    const fare=rowFare(row),area=matchArea(place);
+    const item={date:doc.date,time:row.boardTime,boardPlace:place,alightTime:row.alightTime||'',alightPlace:String(row.alightPlace||'').trim(),fare,area:area?.name||'地域判定なし',provider:row.dispatchProvider||row.provider||''};
     rows.push(item);dates.add(doc.date);
     const key=place.toLocaleLowerCase('ja-JP');
-    if(!byPlace.has(key))byPlace.set(key,{place,count:0,dates:new Set()});
-    const agg=byPlace.get(key);agg.count++;agg.dates.add(doc.date);
+    if(!byPlace.has(key))byPlace.set(key,{place,count:0,dates:new Set(),fares:[]});
+    const agg=byPlace.get(key);agg.count++;agg.dates.add(doc.date);if(fare!==null&&fare>=0)agg.fares.push(fare);
+    if(area){if(!byArea.has(area.name))byArea.set(area.name,{name:area.name,count:0,dates:new Set(),fares:[],places:new Map()});const g=byArea.get(area.name);g.count++;g.dates.add(doc.date);if(fare!==null&&fare>=0)g.fares.push(fare);g.places.set(place,(g.places.get(place)||0)+1);}
    });
   });
   rows.sort((a,b)=>a.date.localeCompare(b.date)||String(a.time).localeCompare(String(b.time)));
-  const ranked=[...byPlace.values()].sort((a,b)=>b.count-a.count);
-  return {weekday,slotStart,slotEnd,rows,ranked,dateCount:dates.size,enough:rows.length>0&&dates.size>=2};
- }
- function render(container,documents,now){
-  if(!container)return;
-  const a=analyze(documents,now),pad=n=>String(n).padStart(2,'0');
-  const heading=WEEKDAYS[a.weekday]+'曜日 '+pad(a.slotStart)+':00〜'+pad(a.slotEnd)+':00';
-  if(!a.enough){
-   container.innerHTML='<b>現在の時間帯：'+heading+'</b><p>同じ曜日・時間帯の過去の仕事データがまだ十分にありません。</p><p class="muted">日報を蓄積すると、実際の乗車場所・降車場所・売上を表示します。</p>';
-   return;
-  }
-  const topPlaces=a.ranked.slice(0,3);
-  const summaries=topPlaces.map(x=>'<li><b>'+escapeHtml(x.place)+'</b>：'+x.count+'回（'+x.dates.size+'日）</li>').join('');
-  const jobs=a.rows.slice(-12).reverse().map(x=>{
-   const route=escapeHtml(x.boardPlace)+(x.alightPlace?' → '+escapeHtml(x.alightPlace):' → 降車場所未取得');
-   const fare=x.fare!==null?'・支払欄合計 '+Math.round(x.fare).toLocaleString('ja-JP')+'円':x.ocrFare!==null?'・OCR料金(仮) '+Math.round(x.ocrFare).toLocaleString('ja-JP')+'円':x.paymentIncomplete?'・支払欄一部未入力':'';
-   const provider=x.provider?'・'+escapeHtml(x.provider):'';
-   return '<li><b>'+escapeHtml(x.date.replace(/-/g,'/'))+' '+escapeHtml(x.time)+'</b><br>'+route+'<br><span class="muted">'+(x.alightTime?'降車 '+escapeHtml(x.alightTime)+' ・ ':'')+(provider?provider.slice(1)+' ':'')+fare+'</span></li>';
-  }).join('');
-  container.innerHTML='<b>現在の時間帯：'+heading+'</b><p>過去の同じ曜日・時間帯に実際に行った仕事です。</p><b>乗車場所の実績</b><ol>'+summaries+'</ol><b>過去の仕事（新しい順・最大12件）</b><ol>'+jobs+'</ol><p class="muted">対象：'+a.dateCount+'日分・'+a.rows.length+'件。乗車場所の回数順に表示しています。待機時間・空車走行距離は使っていません。</p>';
+  const ranked=[...byPlace.values()].map(x=>({...x,days:x.dates.size,avgFare:x.fares.length?x.fares.reduce((s,v)=>s+v,0)/x.fares.length:null,totalFare:x.fares.reduce((s,v)=>s+v,0)})).sort((a,b)=>b.count-a.count);
+  const areaRanked=[...byArea.values()].map(x=>({...x,days:x.dates.size,avgFare:x.fares.length?x.fares.reduce((s,v)=>s+v,0)/x.fares.length:null,totalFare:x.fares.reduce((s,v)=>s+v,0),places:[...x.places.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3)})).sort((a,b)=>b.count-a.count);
+  const currentArea=areaFromLocation(location);
+  const nearby=areaRanked.filter(x=>currentArea&&x.name===currentArea.name);
+  const recommendations=nearby.length?nearby:areaRanked;
+  return {weekday,slotStart,slotEnd,rows,ranked,areaRanked,recommendations,currentArea,dateCount:dates.size,enough:rows.length>0&&dates.size>=2};
  }
  function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function render(container,documents,now,location){
+  if(!container)return;
+  const a=analyze(documents,now,location),pad=n=>String(n).padStart(2,'0');
+  const heading=WEEKDAYS[a.weekday]+'曜日 '+pad(a.slotStart)+':00〜'+pad(a.slotEnd)+':00';
+  let html='<b>現在の時間帯：'+heading+'</b>';
+  if(a.currentArea)html+='<p class="muted">現在地の目安：'+escapeHtml(a.currentArea.name)+'（中心から約'+a.currentArea.distance.toFixed(1)+'km）</p>';
+  if(!a.enough){html+='<p>同じ曜日・時間帯の過去の仕事データがまだ十分にありません。</p><p class="muted">日報を蓄積すると、実際の乗車場所・降車場所・売上をもとにおすすめを表示します。</p>';container.innerHTML=html;return;}
+  const focus=a.currentArea?a.recommendations:a.areaRanked;
+  if(focus.length){
+   html+='<b>この場所・時間帯の営業実績</b><p class="muted">'+(a.currentArea&&a.recommendations.length?'現在地と同じエリアでの過去実績':'エリア判定できた過去の実績。現在地に近い順ではなく、実績順です')+'</p><ol>';
+   focus.slice(0,3).forEach(x=>{html+='<li><b>'+escapeHtml(x.name)+'</b>：'+x.count+'乗車／'+x.days+'日';if(x.avgFare!==null)html+='・平均 '+Math.round(x.avgFare).toLocaleString('ja-JP')+'円/乗車';html+='<br><span class="muted">乗車場所例：'+x.places.map(p=>escapeHtml(p[0])+'（'+p[1]+'回）').join('、')+'</span></li>';});
+   html+='</ol>';
+  }
+  const places=a.ranked.slice(0,3);
+  html+='<b>乗車場所の実績上位</b><ol>'+places.map(x=>'<li>'+escapeHtml(x.place)+'：'+x.count+'回（'+x.days+'日）'+(x.avgFare!==null?'・平均 '+Math.round(x.avgFare).toLocaleString('ja-JP')+'円':'')+'</li>').join('')+'</ol>';
+  const jobs=a.rows.slice(-8).reverse().map(x=>'<li><b>'+escapeHtml(x.date.replace(/-/g,'/'))+' '+escapeHtml(x.time)+'</b><br>'+escapeHtml(x.boardPlace)+(x.alightPlace?' → '+escapeHtml(x.alightPlace):'')+'<br><span class="muted">'+(x.fare!==null?'実績 '+Math.round(x.fare).toLocaleString('ja-JP')+'円':'売上未確認')+'</span></li>').join('');
+  html+='<details><summary>過去の仕事（新しい順・最大8件）</summary><ol>'+jobs+'</ol></details>';
+  html+='<p class="muted">対象：'+a.dateCount+'日分・'+a.rows.length+'乗車。効率の目安は実際の乗車回数・平均売上・実績日数です。待機時間・空車走行距離は使っていません。料金未確認の行は平均売上から除外しています。</p>';
+  container.innerHTML=html;
+ }
  window.TSUBAME_TIME_LOCATION_ADVISOR={analyze,render};
 })();
