@@ -696,8 +696,15 @@ public class MainActivity extends Activity {
         try{
           Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
           pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+          if(pick.resolveActivity(getPackageManager())==null)
+            throw new IOException("この端末でフォルダ選択画面を利用できません。Filesアプリを確認してください。");
           startActivityForResult(pick,PICK_CLOUD_FOLDER);
-        }catch(Exception e){notifyCloudBackupStatus(false,"Googleドライブの保存先を開けませんでした: "+e.getMessage());}
+          Toast.makeText(MainActivity.this,"保存先フォルダを選択してください。Googleドライブを開いてフォルダを選びます。",Toast.LENGTH_LONG).show();
+        }catch(Exception e){
+          String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+          notifyCloudBackupStatus(false,"Googleドライブの保存先を開けませんでした: "+reason);
+          Toast.makeText(MainActivity.this,"保存先を開けませんでした: "+reason,Toast.LENGTH_LONG).show();
+        }
       });
     }
     @JavascriptInterface public void disconnect(){
