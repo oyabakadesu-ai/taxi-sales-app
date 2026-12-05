@@ -65,6 +65,16 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </nav>
 <main>
 <section class="panel" id="currentAdvicePanel"><h2>今日の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
+ <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">本日の集客イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
+ <p class="muted" id="nagoyaEventsDate" style="margin:7px 0">名古屋の本日開催イベントを確認しています…</p>
+ <p class="muted">名古屋市公式観光情報「名古屋コンシェルジュ」の本日開催イベントを表示します。会場周辺・開催時間・終了後の人の流れを確認して、営業場所の参考にしてください。開催中止や時間変更は主催者の最新案内も確認してください。</p>
+ <div style="border:1px solid #dce4e9;border-radius:10px;overflow:hidden;background:#fff">
+  <iframe id="nagoyaEventsFrame" title="名古屋の本日開催イベント（公式情報）" src="https://www.nagoya-info.jp/event/today/" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:560px;border:0;background:#fff"></iframe>
+ </div>
+ <p class="muted" style="margin-top:8px">営業区域の目安：名古屋市・瀬戸市・津島市・尾張旭市・豊明市・日進市・愛西市・清須市・北名古屋市・弥富市・あま市・長久手市・東郷町・豊山町・大治町・蟹江町・飛島村。名古屋近郊の表示には区域外も含まれる場合があるため、会場所在地を確認してください。</p>
+ <div class="row"><button class="secondary" type="button" onclick="openNagoyaEventsOfficial()">公式イベント情報を開く</button></div>
+</section>
 <div class="period" id="period"></div>
 <section class="cards">
  <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
@@ -208,6 +218,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
  <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button></div>
  <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
+ <div id="assistantBatchPreview" class="muted" style="margin-top:8px"></div>
  <h3 style="font-size:16px;margin:14px 0 8px">取り込んだ内容（項目別に修正できます）</h3>
  <label for="assistantResultDate">営業日</label><input id="assistantResultDate" type="date">
  <div class="formgrid">
@@ -597,7 +608,9 @@ async function assistantSharePhotoFiles(files){
  }catch(e){status.textContent='共有を開始できませんでした：'+(e.message||e)}
 }
 function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
+let assistantSharePreviewUrls=[];
 function renderAssistantShareSelection(){
+ assistantSharePreviewUrls.forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});assistantSharePreviewUrls=[];
  const input=document.getElementById('assistantPhotoSharePicker'),box=document.getElementById('assistantShareSelectionPreview');
  if(!input||!box)return;
  const files=Array.from(input.files||[]);
@@ -606,7 +619,7 @@ function renderAssistantShareSelection(){
  box.innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px">'+files.map((f,i)=>{
   const isImage=String(f.type||'').startsWith('image/');
   const icon=isImage?'🖼️':String(f.type||'').includes('pdf')?'📕':'📄';
-  const preview=isImage?'<div style="height:92px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+URL.createObjectURL(f)+'" alt="" style="width:100%;height:100%;object-fit:contain"></div>':'<div style="height:92px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:34px">'+icon+'</div>';
+  const preview=isImage?'<div style="height:92px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+(assistantSharePreviewUrls.push(URL.createObjectURL(f)),assistantSharePreviewUrls[assistantSharePreviewUrls.length-1])+'" alt="" style="width:100%;height:100%;object-fit:contain"></div>':'<div style="height:92px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:34px">'+icon+'</div>';
   return '<div style="border:1px solid #d8e0e7;border-radius:9px;padding:7px;min-width:0">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(f.name||'名称なし')+'</div><div class="muted" style="font-size:11px">'+escapeHtml(f.type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
  }).join('')+'</div><p class="muted" style="margin-bottom:0">最大8件・合計40MB（1件20MB以内）。送信前に内容を確認してください。</p>';
 }
@@ -2049,6 +2062,14 @@ function importAssistantResponse(){
   const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
   if(!list.length)throw new Error('帳票データがありません');
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
+  const preview=document.getElementById('assistantBatchPreview');
+  if(preview){
+   const labels={sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'};
+   preview.innerHTML='<b>受信した帳票の一覧（'+pendingChatGPTDocuments.length+'件）</b><div style="overflow-x:auto"><table><thead><tr><th>種類</th><th>営業日</th><th>営業回数・行数</th><th>給与対象営収</th></tr></thead><tbody>'+pendingChatGPTDocuments.map(x=>{
+    const d=assistantNormalizeResponseObject(x);
+    return '<tr><td>'+labels[d.type]+'</td><td>'+escapeHtml(d.date||'不明')+'</td><td>'+(d.type==='detail'?(d.rows||[]).length+'行':d.operatingCount??'—')+'</td><td>'+(d.sales===null||d.sales===undefined?'—':yen(d.sales))+'</td></tr>';
+   }).join('')+'</tbody></table></div><p>一括登録前に、帳票の種類・日付・行数・金額を確認してください。先頭の帳票は下の項目欄で修正できます。</p>';
+  }
   if(!pendingChatGPTDocuments.length)throw new Error('帳票データの形式が不正です');
   const d=assistantNormalizeResponseObject(pendingChatGPTDocuments[0]);currentDocumentData=d;
   document.getElementById('documentType').value=d.type;
@@ -2058,7 +2079,7 @@ function importAssistantResponse(){
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
   assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);
   status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[d.type])+'です。項目を確認して一括登録できます。';
- }catch(e){pendingChatGPTDocuments=[];status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
+ }catch(e){pendingChatGPTDocuments=[];const preview=document.getElementById('assistantBatchPreview');if(preview)preview.innerHTML='';status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
 }
 function receiveChatGPTResult(sharedText){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
@@ -2094,12 +2115,12 @@ async function applyAssistantStructuredReport(){
  if(!first.date){alert('営業日を入力してください。');return}
  if(first.type==='sales'&&(first.sales===null||first.sales===undefined)){alert('給与対象営収を入力してください。');return}
  const queue=pendingChatGPTDocuments.length>1?[first,...pendingChatGPTDocuments.slice(1).map(x=>assistantNormalizeResponseObject(x))]:[first];
- if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存し、営業日報は売上集計へ反映します。内容を確認しましたか？'))return;
  const status=document.getElementById('assistantStructuredStatus');
+ const invalid=queue.findIndex(item=>!item.date||(item.type==='sales'&&(item.sales===null||item.sales===undefined)));
+ if(invalid>=0){status.textContent=(invalid+1)+'件目の帳票で営業日または給与対象営収が不明です。1件も登録せず中止しました。';return}
+ if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存し、営業日報は売上集計へ反映します。内容を確認しましたか？'))return;
  let saved=0;
  for(const item of queue){
-  if(!item.date){status.textContent='営業日が不明の帳票があるため、一括登録を中止しました。';return}
-  if(item.type==='sales'&&(item.sales===null||item.sales===undefined)){status.textContent='給与対象営収が不明の営業日報があるため、一括登録を中止しました。';return}
   item.importId=Date.now()+saved;
   currentDocumentData=item;reanalysisDocumentId=null;
   document.getElementById('documentType').value=item.type;
@@ -2602,6 +2623,13 @@ async function viewSavedPhoto(id){
 }
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src');document.getElementById('savedFileFrame').removeAttribute('src');document.getElementById('savedPhotoImage').classList.remove('hidden');document.getElementById('savedFileFrame').classList.add('hidden')}
+function refreshNagoyaEvents(){
+ const frame=document.getElementById('nagoyaEventsFrame');
+ const date=document.getElementById('nagoyaEventsDate');
+ if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'（公式ページを表示中）';
+ if(frame){frame.src='https://www.nagoya-info.jp/event/today/';}
+}
+function openNagoyaEventsOfficial(){window.open('https://www.nagoya-info.jp/event/today/','_blank');}
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
  if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
