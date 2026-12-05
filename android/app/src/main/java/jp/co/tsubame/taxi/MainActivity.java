@@ -498,7 +498,7 @@ public class MainActivity extends Activity {
         }
         Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("*/*");
         send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
-        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報の写真・ファイルを読み取ってください。日付・帳票種類ごとに整理し、複数枚は同じ日付のセットとして確認してください。読めない数字や文字は推測せず不明としてください。");
+        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後に必ずJSONコードブロックを1つ付け、アプリ取り込み用に次のキーで出力してください。営業日報: {"type":"sales","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","operatingCount":0,"landingCount":0,"dispatch":0,"totalRevenue":0,"sales":0}。営業明細: {"type":"detail","date":"YYYY-MM-DD","rows":[{"lineNo":1,"boardTime":"HH:MM","alightTime":"HH:MM","duration":"","boardPlace":"","alightPlace":"","distance":0,"dispatchLabel":"","cash":0,"ticket":0,"card":0,"fare":0,"isCancelled":false}]}。複数枚は同じ日付のセットとして照合し、現収+チケット+カード/プリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報データ",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
         runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報データを共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
