@@ -2782,6 +2782,18 @@ function setupAppNavigation(){
  groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
  if(cards)pages.home.appendChild(cards);
  ['analytics'].forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
+ const analytics=document.getElementById('analytics');
+ if(analytics){
+  const settingsCard=document.createElement('section');settingsCard.className='panel';settingsCard.id='goalSettingsPanel';
+  settingsCard.innerHTML='<h2>売上目標・勤務回数の設定</h2>';
+  const goalGrid=analytics.querySelector('.formgrid');
+  if(goalGrid)settingsCard.appendChild(goalGrid);
+  const saveRow=Array.from(analytics.children).find(el=>el.classList?.contains('row')&&el.querySelector('button[onclick="saveGoal()"]'));
+  if(saveRow)settingsCard.appendChild(saveRow);
+  const note=Array.from(analytics.children).find(el=>el.tagName==='P'&&el.textContent.includes('初期設定は月22回'));
+  if(note)settingsCard.appendChild(note);
+  pages.settings.appendChild(settingsCard);
+ }
  ['dailyChart','weekdayChart','shiftAnalysis'].forEach(id=>{
   const chart=document.getElementById(id);if(!chart)return;
   const heading=chart.previousElementSibling;
