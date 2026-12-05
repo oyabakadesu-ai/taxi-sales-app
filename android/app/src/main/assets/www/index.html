@@ -2819,14 +2819,14 @@ function setAppPage(page,addHistory=true){
  const allowed=['home','performance','analysis','reports','settings'];
  if(!allowed.includes(page))page='home';
  activeAppPage=page;
- // 「日報・写真」タブを直接開いた場合も、写真取込画面を初期表示する。
- // これまでは entry / records / photo がすべて hidden のままになり、
- // ナビから入ると撮影・ファイル選択・ChatGPT共有の項目が見えなかった。
+ // 「日報・写真」タブを開いたら、必ず写真取込画面を初期表示する。
+ // 手入力画面(entry)は初期状態で表示されるため、全要素がhiddenかどうかの
+ // 判定では写真画面に切り替わらず、共有ボタンが見えない問題があった。
  if(page==='reports'){
-  const reportSections=['entry','records','photo'].map(id=>document.getElementById(id)).filter(Boolean);
-  if(reportSections.length&&reportSections.every(el=>el.classList.contains('hidden'))){
-   const photoPage=document.getElementById('photo');if(photoPage)photoPage.classList.remove('hidden');
-  }
+  ['entry','records','photo'].forEach(id=>{
+   const el=document.getElementById(id);
+   if(el)el.classList.toggle('hidden',id!=='photo');
+  });
  }
  document.querySelectorAll('.app-page').forEach(el=>el.classList.toggle('active',el.dataset.appPage===page));
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
