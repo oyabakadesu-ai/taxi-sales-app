@@ -84,6 +84,10 @@ public class MainActivity extends Activity {
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params){
         if(upload!=null) upload.onReceiveValue(null); upload=cb;
         Intent i=params.createIntent();
+        // HTML input[multiple] を Android のファイル選択画面にも明示的に伝える。
+        if(params.getMode()==WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE){
+          i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        }
         try { startActivityForResult(i,PICK_FILE); }
         catch(Exception e){ upload=null; return false; }
         return true;
