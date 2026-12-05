@@ -2715,7 +2715,7 @@ async function loadNearbyStations(lat,lon){
  if(!box)return;
  if(!nearbyStationResults.length){box.textContent='10km圏内に駅が見つかりませんでした。';return}
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><button class="secondary" type="button" style="margin-top:4px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km'+(i===0?'｜最寄り駅':'')+'</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div>'+renderNagoyaLastTrain(st)+'<button class="secondary" type="button" style="margin-top:6px;padding:6px 10px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電を確認</button></li>';
  }).join('')+'</ol>';
  if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜10km圏内 '+nearbyStationResults.length+'駅を検出';
 }
@@ -2741,6 +2741,32 @@ function searchNearbyEvents(){
  const q='本日 開催中 イベント '+place+' 10km以内';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
+
+function getNagoyaSubwayLastTrain(st){
+ const meta=[st.operator,st.network,st.brand].filter(Boolean).join(' ');
+ const codeMatch=String(st.line||'').toUpperCase().match(/\b([SME])\s*0?\d{1,2}\b/);
+ const code=codeMatch?codeMatch[1]:'';
+ if(!/(名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway)/i.test(meta) && !(/名古屋/.test(meta)&&code))return [];
+ const station=String(st.name||'').replace(/駅$/,'').trim();
+ const tables=[
+  {code:'S',line:'桜通線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm',labels:['徳重方面','野並行き','今池行き（太閤通側）','太閤通方面','今池行き（徳重側）'],rows:"太閤通|23:50|0:01|0:17||\n名古屋|23:52|0:03|0:19|0:28|\n国際センター|23:53|0:04|0:20|0:26|\n丸の内|23:55|0:06|0:22|0:25|\n久屋大通|23:56|0:08|0:24|0:23|\n高岳|23:58|0:09|0:25|0:21|\n車道|0:00|0:11|0:27|0:19|\n今池|0:02|0:14|0:29着||0:17\n吹上|0:04|0:16||0:15|\n御器所|0:06|0:17||0:13|\n桜山|0:08|0:19||0:12|\n瑞穂区役所|0:09|0:21||0:10|\n瑞穂運動場西|0:11|0:22||0:08|\n新瑞橋|0:12|0:24||0:07|\n桜本町|0:14|0:26||0:05|\n鶴里|0:16|0:28||0:03|\n野並|0:18|0:29着||0:01|\n鳴子北|0:20|||23:59|\n相生山|0:22|||23:57|\n神沢|0:24|||23:55|\n徳重|0:26着|||23:53|0:00"},
+  {code:'E',line:'名港線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',labels:['名古屋港行き','金山行き'],rows:"金山|0:18|0:03着\n日比野|0:21|0:01\n六番町|0:23|23:59\n東海通|0:25|23:57\n港区役所|0:27|23:55\n築地口|0:28|23:53\n名古屋港|0:30着|23:52"}
+ ];
+ const matches=tables.filter(t=>(!code||t.code===code)&&t.rows.split('\n').some(row=>row.split('|')[0]===station));
+ return matches.map(t=>{
+  const row=t.rows.split('\n').find(x=>x.split('|')[0]===station);
+  const trains=row.split('|').slice(1).map((time,i)=>({direction:t.labels[i],time:String(time||'').trim()})).filter(x=>x.time);
+  return {line:t.line,url:t.url,trains};
+ });
+}
+function renderNagoyaLastTrain(st){
+ const schedules=getNagoyaSubwayLastTrain(st);
+ if(!schedules.length)return '';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:var(--surface-2,#eef3f6);font-size:12px"><b>公式掲載の終発時刻</b>'+
+ schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>eventEscape(t.direction)+'：<strong>'+eventEscape(t.time)+'</strong>').join('<br>')+'</div>').join('')+
+ '<div class="muted" style="margin-top:5px">駅別の終発時刻です。遅延・臨時変更は含みません。公式ページで当日の運行を確認してください。</div></div>';
+}
+
 function getOfficialStationTimetable(st){
  const operator=[st.operator,st.network,st.brand].filter(Boolean).join(' ');
  if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
