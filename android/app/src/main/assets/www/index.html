@@ -215,6 +215,21 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button type="button" onclick="shareTodaySavedPhotos()">今日の写真を共有</button>
   <p id="todayPhotoShareStatus" class="muted" role="status" style="margin:8px 0 0">保存後に押すと、今日撮影した写真を最大9枚まとめて共有できます。</p>
  </div>
+ <div class="panel" id="assistantMultiSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
+  <b>🤖 チャッピーに送る（複数ファイル対応）</b>
+  <p class="muted">端末内の写真・PDF・CSV・Excel・テキストを複数選択して、ChatGPTへまとめて渡せます。送信前に選択内容を確認できます。</p>
+  <label for="assistantPhotoSharePicker">送る写真・ファイルを選択</label>
+  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple onchange="renderAssistantShareSelection()">
+  <div id="assistantShareSelectionPreview" style="margin-top:10px">
+   <b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>
+  </div>
+  <div class="row" style="margin-top:10px">
+   <button type="button" onclick="shareSelectedReportPhotos()">選択したファイルをチャッピーに送る</button>
+   <button type="button" class="secondary" onclick="clearAssistantShareSelection()">選択をクリア</button>
+  </div>
+  <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
+  <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
+ </div>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
   <select id="documentType"><option value="sales">営業日報</option><option value="detail">営業明細</option><option value="driver">運転日報</option><option value="handwritten">手書きチェック表</option></select>
