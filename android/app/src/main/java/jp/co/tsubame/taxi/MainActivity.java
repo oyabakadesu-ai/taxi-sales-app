@@ -518,7 +518,7 @@ public class MainActivity extends Activity {
         if(!(eventHost||searchHost||railHost)) return;
         String path=uri.getPath();
         if(path==null || (eventHost && !path.startsWith("/event/")) ||
-          (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.equals("/"))) return;
+          (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.startsWith("/timetable/") && !path.equals("/"))) return;
         Intent intent=new Intent(Intent.ACTION_VIEW,uri);
         startActivity(intent);
       }catch(Exception e){
