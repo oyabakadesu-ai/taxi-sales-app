@@ -203,7 +203,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
   <div id="documentPreview"></div>
  </div>
- <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果（項目別）</h3>
+ <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
+ <p class="muted">チャッピーが返したJSON形式の結果を、下の欄に貼り付けて「取り込む」を押してください。項目別の入力欄と営業明細の乗車行に自動で振り分けます。</p>
+ <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
+ <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">チャッピーの回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button></div>
+ <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
+ <h3 style="font-size:16px;margin:14px 0 8px">取り込んだ内容（項目別に修正できます）</h3>
  <label for="assistantResultDate">営業日</label><input id="assistantResultDate" type="date">
  <div class="formgrid">
   <div><label for="assistantStartTime">始業時刻</label><input id="assistantStartTime" type="time"></div>
@@ -2012,32 +2017,60 @@ function assistantReviewDetailOcr(parsed){
  return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function assistantStructuredValue(id){const el=document.getElementById(id);return el?el.value.trim():''}
+function assistantSetField(id,value){const el=document.getElementById(id);if(el)el.value=value===null||value===undefined?'':String(value)}
+function assistantNormalizeResponseObject(obj){
+ if(Array.isArray(obj))obj=obj[0];
+ if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('JSONの先頭はオブジェクトにしてください');
+ const pick=(...keys)=>{for(const k of keys)if(obj[k]!==undefined&&obj[k]!==null)return obj[k];return null};
+ const typeRaw=String(pick('type','帳票種類','帳票種別')||'sales').toLowerCase();
+ const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':'sales';
+ const date=pick('date','businessDate','営業日','日付')||'';
+ const rows=pick('rows','details','trips','乗車明細')||[];
+ const normalizedRows=Array.isArray(rows)?rows.map((r,i)=>({
+  lineNo:Number(r.lineNo??r.rowNo??r.no??i+1),boardTime:String(r.boardTime??r.pickupTime??r.乗車時刻??''),
+  alightTime:String(r.alightTime??r.dropoffTime??r.降車時刻??''),duration:String(r.duration??r.乗車時間??''),
+  boardPlace:String(r.boardPlace??r.pickupPlace??r.乗車場所??''),alightPlace:String(r.alightPlace??r.dropoffPlace??r.降車場所??''),
+  distance:r.distance??r.営業Km??null,dispatchLabel:String(r.dispatchLabel??r.dispatch??r.配車区分??''),
+  cash:r.cash??r.現収??null,ticket:r.ticket??r.チケット??null,card:r.card??r.prepaid??r.カード??r.プリペイド??null,
+  fare:r.fare??r.revenue??r.売上??null,isCancelled:!!(r.isCancelled??r.cancelled??r.取消)
+ })): [];
+ return {type,date:String(date),startTime:pick('startTime','始業時刻')||'',endTime:pick('endTime','終業時刻')||'',
+  operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
+  dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
+  sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
+}
+function importAssistantResponse(){
+ const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
+ let raw=String(box?.value||'').trim();if(!raw){status.textContent='チャッピーの回答を貼り付けてください。';return}
+ raw=raw.replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'');
+ try{
+  const d=assistantNormalizeResponseObject(JSON.parse(raw));currentDocumentData=d;
+  document.getElementById('documentType').value=d.type;
+  assistantSetField('documentDate',d.date);assistantSetField('assistantResultDate',d.date);
+  assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
+  assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
+  assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
+  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);
+  status.textContent=(d.date||'営業日不明')+' の'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[d.type])+'を取り込みました。'+(d.type==='detail'?' 明細'+d.rows.length+'行を受け取りました。':'')+'内容を確認して保存してください。';
+ }catch(e){status.textContent='取り込めませんでした。JSON形式を確認してください。 ('+(e.message||e)+')'}
+}
+function copyAssistantJsonTemplate(){
+ const template=JSON.stringify({type:'sales',date:'2026-12-05',startTime:'08:00',endTime:'18:00',operatingCount:20,landingCount:20,dispatch:5,totalRevenue:40410,sales:36800,rows:[]},null,2);
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(template).then(()=>document.getElementById('assistantImportStatus').textContent='読み取り形式の見本をコピーしました。').catch(()=>{document.getElementById('assistantResponseJson').value=template})}
+ else{document.getElementById('assistantResponseJson').value=template;document.getElementById('assistantImportStatus').textContent='見本を入力欄に表示しました。'}
+}
 function buildAssistantStructuredDocument(){
+ const imported=currentDocumentData?.source==='chatgpt_import'?currentDocumentData:null;
  const date=assistantStructuredValue('assistantResultDate')||document.getElementById('documentDate').value||'';
  const number=id=>{const v=assistantStructuredValue(id);return v===''?null:Number(v)};
- const d={type:'sales',date,rawText:'',startTime:assistantStructuredValue('assistantStartTime'),endTime:assistantStructuredValue('assistantEndTime'),
+ const d={...(imported||{}),type:imported?.type||'sales',date,rawText:'',
+  startTime:assistantStructuredValue('assistantStartTime'),endTime:assistantStructuredValue('assistantEndTime'),
   operatingCount:number('assistantOperatingCount'),landingCount:number('assistantLandingCount'),dispatch:number('assistantDispatchCount'),
-  totalRevenue:number('assistantTotalRevenue'),sales:number('assistantPayrollRevenue'),source:'assistant_structured'};
+  totalRevenue:number('assistantTotalRevenue'),sales:number('assistantPayrollRevenue'),source:'chatgpt_import'};
  currentDocumentData=d;document.getElementById('documentDate').value=date;saveOcrDraft();return d;
 }
-function saveAssistantStructuredDocument(){
- const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}
- saveDocument();
- document.getElementById('assistantStructuredStatus').textContent='項目別の帳票データを保存しました。';
-}
-function applyAssistantStructuredReport(){
- const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}
- if(d.sales===null){alert('給与対象営収を入力してください。');return}
- document.getElementById('date').value=d.date;
- document.getElementById('startTime').value=d.startTime||'';
- document.getElementById('endTime').value=d.endTime||'';
- document.getElementById('totalRevenue').value=d.totalRevenue??'';
- document.getElementById('sales').value=d.sales;
- document.getElementById('operating').value=d.operatingCount??'';
- document.getElementById('dispatch').value=d.dispatch??'';
- if(!saveRecord())return;
- document.getElementById('assistantStructuredStatus').textContent=d.date+' の日報を登録し、集計に反映しました。下車回数は帳票データに保持します。';
-}
+function saveAssistantStructuredDocument(){const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}saveDocument()}
+function applyAssistantStructuredReport(){const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}if(d.type==='sales'&&(d.sales===null||d.sales===undefined)){alert('給与対象営収を入力してください。');return}saveDocument()}
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
