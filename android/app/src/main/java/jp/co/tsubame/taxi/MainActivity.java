@@ -217,9 +217,10 @@ public class MainActivity extends Activity {
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
     }
     dismissUpdateProgress();
+    final String resolvedVersion=latestVersion;
     runOnUiThread(() -> {
-      Toast.makeText(this,"更新版 "+latestVersion+" を取得しました",Toast.LENGTH_LONG).show();
-      promptInstallUpdate(apk,latestVersion);
+      Toast.makeText(this,"更新版 "+resolvedVersion+" を取得しました",Toast.LENGTH_LONG).show();
+      promptInstallUpdate(apk,resolvedVersion);
     });
   }
 
