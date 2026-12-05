@@ -488,7 +488,7 @@ public class MainActivity extends Activity {
           if(bytes.length==0 || bytes.length>20*1024*1024) throw new IllegalArgumentException("ファイルサイズが上限を超えています");
           String name=item.optString("name","report_"+(i+1)+".dat").replaceAll("[^a-zA-Z0-9._-]","_");
           if(name.length()>100) name=name.substring(name.length()-100);
-          File out=new File(dir,name);
+          File out=new File(dir,String.format(java.util.Locale.US,"%02d_%s",i+1,name));
           try(FileOutputStream stream=new FileOutputStream(out)){stream.write(bytes);stream.flush();}
           uris.add(FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",out));
         }
