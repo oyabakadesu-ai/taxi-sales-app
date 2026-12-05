@@ -191,32 +191,36 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">選んだ写真をチャッピーに送る</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">表示中の写真を送る</button></div>
   <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">最大8枚・合計24MB（1枚8MB）まで。ボタンを押すとAndroidの共有画面が開きます。</p>
  </div>
- <label for="documentType">帳票の種類</label>
- <select id="documentType" onchange="updateDocumentHelp()">
-  <option value="sales">営業日報（売上・営業回数など）</option>
-  <option value="detail">営業明細（乗降時刻・地名・料金・支払方法）</option>
-  <option value="driver">運転日報（車両・出庫時刻・走行距離）</option>
-  <option value="handwritten">手書き営業チェック表（配車区分・チェック項目）</option>
- </select>
- <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
- <label for="documentDate">営業日</label><input id="documentDate" type="date">
- <label for="reportPhoto">カメラ撮影・写真を1枚選択（後から読み取りも可能）</label>
- <div class="row" style="margin:8px 0"><button type="button" onclick="openGuidedCamera()">📷 枠に合わせてカメラ撮影</button><button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">ギャラリーから選択</button></div>
- <input id="reportPhoto" type="file" accept="image/*">
- <p class="muted">カメラ撮影は緑の枠に日報の四隅を合わせてください。ギャラリーからの選択も使えます。</p>
- <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
- <div class="row" style="margin-top:12px"><button type="button" class="secondary" onclick="saveCurrentPhotoWithoutOcr()" disabled id="savePhotoOnlyButton">この写真を読み取りなしで保存</button><button id="ocrButton" onclick="readReportPhoto()" disabled>後から文字を読み取る</button></div>
- <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
- <label id="ocrVariantLabel" for="ocrVariant" style="display:none">読み取り方式の比較（別の結果も確認できます）</label>
- <select id="ocrVariant" style="display:none" onchange="selectOcrVariant()"><option value="">自動選択した結果</option></select>
- <label for="ocrText">読み取った文字（修正できます）</label>
- <textarea id="ocrText" rows="9" placeholder="読み取り結果がここに表示されます。" style="min-height:170px"></textarea>
- <div class="row" style="margin-top:10px"><button class="secondary" onclick="analyzeDocumentText()">帳票の項目に整理する</button><button class="secondary" onclick="applyDocumentToEntry()">営業日報をホーム集計へ登録</button></div>
- <div id="documentPreview" class="muted" style="margin-top:12px"></div>
- <div class="row" style="margin-top:10px"><button onclick="saveDocument()">この帳票データを保存</button></div>
- <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">写真・OCRの作業データをリセット</button></div>
- <p class="muted">リセットすると、未保存の写真・読み取り文字・整理中の項目だけを消去します。保存済みの日報・帳票・原本写真は消えません。</p>
- <p id="documentSaveStatus" class="muted" role="status"></p>
+ <div class="hidden" aria-hidden="true">
+  <label for="documentType">帳票の種類</label>
+  <select id="documentType"><option value="sales">営業日報</option><option value="detail">営業明細</option><option value="driver">運転日報</option><option value="handwritten">手書きチェック表</option></select>
+  <p id="documentHelp"></p><label for="documentDate">営業日</label><input id="documentDate" type="date">
+  <input id="reportPhoto" type="file" accept="image/*">
+  <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
+  <p id="ocrStatus"></p><label id="ocrVariantLabel" for="ocrVariant">OCR</label>
+  <select id="ocrVariant"><option value="">自動</option></select>
+  <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
+  <div id="documentPreview"></div>
+ </div>
+ <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果（項目別）</h3>
+ <label for="assistantResultDate">営業日</label><input id="assistantResultDate" type="date">
+ <div class="formgrid">
+  <div><label for="assistantStartTime">始業時刻</label><input id="assistantStartTime" type="time"></div>
+  <div><label for="assistantEndTime">終業時刻</label><input id="assistantEndTime" type="time"></div>
+  <div><label for="assistantOperatingCount">営業回数</label><input id="assistantOperatingCount" type="number" min="0" inputmode="numeric"></div>
+  <div><label for="assistantLandingCount">下車回数</label><input id="assistantLandingCount" type="number" min="0" inputmode="numeric"></div>
+  <div><label for="assistantDispatchCount">迎車回数</label><input id="assistantDispatchCount" type="number" min="0" inputmode="numeric"></div>
+  <div><label for="assistantTotalRevenue">総営収（円）</label><input id="assistantTotalRevenue" type="number" min="0" inputmode="numeric"></div>
+  <div><label for="assistantPayrollRevenue">給与対象営収（円）</label><input id="assistantPayrollRevenue" type="number" min="0" inputmode="numeric"></div>
+ </div>
+ <p class="muted">チャッピーの回答を項目ごとに確認・修正してください。不明な項目は空欄のままで構いません。</p>
+ <div class="row" style="margin-top:10px">
+  <button type="button" class="secondary" onclick="saveAssistantStructuredDocument()">項目別の帳票データを保存</button>
+  <button type="button" onclick="applyAssistantStructuredReport()">日報に登録して集計へ反映</button>
+ </div>
+ <div id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></div>
+ <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">未保存の写真・入力内容をリセット</button></div>
+ <p class="muted">リセットしても保存済みの日報・帳票・原本写真は消えません。</p> <p id="documentSaveStatus" class="muted" role="status"></p>
  <div id="savedDocuments" style="margin-top:16px"></div>
  <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"><iframe id="savedFileFrame" class="hidden" title="保存したPDF" style="width:100%;height:75vh;border:0"></iframe></div>
  <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
@@ -1986,6 +1990,33 @@ function assistantReviewDetailOcr(parsed){
  if(missing.alightPlace)issues.push('降車地が未入力 '+missing.alightPlace+'行');
  if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
  return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
+}
+function assistantStructuredValue(id){const el=document.getElementById(id);return el?el.value.trim():''}
+function buildAssistantStructuredDocument(){
+ const date=assistantStructuredValue('assistantResultDate')||document.getElementById('documentDate').value||'';
+ const number=id=>{const v=assistantStructuredValue(id);return v===''?null:Number(v)};
+ const d={type:'sales',date,rawText:'',startTime:assistantStructuredValue('assistantStartTime'),endTime:assistantStructuredValue('assistantEndTime'),
+  operatingCount:number('assistantOperatingCount'),landingCount:number('assistantLandingCount'),dispatch:number('assistantDispatchCount'),
+  totalRevenue:number('assistantTotalRevenue'),sales:number('assistantPayrollRevenue'),source:'assistant_structured'};
+ currentDocumentData=d;document.getElementById('documentDate').value=date;saveOcrDraft();return d;
+}
+function saveAssistantStructuredDocument(){
+ const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}
+ saveDocument();
+ document.getElementById('assistantStructuredStatus').textContent='項目別の帳票データを保存しました。';
+}
+function applyAssistantStructuredReport(){
+ const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}
+ if(d.sales===null){alert('給与対象営収を入力してください。');return}
+ document.getElementById('date').value=d.date;
+ document.getElementById('startTime').value=d.startTime||'';
+ document.getElementById('endTime').value=d.endTime||'';
+ document.getElementById('totalRevenue').value=d.totalRevenue??'';
+ document.getElementById('sales').value=d.sales;
+ document.getElementById('operating').value=d.operatingCount??'';
+ document.getElementById('dispatch').value=d.dispatch??'';
+ if(!saveRecord())return;
+ document.getElementById('assistantStructuredStatus').textContent=d.date+' の日報を登録し、集計に反映しました。下車回数は帳票データに保持します。';
 }
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
