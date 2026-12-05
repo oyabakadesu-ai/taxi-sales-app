@@ -510,8 +510,15 @@ public class MainActivity extends Activity {
       try{
         Uri uri=Uri.parse(rawUrl);
         String host=uri.getHost();
-        if(!"db.nagoya-info.jp".equals(host) && !"www.nagoya-info.jp".equals(host) && !"google.com".equals(host) && !"www.google.com".equals(host) && !"google.co.jp".equals(host) && !"www.google.co.jp".equals(host)) return;
-        if(uri.getPath()==null || !uri.getPath().startsWith("/event/")) return;
+        boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host);
+        boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
+        boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) ||
+          "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
+          "www.kintetsu.co.jp".equals(host) || "www.aikanrailway.co.jp".equals(host) || "www.toyotetsu.com".equals(host);
+        if(!(eventHost||searchHost||railHost)) return;
+        String path=uri.getPath();
+        if(path==null || (eventHost && !path.startsWith("/event/")) ||
+          (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.equals("/"))) return;
         Intent intent=new Intent(Intent.ACTION_VIEW,uri);
         startActivity(intent);
       }catch(Exception e){
