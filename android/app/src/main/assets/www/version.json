@@ -1,5 +1,5 @@
 {
-  "version": "1.9.26",
-  "releaseNotes": "Androidの複数ファイル選択でClipDataの全URIを取得するよう修正。",
+  "version": "1.9.27",
+  "releaseNotes": "保存済み原本写真のChatGPT送信選択と編集・削除選択を分離。共有容量上限を統一。",
   "updatedAt": "2026-12-05"
 }
