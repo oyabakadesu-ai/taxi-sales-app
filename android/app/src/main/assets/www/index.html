@@ -201,6 +201,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel hidden" id="photo">
  <h2>📥 日報・ファイルの取り込み</h2>
  <p class="muted">撮影・写真・PDF・CSVなどを、読み取りせずに先に保存できます。読み取りは必要なときに後から行います。</p>
+ <div class="panel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
+  <b>📷 日報を撮影・写真を選択</b>
+  <p class="muted">アプリ内カメラで日報を撮影できます。緑のガイド枠に合わせて撮影するか、端末の写真一覧から選んでください。</p>
+  <div class="row" style="margin-top:9px">
+   <button type="button" onclick="openGuidedCamera()">📷 カメラで撮影</button>
+   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">🖼️ 写真を選ぶ</button>
+  </div>
+  <p class="muted">撮影した写真は従来どおり確認・読み取り・保存できます。</p>
+ </div>
  <div class="panel" style="margin:10px 0;background:#f5f9fc">
   <b>ファイルを選んでそのまま保存</b>
   <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
