@@ -668,7 +668,7 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void shareImages(String payload) {
       try {
         org.json.JSONArray items=new org.json.JSONArray(payload);
-        if(items.length()<1 || items.length()>8) throw new IllegalArgumentException("共有できるファイルは1〜8件です");
+        if(items.length()<1 || items.length()>9) throw new IllegalArgumentException("共有できるファイルは1〜9件です");
         File dir=new File(getCacheDir(),"shared");
         if(!dir.exists() && !dir.mkdirs()) throw new IOException("共有用フォルダを作成できません");
         File[] old=dir.listFiles(); if(old!=null) for(File f:old) try{f.delete();}catch(Exception ignored){}
