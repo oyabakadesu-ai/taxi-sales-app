@@ -3333,6 +3333,9 @@ function setupAppNavigation(){
   const closeDayBox=document.createElement('div');closeDayBox.style.marginTop='14px';
   closeDayBox.innerHTML='<h3 style="font-size:15px;margin:0 0 8px">締め日の設定</h3><p class="muted">初期設定は毎月15日締め（16日〜翌15日）。変更すると集計期間・目標・ホーム画面に反映します。</p><div class="row" style="align-items:center"><label for="closingDayInput" style="margin:0">毎月の締め日</label><input id="closingDayInput" type="number" min="1" max="31" step="1" inputmode="numeric" style="max-width:100px" value="15"><span>日</span><button type="button" class="secondary" onclick="saveClosingDay()">締め日を保存</button></div><p id="closingDayStatus" class="muted" role="status"></p>';
   settingsCard.appendChild(closeDayBox);
+  const cloudBox=document.createElement('div');cloudBox.style.marginTop='16px';cloudBox.style.paddingTop='14px';cloudBox.style.borderTop='1px solid var(--line)';
+  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">ChatGPT連携・クラウドバックアップ</h3><p class="muted">日報・営業明細・売上目標などの文字データだけを、選択したDropbox等のクラウドフォルダへ自動保存します。原本写真・個人メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button type="button" onclick="chooseCloudBackupFolder()">Dropboxなどの保存先を選ぶ</button><button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">クラウド同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※ファイルは選択したフォルダに「つばめタクシー日報_ChatGPT用データ.json」として保存されます。Dropboxアプリが保存先一覧に表示される場合は、そのフォルダを選択してください。</p>';
+  pages.settings.appendChild(cloudBox);
   pages.settings.appendChild(settingsCard);
   const closingInput=document.getElementById('closingDayInput');if(closingInput)closingInput.value=closingDay();
  }
@@ -3476,7 +3479,39 @@ async function importFullBackup(file){
  }catch(e){console.error(e);status.textContent='取り込み失敗：'+(e.message||e)+'。既存データは削除していません。'}
 }
 
-document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
+const CLOUD_BACKUP_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY];
+let cloudSyncTimer=null;
+function buildCloudBackupJson(){
+ const local={};CLOUD_BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)local[k]=v});
+ return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:1,dataType:'structured-only',updatedAt:new Date().toISOString(),localStorage:local});
+}
+function cloudBackupStatus(ok,message){
+ const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
+}
+function chooseCloudBackupFolder(){
+ if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ版で利用できます');return}
+ AndroidCloudBackupBridge.chooseFolder();
+}
+function syncCloudBackupNow(){
+ if(!window.AndroidCloudBackupBridge || !AndroidCloudBackupBridge.hasFolder()){cloudBackupStatus(false,'先にクラウド保存先を選択してください');return}
+ AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');
+}
+function disconnectCloudBackup(){
+ if(window.AndroidCloudBackupBridge)AndroidCloudBackupBridge.disconnect();
+}
+function queueCloudBackupSync(){
+ if(!window.AndroidCloudBackupBridge || !AndroidCloudBackupBridge.hasFolder())return;
+ if(cloudSyncTimer)clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>syncCloudBackupNow(),1800);
+}
+(function(){
+ const original=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(key,value){
+  original.call(this,key,value);
+  if(CLOUD_BACKUP_KEYS.includes(String(key)))queueCloudBackupSync();
+ };
+})();
+\ndocument.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return false}
  const r={id:Date.now(),date,shift:document.getElementById('shift').value,startTime:document.getElementById('startTime').value||'',endTime:document.getElementById('endTime').value||'',totalRevenue:Number(document.getElementById('totalRevenue').value||0),sales:Number(document.getElementById('sales').value||0),operatingCount:Number(document.getElementById('operating').value||0),dispatch:Number(document.getElementById('dispatch').value||0),memo:document.getElementById('memo').value};
