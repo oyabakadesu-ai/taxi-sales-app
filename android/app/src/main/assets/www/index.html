@@ -593,7 +593,7 @@ function assistantFileToBase64(file){
  });
 }
 async function assistantSharePhotoFiles(files){
- const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')||document.getElementById('assistantPhotoShareStatus');
+ const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')||(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
  const list=Array.from(files||[]).filter(f=>f&&(
   String(f.type||'').startsWith('image/') ||
   ['application/pdf','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain','application/json'].includes(String(f.type||'')) ||
@@ -637,10 +637,10 @@ function renderAssistantShareSelection(){
 function clearAssistantShareSelection(){
  const input=document.getElementById('assistantPhotoSharePicker');if(input)input.value='';
  renderAssistantShareSelection();
- const status=document.getElementById('assistantPhotoShareStatus');if(status)status.textContent='選択をクリアしました。';
+ const status=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));if(status)status.textContent='選択をクリアしました。';
 }
 function shareSelectedReportPhotos(){const picker=document.getElementById('assistantPhotoSharePicker');assistantSharePhotoFiles(picker&&picker.files)}
-function shareCurrentReportPhoto(){if(!currentPhotoFile){document.getElementById('assistantPhotoShareStatus').textContent='先に帳票写真を撮影または選択してください。';return}assistantSharePhotoFiles([currentPhotoFile])}
+function shareCurrentReportPhoto(){if(!currentPhotoFile){(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')).textContent='先に帳票写真を撮影または選択してください。';return}assistantSharePhotoFiles([currentPhotoFile])}
 
 function handleReportPhotoFile(file){
  photoPickerPending=false;
@@ -3126,17 +3126,17 @@ async function shareNextSavedPhotoBatch(){
   const totalBytes=files.reduce((n,file)=>n+(file.size||0),0);
   if(files.some(file=>file.size>8*1024*1024)||totalBytes>24*1024*1024){
    savedPhotoShareQueue=ids.concat(savedPhotoShareQueue);
-   const status=document.getElementById('assistantPhotoShareStatus');
+   const status=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
    if(status)status.textContent='この9枚は容量上限（1枚8MB・合計24MB）を超えています。写真を小分けにして共有してください。';
    updateSavedPhotoSelectionStatus();return;
   }
   await assistantSharePhotoFiles(files);savedPhotoShareBatchNumber+=files.length;
   updateSavedPhotoSelectionStatus();
-  const el=document.getElementById('assistantPhotoShareStatus');
+  const el=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
   if(el)el.textContent='今回 '+files.length+'枚を共有画面に渡しました。残り '+savedPhotoShareQueue.length+'枚です。共有先で読み取りを終えたらアプリに戻り、次の9枚を共有してください。';
  }catch(e){
   savedPhotoShareQueue=ids.concat(savedPhotoShareQueue);
-  const el=document.getElementById('assistantPhotoShareStatus');
+  const el=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
   if(el)el.textContent='共有準備に失敗しました。対象を共有待ちに戻しました：'+(e.message||e);
  }
 }
