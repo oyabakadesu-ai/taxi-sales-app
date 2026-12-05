@@ -263,7 +263,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
  <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー日報」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
  <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
- <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button></div>
+ <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button><button type="button" class="secondary" onclick="clearAssistantImportData()">入力・取り込み内容をまとめてクリア</button></div>
  <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
  <div id="assistantBatchPreview" class="muted" style="margin-top:8px"></div>
  <h3 style="font-size:16px;margin:14px 0 8px">取り込んだ内容（項目別に修正できます）</h3>
@@ -2169,6 +2169,21 @@ function assistantNormalizeResponseObject(obj){
   operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
+}
+function clearAssistantImportData(){
+ // 未保存のChatGPT受信内容だけを消去。保存済みの日報・帳票・原本写真には触れない。
+ const ids=['assistantResponseJson','assistantResultDate','assistantStartTime','assistantEndTime','assistantOperatingCount','assistantLandingCount','assistantDispatchCount','assistantTotalRevenue','assistantPayrollRevenue'];
+ ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+ ['assistantBatchPreview','assistantDetailPreview'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+ ['assistantImportStatus','assistantStructuredStatus'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='';});
+ document.querySelectorAll('.assistant-batch-json').forEach(el=>{el.value='';});
+ pendingChatGPTDocuments=[];
+ currentDocumentData=null;
+ const type=document.getElementById('documentType');if(type)type.value='sales';
+ const date=document.getElementById('documentDate');if(date)date.value='';
+ const preview=document.getElementById('documentPreview');if(preview)preview.innerHTML='';
+ const status=document.getElementById('assistantImportStatus');
+ if(status)status.textContent='入力欄と未保存の取り込み内容をクリアしました。保存済みデータは消えていません。';
 }
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
