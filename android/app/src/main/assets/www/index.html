@@ -187,8 +187,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <h3 style="font-size:16px;margin:0 0 7px">📤 チャッピーに読み取らせる</h3>
   <p class="muted">写真を複数選択して共有先でChatGPTを選びます。1日分の4枚もまとめて送れます。保存済み原本は、このページ下の「保存済み帳票」から選択できます。</p>
   <label for="assistantPhotoSharePicker">ChatGPTに読ませる写真（複数選択可）</label>
-  <input id="assistantPhotoSharePicker" type="file" accept="image/*" multiple>
-  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">選んだ写真をチャッピーに送る</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">表示中の写真を送る</button></div>
+  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/json" multiple onchange="renderAssistantShareSelection()">
+  <div id="assistantShareSelectionPreview" class="panel" style="margin-top:8px;background:#fff"><b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p></div>
+  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">選んだファイルをチャッピーに送る</button><button type="button" class="secondary" onclick="clearAssistantShareSelection()">選択をクリア</button></div>
   <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">最大8枚・合計24MB（1枚8MB）まで。ボタンを押すとAndroidの共有画面が開きます。</p>
  </div>
  <div class="hidden" aria-hidden="true">
@@ -588,6 +589,25 @@ async function assistantSharePhotoFiles(files){
   }
   status.textContent='この端末では共有機能を利用できません。ファイルアプリからChatGPTへ選択してください。';
  }catch(e){status.textContent='共有を開始できませんでした：'+(e.message||e)}
+}
+function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
+function renderAssistantShareSelection(){
+ const input=document.getElementById('assistantPhotoSharePicker'),box=document.getElementById('assistantShareSelectionPreview');
+ if(!input||!box)return;
+ const files=Array.from(input.files||[]);
+ if(!files.length){box.innerHTML='<b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>';return}
+ const total=files.reduce((n,f)=>n+f.size,0);
+ box.innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px">'+files.map((f,i)=>{
+  const isImage=String(f.type||'').startsWith('image/');
+  const icon=isImage?'🖼️':String(f.type||'').includes('pdf')?'📕':'📄';
+  const preview=isImage?'<div style="height:92px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+URL.createObjectURL(f)+'" alt="" style="width:100%;height:100%;object-fit:contain"></div>':'<div style="height:92px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:34px">'+icon+'</div>';
+  return '<div style="border:1px solid #d8e0e7;border-radius:9px;padding:7px;min-width:0">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(f.name||'名称なし')+'</div><div class="muted" style="font-size:11px">'+escapeHtml(f.type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
+ }).join('')+'</div><p class="muted" style="margin-bottom:0">最大8件・合計40MB（1件20MB以内）。送信前に内容を確認してください。</p>';
+}
+function clearAssistantShareSelection(){
+ const input=document.getElementById('assistantPhotoSharePicker');if(input)input.value='';
+ renderAssistantShareSelection();
+ const status=document.getElementById('assistantPhotoShareStatus');if(status)status.textContent='選択をクリアしました。';
 }
 function shareSelectedReportPhotos(){const picker=document.getElementById('assistantPhotoSharePicker');assistantSharePhotoFiles(picker&&picker.files)}
 function shareCurrentReportPhoto(){if(!currentPhotoFile){document.getElementById('assistantPhotoShareStatus').textContent='先に帳票写真を撮影または選択してください。';return}assistantSharePhotoFiles([currentPhotoFile])}
