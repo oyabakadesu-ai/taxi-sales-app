@@ -63,8 +63,10 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
  <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
 </section>
-<section class="panel" id="homeGoalPanel">
- <h2>今月度の売上目標</h2>
+<section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
+ <h2>🎯 今月度の売上目標</h2>
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 2px 7px;font-size:13px"><b>目標達成状況</b><strong id="homeGoalBarText">目標未設定</strong></div>
+ <div style="height:14px;background:#e4edf2;border-radius:99px;overflow:hidden;margin-bottom:12px"><div id="homeGoalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px;transition:width .25s"></div></div>
  <div class="cards">
   <div class="card metric"><small>給与対象営収</small><strong id="homeGoalCurrent">¥0</strong><em id="homeGoalPercent">目標未設定</em></div>
   <div class="card metric"><small>目標まで残り</small><strong id="homeGoalRemaining">¥0</strong><em id="homeGoalAmount">目標 ¥0</em></div>
@@ -161,6 +163,14 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel hidden" id="photo">
  <h2>📷 4種類の帳票を読み取り・保存</h2>
  <p class="muted">写真の原本を端末内に保存し、見た目そのままで確認できます。OCRは集計用の補助として使い、原本の表や手書き訂正は写真で確認します。</p>
+ <div class="panel" id="chatgptPhotoSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
+  <h3 style="font-size:16px;margin:0 0 7px">📤 チャッピーに読み取らせる</h3>
+  <p class="muted">写真を複数選択して共有先でChatGPTを選びます。1日分の4枚もまとめて送れます。保存済み原本は、このページ下の「保存済み帳票」から選択できます。</p>
+  <label for="assistantPhotoSharePicker">ChatGPTに読ませる写真（複数選択可）</label>
+  <input id="assistantPhotoSharePicker" type="file" accept="image/*" multiple>
+  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">選んだ写真をチャッピーに送る</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">表示中の写真を送る</button></div>
+  <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">最大8枚・合計24MB（1枚8MB）まで。ボタンを押すとAndroidの共有画面が開きます。</p>
+ </div>
  <label for="documentType">帳票の種類</label>
  <select id="documentType" onchange="updateDocumentHelp()">
   <option value="sales">営業日報（売上・営業回数など）</option>
@@ -174,13 +184,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="row" style="margin:8px 0"><button type="button" onclick="openGuidedCamera()">📷 枠に合わせてカメラ撮影</button><button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">ギャラリーから選択</button></div>
  <input id="reportPhoto" type="file" accept="image/*">
  <p class="muted">カメラ撮影は緑の枠に日報の四隅を合わせてください。ギャラリーからの選択も使えます。</p>
- <div class="panel" style="margin:10px 0;background:#f7fafc">
-  <b>📤 チャッピーに日報写真を読み取らせる</b>
-  <p class="muted">端末に保存した日報写真を複数選択し、共有先でChatGPTを選びます。1日分の4枚などをまとめて送れます。</p>
-  <label for="assistantPhotoSharePicker">ChatGPTに読ませる写真（複数選択可）</label><input id="assistantPhotoSharePicker" type="file" accept="image/*" multiple>
-  <div class="row" style="margin-top:8px"><button type="button" onclick="shareSelectedReportPhotos()">チャッピーに読み取らせる（選んだ写真）</button><button type="button" class="secondary" onclick="shareCurrentReportPhoto()">チャッピーに読み取らせる（表示中の写真）</button></div>
-  <p id="assistantPhotoShareStatus" class="muted" role="status" style="margin-top:8px">ボタンを押すとAndroidの共有画面が開きます。ChatGPTを選ぶと写真を送れます。最大8枚・合計24MBまで。読み取り結果はアプリに戻して登録します。</p>
- </div>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
  <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
  <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
@@ -247,6 +250,10 @@ function refresh(){
  const day=rs.filter(r=>r.shift==='日勤').length,night=rs.filter(r=>r.shift==='夜勤').length,g=workGoals();
  const goal=Number(localStorage.getItem(GOAL_KEY)||0),remaining=Math.max(0,goal-total),dayLeft=Math.max(0,g.day-day),nightLeft=Math.max(0,g.night-night),leftShifts=dayLeft+nightLeft;
  const percent=goal>0?(total/goal*100):0;
+ const goalBar=document.getElementById('homeGoalBar');
+ if(goalBar)goalBar.style.width=Math.min(100,Math.max(0,percent))+'%';
+ const goalBarText=document.getElementById('homeGoalBarText');
+ if(goalBarText)goalBarText.textContent=goal>0?percent.toFixed(1)+'% 達成':'目標額を設定してください';
  document.getElementById('homeGoalCurrent').textContent=yen(total);
  document.getElementById('homeGoalPercent').textContent=goal>0?'達成 '+percent.toFixed(1)+'%':'目標未設定';
  document.getElementById('homeGoalRemaining').textContent=yen(remaining);
