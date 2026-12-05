@@ -2782,6 +2782,13 @@ function setupAppNavigation(){
  groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
  if(cards)pages.home.appendChild(cards);
  ['analytics'].forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
+ ['dailyChart','weekdayChart','shiftAnalysis'].forEach(id=>{
+  const chart=document.getElementById(id);if(!chart)return;
+  const heading=chart.previousElementSibling;
+  const panel=document.createElement('section');panel.className='panel';
+  if(heading&&heading.tagName==='H2')panel.appendChild(heading);
+  panel.appendChild(chart);pages.analysis.appendChild(panel);
+ });
  groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
  groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
  const menuPanel=Array.from(main.querySelectorAll(':scope > section.panel')).find(el=>el.querySelector('h2')?.textContent.trim()==='メニュー');
