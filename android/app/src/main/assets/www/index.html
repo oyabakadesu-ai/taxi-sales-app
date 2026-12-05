@@ -2755,7 +2755,7 @@ function openStationLastTrainSearch(index){
  const st=nearbyStationResults[index];if(!st)return;
  const official=getOfficialStationTimetable(st);
  if(official){openNearbyExternal(official.url);return}
- const q=st.name+' '+([st.operator,st.network,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
+ const q=st.name+' '+[st.operator,st.network,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
