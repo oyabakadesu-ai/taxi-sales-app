@@ -38,8 +38,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 126
-        versionName '1.9.39'
+        versionCode 127
+        versionName '1.9.40'
     }
 
     signingConfigs {
