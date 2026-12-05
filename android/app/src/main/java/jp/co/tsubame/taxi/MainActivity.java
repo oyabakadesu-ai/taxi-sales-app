@@ -254,17 +254,19 @@ public class MainActivity extends Activity {
       org.json.JSONObject release=new org.json.JSONObject(releaseJson);
       String tag=release.optString("tag_name","");
       String releaseVersion=tag.startsWith("v")?tag.substring(1):tag;
-      if(releaseVersion.matches("\\d+(\\.\\d+){1,3}") &&
-         compareVersions(releaseVersion,latestVersion)>0) {
-        latestVersion=releaseVersion;
-      }
+      boolean validReleaseVersion=releaseVersion.matches("\\d+(\\.\\d+){1,3}");
       org.json.JSONArray assets=release.optJSONArray("assets");
-      if(assets!=null) {
+      if(validReleaseVersion && assets!=null) {
         for(int i=0;i<assets.length();i++) {
           org.json.JSONObject asset=assets.optJSONObject(i);
           if(asset!=null && "tsubame-taxi.apk".equals(asset.optString("name"))) {
             String url=asset.optString("browser_download_url","");
-            if(url.startsWith("https://")) apkUrl=url;
+            if(url.startsWith("https://")) {
+              // APKの取得先と照合対象の版は、同じReleaseタグから必ず決定する。
+              // version.jsonだけが先行している場合に旧APKを新しい版として誤判定しない。
+              latestVersion=releaseVersion;
+              apkUrl=url;
+            }
             break;
           }
         }
