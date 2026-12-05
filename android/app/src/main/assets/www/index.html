@@ -204,9 +204,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div id="documentPreview"></div>
  </div>
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
- <p class="muted">チャッピーが返したJSON形式の結果を、下の欄に貼り付けて「取り込む」を押してください。項目別の入力欄と営業明細の乗車行に自動で振り分けます。</p>
+ <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー日報」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
  <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
- <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">チャッピーの回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button></div>
+ <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button></div>
  <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
  <h3 style="font-size:16px;margin:14px 0 8px">取り込んだ内容（項目別に修正できます）</h3>
  <label for="assistantResultDate">営業日</label><input id="assistantResultDate" type="date">
@@ -222,7 +222,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p class="muted">チャッピーの回答を項目ごとに確認・修正してください。不明な項目は空欄のままで構いません。</p>
  <div class="row" style="margin-top:10px">
   <button type="button" class="secondary" onclick="saveAssistantStructuredDocument()">項目別の帳票データを保存</button>
-  <button type="button" onclick="applyAssistantStructuredReport()">日報に登録して集計へ反映</button>
+  <button type="button" onclick="applyAssistantStructuredReport()">受信した結果を登録して集計へ反映</button>
  </div>
  <div id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></div>
  <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">未保存の写真・入力内容をリセット</button></div>
@@ -243,6 +243,7 @@ const GOAL_KEY='taxiSalesMonthlyGoalV1';
 const WORK_GOALS_KEY='taxiSalesWorkGoalsV1';
 const CLOSE_DAY_KEY='taxiSalesClosingDayV1';
 let records=load();
+let pendingChatGPTDocuments=[];
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
 function persist(){localStorage.setItem(KEY,JSON.stringify(records))}
 function closingDay(){const n=Number(localStorage.getItem(CLOSE_DAY_KEY)||15);return Number.isInteger(n)&&n>=1&&n<=31?n:15}
@@ -2041,19 +2042,37 @@ function assistantNormalizeResponseObject(obj){
 }
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
- let raw=String(box?.value||'').trim();if(!raw){status.textContent='チャッピーの回答を貼り付けてください。';return}
+ let raw=String(box?.value||'').trim();if(!raw){status.textContent='チャッピーの回答を貼り付けるか、ChatGPTから共有してください。';return}
  raw=raw.replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'');
  try{
-  const d=assistantNormalizeResponseObject(JSON.parse(raw));currentDocumentData=d;
+  const parsed=JSON.parse(raw);
+  const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
+  if(!list.length)throw new Error('帳票データがありません');
+  pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
+  if(!pendingChatGPTDocuments.length)throw new Error('帳票データの形式が不正です');
+  const d=assistantNormalizeResponseObject(pendingChatGPTDocuments[0]);currentDocumentData=d;
   document.getElementById('documentType').value=d.type;
   assistantSetField('documentDate',d.date);assistantSetField('assistantResultDate',d.date);
   assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
   assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
   assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);
-  status.textContent=(d.date||'営業日不明')+' の'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[d.type])+'を取り込みました。'+(d.type==='detail'?' 明細'+d.rows.length+'行を受け取りました。':'')+'内容を確認して保存してください。';
- }catch(e){status.textContent='取り込めませんでした。JSON形式を確認してください。 ('+(e.message||e)+')'}
+  status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[d.type])+'です。項目を確認して一括登録できます。';
+ }catch(e){pendingChatGPTDocuments=[];status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
 }
+function receiveChatGPTResult(sharedText){
+ const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
+ let raw=String(sharedText||'').trim();
+ if(!raw){status.textContent='共有された回答が空でした。';return}
+ const fenced=raw.match(/\`\`\`(?:json)?\s*([\s\S]*?)\s*\`\`\`/i);
+ if(fenced)raw=fenced[1].trim();
+ else if(raw[0]!=='{'&&raw[0]!=='['){const first=Math.min(...['{','['].map(c=>{const n=raw.indexOf(c);return n<0?Infinity:n;}));const last=Math.max(raw.lastIndexOf('}'),raw.lastIndexOf(']'));if(Number.isFinite(first)&&last>first)raw=raw.slice(first,last+1);}
+ box.value=raw;
+ importAssistantResponse();
+ status.textContent='ChatGPTから回答を直接受信しました。'+status.textContent;
+ document.getElementById('assistantImportStatus').scrollIntoView({behavior:'smooth',block:'center'});
+}
+window.receiveChatGPTResult=receiveChatGPTResult;
 function copyAssistantJsonTemplate(){
  const template=JSON.stringify({type:'sales',date:'2026-12-05',startTime:'08:00',endTime:'18:00',operatingCount:20,landingCount:20,dispatch:5,totalRevenue:40410,sales:36800,rows:[]},null,2);
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(template).then(()=>document.getElementById('assistantImportStatus').textContent='読み取り形式の見本をコピーしました。').catch(()=>{document.getElementById('assistantResponseJson').value=template})}
@@ -2070,7 +2089,25 @@ function buildAssistantStructuredDocument(){
  currentDocumentData=d;document.getElementById('documentDate').value=date;saveOcrDraft();return d;
 }
 function saveAssistantStructuredDocument(){const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}saveDocument()}
-function applyAssistantStructuredReport(){const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}if(d.type==='sales'&&(d.sales===null||d.sales===undefined)){alert('給与対象営収を入力してください。');return}saveDocument()}
+async function applyAssistantStructuredReport(){
+ const first=buildAssistantStructuredDocument();
+ if(!first.date){alert('営業日を入力してください。');return}
+ if(first.type==='sales'&&(first.sales===null||first.sales===undefined)){alert('給与対象営収を入力してください。');return}
+ const queue=pendingChatGPTDocuments.length>1?[first,...pendingChatGPTDocuments.slice(1).map(x=>assistantNormalizeResponseObject(x))]:[first];
+ if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存し、営業日報は売上集計へ反映します。内容を確認しましたか？'))return;
+ const status=document.getElementById('assistantStructuredStatus');
+ let saved=0;
+ for(const item of queue){
+  if(!item.date){status.textContent='営業日が不明の帳票があるため、一括登録を中止しました。';return}
+  if(item.type==='sales'&&(item.sales===null||item.sales===undefined)){status.textContent='給与対象営収が不明の営業日報があるため、一括登録を中止しました。';return}
+  currentDocumentData=item;reanalysisDocumentId=null;
+  document.getElementById('documentType').value=item.type;
+  document.getElementById('documentDate').value=item.date;
+  await saveDocument();saved++;
+ }
+ pendingChatGPTDocuments=[];
+ status.textContent=saved+'件の帳票をアプリに登録しました。営業日報は売上集計へ反映しました。';
+}
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
