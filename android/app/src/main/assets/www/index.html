@@ -3512,6 +3512,7 @@ function queueCloudBackupSync(){
  };
 })();
 
+if(window.AndroidCloudBackupBridge&&AndroidCloudBackupBridge.hasFolder())setTimeout(()=>syncCloudBackupNow(),1200);
 document.getElementById('date').value=localDateString();document.getElementById('shift').value='日勤';document.getElementById('notice').textContent='';try{localStorage.removeItem(ENTRY_DRAFT_KEY)}catch(e){}updateEntryBusinessHours()}
 function saveRecord(){
  const date=document.getElementById('date').value;if(!date){alert('日付を入力してください');return false}
