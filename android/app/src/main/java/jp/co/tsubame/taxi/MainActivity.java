@@ -487,6 +487,7 @@ public class MainActivity extends Activity {
 
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
   private class LocationBridge {
+    @JavascriptInterface public boolean hasPermission(){return hasLocationPermission();}
     @JavascriptInterface public void requestLocation(){
       runOnUiThread(() -> {
         locationFeatureEnabled=true;
