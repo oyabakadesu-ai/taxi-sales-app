@@ -21,6 +21,8 @@ import android.location.LocationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.content.ClipData;
+import java.util.ArrayList;
 import android.view.*;
 import android.widget.Toast;
 import java.io.*;
@@ -465,8 +467,25 @@ public class MainActivity extends Activity {
   @Override protected void onActivityResult(int req,int result,Intent data){
     super.onActivityResult(req,result,data);
     if(req==PICK_FILE && upload!=null){
-      Uri[] r=WebChromeClient.FileChooserParams.parseResult(result,data);
-      upload.onReceiveValue(r); upload=null;
+      Uri[] selected=null;
+      if(result==RESULT_OK && data!=null){
+        // WebView標準parseResultは端末・ファイルアプリによってClipDataの
+        // 複数URIを取りこぼすことがあるため、ClipDataを優先して全件取得する。
+        ArrayList<Uri> uris=new ArrayList<>();
+        ClipData clip=data.getClipData();
+        if(clip!=null){
+          for(int i=0;i<clip.getItemCount();i++){
+            Uri uri=clip.getItemAt(i).getUri();
+            if(uri!=null && !uris.contains(uri)) uris.add(uri);
+          }
+        }
+        Uri single=data.getData();
+        if(single!=null && !uris.contains(single)) uris.add(single);
+        if(!uris.isEmpty()) selected=uris.toArray(new Uri[0]);
+        else selected=WebChromeClient.FileChooserParams.parseResult(result,data);
+      }
+      upload.onReceiveValue(selected);
+      upload=null;
     }
     if(req==CREATE_BACKUP_FILE){
       String json=pendingBackupJson; pendingBackupJson=null;
