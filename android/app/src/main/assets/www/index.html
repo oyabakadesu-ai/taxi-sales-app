@@ -3444,11 +3444,29 @@ function setupAppNavigation(){
     cloudStatus.textContent='Androidへ保存先選択を依頼しました。フォルダ選択画面が開くか確認してください。';
    }catch(error){cloudStatus.textContent='起動エラー: '+(error&&error.message?error.message:String(error));}
   });
-  cloudBox.querySelector('#cloudSyncNowButton').addEventListener('click',function(event){
-   event.preventDefault();event.stopPropagation();
-   cloudStatus.textContent='同期ボタンの操作を受け取りました。';
-   try{syncCloudBackupNow();}catch(error){cloudStatus.textContent='同期エラー: '+(error&&error.message?error.message:String(error));}
-  });
+  const cloudSyncButton=cloudBox.querySelector('#cloudSyncNowButton');
+  cloudSyncButton.onclick=function(event){
+   if(event){event.preventDefault();event.stopPropagation();}
+   cloudStatus.textContent='同期ボタンを受け取りました。保存先とデータを確認しています…';
+   cloudSyncButton.disabled=true;
+   const originalLabel='今すぐ同期';
+   cloudSyncButton.textContent='同期処理中…';
+   try{
+    const bridge=window.AndroidCloudBackupBridge;
+    if(!bridge){cloudStatus.textContent='Androidアプリ本体との接続がありません。アプリを再起動してください。';return;}
+    if(!bridge.hasFolder()){cloudStatus.textContent='保存先が未設定です。「Googleドライブの保存先を選ぶ」から選択してください。';return;}
+    cloudStatus.textContent='バックアップデータを作成しています…';
+    const payload=buildCloudBackupJson();
+    if(!payload || typeof payload!=='string'){throw new Error('バックアップデータを作成できませんでした');}
+    cloudStatus.textContent='Googleドライブへ保存を依頼しました。完了通知を待っています…';
+    bridge.saveJson(payload,'つばめタクシー日報_ChatGPT用データ.json');
+   }catch(error){
+    cloudStatus.textContent='同期エラー: '+(error&&error.message?error.message:String(error));
+   }finally{
+    cloudSyncButton.disabled=false;
+    cloudSyncButton.textContent=originalLabel;
+   }
+  };
   cloudBox.querySelector('#cloudDisconnectButton').addEventListener('click',function(event){
    event.preventDefault();event.stopPropagation();
    cloudStatus.textContent='解除ボタンの操作を受け取りました。';
