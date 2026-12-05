@@ -2997,7 +2997,7 @@ async function fetchAichiStationLastTrain(st){
   const parse=label=>{const start=body.indexOf('終電LAST · '+label);if(start<0)return [];const end=body.indexOf('始発FIRST',start);return body.slice(start,end>start?end:start+1800).split(/\n+/).map(x=>x.trim()).filter(Boolean).map(line=>{const m=line.match(/^(.*?)\s*((?:翌)?\d{1,2}:\d{2})$/);return m?{direction:m[1].trim(),time:m[2]}:null}).filter(x=>x&&x.direction)};
   const weekday=parse('平日'),saturday=parse('土曜'),holiday=parse('休日');
   if(!weekday.length&&!saturday.length&&!holiday.length)return null;
-  const m=body.match(/時刻の出典[\s\\S]{0,140}?(20\d{2}-\d{2}-\d{2})\s*取得/);
+  const m=body.match(/時刻の出典[\s\S]{0,140}?(20\d{2}-\d{2}-\d{2})\s*取得/);
   return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし'};
  }catch(e){return null}
 }
