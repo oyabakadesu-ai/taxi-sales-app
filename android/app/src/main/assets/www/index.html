@@ -3334,7 +3334,7 @@ function setupAppNavigation(){
   closeDayBox.innerHTML='<h3 style="font-size:15px;margin:0 0 8px">締め日の設定</h3><p class="muted">初期設定は毎月15日締め（16日〜翌15日）。変更すると集計期間・目標・ホーム画面に反映します。</p><div class="row" style="align-items:center"><label for="closingDayInput" style="margin:0">毎月の締め日</label><input id="closingDayInput" type="number" min="1" max="31" step="1" inputmode="numeric" style="max-width:100px" value="15"><span>日</span><button type="button" class="secondary" onclick="saveClosingDay()">締め日を保存</button></div><p id="closingDayStatus" class="muted" role="status"></p>';
   settingsCard.appendChild(closeDayBox);
   const cloudBox=document.createElement('div');cloudBox.style.marginTop='16px';cloudBox.style.paddingTop='14px';cloudBox.style.borderTop='1px solid var(--line)';
-  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">ChatGPT連携・クラウドバックアップ</h3><p class="muted">日報・営業明細・売上目標などの文字データだけを、選択したDropbox等のクラウドフォルダへ自動保存します。原本写真・個人メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button type="button" onclick="chooseCloudBackupFolder()">Dropboxなどの保存先を選ぶ</button><button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">クラウド同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※ファイルは選択したフォルダに「つばめタクシー日報_ChatGPT用データ.json」として保存されます。Dropboxアプリが保存先一覧に表示される場合は、そのフォルダを選択してください。</p>';
+  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">Googleドライブ連携・自動バックアップ</h3><p class="muted">日報・営業明細・売上目標などの構造化データを、Googleドライブ内の選択したフォルダへ自動保存します。写真・自由記入メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button type="button" onclick="chooseCloudBackupFolder()">Googleドライブの保存先を選ぶ</button><button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">Googleドライブとの同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※保存先選択画面でGoogleドライブを開き、保存先フォルダを選択してください。ファイル名は「つばめタクシー日報_ChatGPT用データ.json」です。この保存はバックアップであり、ChatGPTからの直接閲覧には別途ChatGPT側のGoogleドライブ接続が必要です。</p>';
   pages.settings.appendChild(cloudBox);
   pages.settings.appendChild(settingsCard);
   const closingInput=document.getElementById('closingDayInput');if(closingInput)closingInput.value=closingDay();
@@ -3482,8 +3482,26 @@ async function importFullBackup(file){
 const CLOUD_BACKUP_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY];
 let cloudSyncTimer=null;
 function buildCloudBackupJson(){
- const local={};CLOUD_BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)local[k]=v});
- return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:1,dataType:'structured-only',updatedAt:new Date().toISOString(),localStorage:local});
+ const local={};
+ const stripPrivateMemos=value=>{
+  if(Array.isArray(value))return value.map(stripPrivateMemos);
+  if(value&&typeof value==='object'){
+   const clean={};
+   Object.keys(value).forEach(key=>{
+    if(/^(memo|personalMemo|privateMemo|draft|privateNote)$/i.test(key))return;
+    clean[key]=stripPrivateMemos(value[key]);
+   });
+   return clean;
+  }
+  return value;
+ };
+ CLOUD_BACKUP_KEYS.forEach(k=>{
+  const v=localStorage.getItem(k);
+  if(v===null)return;
+  try{local[k]=JSON.stringify(stripPrivateMemos(JSON.parse(v)));}
+  catch(e){local[k]=v;}
+ });
+ return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:2,dataType:'structured-only-no-photos-or-memos',updatedAt:new Date().toISOString(),localStorage:local});
 }
 function cloudBackupStatus(ok,message){
  const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
