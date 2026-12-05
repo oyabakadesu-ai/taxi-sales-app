@@ -1,5 +1,5 @@
 {
-  "version": "1.9.55",
-  "releaseNotes": "ChatGPT回答全体からJSONを抽出して日報取り込みに対応",
+  "version": "1.9.56",
+  "releaseNotes": "ChatGPT回答のJSON抽出と取り込み処理を修正",
   "updatedAt": "2026-12-06"
 }
