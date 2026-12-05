@@ -3009,7 +3009,7 @@ function renderAichiStationSchedule(data){
 function renderNagoyaLastTrain(st){
  const schedules=getNagoyaSubwayLastTrain(st);
  if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">終電時刻：アプリ内時刻表データ未対応の駅です</div>';
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電到着時刻（登録済み時刻表）</b>'+
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電発車時刻（登録済み時刻表）</b>'+
  schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>eventEscape(t.direction)+'：<strong>'+eventEscape(t.time)+'</strong>').join('<br>')+'</div>').join('')+
  '<div class="muted" style="margin-top:5px">登録済みの時刻表情報です。曜日・祝日・臨時変更や遅延は反映されない場合があります。</div></div>';
 }
