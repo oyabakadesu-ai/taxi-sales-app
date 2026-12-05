@@ -277,6 +277,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div><label for="assistantTotalRevenue">総営収（円）</label><input id="assistantTotalRevenue" type="number" min="0" inputmode="numeric"></div>
   <div><label for="assistantPayrollRevenue">給与対象営収（円）</label><input id="assistantPayrollRevenue" type="number" min="0" inputmode="numeric"></div>
  </div>
+ <div id="assistantDetailPreview" style="margin-top:12px"></div>
  <p class="muted">チャッピーの回答を項目ごとに確認・修正してください。不明な項目は空欄のままで構いません。</p>
  <div class="row" style="margin-top:10px">
   <button type="button" class="secondary" onclick="saveAssistantStructuredDocument()">項目別の帳票データを保存</button>
@@ -2201,9 +2202,24 @@ function importAssistantResponse(){
   assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
   assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
-  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);
+  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);
   status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[d.type])+'です。項目を確認して一括登録できます。';
  }catch(e){pendingChatGPTDocuments=[];const preview=document.getElementById('assistantBatchPreview');if(preview)preview.innerHTML='';status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
+}
+function renderAssistantImportedDetails(documents){
+ const host=document.getElementById('assistantDetailPreview');if(!host)return;
+ const details=(documents||[]).filter(x=>String(x.type||'').toLowerCase()==='detail'||/明細/.test(String(x.type||x.帳票種類||'')));
+ if(!details.length){host.innerHTML='';return}
+ const esc=v=>escapeHtml(v===null||v===undefined||v===''?'—':String(v));
+ const yenText=v=>v===null||v===undefined||v===''?'—':yen(Number(v));
+ host.innerHTML='<h4 style="margin:12px 0 8px">営業明細の内容</h4>'+details.map((obj,index)=>{
+  const d=assistantNormalizeResponseObject(obj),rows=d.rows||[];
+  if(!rows.length)return '<p class="muted">営業明細 '+(index+1)+'：明細行がありません</p>';
+  return '<p style="font-weight:700;margin:8px 0">'+esc(d.date)+'・'+rows.length+'行</p><div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>時間</th><th>乗車場所</th><th>降車場所</th><th>営業Km</th><th>配車区分</th><th>現収</th><th>チケット</th><th>カード等</th><th>合計</th></tr></thead><tbody>'+rows.map((r,i)=>{
+   const fare=r.fare??(r.cash!==null&&r.cash!==undefined&&r.ticket!==null&&r.ticket!==undefined&&r.card!==null&&r.card!==undefined?Number(r.cash)+Number(r.ticket)+Number(r.card):null);
+   return '<tr><td>'+esc(r.lineNo??i+1)+'</td><td>'+esc(r.boardTime)+'</td><td>'+esc(r.alightTime)+'</td><td>'+esc(r.duration)+'</td><td>'+esc(r.boardPlace)+'</td><td>'+esc(r.alightPlace)+'</td><td>'+esc(r.distance)+'</td><td>'+esc(r.dispatchLabel)+'</td><td>'+yenText(r.cash)+'</td><td>'+yenText(r.ticket)+'</td><td>'+yenText(r.card)+'</td><td>'+yenText(fare)+'</td></tr>';
+  }).join('')+'</tbody></table></div>';
+ }).join('');
 }
 function receiveChatGPTResult(sharedText){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
