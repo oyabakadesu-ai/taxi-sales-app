@@ -2986,7 +2986,7 @@ async function fetchAichiStationLastTrain(st){
  try{
   if(!aichiStationIndexPromise)aichiStationIndexPromise=fetch('https://shuden-retto.com/area/23/',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('index '+r.status);return r.text()}).then(h=>new DOMParser().parseFromString(h,'text/html'));
   const doc=await aichiStationIndexPromise;
-  const norm=v=>String(v||'').replace(/駅/g,'').replace(/[　\\s]/g,'').trim();
+  const norm=v=>String(v||'').replace(/駅/g,'').replace(/[　\s]/g,'').trim();
   const target=norm(st.name),links=Array.from(doc.querySelectorAll('a[href*="/station/"]'));
   const a=links.find(x=>norm(x.textContent)===target)||links.find(x=>{const n=norm(x.textContent);return n&&target&&(n.includes(target)||target.includes(n))});
   if(!a)return null;
@@ -2994,10 +2994,10 @@ async function fetchAichiStationLastTrain(st){
   const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw new Error('station '+res.status);
   const page=new DOMParser().parseFromString(await res.text(),'text/html');
   const body=(page.body&&page.body.innerText)||page.documentElement.textContent||'';
-  const parse=label=>{const start=body.indexOf('終電LAST · '+label);if(start<0)return [];const end=body.indexOf('始発FIRST',start);return body.slice(start,end>start?end:start+1800).split(/\\n+/).map(x=>x.trim()).filter(Boolean).map(line=>{const m=line.match(/^(.*?)\\s*((?:翌)?\\d{1,2}:\\d{2})$/);return m?{direction:m[1].trim(),time:m[2]}:null}).filter(x=>x&&x.direction)};
+  const parse=label=>{const start=body.indexOf('終電LAST · '+label);if(start<0)return [];const end=body.indexOf('始発FIRST',start);return body.slice(start,end>start?end:start+1800).split(/\n+/).map(x=>x.trim()).filter(Boolean).map(line=>{const m=line.match(/^(.*?)\s*((?:翌)?\d{1,2}:\d{2})$/);return m?{direction:m[1].trim(),time:m[2]}:null}).filter(x=>x&&x.direction)};
   const weekday=parse('平日'),saturday=parse('土曜'),holiday=parse('休日');
   if(!weekday.length&&!saturday.length&&!holiday.length)return null;
-  const m=body.match(/時刻の出典[\\s\\S]{0,140}?(20\\d{2}-\\d{2}-\\d{2})\\s*取得/);
+  const m=body.match(/時刻の出典[\s\\S]{0,140}?(20\d{2}-\d{2}-\d{2})\s*取得/);
   return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし'};
  }catch(e){return null}
 }
