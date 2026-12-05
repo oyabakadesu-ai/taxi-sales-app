@@ -2186,14 +2186,15 @@ async function applyAssistantStructuredReport(){
  if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存します。各帳票のJSONを確認・修正しましたか？'))return;
  let saved=0;
  for(const item of queue){
-  item.importId=Date.now()+saved;
-  currentDocumentData=item;reanalysisDocumentId=null;
+  // 同じ営業日・同じ帳票種類のChatGPT取込済みデータは新規追加せず更新する。
+  const prior=getSavedDocuments().find(d=>d&&d.source==='chatgpt_import'&&d.type===item.type&&d.date===item.date);
+  item.importId=prior?prior.id:(Date.now()+saved);
+  currentDocumentData=item;reanalysisDocumentId=prior?prior.id:null;
   document.getElementById('documentType').value=item.type;
   document.getElementById('documentDate').value=item.date;
-  const before=getSavedDocuments().length;
   const saveResult=await saveDocument();
-  const after=getSavedDocuments().length;
-  if(saveResult!==true || after<before || !getSavedDocuments().some(d=>String(d.id)===String(item.importId))){
+  const stored=getSavedDocuments();
+  if(saveResult!==true || !stored.some(d=>String(d.id)===String(item.importId))){
    status.textContent=(saved+1)+'件目の保存を確認できませんでした。ここで停止しました。保存済み '+saved+'件。';return;
   }
   saved++;
