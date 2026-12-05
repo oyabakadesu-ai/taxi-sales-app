@@ -2762,14 +2762,51 @@ function renderSavedDocuments(){
  document.getElementById('savedDocuments').innerHTML=
  '<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">端末内で順番に再読み取り</button></div>'+
  '<p class="muted">ChatGPTに渡す写真を全件または指定期間で選べます。写真は8枚ずつ共有します（1回8MB/枚・合計24MB以内）。</p>'+
- '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
+ '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">写真全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
+ '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectAllSavedDocuments()">保存データ全件選択</button><button class="secondary" onclick="clearSavedDocumentSelection()">編集選択解除</button><button class="danger" onclick="deleteSelectedSavedDocuments()">選択したデータを削除</button></div>'+
+ '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除しても登録済みの日報・売上集計データは消えません。</p>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の8枚をChatGPTへ共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（8枚以内）</button></div>'+
- '<p id="savedPhotoSelectionStatus" class="muted" role="status">全件選択または期間選択を押してください。</p>'+
- (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>対象</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の写真を共有">':'—')+'</td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補')+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本を見る</button> '+(d.sourceOnly?'':'<button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>'):'—')+'</td></tr>').join('')+
+ '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
+ (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>選択</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
+ ordered.map(d=>'<tr><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ '<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
  updateSavedPhotoSelectionStatus();
 }
+function selectedSavedDocumentIds(){return Array.from(document.querySelectorAll('.saved-document-edit-check:checked')).map(x=>String(x.value))}
+function selectAllSavedDocuments(){document.querySelectorAll('.saved-document-edit-check').forEach(x=>x.checked=true)}
+function clearSavedDocumentSelection(){document.querySelectorAll('.saved-document-edit-check').forEach(x=>x.checked=false)}
+function editSavedDocument(id){
+ const docs=getSavedDocuments(),doc=docs.find(x=>String(x.id)===String(id));if(!doc)return;
+ const currentName=doc.displayName||(doc.sourceOnly?(doc.originalFileName||'日報ファイル'):({sales:'営業日報',detail:'営業明細',driver:'運転日報',handwritten:'手書きチェック表'}[doc.type]||'日報'));
+ const nextName=prompt('表示名を編集してください。',currentName);if(nextName===null)return;
+ const nextDate=prompt('営業日を編集してください（YYYY-MM-DD）。',doc.date||'');if(nextDate===null)return;
+ const normalized=String(nextDate).trim();
+ if(normalized&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(normalized)){alert('日付はYYYY-MM-DD形式で入力してください。');return}
+ doc.displayName=String(nextName).trim().slice(0,100);
+ if(normalized)doc.date=normalized;
+ if(doc.sourceOnly&&doc.displayName)doc.originalFileName=doc.displayName;
+ setSavedDocuments(docs);renderSavedDocuments();
+}
+async function removeOriginalPhoto(id){
+ const db=await openPhotoDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).delete(id);
+  tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('原本ファイルの削除に失敗しました'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('原本ファイルの削除が中断されました'))};
+ });
+}
+async function deleteSavedDocumentsByIds(ids){
+ const unique=[...new Set(ids.map(String))];if(!unique.length){alert('削除するデータを選択してください。');return}
+ if(!confirm(unique.length+'件の保存帳票・原本ファイルを削除します。削除後は元に戻せません。登録済みの日報・売上集計データは削除されません。よろしいですか？'))return;
+ try{
+  for(const id of unique)await removeOriginalPhoto(Number(id));
+  const remove=new Set(unique),remaining=getSavedDocuments().filter(d=>!remove.has(String(d.id)));
+  setSavedDocuments(remaining);savedPhotoShareQueue=savedPhotoShareQueue.filter(id=>!remove.has(String(id)));
+  renderSavedDocuments();alert(unique.length+'件を削除しました。');
+ }catch(e){alert('削除中にエラーが発生しました：'+(e.message||e)+'\\n一覧を更新して状態を確認してください。');renderSavedDocuments()}
+}
+function deleteOneSavedDocument(id){deleteSavedDocumentsByIds([id])}
+function deleteSelectedSavedDocuments(){deleteSavedDocumentsByIds(selectedSavedDocumentIds())}
 let savedPhotoShareQueue=[];
 let savedPhotoShareBatchNumber=0;
 function selectedSavedPhotoIds(){return Array.from(document.querySelectorAll('.saved-photo-share-check:checked')).map(x=>String(x.value))}
