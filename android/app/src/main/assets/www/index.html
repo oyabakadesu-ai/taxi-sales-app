@@ -2048,15 +2048,20 @@ function assistantNormalizeResponseObject(obj){
  const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':'sales';
  const date=pick('date','businessDate','営業日','日付')||'';
  const rows=pick('rows','details','trips','乗車明細')||[];
- const normalizedRows=Array.isArray(rows)?rows.map((r,i)=>({
-  lineNo:Number(r.lineNo??r.rowNo??r.no??i+1),boardTime:String(r.boardTime??r.pickupTime??r.乗車時刻??''),
-  alightTime:String(r.alightTime??r.dropoffTime??r.降車時刻??''),duration:String(r.duration??r.乗車時間??''),
-  boardPlace:String(r.boardPlace??r.pickupPlace??r.乗車場所??''),alightPlace:String(r.alightPlace??r.dropoffPlace??r.降車場所??''),
-  distance:r.distance??r.営業Km??null,dispatchLabel:String(r.dispatchLabel??r.dispatch??r.配車区分??''),
-  cash:r.cash??r.現収??null,ticket:r.ticket??r.チケット??null,card:r.card??r.prepaid??r.カード??r.プリペイド??null,
-  fare:r.fare??r.revenue??r.売上??null,isCancelled:!!(r.isCancelled??r.cancelled??r.取消)
- })): [];
- return {type,date:String(date),startTime:pick('startTime','始業時刻')||'',endTime:pick('endTime','終業時刻')||'',
+ const normalizedRows=Array.isArray(rows)?rows.map((r,i)=>{
+  const cash=r.cash??r.現収??null,ticket=r.ticket??r.チケット??null,card=r.card??r.prepaid??r.カード??r.プリペイド??null;
+  const components=[cash,ticket,card];
+  const componentFare=components.every(v=>v!==null&&v!==''&&Number.isFinite(Number(v)))?components.reduce((sum,v)=>sum+Number(v),0):null;
+  return {
+   lineNo:r.lineNo??r.rowNo??r.no??i+1,boardTime:r.boardTime??r.pickupTime??r.乗車時刻??null,
+   alightTime:r.alightTime??r.dropoffTime??r.降車時刻??null,duration:r.duration??r.乗車時間??null,
+   boardPlace:r.boardPlace??r.pickupPlace??r.乗車場所??null,alightPlace:r.alightPlace??r.dropoffPlace??r.降車場所??null,
+   distance:r.distance??r.営業Km??null,dispatchLabel:r.dispatchLabel??r.dispatch??r.配車区分??null,
+   cash,ticket,card,fare:componentFare!==null?componentFare:(r.fare??r.revenue??r.売上??null),
+   isCancelled:r.isCancelled??r.cancelled??r.取消??false
+  };
+ }):[];
+ return {type,date:String(date),startTime:pick('startTime','始業時刻'),endTime:pick('endTime','終業時刻'),
   operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
@@ -2438,7 +2443,7 @@ function hasMojibake(text){
 function reflectSalesDocument(d){
  // 営業日と給与対象営収が取れている場合は、帳票保存と同時に日報・ホーム集計へ反映する。
  // 同じ営業日の既存レコードは上書き確認を挟まず更新し、勤務区分・メモなどOCR対象外の値は保持する。
- if(d.type!=='sales'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(d.date||''))||
+ if(d.type!=='sales'||!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||''))||
     d.sales===null||d.sales===undefined||d.sales===''||!Number.isFinite(Number(d.sales))||Number(d.sales)<0)return {reflected:false,issues:['営業日または給与対象営収が未確定']};
  const issues=[];
  if(!d.startTime)issues.push('始業時刻');
