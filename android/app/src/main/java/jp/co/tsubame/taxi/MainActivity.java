@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
       if(isFinishing()) return;
       android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
         .setTitle("アプリの自動更新に失敗しました")
-        .setMessage(message+"\\n\\nこの画面は「閉じる」を押すまで消えません。内容をコピーして問い合わせることもできます。")
+        .setMessage(message+"\n\nこの画面は「閉じる」を押すまで消えません。内容をコピーして問い合わせることもできます。")
         .setNeutralButton("内容をコピー",(d,w)->{
           android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
           if(clipboard!=null) clipboard.setPrimaryClip(ClipData.newPlainText("更新エラー",message));
