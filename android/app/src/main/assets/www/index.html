@@ -3432,8 +3432,28 @@ function setupAppNavigation(){
   closeDayBox.innerHTML='<h3 style="font-size:15px;margin:0 0 8px">締め日の設定</h3><p class="muted">初期設定は毎月15日締め（16日〜翌15日）。変更すると集計期間・目標・ホーム画面に反映します。</p><div class="row" style="align-items:center"><label for="closingDayInput" style="margin:0">毎月の締め日</label><input id="closingDayInput" type="number" min="1" max="31" step="1" inputmode="numeric" style="max-width:100px" value="15"><span>日</span><button type="button" class="secondary" onclick="saveClosingDay()">締め日を保存</button></div><p id="closingDayStatus" class="muted" role="status"></p>';
   settingsCard.appendChild(closeDayBox);
   const cloudBox=document.createElement('div');cloudBox.style.marginTop='16px';cloudBox.style.paddingTop='14px';cloudBox.style.borderTop='1px solid var(--line)';
-  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">Googleドライブ連携・自動バックアップ</h3><p class="muted">日報・営業明細・売上目標などの構造化データを、Googleドライブ内の選択したフォルダへ自動保存します。写真・自由記入メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button type="button" onclick="chooseCloudBackupFolder()">Googleドライブの保存先を選ぶ</button><button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">Googleドライブとの同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※保存先選択画面でGoogleドライブを開き、保存先フォルダを選択してください。ファイル名は「つばめタクシー日報_ChatGPT用データ.json」です。この保存はバックアップであり、ChatGPTからの直接閲覧には別途ChatGPT側のGoogleドライブ接続が必要です。</p>';
+  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">Googleドライブ連携・自動バックアップ</h3><p class="muted">日報・営業明細・売上目標などの構造化データを、Googleドライブ内の選択したフォルダへ自動保存します。写真・自由記入メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button id="cloudChooseFolderButton" type="button">Googleドライブの保存先を選ぶ</button><button id="cloudSyncNowButton" type="button" class="secondary">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button id="cloudDisconnectButton" type="button" class="secondary">Googleドライブとの同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※保存先選択画面でGoogleドライブを開き、保存先フォルダを選択してください。ファイル名は「つばめタクシー日報_ChatGPT用データ.json」です。この保存はバックアップであり、ChatGPTからの直接閲覧には別途ChatGPT側のGoogleドライブ接続が必要です。</p>';
   pages.settings.appendChild(cloudBox);
+  const cloudStatus=cloudBox.querySelector('#cloudSyncStatus');
+  cloudBox.querySelector('#cloudChooseFolderButton').addEventListener('click',function(event){
+   event.preventDefault();event.stopPropagation();
+   cloudStatus.textContent='ボタン操作を受け取りました。Android連携を確認しています…';
+   try{
+    if(!window.AndroidCloudBackupBridge){cloudStatus.textContent='Androidアプリ本体との接続がありません。アプリの更新状態を確認してください。';return;}
+    window.AndroidCloudBackupBridge.chooseFolder();
+    cloudStatus.textContent='Androidへ保存先選択を依頼しました。フォルダ選択画面が開くか確認してください。';
+   }catch(error){cloudStatus.textContent='起動エラー: '+(error&&error.message?error.message:String(error));}
+  });
+  cloudBox.querySelector('#cloudSyncNowButton').addEventListener('click',function(event){
+   event.preventDefault();event.stopPropagation();
+   cloudStatus.textContent='同期ボタンの操作を受け取りました。';
+   try{syncCloudBackupNow();}catch(error){cloudStatus.textContent='同期エラー: '+(error&&error.message?error.message:String(error));}
+  });
+  cloudBox.querySelector('#cloudDisconnectButton').addEventListener('click',function(event){
+   event.preventDefault();event.stopPropagation();
+   cloudStatus.textContent='解除ボタンの操作を受け取りました。';
+   try{disconnectCloudBackup();}catch(error){cloudStatus.textContent='解除エラー: '+(error&&error.message?error.message:String(error));}
+  });
   pages.settings.appendChild(settingsCard);
   const closingInput=document.getElementById('closingDayInput');if(closingInput)closingInput.value=closingDay();
  }
