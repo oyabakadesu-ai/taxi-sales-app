@@ -487,6 +487,18 @@ public class MainActivity extends Activity {
 
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
   private class LocationBridge {
+    @JavascriptInterface public void openExternalUrl(String rawUrl){
+      try{
+        Uri uri=Uri.parse(rawUrl);
+        String host=uri.getHost();
+        if(!"db.nagoya-info.jp".equals(host) && !"www.nagoya-info.jp".equals(host)) return;
+        if(uri.getPath()==null || !uri.getPath().startsWith("/event/")) return;
+        Intent intent=new Intent(Intent.ACTION_VIEW,uri);
+        startActivity(intent);
+      }catch(Exception e){
+        runOnUiThread(() -> Toast.makeText(MainActivity.this,"公式イベントページを開けませんでした",Toast.LENGTH_SHORT).show());
+      }
+    }
     @JavascriptInterface public boolean hasPermission(){return hasLocationPermission();}
     @JavascriptInterface public void requestLocation(){
       runOnUiThread(() -> {
