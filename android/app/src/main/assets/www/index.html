@@ -3003,7 +3003,7 @@ async function fetchAichiStationLastTrain(st){
 function renderAichiStationSchedule(data){
  if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の終電時刻データを取得できませんでした</div>';
  const parts=[['平日',data.weekday],['土曜',data.saturday],['休日',data.holiday]].filter(x=>x[1]&&x[1].length);
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電到着時刻・方面別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>'<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(x.time)+'</strong></div>').join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">時刻表をもとにした予定時刻（出典取得日：'+eventEscape(data.sourceDate)+'）。遅延・運休は反映されません。</div></div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電発車時刻・方面別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>'<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(x.time)+'</strong></div>').join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">時刻表をもとにした予定時刻（出典取得日：'+eventEscape(data.sourceDate)+'）。遅延・運休は反映されません。</div></div>';
 }
 function renderNagoyaLastTrain(st){
  const schedules=getNagoyaSubwayLastTrain(st);
