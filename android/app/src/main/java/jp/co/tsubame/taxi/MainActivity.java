@@ -709,7 +709,7 @@ public class MainActivity extends Activity {
               }
             }
           }
-          if(fileUri==null)fileUri=android.provider.DocumentsContract.createDocument(tree,"application/json",name);
+          if(fileUri==null)fileUri=android.provider.DocumentsContract.createDocument(getContentResolver(),android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,parentId),"application/json",name);
           if(fileUri==null)throw new IOException("クラウドフォルダにファイルを作成できません");
           try(OutputStream out=getContentResolver().openOutputStream(fileUri,"wt")){
             if(out==null)throw new IOException("クラウドファイルを開けません");
