@@ -2660,6 +2660,7 @@ function onTsubameLocation(lat,lon,accuracy){
  const area=nagoyaNearestArea(lat,lon),status=document.getElementById('nagoyaLocationStatus'),hint=document.getElementById('nagoyaLocalEventHint');
  const km=area.distance;
  if(status)status.textContent='現在地：'+area.name+'付近（目安 '+km.toFixed(1)+'km／精度 約'+Math.round(accuracy)+'m）・取得 '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+ if(window.TSUBAME_TIME_LOCATION_ADVISOR&&document.getElementById("currentAdvice"))assistantRefreshCurrentAdvice();
  if(hint){
   if(km>30)hint.textContent='現在地は名古屋のイベント対象エリアから離れています。名古屋市内で勤務する場合は、営業場所を手動で選んでください。';
   else hint.textContent='近隣エリア：'+area.name+'｜'+nagoyaTimeAdvice(area.name)+'。下の公式イベント一覧でこのエリアの開催・終了時刻を優先確認してください。';
@@ -2692,7 +2693,7 @@ document.addEventListener('visibilitychange',()=>{
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
  if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
- window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date());
+ window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),nagoyaLastLocation);
 }
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
