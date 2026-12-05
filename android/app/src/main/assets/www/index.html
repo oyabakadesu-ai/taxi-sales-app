@@ -2629,7 +2629,7 @@ function refreshNagoyaEvents(){
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'（公式ページを表示中）';
  if(frame){frame.src='https://www.nagoya-info.jp/event/today/';}
 }
-function openNagoyaEventsOfficial(){window.open('https://www.nagoya-info.jp/event/today/','_blank');}
+function openNagoyaEventsOfficial(){window.location.href='https://www.nagoya-info.jp/event/today/';}
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
  if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
@@ -3293,6 +3293,7 @@ ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEvent
 restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 assistantRefreshCurrentAdvice();
+refreshNagoyaEvents();
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
