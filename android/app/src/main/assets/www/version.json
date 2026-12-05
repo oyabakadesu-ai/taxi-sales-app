@@ -1,5 +1,5 @@
 {
-  "version": "1.9.13",
-  "releaseNotes": "日報の写真・PDF・CSV・Excel・テキストを、OCRなしで先に保存できるようにしました。後から必要な帳票だけ読み取りできます。",
+  "version": "1.9.14",
+  "releaseNotes": "保存済みの日報写真に加え、PDF・CSV・Excel・テキストなどのファイルもChatGPTへ共有できるように改善。元のファイル名と形式を保って共有します。",
   "updatedAt": "2026-12-05"
 }
