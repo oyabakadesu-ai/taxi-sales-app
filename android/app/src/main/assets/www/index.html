@@ -125,12 +125,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button class="secondary" onclick="assistantSafeAction('audit')">保存データを再点検</button>
   <button class="secondary" onclick="assistantShowDocuments()">読み取り帳票を確認</button>
  </div>
- <div class="panel" style="margin-top:12px;background:#f7fafc">
-  <b>写真・データを追加</b>
-  <p class="muted">日報写真は既存OCRへ送ります。CSV・TSVは日付・給与対象営収・営業回数・迎車回数を読み取り、確認後に集計へ追加します。端末内で処理し、外部AIへ送信しません。</p>
-  <input id="assistantImportPicker" type="file" accept="image/*,.csv,.tsv,.json,application/json,text/csv,text/tab-separated-values,.txt" onchange="assistantHandleImport(this.files&&this.files[0])">
-  <div id="assistantImportPreview" style="margin-top:9px"></div>
- </div>
  <label for="assistantQuestion">質問する</label>
  <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
  <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
