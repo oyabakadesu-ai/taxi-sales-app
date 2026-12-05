@@ -1,5 +1,5 @@
 {
-  "version": "1.9.14",
-  "releaseNotes": "保存済みの日報写真に加え、PDF・CSV・Excel・テキストなどのファイルもChatGPTへ共有できるように改善。元のファイル名と形式を保って共有します。",
+  "version": "1.9.15",
+  "releaseNotes": "日報写真だけでなくPDF・CSV・Excel・JSON・テキストも保存済み一覧からChatGPTへ共有可能に。元ファイル名を維持し、同名ファイルも個別に共有します。",
   "updatedAt": "2026-12-05"
 }
