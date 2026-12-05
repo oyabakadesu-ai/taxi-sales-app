@@ -2895,17 +2895,18 @@ function eventEscape(value){return String(value||'').replace(/[&<>"']/g,c=>({'&'
 function onTsubameLocation(lat,lon,accuracy){
  nagoyaLastLocation={lat,lon,accuracy,at:Date.now()};
  const status=document.getElementById('nagoyaLocationStatus'),hint=document.getElementById('nagoyaLocalEventHint');
- if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）・検索範囲 半径10km';
- if(hint)hint.textContent='現在地から10km圏内の駅を近い順に検索しています。';
+ if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）・名古屋交通圏内の駅を半径10kmで検索';
+ if(hint)hint.textContent='名古屋交通圏内の鉄道駅から、現在地に近い順に検索しています。';
  const date=document.getElementById('nagoyaEventsDate');
- if(date)date.textContent='検索日時：'+new Date().toLocaleString('ja-JP')+'｜検索半径：10km';
+ if(date)date.textContent='検索日時：'+new Date().toLocaleString('ja-JP')+'｜名古屋交通圏内・検索半径10km';
  loadNearbyStations(lat,lon);
  if(window.TSUBAME_TIME_LOCATION_ADVISOR&&document.getElementById("currentAdvice"))assistantRefreshCurrentAdvice();
 }
 async function loadNearbyStations(lat,lon){
  const box=document.getElementById('nearbyStationsList');
  if(box)box.textContent='近くの駅を検索しています…';
- const q='[out:json][timeout:25];(node["railway"~"station|halt"](around:10000,'+lat+','+lon+');way["railway"~"station|halt"](around:10000,'+lat+','+lon+');relation["railway"~"station|halt"](around:10000,'+lat+','+lon+');node["public_transport"="station"](around:10000,'+lat+','+lon+'););out center tags;';
+ const areaNames='名古屋市|瀬戸市|津島市|尾張旭市|豊明市|日進市|愛西市|清須市|北名古屋市|弥富市|あま市|長久手市|東郷町|豊山町|大治町|蟹江町|飛島村';
+  const q='[out:json][timeout:35];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"station|halt"](area.nagoyaTaxiArea)(around:10000,'+lat+','+lon+');way["railway"~"station|halt"](area.nagoyaTaxiArea)(around:10000,'+lat+','+lon+');relation["railway"~"station|halt"](area.nagoyaTaxiArea)(around:10000,'+lat+','+lon+'););out center tags;';
  const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let payload=null;
  for(const endpoint of endpoints){
@@ -2936,7 +2937,7 @@ async function loadNearbyStations(lat,lon){
  stationSnapshot.forEach(async(st,i)=>{const schedule=await fetchAichiStationLastTrain(st);const target=document.getElementById('stationLastTrain_'+i);if(target)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st)});
 }
 function onTsubameLocationError(message){
- const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent=message+'（位置情報を許可すると10km圏内を検索できます）';
+ const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent=message+'（位置情報を許可すると名古屋交通圏内の駅を検索できます）';
 }
 function requestNearbyEventLocation(silent){
  const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent='現在地を取得しています…';
