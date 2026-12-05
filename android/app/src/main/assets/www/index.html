@@ -173,8 +173,16 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
 <section class="panel hidden" id="photo">
- <h2>📷 4種類の帳票を読み取り・保存</h2>
- <p class="muted">写真の原本を端末内に保存し、見た目そのままで確認できます。OCRは集計用の補助として使い、原本の表や手書き訂正は写真で確認します。</p>
+ <h2>📥 日報・ファイルの取り込み</h2>
+ <p class="muted">撮影・写真・PDF・CSVなどを、読み取りせずに先に保存できます。読み取りは必要なときに後から行います。</p>
+ <div class="panel" style="margin:10px 0;background:#f5f9fc">
+  <b>ファイルを選んでそのまま保存</b>
+  <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
+  <label for="reportFiles">日報ファイルを選択</label>
+  <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
+  <div class="row" style="margin-top:9px"><button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button></div>
+  <p id="rawFileSaveStatus" class="muted" role="status"></p>
+ </div>
  <div class="panel" id="chatgptPhotoSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
   <h3 style="font-size:16px;margin:0 0 7px">📤 チャッピーに読み取らせる</h3>
   <p class="muted">写真を複数選択して共有先でChatGPTを選びます。1日分の4枚もまとめて送れます。保存済み原本は、このページ下の「保存済み帳票」から選択できます。</p>
@@ -192,12 +200,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </select>
  <p id="documentHelp" class="muted">売上・営業回数などを読み取ります。</p>
  <label for="documentDate">営業日</label><input id="documentDate" type="date">
- <label for="reportPhoto">帳票の写真（Googleフォト・端末から選択）</label>
+ <label for="reportPhoto">カメラ撮影・写真を1枚選択（後から読み取りも可能）</label>
  <div class="row" style="margin:8px 0"><button type="button" onclick="openGuidedCamera()">📷 枠に合わせてカメラ撮影</button><button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">ギャラリーから選択</button></div>
  <input id="reportPhoto" type="file" accept="image/*">
  <p class="muted">カメラ撮影は緑の枠に日報の四隅を合わせてください。ギャラリーからの選択も使えます。</p>
  <div id="photoPreviewWrap" class="hidden" style="margin-top:10px"><img id="photoPreview" alt="選択した帳票写真" class="original-photo"><p class="muted">この写真が原本です。OCR結果と見比べて確認してください。</p></div>
- <div class="row" style="margin-top:12px"><button id="ocrButton" onclick="readReportPhoto()" disabled>写真から文字を読み取る</button></div>
+ <div class="row" style="margin-top:12px"><button type="button" class="secondary" onclick="saveCurrentPhotoWithoutOcr()" disabled id="savePhotoOnlyButton">この写真を読み取りなしで保存</button><button id="ocrButton" onclick="readReportPhoto()" disabled>後から文字を読み取る</button></div>
  <p id="ocrStatus" class="muted" role="status">写真を選ぶと読み取りできます。初回は文字認識エンジンの読み込みに通信が必要です。</p>
  <label id="ocrVariantLabel" for="ocrVariant" style="display:none">読み取り方式の比較（別の結果も確認できます）</label>
  <select id="ocrVariant" style="display:none" onchange="selectOcrVariant()"><option value="">自動選択した結果</option></select>
@@ -210,7 +218,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p class="muted">リセットすると、未保存の写真・読み取り文字・整理中の項目だけを消去します。保存済みの日報・帳票・原本写真は消えません。</p>
  <p id="documentSaveStatus" class="muted" role="status"></p>
  <div id="savedDocuments" style="margin-top:16px"></div>
- <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"></div>
+ <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"><iframe id="savedFileFrame" class="hidden" title="保存したPDF" style="width:100%;height:75vh;border:0"></iframe></div>
  <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
@@ -610,10 +618,11 @@ function handleReportPhotoFile(file){
  status.textContent='写真を受け取りました（'+(file.size<1024*1024?Math.round(file.size/1024)+'KB':(file.size/1024/1024).toFixed(1)+'MB')+'）。表示準備中です…';
  img.onload=()=>{
   btn.disabled=false;
+  const rawSave=document.getElementById("savePhotoOnlyButton");if(rawSave)rawSave.disabled=false;
   status.textContent='写真を表示しました。原本はそのまま保存し、読み取り用画像だけを補正します。';
  };
  img.onerror=()=>{
-  currentPhotoFile=null;btn.disabled=true;
+  currentPhotoFile=null;btn.disabled=true;const rawSave=document.getElementById("savePhotoOnlyButton");if(rawSave)rawSave.disabled=true;
   status.textContent='写真データは受け取りましたが表示できません。別の画像を選んでください。';
  };
  img.src=reportPhotoUrl;
@@ -2216,7 +2225,7 @@ async function restoreDraftPhoto(){
    if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
    reportPhotoUrl=URL.createObjectURL(file);
    const img=document.getElementById('photoPreview');
-   img.onload=()=>{document.getElementById('ocrButton').disabled=false};
+   img.onload=()=>{document.getElementById('ocrButton').disabled=false;const b=document.getElementById("savePhotoOnlyButton");if(b)b.disabled=false};
    img.onerror=()=>{currentPhotoFile=null;document.getElementById('ocrButton').disabled=true};
    img.src=reportPhotoUrl;
    document.getElementById('photoPreviewWrap').classList.remove('hidden');
@@ -2235,7 +2244,7 @@ async function resetPhotoWorkData(){
   const fileInput=document.getElementById('reportPhoto');if(fileInput)fileInput.value='';
   const preview=document.getElementById('photoPreview');if(preview)preview.removeAttribute('src');
   document.getElementById('photoPreviewWrap').classList.add('hidden');
-  document.getElementById('ocrButton').disabled=true;
+  document.getElementById('ocrButton').disabled=true;const rawSave=document.getElementById("savePhotoOnlyButton");if(rawSave)rawSave.disabled=true;
   document.getElementById('ocrText').value='';
   document.getElementById('documentPreview').innerHTML='';
   document.getElementById('documentDate').value='';
@@ -2290,6 +2299,39 @@ function reflectSalesDocument(d){
  records.sort((a,b)=>a.date.localeCompare(b.date));
  persist();refresh();
  return {reflected:true,issues};
+}
+async function saveCurrentPhotoWithoutOcr(){
+ if(!currentPhotoFile){document.getElementById('documentSaveStatus').textContent='先に写真を撮影するか選択してください。';return}
+ const status=document.getElementById('documentSaveStatus');
+ try{
+  const id=Date.now();
+  const d={id,date:document.getElementById('documentDate').value||'',type:document.getElementById('documentType').value,
+   savedAt:new Date().toISOString(),hasOriginalPhoto:true,sourceOnly:true,originalFileName:currentPhotoFile.name||'日報写真',
+   mimeType:currentPhotoFile.type||'image/jpeg',rawText:'',verificationStatus:'not_checked'};
+  await storeOriginalPhoto(id,currentPhotoFile);
+  const docs=getSavedDocuments();docs.push(d);setSavedDocuments(docs);renderSavedDocuments();
+  status.textContent='写真を読み取りなしで保存しました。後から必要なときに読み取れます。';
+  await clearDraftPhoto();
+ }catch(e){status.textContent='写真の保存に失敗しました。端末の空き容量を確認してください。'}
+}
+async function saveUnprocessedFiles(){
+ const input=document.getElementById('reportFiles'),files=Array.from(input.files||[]),status=document.getElementById('rawFileSaveStatus');
+ if(!files.length){status.textContent='先にファイルを選択してください。';return}
+ const docs=getSavedDocuments();let saved=0;
+ try{
+  for(const file of files){
+   if(!file.size)continue;
+   if(file.size>40*1024*1024)throw new Error(file.name+' は40MBを超えています');
+   const id=Date.now()+Math.floor(Math.random()*1000000)+saved;
+   const date=document.getElementById('documentDate').value||'';
+   const d={id,date,type:document.getElementById('documentType').value,savedAt:new Date().toISOString(),
+    hasOriginalPhoto:true,sourceOnly:true,originalFileName:file.name,mimeType:file.type||'application/octet-stream',
+    fileSize:file.size,rawText:'',verificationStatus:'not_checked'};
+   await storeOriginalPhoto(id,file);docs.push(d);saved++;
+  }
+  setSavedDocuments(docs);renderSavedDocuments();input.value='';
+  status.textContent=saved+'件のファイルを読み取りなしで保存しました。';
+ }catch(e){status.textContent='保存に失敗しました：'+(e.message||e)+'。保存できた分は一覧に残っています。';setSavedDocuments(docs);renderSavedDocuments()}
 }
 async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
@@ -2417,16 +2459,19 @@ async function reanalyzeSavedPhoto(id){
 }
 async function viewSavedPhoto(id){
  try{
-  const blob=await getOriginalPhoto(id);if(!blob){alert('原本写真が見つかりません。');return}
+  const blob=await getOriginalPhoto(id);if(!blob){alert('保存ファイルが見つかりません。');return}
   if(savedPhotoUrl)URL.revokeObjectURL(savedPhotoUrl);
   savedPhotoUrl=URL.createObjectURL(blob);
-  const img=document.getElementById('savedPhotoImage');img.src=savedPhotoUrl;img.style.maxHeight='82vh';
+  const img=document.getElementById('savedPhotoImage'),frame=document.getElementById('savedFileFrame');
+  if((blob.type||'').includes('pdf')){img.classList.add('hidden');frame.classList.remove('hidden');frame.src=savedPhotoUrl}
+  else if((blob.type||'').startsWith('image/')){frame.classList.add('hidden');frame.removeAttribute('src');img.classList.remove('hidden');img.src=savedPhotoUrl;img.style.maxHeight='82vh'}
+  else{img.classList.add('hidden');frame.classList.remove('hidden');frame.src=savedPhotoUrl}
   document.getElementById('savedPhotoViewer').classList.remove('hidden');
   document.getElementById('savedPhotoViewer').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){alert('原本写真を開けませんでした。')}
 }
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
-function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src')}
+function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src');document.getElementById('savedFileFrame').removeAttribute('src');document.getElementById('savedPhotoImage').classList.remove('hidden');document.getElementById('savedFileFrame').classList.add('hidden')}
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
  if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
