@@ -210,11 +210,17 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   </div>
   <p class="muted">撮影した写真は従来どおり確認・読み取り・保存できます。</p>
  </div>
+ <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
+  <b>選択・撮影した写真</b>
+  <img id="photoPreview" alt="選択した日報写真のプレビュー" style="display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px;border-radius:8px;background:#eef2f5">
+ </div>
+ <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
  <div class="panel" style="margin:10px 0;background:#f5f9fc">
   <b>ファイルを選んでそのまま保存</b>
   <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
   <label for="reportFiles">日報ファイルを選択</label>
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
+  <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px"><button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button></div>
   <p id="rawFileSaveStatus" class="muted" role="status"></p>
  </div>
@@ -245,7 +251,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <p id="documentHelp"></p><label for="documentDate">営業日</label><input id="documentDate" type="date">
   <input id="reportPhoto" type="file" accept="image/*">
   <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
-  <p id="ocrStatus"></p><label id="ocrVariantLabel" for="ocrVariant">OCR</label>
+  <label id="ocrVariantLabel" for="ocrVariant">OCR</label>
   <select id="ocrVariant"><option value="">自動</option></select>
   <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
   <div id="documentPreview"></div>
@@ -668,6 +674,29 @@ function renderAssistantShareSelection(){
   return '<div style="border:1px solid #b8cbd8;border-radius:9px;padding:8px;min-width:0;background:#fff">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:6px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px;overflow-wrap:anywhere">'+escapeHtml(type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
  });
  box.innerHTML='<div style="padding:9px;border-radius:8px;background:#e7f2f8"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted" style="float:right">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:9px">'+cards.join('')+'</div><p class="muted" style="margin:8px 0 0">最大9件・合計24MB（1件8MB以内）。この一覧に表示されたファイルが送信対象です。</p>';
+}
+function renderReportFilesPreview(){
+ const input=document.getElementById('reportFiles'),box=document.getElementById('reportFilesPreview');
+ if(!input||!box)return;
+ const files=Array.from(input.files||[]);
+ if(!files.length){box.innerHTML='<span class="muted">まだファイルは選択されていません。</span>';return}
+ const cards=files.map((f,i)=>{
+  const name=String(f.name||'名称なし'),type=String(f.type||'');
+  const isImage=type.startsWith('image/')||/\\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(name);
+  const icon=/\\.pdf$/i.test(name)||/pdf/i.test(type)?'📕':isImage?'🖼️':'📄';
+  let thumb='<div style="height:88px;display:flex;align-items:center;justify-content:center;background:#eef2f5;border-radius:7px;font-size:32px">'+icon+'</div>';
+  if(isImage){try{const u=URL.createObjectURL(f);thumb='<div style="height:88px;overflow:hidden;background:#eef2f5;border-radius:7px"><img src="'+u+'" alt="" style="width:100%;height:100%;object-fit:contain" onload="setTimeout(()=>URL.revokeObjectURL(this.src),30000)"></div>'}catch(e){}}
+  return '<div style="min-width:0;border:1px solid #cbd6dd;border-radius:8px;padding:7px;background:#fff">'+thumb+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px">'+assistantFormatFileSize(f.size)+'</div></div>';
+ });
+ box.innerHTML='<b>選択したファイル：'+files.length+'件</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-top:8px">'+cards.join('')+'</div>';
+}
+function setupReportFilesPreview(){
+ const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
+ input.dataset.previewBound='1';
+ const refresh=()=>{setTimeout(renderReportFilesPreview,100);setTimeout(renderReportFilesPreview,500);setTimeout(renderReportFilesPreview,1200)};
+ input.addEventListener('change',refresh);input.addEventListener('input',refresh);
+ window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 }
 function setupAssistantSharePickerPreview(){
  const input=document.getElementById('assistantPhotoSharePicker');if(!input||input.dataset.previewBound==='1')return;
@@ -3602,6 +3631,7 @@ function exportCsv(){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
 setupAssistantSharePickerPreview();
+setupReportFilesPreview();
 setupAppNavigation();
 document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
