@@ -3393,12 +3393,35 @@ async function importFullBackup(file){
    const id=String(p.id);if(seen.has(id))throw new Error('写真IDが重複しています');seen.add(id);
    prepared.push({id:p.id,blob:dataUrlToBlob(p.dataUrl)});
   }
+  const currentRecords=load(),currentDocs=getSavedDocuments();
+  const recordKeys=new Set(currentRecords.map(x=>String(x.date||x.id)));
+  const docKeys=new Set(currentDocs.map(x=>String(x.id||x.savedAt)));
+  const recordConflicts=parsedRecords.filter(x=>recordKeys.has(String(x.date||x.id))).length;
+  const docConflicts=parsedDocs.filter(x=>docKeys.has(String(x.id||x.savedAt))).length;
+  const alreadyStoredPhotos=new Set();
+  for(const p of prepared){if(await getStoredPhotoIfPresent(p.id))alreadyStoredPhotos.add(String(p.id));}
+  const preview=[
+   'このバックアップを取り込みますか？',
+   '',
+   'バックアップ作成日時：'+(b.createdAt||'不明'),
+   '日報：'+parsedRecords.length+'件（既存と同じ日付 '+recordConflicts+'件）',
+   '帳票：'+parsedDocs.length+'件（既存と同じID '+docConflicts+'件）',
+   '写真：'+prepared.length+'枚（既存写真 '+alreadyStoredPhotos.size+'枚は追加しません）',
+   '',
+   '同じ日付・IDのデータはバックアップ側の内容で置き換わります。',
+   'それ以外の既存データは残ります。'
+  ].join('\\n');
+  if(!confirm(preview)){
+   status.textContent='復元をキャンセルしました。保存済みデータは変更していません。';
+   const picker=document.getElementById('backupImportFile');if(picker)picker.value='';
+   return;
+  }
   const staged={};
   if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(load(),parsedRecords,x=>x.date||x.id));
   if(incoming[DOCUMENT_KEY]!==undefined)staged[DOCUMENT_KEY]=JSON.stringify(mergeBackupArray(getSavedDocuments(),parsedDocs,x=>x.id||x.savedAt));
   [GOAL_KEY,WORK_GOALS_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
   const additions=[];let skipped=0;
-  for(const p of prepared){if(await getStoredPhotoIfPresent(p.id)){skipped++;continue}additions.push(p)}
+  for(const p of prepared){if(alreadyStoredPhotos.has(String(p.id))){skipped++;continue}additions.push(p)}
   Object.keys(staged).forEach(k=>{previous[k]=localStorage.getItem(k)});
   Object.keys(staged).forEach(k=>{localStorage.setItem(k,staged[k]);changedKeys.push(k)});
   try{await writeRestoredPhotos(additions)}
