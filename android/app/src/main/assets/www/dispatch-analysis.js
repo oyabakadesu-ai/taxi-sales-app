@@ -16,7 +16,7 @@
   if(exact[token])return exact[token];
   if(row&&row.providerChecked===false)return 'つばめ';
   const printedDispatch=String(row&&(row.dispatchStatus||row.dispatchMark||row.dispatchLabel)||'').trim();
-  if(/^(迎|迎車|あり|有|迎なし)$/.test(printedDispatch))return '迎';
+  if(/^(迎|迎車|あり|有)$/.test(printedDispatch))return '迎';
   // 外部配車会社のチェックがなければ、下車マークの有無に関係なく「つばめ」。
   // 数字や〇だけの記入はDiDi/S.RIDEの配車記号として扱わない。
   return 'つばめ';
