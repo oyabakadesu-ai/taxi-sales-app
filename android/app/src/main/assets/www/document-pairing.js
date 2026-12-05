@@ -47,6 +47,14 @@
     const handwritten=docs.filter(d=>d.type==='handwritten');
     const outcomes=[];
     for(const hand of handwritten){
+      if(hand.pairedDetailId){
+        const previous=printed.find(d=>String(d.id)===String(hand.pairedDetailId));
+        if(previous&&previous.pairingDateSource==='handwritten'){
+          previous.date=previous.printedDateBeforePairing||previous.date||'';
+          delete previous.pairingDateSource;delete previous.printedDateBeforePairing;
+        }
+        delete hand.pairedDetailId;
+      }
       const handSeq=handwrittenSequence(hand);
       if(!printed.length){
         hand.pairingStatus='waiting_detail';hand.pairingMessage='印字詳細日報待ち';
