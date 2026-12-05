@@ -1,5 +1,5 @@
 {
-  "version": "1.9.28",
-  "releaseNotes": "ChatGPT JSON一括取り込みの営業日チェックを修正。営業明細fareを現収・チケット・カード/プリペイドの合計で算出。",
+  "version": "1.9.29",
+  "releaseNotes": "ChatGPT共有を最大9枚に拡大。保存データ一覧に写真サムネイルを追加。",
   "updatedAt": "2026-12-05"
 }
