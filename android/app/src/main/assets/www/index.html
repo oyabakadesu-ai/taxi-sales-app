@@ -2764,7 +2764,7 @@ function renderSavedDocuments(){
  '<p class="muted">ChatGPTに渡す写真を全件または指定期間で選べます。写真は8枚ずつ共有します（1回8MB/枚・合計24MB以内）。</p>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">写真全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectAllSavedDocuments()">保存データ全件選択</button><button class="secondary" onclick="clearSavedDocumentSelection()">編集選択解除</button><button class="danger" onclick="deleteSelectedSavedDocuments()">選択したデータを削除</button></div>'+
- '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除しても登録済みの日報・売上集計データは消えません。</p>'+
+ '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除対象はアプリ内に取り込んだコピーだけです。スマホ本体の写真・ファイルやGoogleフォト等の原本は削除しません。登録済みの日報・売上集計データも消えません。</p>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の8枚をChatGPTへ共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（8枚以内）</button></div>'+
  '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
  (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>選択</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
