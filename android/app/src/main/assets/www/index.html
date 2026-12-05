@@ -68,6 +68,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">本日の集客イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
  <p class="muted" id="nagoyaEventsDate" style="margin:7px 0">名古屋の本日開催イベントを確認しています…</p>
+ <div style="padding:12px;border-radius:10px;background:#f0f6fa;margin:10px 0">
+  <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>現在地・時間帯に合わせる</b><button class="secondary" type="button" onclick="requestNearbyEventLocation()">現在地を取得</button></div>
+  <p id="nagoyaLocationStatus" class="muted" role="status" style="margin:8px 0 0">位置情報はまだ使用していません。ボタンを押すと、アプリ使用中だけ現在地を取得します。</p>
+  <p id="nagoyaLocalEventHint" style="margin:6px 0 0;font-weight:600">現在地を取得すると、近いエリアと現在時刻に合わせた確認ポイントを表示します。</p>
+  <small class="muted">位置情報は端末内で周辺エリアの判定にだけ使い、保存・送信しません。アプリを閉じると取得を停止します。</small>
+ </div>
  <p class="muted">名古屋市公式観光情報「名古屋コンシェルジュ」の本日開催イベントを表示します。会場周辺・開催時間・終了後の人の流れを確認して、営業場所の参考にしてください。開催中止や時間変更は主催者の最新案内も確認してください。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;overflow:hidden;background:#fff">
   <iframe id="nagoyaEventsFrame" title="名古屋の本日開催イベント（公式情報）" src="https://www.nagoya-info.jp/event/today/" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:560px;border:0;background:#fff"></iframe>
@@ -2623,13 +2629,66 @@ async function viewSavedPhoto(id){
 }
 function toggleSavedPhotoZoom(){const img=document.getElementById('savedPhotoImage');img.style.maxHeight=img.style.maxHeight==='none'?'82vh':'none'}
 function closeSavedPhoto(){document.getElementById('savedPhotoViewer').classList.add('hidden');if(savedPhotoUrl){URL.revokeObjectURL(savedPhotoUrl);savedPhotoUrl=null}document.getElementById('savedPhotoImage').removeAttribute('src');document.getElementById('savedFileFrame').removeAttribute('src');document.getElementById('savedPhotoImage').classList.remove('hidden');document.getElementById('savedFileFrame').classList.add('hidden')}
+let nagoyaLastLocation=null;
+let nagoyaLocationTimer=null;
+function nagoyaNearestArea(lat,lon){
+ const areas=[
+  {name:'名古屋駅・名駅',lat:35.1709,lon:136.8815},
+  {name:'栄・伏見',lat:35.1678,lon:136.9066},
+  {name:'金山・熱田',lat:35.1428,lon:136.9005},
+  {name:'大須・上前津',lat:35.1587,lon:136.9055},
+  {name:'千種・今池',lat:35.1694,lon:136.9365},
+  {name:'東山・星ヶ丘',lat:35.1608,lon:136.9855},
+  {name:'港・金城ふ頭',lat:35.0958,lon:136.8815},
+  {name:'名古屋城・丸の内',lat:35.1815,lon:136.8992},
+  {name:'藤が丘・長久手方面',lat:35.1822,lon:137.0220}
+ ];
+ const km=(a,b,c,d)=>{const r=Math.PI/180,dx=(c-a)*r,dy=(d-b)*r;return 6371*2*Math.asin(Math.sqrt(Math.sin(dx/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dy/2)**2))};
+ return areas.map(x=>({...x,distance:km(lat,lon,x.lat,x.lon)})).sort((a,b)=>a.distance-b.distance)[0];
+}
+function nagoyaTimeAdvice(area){
+ const h=new Date().getHours();
+ if(h<6)return area+'周辺：早朝の駅・病院・宿泊施設の動きを確認';
+ if(h<10)return area+'周辺：通勤・通院・駅への移動需要を確認';
+ if(h<15)return area+'周辺：商業施設・観光施設・昼公演の終了時刻を確認';
+ if(h<18)return area+'周辺：夕方の買い物・通勤とイベント開演前を確認';
+ if(h<22)return area+'周辺：公演・催事の終了予定と駅への帰宅動線を確認';
+ return area+'周辺：飲食店の閉店時間・終電前の移動需要を確認';
+}
+function onTsubameLocation(lat,lon,accuracy){
+ nagoyaLastLocation={lat,lon,accuracy,at:Date.now()};
+ const area=nagoyaNearestArea(lat,lon),status=document.getElementById('nagoyaLocationStatus'),hint=document.getElementById('nagoyaLocalEventHint');
+ const km=area.distance;
+ if(status)status.textContent='現在地：'+area.name+'付近（目安 '+km.toFixed(1)+'km／精度 約'+Math.round(accuracy)+'m）・取得 '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+ if(hint){
+  if(km>30)hint.textContent='現在地は名古屋のイベント対象エリアから離れています。名古屋市内で勤務する場合は、営業場所を手動で選んでください。';
+  else hint.textContent='近隣エリア：'+area.name+'｜'+nagoyaTimeAdvice(area.name)+'。下の公式イベント一覧でこのエリアの開催・終了時刻を優先確認してください。';
+ }
+}
+function onTsubameLocationError(message){
+ const status=document.getElementById('nagoyaLocationStatus');
+ if(status)status.textContent=message+'（位置情報なしでも公式イベント一覧は利用できます）';
+}
+function requestNearbyEventLocation(){
+ const status=document.getElementById('nagoyaLocationStatus');
+ if(status)status.textContent='位置情報を取得しています…';
+ if(window.AndroidLocationBridge){AndroidLocationBridge.requestLocation();return}
+ if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+ }else onTsubameLocationError('この端末では位置情報を利用できません');
+}
 function refreshNagoyaEvents(){
  const frame=document.getElementById('nagoyaEventsFrame');
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'（公式ページを表示中）';
  if(frame){frame.src='https://www.nagoya-info.jp/event/today/';}
+ if(nagoyaLastLocation)onTsubameLocation(nagoyaLastLocation.lat,nagoyaLastLocation.lon,nagoyaLastLocation.accuracy);
 }
 function openNagoyaEventsOfficial(){window.location.href='https://www.nagoya-info.jp/event/today/';}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
+ else if(window.AndroidLocationBridge){requestNearbyEventLocation();if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
+});
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
  if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
@@ -3294,6 +3353,7 @@ restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
+if(window.AndroidLocationBridge){requestNearbyEventLocation();nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
