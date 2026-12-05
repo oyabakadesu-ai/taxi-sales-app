@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
   private LocationListener activeLocationListener;
   private static final int PICK_FILE = 42;
   private static final int CREATE_BACKUP_FILE = 43;
+  private static final int PICK_CLOUD_FOLDER = 44;
+  private static final String KEY_CLOUD_FOLDER_URI = "cloud_backup_tree_uri";
   private String pendingBackupJson;
   private String pendingBackupName;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
@@ -70,6 +72,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
     web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
+    web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     s.setDomStorageEnabled(true);
@@ -487,6 +490,19 @@ public class MainActivity extends Activity {
       upload.onReceiveValue(selected);
       upload=null;
     }
+    if(req==PICK_CLOUD_FOLDER){
+      if(result==RESULT_OK && data!=null && data.getData()!=null){
+        Uri tree=data.getData();
+        int flags=data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try{
+          getContentResolver().takePersistableUriPermission(tree,flags);
+          getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_CLOUD_FOLDER_URI,tree.toString()).apply();
+          notifyCloudBackupStatus(true,"クラウド保存先を設定しました。日報データを自動同期します。");
+          new Thread(() -> syncLatestCloudBackup()).start();
+        }catch(Exception e){notifyCloudBackupStatus(false,"保存先の権限を保持できませんでした: "+e.getMessage());}
+      }else notifyCloudBackupStatus(false,"クラウド保存先の選択をキャンセルしました");
+      return;
+    }
     if(req==CREATE_BACKUP_FILE){
       String json=pendingBackupJson; pendingBackupJson=null;
       if(result!=RESULT_OK || data==null || data.getData()==null){
@@ -650,6 +666,68 @@ public class MainActivity extends Activity {
         +"f("+org.json.JSONObject.quote(text)+","+org.json.JSONObject.quote(err)+");}";
       runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
     }
+  }
+
+  private class CloudBackupBridge {
+    @JavascriptInterface public boolean hasFolder(){
+      return getSharedPreferences(PREFS,MODE_PRIVATE).contains(KEY_CLOUD_FOLDER_URI);
+    }
+    @JavascriptInterface public void chooseFolder(){
+      runOnUiThread(() -> {
+        try{
+          Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+          pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+          startActivityForResult(pick,PICK_CLOUD_FOLDER);
+        }catch(Exception e){notifyCloudBackupStatus(false,"クラウド保存先を開けませんでした: "+e.getMessage());}
+      });
+    }
+    @JavascriptInterface public void disconnect(){
+      String raw=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_CLOUD_FOLDER_URI,null);
+      if(raw!=null){
+        try{getContentResolver().releasePersistableUriPermission(Uri.parse(raw),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
+      }
+      getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_CLOUD_FOLDER_URI).apply();
+      notifyCloudBackupStatus(true,"クラウド同期を解除しました。スマホ内のデータはそのまま残ります。");
+    }
+    @JavascriptInterface public void saveJson(String json,String filename){
+      if(json==null || json.length()>8*1024*1024){notifyCloudBackupStatus(false,"同期データが8MBを超えています。写真はクラウド同期対象外です。");return;}
+      String raw=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_CLOUD_FOLDER_URI,null);
+      if(raw==null){notifyCloudBackupStatus(false,"先にクラウド保存先を選択してください");return;}
+      new Thread(() -> {
+        try{
+          Uri tree=Uri.parse(raw);
+          String name=(filename==null || filename.trim().isEmpty())?"tsubame-chatgpt-data.json":filename.replaceAll("[\\\\/:*?\\"<>|]","_");
+          Uri fileUri=null;
+          String parentId=android.provider.DocumentsContract.getTreeDocumentId(tree);
+          Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);
+          String[] cols={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+          try(android.database.Cursor cursor=getContentResolver().query(children,cols,null,null,null)){
+            if(cursor!=null)while(cursor.moveToNext()){
+              if(name.equals(cursor.getString(1))){
+                fileUri=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,cursor.getString(0));
+                break;
+              }
+            }
+          }
+          if(fileUri==null)fileUri=android.provider.DocumentsContract.createDocument(tree,"application/json",name);
+          if(fileUri==null)throw new IOException("クラウドフォルダにファイルを作成できません");
+          try(OutputStream out=getContentResolver().openOutputStream(fileUri,"wt")){
+            if(out==null)throw new IOException("クラウドファイルを開けません");
+            out.write(json.getBytes("UTF-8"));out.flush();
+          }
+          notifyCloudBackupStatus(true,"日報データをクラウドに同期しました（写真は含みません）");
+        }catch(Exception e){notifyCloudBackupStatus(false,"クラウド同期に失敗しました: "+e.getMessage());}
+      }).start();
+    }
+  }
+
+  private void syncLatestCloudBackup(){
+    if(web==null)return;
+    web.post(() -> web.evaluateJavascript("(function(){if(typeof buildCloudBackupJson==='function' && window.AndroidCloudBackupBridge){AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');}})();",null));
+  }
+  private void notifyCloudBackupStatus(boolean ok,String message){
+    String script="if(typeof cloudBackupStatus==='function')cloudBackupStatus("+ok+","+org.json.JSONObject.quote(message)+");";
+    runOnUiThread(() -> {if(web!=null)web.evaluateJavascript(script,null);});
   }
 
   private class BackupBridge {
