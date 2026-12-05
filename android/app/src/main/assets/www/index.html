@@ -324,8 +324,8 @@ function selectPerformanceDate(date){
 function renderPerformanceBrowser(){
  const list=document.getElementById('performanceList'),detail=document.getElementById('performanceDetail');
  if(!list||!detail)return;
- const base=currentPeriod();
- const monthStart=new Date(base.end.getFullYear(),base.end.getMonth()+performancePeriodOffset,1);
+ const now=new Date();
+ const monthStart=new Date(now.getFullYear(),now.getMonth()+performancePeriodOffset,1);
  const year=monthStart.getFullYear(),month=monthStart.getMonth(),daysInMonth=new Date(year,month+1,0).getDate();
  const monthRecords=records.filter(r=>{const d=new Date(r.date+'T12:00:00');return d.getFullYear()===year&&d.getMonth()===month;});
  document.getElementById('performancePeriodLabel').textContent=year+'年'+(month+1)+'月';
