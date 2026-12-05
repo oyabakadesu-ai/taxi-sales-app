@@ -2211,14 +2211,16 @@ function renderAssistantImportedDetails(documents){
  const details=(documents||[]).filter(x=>String(x.type||'').toLowerCase()==='detail'||/明細/.test(String(x.type||x.帳票種類||'')));
  if(!details.length){host.innerHTML='';return}
  const esc=v=>escapeHtml(v===null||v===undefined||v===''?'—':String(v));
- const yenText=v=>v===null||v===undefined||v===''?'—':yen(Number(v));
  host.innerHTML='<h4 style="margin:12px 0 8px">営業明細の内容</h4>'+details.map((obj,index)=>{
   const d=assistantNormalizeResponseObject(obj),rows=d.rows||[];
   if(!rows.length)return '<p class="muted">営業明細 '+(index+1)+'：明細行がありません</p>';
-  return '<p style="font-weight:700;margin:8px 0">'+esc(d.date)+'・'+rows.length+'行</p><div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border-color,#ddd);border-radius:8px"><table style="min-width:1180px;width:max-content;table-layout:auto;white-space:nowrap"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>時間</th><th style="min-width:190px">乗車場所</th><th style="min-width:190px">降車場所</th><th>営業Km</th><th>配車区分</th><th>現収</th><th>チケット</th><th>カード等</th><th>合計</th></tr></thead><tbody>'+rows.map((r,i)=>{
+  let html='<div class="panel" style="background:#f7fafc;margin:8px 0"><b>'+esc(d.date)+' の営業明細</b><p class="muted" style="margin:6px 0 10px">'+rows.length+'件</p><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="min-width:760px;white-space:nowrap"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>迎</th><th>乗車地</th><th>降車地</th><th>km</th><th>売上</th></tr></thead><tbody>';
+  rows.forEach((r,i)=>{
    const fare=r.fare??(r.cash!==null&&r.cash!==undefined&&r.ticket!==null&&r.ticket!==undefined&&r.card!==null&&r.card!==undefined?Number(r.cash)+Number(r.ticket)+Number(r.card):null);
-   return '<tr><td>'+esc(r.lineNo??i+1)+'</td><td>'+esc(r.boardTime)+'</td><td>'+esc(r.alightTime)+'</td><td>'+esc(r.duration)+'</td><td>'+esc(r.boardPlace)+'</td><td>'+esc(r.alightPlace)+'</td><td>'+esc(r.distance)+'</td><td>'+esc(r.dispatchLabel)+'</td><td>'+yenText(r.cash)+'</td><td>'+yenText(r.ticket)+'</td><td>'+yenText(r.card)+'</td><td>'+yenText(fare)+'</td></tr>';
-  }).join('')+'</tbody></table></div>';
+   const dispatch=r.dispatchLabel||r.dispatchMark||'';
+   html+='<tr><td>'+esc(r.lineNo??r.rowNo??i+1)+'</td><td>'+esc(r.boardTime)+'</td><td>'+esc(r.alightTime)+'</td><td>'+esc(dispatch)+'</td><td>'+esc(r.boardPlace)+'</td><td>'+esc(r.alightPlace)+'</td><td>'+esc(r.distance)+'</td><td>'+(fare===null?'—':yen(Number(fare)))+'</td></tr>';
+  });
+  return html+'</tbody></table></div></div>';
  }).join('');
 }
 function receiveChatGPTResult(sharedText){
