@@ -163,14 +163,47 @@ public class MainActivity extends Activity {
 
 
   // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
-  private void checkForApkUpdate(String latestVersion) throws Exception {
+  private void checkForApkUpdate(String manifestVersion) throws Exception {
+    String latestVersion=manifestVersion;
+    String apkUrl=APK_URL_BASE+latestVersion+"/tsubame-taxi.apk";
+
+    // version.json が古いまま残った場合に備え、GitHub Releases の最新公開版も照合する。
+    // APIが一時的に利用できない場合は、従来の version.json をフォールバックとして使う。
+    try {
+      String releaseJson=download("https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest",
+          MAX_MANIFEST_BYTES);
+      org.json.JSONObject release=new org.json.JSONObject(releaseJson);
+      String tag=release.optString("tag_name","");
+      String releaseVersion=tag.startsWith("v")?tag.substring(1):tag;
+      if(releaseVersion.matches("\\d+(\\.\\d+){1,3}") &&
+         compareVersions(releaseVersion,latestVersion)>0) {
+        latestVersion=releaseVersion;
+      }
+      org.json.JSONArray assets=release.optJSONArray("assets");
+      if(assets!=null) {
+        for(int i=0;i<assets.length();i++) {
+          org.json.JSONObject asset=assets.optJSONObject(i);
+          if(asset!=null && "tsubame-taxi.apk".equals(asset.optString("name"))) {
+            String url=asset.optString("browser_download_url","");
+            if(url.startsWith("https://")) apkUrl=url;
+            break;
+          }
+        }
+      }
+    } catch(Exception releaseLookupError) {
+      android.util.Log.w("TsubameUpdater",
+          "GitHub Releases の最新情報を取得できないため version.json を使用します",
+          releaseLookupError);
+    }
+
     String installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+    android.util.Log.i("TsubameUpdater",
+        "更新比較: installed="+installedVersion+", latest="+latestVersion+", apk="+apkUrl);
     if(compareVersions(latestVersion,installedVersion)<=0) {
-      showUpdateStatus("アプリは最新版です（"+installedVersion+"）");
+      showUpdateStatus("アプリは最新版です（端末 "+installedVersion+"／配布 "+latestVersion+"）");
       return;
     }
     showUpdateStatus("新しい版 "+latestVersion+" を取得しています…");
-    String apkUrl=APK_URL_BASE+latestVersion+"/tsubame-taxi.apk";
     File dir=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
     if(dir==null) throw new IOException("更新ファイルの保存先がありません");
     if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
