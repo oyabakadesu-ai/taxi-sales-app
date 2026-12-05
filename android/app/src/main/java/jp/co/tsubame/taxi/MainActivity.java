@@ -497,7 +497,7 @@ public class MainActivity extends Activity {
         try{
           getContentResolver().takePersistableUriPermission(tree,flags);
           getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_CLOUD_FOLDER_URI,tree.toString()).apply();
-          notifyCloudBackupStatus(true,"クラウド保存先を設定しました。日報データを自動同期します。");
+          notifyCloudBackupStatus(true,"Googleドライブの保存先を設定しました。日報データを自動同期します。");
           new Thread(() -> syncLatestCloudBackup()).start();
         }catch(Exception e){notifyCloudBackupStatus(false,"保存先の権限を保持できませんでした: "+e.getMessage());}
       }else notifyCloudBackupStatus(false,"クラウド保存先の選択をキャンセルしました");
@@ -678,7 +678,7 @@ public class MainActivity extends Activity {
           Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
           pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
           startActivityForResult(pick,PICK_CLOUD_FOLDER);
-        }catch(Exception e){notifyCloudBackupStatus(false,"クラウド保存先を開けませんでした: "+e.getMessage());}
+        }catch(Exception e){notifyCloudBackupStatus(false,"Googleドライブの保存先を開けませんでした: "+e.getMessage());}
       });
     }
     @JavascriptInterface public void disconnect(){
@@ -687,7 +687,7 @@ public class MainActivity extends Activity {
         try{getContentResolver().releasePersistableUriPermission(Uri.parse(raw),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}
       }
       getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_CLOUD_FOLDER_URI).apply();
-      notifyCloudBackupStatus(true,"クラウド同期を解除しました。スマホ内のデータはそのまま残ります。");
+      notifyCloudBackupStatus(true,"Googleドライブとの同期を解除しました。スマホ内のデータはそのまま残ります。");
     }
     @JavascriptInterface public void saveJson(String json,String filename){
       if(json==null || json.length()>8*1024*1024){notifyCloudBackupStatus(false,"同期データが8MBを超えています。写真はクラウド同期対象外です。");return;}
