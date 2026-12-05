@@ -2812,6 +2812,15 @@ function setAppPage(page,addHistory=true){
  const allowed=['home','performance','analysis','reports','settings'];
  if(!allowed.includes(page))page='home';
  activeAppPage=page;
+ // 「日報・写真」タブを直接開いた場合も、写真取込画面を初期表示する。
+ // これまでは entry / records / photo がすべて hidden のままになり、
+ // ナビから入ると撮影・ファイル選択・ChatGPT共有の項目が見えなかった。
+ if(page==='reports'){
+  const reportSections=['entry','records','photo'].map(id=>document.getElementById(id)).filter(Boolean);
+  if(reportSections.length&&reportSections.every(el=>el.classList.contains('hidden'))){
+   const photoPage=document.getElementById('photo');if(photoPage)photoPage.classList.remove('hidden');
+  }
+ }
  document.querySelectorAll('.app-page').forEach(el=>el.classList.toggle('active',el.dataset.appPage===page));
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
   if(btn.dataset.page===page)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
