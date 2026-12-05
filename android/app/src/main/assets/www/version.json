@@ -1,5 +1,5 @@
 {
-  "version": "1.9.27",
-  "releaseNotes": "保存済み原本写真のChatGPT送信選択と編集・削除選択を分離。共有容量上限を統一。",
+  "version": "1.9.28",
+  "releaseNotes": "ChatGPT JSON一括取り込みの営業日チェックを修正。営業明細fareを現収・チケット・カード/プリペイドの合計で算出。",
   "updatedAt": "2026-12-05"
 }
