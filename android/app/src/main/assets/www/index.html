@@ -2669,10 +2669,10 @@ function onTsubameLocationError(message){
  const status=document.getElementById('nagoyaLocationStatus');
  if(status)status.textContent=message+'（位置情報なしでも公式イベント一覧は利用できます）';
 }
-function requestNearbyEventLocation(){
+function requestNearbyEventLocation(silent){
  const status=document.getElementById('nagoyaLocationStatus');
  if(status)status.textContent='位置情報を取得しています…';
- if(window.AndroidLocationBridge){AndroidLocationBridge.requestLocation();return}
+ if(window.AndroidLocationBridge){if(silent&&!AndroidLocationBridge.hasPermission())return;AndroidLocationBridge.requestLocation();return}
  if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
  }else onTsubameLocationError('この端末では位置情報を利用できません');
@@ -2687,7 +2687,7 @@ function refreshNagoyaEvents(){
 function openNagoyaEventsOfficial(){window.location.href='https://www.nagoya-info.jp/event/today/';}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
- else if(window.AndroidLocationBridge){requestNearbyEventLocation();if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
+ else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation(true)},5*60*1000);}
 });
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
@@ -3353,7 +3353,7 @@ restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
-if(window.AndroidLocationBridge){requestNearbyEventLocation();nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
+if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
