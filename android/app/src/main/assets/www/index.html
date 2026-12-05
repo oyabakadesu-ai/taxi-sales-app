@@ -89,12 +89,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <h2>最寄り駅・終電情報</h2>
- <p class="muted">アプリ起動時に取得した現在地から、近い駅を3件表示します（電車のみ）。</p>
+ <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電の駅到着時刻を表示します（電車のみ）。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
   <b>🚉 近い駅・最大3件</b>
   <div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
- <p class="muted" style="margin-top:8px">終電時刻はアプリ内で表示します。時刻データがない駅は未対応と表示し、推測した時刻は表示しません。</p>
+ <p class="muted" style="margin-top:8px">到着時刻は時刻表記載、または発車時刻からの概算です。概算は「頃」と表示します。曜日・祝日や遅延・運休で変わる場合があります。</p>
 </section>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -3001,17 +3001,29 @@ async function fetchAichiStationLastTrain(st){
   return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし'};
  }catch(e){return null}
 }
+function stationArrivalEstimate(time){
+ const raw=String(time||'').trim();
+ if(!raw)return null;
+ if(/着$/.test(raw))return {time:raw.replace(/着$/,''),label:'時刻表記載'};
+ const m=raw.match(/^(翌)?(\d{1,2}):(\d{2})$/);
+ if(!m)return {time:raw,label:'概算'};
+ let mins=Number(m[2])*60+Number(m[3])-1;
+ let nextDay=!!m[1];
+ if(mins<0){mins+=1440;nextDay=false;}
+ const h=Math.floor(mins/60),mm=mins%60;
+ return {time:(nextDay?'翌':'')+h+':'+String(mm).padStart(2,'0')+'頃',label:'概算'};
+}
 function renderAichiStationSchedule(data){
- if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の終電時刻データを取得できませんでした</div>';
+ if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の到着時刻データを取得できませんでした</div>';
  const parts=[['平日',data.weekday],['土曜',data.saturday],['休日',data.holiday]].filter(x=>x[1]&&x[1].length);
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電発車時刻・方面別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>'<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(x.time)+'</strong></div>').join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">時刻表をもとにした予定時刻（出典取得日：'+eventEscape(data.sourceDate)+'）。遅延・運休は反映されません。</div></div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の駅到着時刻・行先別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>{const a=stationArrivalEstimate(x.time);return '<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+eventEscape(a?a.label:'未取得')+')</span></div>'}).join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">時刻表の発車時刻から到着を約1分前として概算しています。時刻に「着」とあるものは時刻表記載の到着時刻です。出典取得日：'+eventEscape(data.sourceDate)+'。遅延・運休は反映されません。</div></div>';
 }
 function renderNagoyaLastTrain(st){
  const schedules=getNagoyaSubwayLastTrain(st);
- if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">終電時刻：アプリ内時刻表データ未対応の駅です</div>';
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電発車時刻（登録済み時刻表）</b>'+
- schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>eventEscape(t.direction)+'：<strong>'+eventEscape(t.time)+'</strong>').join('<br>')+'</div>').join('')+
- '<div class="muted" style="margin-top:5px">登録済みの時刻表情報です。曜日・祝日・臨時変更や遅延は反映されない場合があります。</div></div>';
+ if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">駅到着時刻：アプリ内時刻表データ未対応です</div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の駅到着時刻・行先別</b>'+
+ schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>{const a=stationArrivalEstimate(t.time);return eventEscape(t.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+(a?a.label:'未取得')+')</span>'}).join('<br>')+'</div>').join('')+
+ '<div class="muted" style="margin-top:5px">時刻表の発車時刻から到着を約1分前として概算しています。「着」は時刻表記載の到着時刻です。登録済み時刻表のため、曜日・祝日・臨時変更や遅延は反映されない場合があります。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
