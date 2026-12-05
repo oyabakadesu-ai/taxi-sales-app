@@ -228,7 +228,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <b>🤖 チャッピーに送る（複数ファイル対応）</b>
   <p class="muted">端末内の写真・PDF・CSV・Excel・テキストを複数選択して、ChatGPTへまとめて渡せます。送信前に選択内容を確認できます。</p>
   <label for="assistantPhotoSharePicker">送る写真・ファイルを選択</label>
-  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple onchange="renderAssistantShareSelection()">
+  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple aria-describedby="assistantSharePickerHint"><p id="assistantSharePickerHint" class="muted" style="margin:6px 0">選択が終わると、このすぐ下に写真のサムネイルとファイル名が表示されます。</p>
   <div id="assistantShareSelectionPreview" style="margin-top:10px">
    <b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>
   </div>
@@ -652,14 +652,32 @@ function renderAssistantShareSelection(){
  const input=document.getElementById('assistantPhotoSharePicker'),box=document.getElementById('assistantShareSelectionPreview');
  if(!input||!box)return;
  const files=Array.from(input.files||[]);
- if(!files.length){box.innerHTML='<b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>';return}
- const total=files.reduce((n,f)=>n+f.size,0);
- box.innerHTML='<div class="row" style="justify-content:space-between;align-items:center"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:8px">'+files.map((f,i)=>{
-  const isImage=String(f.type||'').startsWith('image/');
-  const icon=isImage?'🖼️':String(f.type||'').includes('pdf')?'📕':'📄';
-  const preview=isImage?'<div style="height:92px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+(assistantSharePreviewUrls.push(URL.createObjectURL(f)),assistantSharePreviewUrls[assistantSharePreviewUrls.length-1])+'" alt="" style="width:100%;height:100%;object-fit:contain"></div>':'<div style="height:92px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:34px">'+icon+'</div>';
-  return '<div style="border:1px solid #d8e0e7;border-radius:9px;padding:7px;min-width:0">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(f.name||'名称なし')+'</div><div class="muted" style="font-size:11px">'+escapeHtml(f.type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
- }).join('')+'</div><p class="muted" style="margin-bottom:0">最大9枚・合計24MB（1枚8MB以内）。送信前に内容を確認してください。</p>';
+ if(!files.length){box.innerHTML='<b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。上の「送る写真・ファイルを選択」を押してください。</p>';return}
+ const total=files.reduce((n,f)=>n+Number(f.size||0),0);
+ const cards=files.map((f,i)=>{
+  const name=String(f.name||'名称なし'),type=String(f.type||'');
+  const isImage=type.startsWith('image/')||/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(name);
+  const icon=/pdf/i.test(type)||/\.pdf$/i.test(name)?'📕':'📄';
+  let preview='<div style="height:112px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:38px">'+(isImage?'🖼️':icon)+'</div>';
+  if(isImage){
+   try{
+    const url=URL.createObjectURL(f);assistantSharePreviewUrls.push(url);
+    preview='<div style="height:112px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+url+'" alt="'+escapeHtml(name)+'" style="width:100%;height:100%;object-fit:contain" onerror="this.parentElement.textContent=\'画像プレビューを表示できません\'"></div>';
+   }catch(e){preview='<div style="height:112px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center">画像プレビュー不可</div>'}
+  }
+  return '<div style="border:1px solid #b8cbd8;border-radius:9px;padding:8px;min-width:0;background:#fff">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:6px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px;overflow-wrap:anywhere">'+escapeHtml(type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
+ });
+ box.innerHTML='<div style="padding:9px;border-radius:8px;background:#e7f2f8"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted" style="float:right">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:9px">'+cards.join('')+'</div><p class="muted" style="margin:8px 0 0">最大9件・合計24MB（1件8MB以内）。この一覧に表示されたファイルが送信対象です。</p>';
+}
+function setupAssistantSharePickerPreview(){
+ const input=document.getElementById('assistantPhotoSharePicker');if(!input||input.dataset.previewBound==='1')return;
+ input.dataset.previewBound='1';
+ const refresh=()=>{setTimeout(renderAssistantShareSelection,250);setTimeout(renderAssistantShareSelection,800)};
+ input.addEventListener('change',refresh);
+ input.addEventListener('input',refresh);
+ window.addEventListener('focus',refresh);
+ window.addEventListener('pageshow',refresh);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 }
 function clearAssistantShareSelection(){
  const input=document.getElementById('assistantPhotoSharePicker');if(input)input.value='';
@@ -3573,6 +3591,7 @@ function exportCsv(){
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
+setupAssistantSharePickerPreview();
 setupAppNavigation();
 document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
