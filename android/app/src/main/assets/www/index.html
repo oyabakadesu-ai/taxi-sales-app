@@ -2172,9 +2172,16 @@ function assistantNormalizeResponseObject(obj){
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
  let raw=String(box?.value||'').trim();if(!raw){status.textContent='チャッピーの回答を貼り付けるか、ChatGPTから共有してください。';return}
- raw=raw.replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'');
+ // ChatGPTの回答全体（説明文＋JSONコードブロック）からJSON部分を抽出する。
+ const fenced=raw.match(/\`\`\`(?:json)?\s*([\s\S]*?)\s*\`\`\`/i);
+ if(fenced)raw=fenced[1].trim();
+ else if(raw[0]!=='{'&&raw[0]!=='['){
+  const first=Math.min(...['{','['].map(c=>{const n=raw.indexOf(c);return n<0?Infinity:n;}));
+  const last=Math.max(raw.lastIndexOf('}'),raw.lastIndexOf(']'));
+  if(Number.isFinite(first)&&last>first)raw=raw.slice(first,last+1);
+ }
  try{
-  const parsed=JSON.parse(raw);
+
   const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
   if(!list.length)throw new Error('帳票データがありません');
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
