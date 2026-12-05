@@ -2076,7 +2076,7 @@ function importAssistantResponse(){
    preview.innerHTML='<b>受信した帳票の一覧（'+pendingChatGPTDocuments.length+'件）</b><div style="overflow-x:auto"><table><thead><tr><th>種類</th><th>営業日</th><th>営業回数・行数</th><th>給与対象営収</th></tr></thead><tbody>'+pendingChatGPTDocuments.map(x=>{
     const d=assistantNormalizeResponseObject(x);
     return '<tr><td>'+labels[d.type]+'</td><td>'+escapeHtml(d.date||'不明')+'</td><td>'+(d.type==='detail'?(d.rows||[]).length+'行':d.operatingCount??'—')+'</td><td>'+(d.sales===null||d.sales===undefined?'—':yen(d.sales))+'</td></tr>';
-   }).join('')+'</tbody></table></div><p>一括登録前に、帳票の種類・日付・行数・金額を確認してください。先頭の帳票は下の項目欄で修正できます。</p>';
+   }).join('')+'</tbody></table></div><p>各帳票のJSONを確認・修正できます。金額や時刻だけでなく、営業明細の乗降場所・配車区分・各行の運賃も修正してから登録してください。</p>'+pendingChatGPTDocuments.map((x,i)=>{const d=assistantNormalizeResponseObject(x);return '<details style="margin:8px 0;border:1px solid #dce4e9;border-radius:8px;padding:8px;background:#fff" '+(i===0?'open':'')+'><summary style="font-weight:700;cursor:pointer">'+(i+1)+'件目：'+escapeHtml(d.date||'日付不明')+'／'+labels[d.type]+'</summary><textarea class="assistant-batch-json" data-index="'+i+'" rows="10" style="margin-top:8px;font-family:monospace;font-size:12px">'+escapeHtml(JSON.stringify(d,null,2))+'</textarea></details>'}).join('');
   }
   if(!pendingChatGPTDocuments.length)throw new Error('帳票データの形式が不正です');
   const d=assistantNormalizeResponseObject(pendingChatGPTDocuments[0]);currentDocumentData=d;
@@ -2119,23 +2119,36 @@ function buildAssistantStructuredDocument(){
 }
 function saveAssistantStructuredDocument(){const d=buildAssistantStructuredDocument();if(!d.date){alert('営業日を入力してください。');return}saveDocument()}
 async function applyAssistantStructuredReport(){
- const first=buildAssistantStructuredDocument();
- if(!first.date){alert('営業日を入力してください。');return}
- if(first.type==='sales'&&(first.sales===null||first.sales===undefined)){alert('給与対象営収を入力してください。');return}
- const queue=pendingChatGPTDocuments.length>1?[first,...pendingChatGPTDocuments.slice(1).map(x=>assistantNormalizeResponseObject(x))]:[first];
  const status=document.getElementById('assistantStructuredStatus');
- const invalid=queue.findIndex(item=>!item.date||(item.type==='sales'&&(item.sales===null||item.sales===undefined)));
- if(invalid>=0){status.textContent=(invalid+1)+'件目の帳票で営業日または給与対象営収が不明です。1件も登録せず中止しました。';return}
- if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存し、営業日報は売上集計へ反映します。内容を確認しましたか？'))return;
+ const editors=Array.from(document.querySelectorAll('.assistant-batch-json'));
+ let edited=[];
+ try{
+  edited=editors.map((el)=>assistantNormalizeResponseObject(JSON.parse(el.value)));
+ }catch(e){status.textContent='帳票JSONに誤りがあります。赤字ではなく入力内容を確認し、JSONの形式を直してください。 ('+(e.message||e)+')';return}
+ if(!edited.length&&pendingChatGPTDocuments.length)edited=pendingChatGPTDocuments.map(x=>assistantNormalizeResponseObject(x));
+ if(!edited.length){status.textContent='先にChatGPTの回答を取り込んでください。';return}
+ currentDocumentData=edited[0];
+ const first=buildAssistantStructuredDocument();
+ const queue=[first,...edited.slice(1)];
+ const invalid=queue.findIndex(item=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date||'')||(item.type==='sales'&&(item.sales===null||item.sales===undefined||!Number.isFinite(Number(item.sales)))));
+ if(invalid>=0){status.textContent=(invalid+1)+'件目の帳票で営業日または給与対象営収が不明です。日付・金額を確認してください。1件も登録していません。';return}
+ if(queue.length>1&&!confirm(queue.length+'件の帳票を順番に保存します。各帳票のJSONを確認・修正しましたか？'))return;
  let saved=0;
  for(const item of queue){
   item.importId=Date.now()+saved;
   currentDocumentData=item;reanalysisDocumentId=null;
   document.getElementById('documentType').value=item.type;
   document.getElementById('documentDate').value=item.date;
-  await saveDocument();saved++;
+  const before=getSavedDocuments().length;
+  await saveDocument();
+  const after=getSavedDocuments().length;
+  if(after<before || !getSavedDocuments().some(d=>String(d.id)===String(item.importId))){
+   status.textContent=(saved+1)+'件目の保存を確認できませんでした。ここで停止しました。保存済み '+saved+'件。';return;
+  }
+  saved++;
  }
  pendingChatGPTDocuments=[];
+ document.getElementById('assistantBatchPreview').innerHTML='';
  status.textContent=saved+'件の帳票をアプリに登録しました。営業日報は売上集計へ反映しました。';
 }
 function analyzeDocumentText(){
@@ -2523,7 +2536,8 @@ async function saveDocument(){
    savedPhotoBatchCurrentId=null;savedPhotoBatchDone++;
    await runNextSavedPhotoBatch();
   }
- }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';}
+  return true;
+ }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';return false;}
 }
 async function shareCheckedSavedPhotos(){
  const checks=Array.from(document.querySelectorAll('.saved-photo-share-check:checked'));
