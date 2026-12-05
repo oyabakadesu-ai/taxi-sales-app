@@ -2182,6 +2182,7 @@ function importAssistantResponse(){
  }
  try{
 
+  const parsed=JSON.parse(raw);
   const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
   if(!list.length)throw new Error('帳票データがありません');
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
