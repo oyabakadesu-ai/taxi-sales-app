@@ -103,7 +103,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <a href="#" onclick="openShipInfoSource('https://portcrowds.app/ports/nagoya/');return false">公開クルーズ航程情報（参考・非公式）</a>
   <a href="#" onclick="openShipInfoSource('https://www.taiheiyo-ferry.co.jp/koro/daiya/');return false">太平洋フェリーの運航日程（公式）</a>
  </div>
- <small class="muted" style="display:block;margin-top:9px">海上保安庁の入航予定（公式）と、公開クルーズ航程の集約情報を照合します。前港・次港は航程情報から確認できた場合のみ表示し、未確認は推測しません。公開航程情報は非公式の参考情報として扱い、最終確認は船会社・名古屋港の公式発表をご利用ください。予定は変更される場合があります。</small>
+ <small class="muted" style="display:block;margin-top:9px">海上保安庁の入航予定（公式）と、公開クルーズ航程の集約情報を照合します。前港・次港は航程情報から確認できた場合のみ表示し、未確認は推測しません。公開航程情報は非公式の参考情報として扱います。一部の船会社の航程のみを収録する情報源もあるため、全船を網羅するものではありません。最終確認は船会社・名古屋港の公式発表をご利用ください。予定は変更される場合があります。</small>
 </section>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -175,7 +175,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="assistantPanel">
  <h2>アッシー</h2>
- <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
+ <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真や日報データは外部AIへ送信しません。来航情報は公開サイトから直接取得します。</p>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
   <div><label for="assistantTo">集計終了日</label><input id="assistantTo" type="date"></div>
@@ -187,7 +187,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <label for="assistantQuestion">質問する</label>
  <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
- <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
+ <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
+ <div class="row" style="margin-top:7px"><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
 </section>
