@@ -68,7 +68,7 @@
    // The official Meijo/Meiko page combines both lines. Filter by its
    // most-specific section heading so Kanayama is not cross-matched.
    if(line==='名城線'||line==='名港線'){
-    const section=context.split(' / ').pop()||context;
+    const section=context.split(' / ').reverse().find(part=>/名城線|名港線/.test(part))||context;
     if(line==='名城線'&&!/名城線/.test(section))continue;
     if(line==='名港線'&&!/名港線/.test(section))continue;
    }
