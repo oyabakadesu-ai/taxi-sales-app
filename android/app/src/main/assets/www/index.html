@@ -74,7 +74,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
-<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アッシーの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
@@ -182,7 +182,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2 style="margin-top:18px">日勤・夜勤の売上比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
 </section>
 <section class="panel" id="assistantPanel">
- <h2>アッシー</h2>
+ <h2>アシスタント</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真や日報データは外部AIへ送信しません。来航情報は公開サイトから直接取得します。</p>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
@@ -594,7 +594,7 @@ let currentOcrDetailRowStepRatio=.03155;
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){
  localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
- // 帳票の保存・修正直後にアッシー側の履歴集計も更新する。
+ // 帳票の保存・修正直後にアシスタント側の履歴集計も更新する。
  if(typeof assistantRefreshHistoricalSpots==='function'&&document.getElementById('historicalSpotAdvice'))assistantRefreshHistoricalSpots();
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -2019,7 +2019,7 @@ function extractSalesSummary(lines,geometryData){
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
 }
-// OCRの複数候補をアッシーが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
+// OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
 // Tesseractの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
 function buildDetailRowsFromGeometry(candidates){
  // v1.9.0: adaptive time-anchor row alignment; CI 24-row fixture keeps dispatch glyph out of place-column assertions.
@@ -2522,7 +2522,7 @@ function renderDocumentPreview(d){
    const a=d.assistantReview,m=a.missing||{};
    const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
-   html+='<tr><th>アッシー照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
+   html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }
   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>迎車欄</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
@@ -3385,7 +3385,7 @@ function refreshNagoyaShipArrivals(){
 function assistantCheckCruiseArrivals(){
  window.assistantCruiseLookupPending=true;
  const answer=document.getElementById('assistantAnswer');
- if(answer)answer.textContent='アッシーが名古屋港の公式予定と公開クルーズ航程を照合しています…';
+ if(answer)answer.textContent='アシスタントが名古屋港の公式予定と公開クルーズ航程を照合しています…';
  refreshNagoyaShipArrivals();
  const panel=document.getElementById('nagoyaShipArrivalsPanel');
  if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
@@ -3480,7 +3480,7 @@ function renderNagoyaShipArrivals(payload){
  if(!rows.length){
   const errors=[data.coastGuardError,data.itineraryError].filter(Boolean).join(' ／ ');
   list.innerHTML='<div class="muted">今日以降の大型国際クルーズ船の名古屋港入港予定はありません。'+(errors?'取得状況：'+eventEscape(errors):'')+'</div>';
-  if(window.assistantCruiseLookupPending){const answer=document.getElementById('assistantAnswer');if(answer)answer.textContent='アッシーの調査結果：現在、確認できる大型国際クルーズ船の入港予定はありません。情報源の更新後に再確認できます。';window.assistantCruiseLookupPending=false;}
+  if(window.assistantCruiseLookupPending){const answer=document.getElementById('assistantAnswer');if(answer)answer.textContent='アシスタントの調査結果：現在、確認できる大型国際クルーズ船の入港予定はありません。情報源の更新後に再確認できます。';window.assistantCruiseLookupPending=false;}
   return;
  }
  // 直近3つの来航予定日を日付単位でまとめ、タップするとその日の全船の詳細を開く。
@@ -3511,7 +3511,7 @@ function renderNagoyaShipArrivals(payload){
   const answer=document.getElementById('assistantAnswer');
   if(answer){
    const summary=rows.slice(0,6).map(x=>(x.year+'年'+(x.month+1)+'月'+x.day+'日 '+x.name+'（前港：'+(x.previous||'未確認')+'／次港：'+(x.next||'未確認')+'）')).join('\n');
-   answer.textContent='アッシーの調査結果：直近3来航予定日の入港予定 '+rows.length+'件を確認しました。\n'+summary+'\n詳細はホームの「名古屋港・船舶入港情報」に表示しています。';
+   answer.textContent='アシスタントの調査結果：直近3来航予定日の入港予定 '+rows.length+'件を確認しました。\n'+summary+'\n詳細はホームの「名古屋港・船舶入港情報」に表示しています。';
   }
   window.assistantCruiseLookupPending=false;
  }
@@ -3669,7 +3669,7 @@ async function checkTsubameTaxiArea(location){
  })();return tsubameTaxiAreaCheck.promise;
 }
 async function assistantRefreshCurrentAdvice(){const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
-function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),nagoyaLastLocation);}
+async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
@@ -3825,7 +3825,7 @@ function assistantSafeAction(action){
   else if(action==='audit')assistantRunAudit();
   else throw new Error('未対応の処理です');
  }catch(e){
-  console.error('アッシー処理エラー',e);
+  console.error('アシスタント処理エラー',e);
   el.textContent='処理中にエラーが発生しました。\\n'+(e&&e.message?e.message:String(e))+'\\nアプリを閉じて開き直しても再発する場合は、この表示を教えてください。';
  }
 }
@@ -4458,5 +4458,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.95 build trigger -->
+<!-- Android 1.9.96 build trigger -->
 </body></html>
