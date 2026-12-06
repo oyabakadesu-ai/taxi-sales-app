@@ -15,7 +15,7 @@ PDFS = {
 }
 SOURCE_PAGE = "https://global.jr-central.co.jp/en/info/timetable/"
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.149)"
-TRAIN_RE = re.compile(r"(のぞみ|ひかり|こだま|みずほ|さくら|つばめ)\s*\d+")
+TRAIN_RE = re.compile(r"(のぞみ|ひかり|こだま|みずほ|さくら|つばめ|Nozomi|Hikari|Kodama|Mizuho|Sakura|Tsubame)\\s*\\d+", re.I)
 TIME_RE = re.compile(r"^\d{1,2}:?\d{2}$")
 
 
