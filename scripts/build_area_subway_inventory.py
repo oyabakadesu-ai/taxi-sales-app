@@ -8,7 +8,7 @@ INVENTORY = Path("android/app/src/main/assets/www/area-railway-inventory.generat
 OUT = Path("android/app/src/main/assets/www/area-subway-stations.generated.js")
 
 LINES = ("東山線", "名城線", "名港線", "鶴舞線", "桜通線", "上飯田線")
-OPERATOR_MARKERS = ("名古屋市交通局", "名古屋市営地下鉄", "名古屋市地下鉄")
+OPERATOR_MARKERS = ("名古屋市交通局", "名古屋市営地下鉄", "名古屋市地下鉄", "名古屋市")
 
 
 def load_assignment(path, name):
@@ -25,16 +25,31 @@ def main():
     station_data = load_assignment(STATIONS, "TSUBAME_STATION_DATA")
     inventory = load_assignment(INVENTORY, "TSUBAME_AREA_RAILWAY_INVENTORY")
     clipped = station_data.get("stations") or []
+    # Cross-check GIS station records against the already service-area-clipped
+    # railway inventory. Both sources must agree on operator, line, and station.
+    inventory_names = set()
+    for operator_entry in inventory.get("operators") or []:
+        operator_name = str(operator_entry.get("name") or "")
+        if not any(marker in operator_name for marker in OPERATOR_MARKERS):
+            continue
+        for line_entry in operator_entry.get("lines") or []:
+            line_name = str(line_entry.get("name") or "")
+            for station_name in line_entry.get("stations") or []:
+                inventory_names.add((line_name, str(station_name).strip()))
+
     result = {}
     for line in LINES:
         matches = []
         for station in clipped:
             operator = str(station.get("operator") or "")
             network = str(station.get("network") or station.get("line") or "")
-            if line not in network and not (any(x in operator for x in OPERATOR_MARKERS) and line in network):
+            name = str(station.get("name") or "").strip()
+            if not any(x in operator for x in OPERATOR_MARKERS):
+                continue
+            if line not in network or (line, name) not in inventory_names:
                 continue
             matches.append({
-                "name": str(station.get("name") or ""),
+                "name": name,
                 "operator": operator,
                 "network": network,
                 "lat": station.get("lat"),
