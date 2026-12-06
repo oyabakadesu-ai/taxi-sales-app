@@ -3702,7 +3702,8 @@ function getOfficialStationTimetable(st){
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
  if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
  if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
- if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表',url:'https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf'};\n if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
+ if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表',url:'https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf'};
+ if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
  if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
  if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
  if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
@@ -3712,7 +3713,7 @@ function openStationLastTrainSearch(index){
  const st=nearbyStationResults[index];if(!st)return;
  const official=getOfficialStationTimetable(st);
  if(official){openNearbyExternal(official.url);return}
- const q=st.name+' '+[st.operator,st.network,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
+ const q=st.name+' '+[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
