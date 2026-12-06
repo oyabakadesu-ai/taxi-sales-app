@@ -112,7 +112,7 @@ jobs:
           const shinkansen=window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'東海道新幹線'},new Date('2026-12-07T12:00:00+09:00'));
           assert(shinkansen && shinkansen.trains.length===2,'Shinkansen must have Tokyo-side and Osaka-side Nagoya times');
           assert(shinkansen.trains.some(t=>t.direction==='東京方面から到着') && shinkansen.trains.some(t=>t.direction==='大阪方面から到着'),'Shinkansen arrival directions are incomplete');
-          assert(shinkansen.trains.every(t=>/^\\d{2}:\\d{2}$/.test(t.time) && t.sourceUrl.includes('jr-central.co.jp')),'Shinkansen time or official source invalid');
+          assert(shinkansen.trains.every(t=>/^\d{2}:\d{2}$/.test(t.time) && t.sourceUrl.includes('jr-central.co.jp')),'Shinkansen time or official source invalid');
           assert.equal(window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'中央本線'},new Date('2026-12-07T12:00:00+09:00')),null);
           console.log('JR Central Shinkansen arrival tests passed');
           NODE
