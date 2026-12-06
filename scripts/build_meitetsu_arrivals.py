@@ -100,7 +100,8 @@ def route_metadata(pdf, filename):
     suffix = re.search(r"_([WH])([12])\.pdf$", filename)
     if not suffix:
         return None
-    route_code = filename.split("_")[1] if "_" in filename else ""
+    normalized_filename = filename[4:] if filename.startswith("kai_") else filename
+    route_code = normalized_filename.split("_")[1] if "_" in normalized_filename else ""
     route_origin_overrides = {
         "IY": {"1": "名鉄名古屋", "2": "名鉄岐阜"},
         "BS": {"1": "名鉄一宮", "2": "津島"},
@@ -215,7 +216,7 @@ def main():
     links = sorted({
         urllib.parse.urljoin(ROOT, href)
         for href in parser.hrefs
-        if re.search(rf"/{REVISION.replace('-', '')}_.*_[WH][12]\.pdf(?:$|[?#])", href)
+        if re.search(rf"/(?:kai_)?{REVISION.replace('-', '')}_.*_[WH][12]\.pdf(?:$|[?#])", href)
     })
     if len(links) < 10:
         raise RuntimeError(f"公式時刻表PDFの取得リンクが不足しています: {len(links)}")
@@ -268,6 +269,10 @@ def main():
 
     if downloaded < 10 or len(result) < 10:
         raise RuntimeError(f"公式PDF処理または駅時刻表の生成が不足: PDFs={downloaded}, stations={len(result)}")
+    missing_area_stations = sorted(set(names) - set(result))
+    print(f"Meitetsu service-area station coverage: {len(result)}/{len(names)}")
+    if missing_area_stations:
+        raise RuntimeError("営業圏内の名鉄駅で時刻表が未生成です: " + ", ".join(missing_area_stations))
     required = ("徳重・名古屋芸大", "西春", "渕高")
     missing = [name for name in required if name not in result]
     if missing:
