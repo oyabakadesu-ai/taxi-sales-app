@@ -1,7 +1,7 @@
 {
-  "version": "1.9.121",
-  "releaseNotes": "画面データの版数マーカー不一致を修正。更新処理の検証を強化。",
+  "version": "1.9.122",
+  "releaseNotes": "ホーム画面上部の日付・時刻表示を復旧し、毎秒更新するよう修正。",
   "updatedAt": "2026-12-06",
-  "versionCode": 208,
-  "versionName": "1.9.121"
+  "versionCode": 209,
+  "versionName": "1.9.122"
 }
