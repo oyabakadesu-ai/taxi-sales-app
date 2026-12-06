@@ -2218,19 +2218,31 @@ function assistantNormalizeResponseObject(obj){
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
 }
 function clearAssistantImportData(){
- // 未保存のChatGPT受信内容だけを消去。保存済みの日報・帳票・原本写真には触れない。
- const ids=['assistantResponseJson','assistantResultDate','assistantStartTime','assistantEndTime','assistantOperatingCount','assistantLandingCount','assistantDispatchCount','assistantTotalRevenue','assistantPayrollRevenue'];
- ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
- ['assistantBatchPreview','assistantDetailPreview'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
- ['assistantImportStatus','assistantStructuredStatus'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='';});
+ // ChatGPTから受け取った未保存データと、その編集・プレビュー状態をまとめて消去する。
+ // 保存済みの日報・帳票・原本写真、選択中の原本ファイルには触れない。
+ const valueIds=[
+  'assistantResponseJson','assistantResultDate','assistantStartTime','assistantEndTime',
+  'assistantOperatingCount','assistantLandingCount','assistantDispatchCount',
+  'assistantTotalRevenue','assistantPayrollRevenue'
+ ];
+ valueIds.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+ // 複数帳票の編集用JSON欄も含め、生成済みの編集欄をすべて空にする。
  document.querySelectorAll('.assistant-batch-json').forEach(el=>{el.value='';});
+ ['assistantBatchPreview','assistantDetailPreview'].forEach(id=>{
+  const el=document.getElementById(id);if(el)el.replaceChildren();
+ });
+ ['assistantImportStatus','assistantStructuredStatus'].forEach(id=>{
+  const el=document.getElementById(id);if(el)el.textContent='';
+ });
+ // 画面表示だけでなく、次回の保存・反映に使うメモリ上の未保存データも破棄する。
  pendingChatGPTDocuments=[];
  currentDocumentData=null;
+ reanalysisDocumentId=null;
  const type=document.getElementById('documentType');if(type)type.value='sales';
  const date=document.getElementById('documentDate');if(date)date.value='';
- const preview=document.getElementById('documentPreview');if(preview)preview.innerHTML='';
+ const preview=document.getElementById('documentPreview');if(preview)preview.replaceChildren();
  const status=document.getElementById('assistantImportStatus');
- if(status)status.textContent='入力欄と未保存の取り込み内容をクリアしました。保存済みデータは消えていません。';
+ if(status)status.textContent='チャッピーからの未保存の反映データをすべてクリアしました。保存済みの日報・帳票・写真は残っています。';
 }
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
