@@ -9,6 +9,8 @@ on:
     paths:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
+      - 'scripts/build_area_railway_inventory.py'
+      - 'scripts/build_station_data.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -31,6 +33,8 @@ jobs:
           gradle-version: '8.9'
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
+      - name: Build railway inventory limited to taxi service area
+        run: python3 scripts/build_area_railway_inventory.py
       - name: Generate official Meitetsu arrival timetable data
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
@@ -42,9 +46,16 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
           const assert = require('assert');
           global.window = {};
+          require('./android/app/src/main/assets/www/area-railway-inventory.generated.js');
+          const area = window.TSUBAME_AREA_RAILWAY_INVENTORY;
+          assert(area && area.scope === 'つばめタクシー営業圏内のみ', 'service-area-only inventory missing');
+          assert(area.operatorCount > 0 && area.lineCount > 0 && area.stationCount > 0, 'service-area railway inventory is empty');
+          assert(area.operators.every(x => x.lines.length === x.lineCount), 'service-area line count mismatch');
+          console.log('営業圏内路線台帳テスト成功:', area.operatorCount, '社 /', area.lineCount, '路線 /', area.stationCount, '駅');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
           const generated = window.TSUBAME_MEITETSU_GENERATED;

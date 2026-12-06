@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.130 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.131 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -327,6 +327,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
 <script src="./station-data.js"></script>
+<script src="./area-railway-inventory.generated.js"></script>
 <script src="./meitetsu-last-arrivals.generated.js"></script>
 <script src="./meitetsu-last-arrivals.js"></script>
 <script>
@@ -3010,7 +3011,8 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  const meitetsuArrivalCount=Object.keys(window.TSUBAME_MEITETSU_GENERATED||{}).length;
- status.textContent=outsideNote+' 駅位置は端末内データで検索しました（通信不要）。名鉄は公式時刻表から'+meitetsuArrivalCount+'駅分の方面別最終到着時刻を収録しています。JR・近鉄・地下鉄など他社線は未登録駅の公式時刻表へ案内します。全線対応は引き続き整備中です。';
+ const areaRail=window.TSUBAME_AREA_RAILWAY_INVENTORY||{operatorCount:0,lineCount:0,stationCount:0};
+ status.textContent=outsideNote+' 駅位置は端末内データで検索しました（通信不要）。対象は営業圏内の'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。名鉄は公式時刻表から'+meitetsuArrivalCount+'駅分の方面別最終到着時刻を収録。他社線もこの営業圏内の路線台帳に沿って順次対応します。未登録の到着時刻を発車時刻で代用しません。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
