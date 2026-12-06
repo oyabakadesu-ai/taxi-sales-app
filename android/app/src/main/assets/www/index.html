@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.121 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.122 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -357,6 +357,7 @@ function saveClosingDay(){
 }
 function yen(n){return '¥'+Number(n||0).toLocaleString('ja-JP')}
 function localDateString(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+function updateHeaderDateTime(){const el=document.getElementById('headerDateTime');if(!el)return;const now=new Date();const date=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(now);const time=new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);el.textContent=date+'　'+time;}
 function currentPeriod(){return periodFor(localDateString())}
 function workGoals(){
  try{return {...{work:22,day:11,night:11},...JSON.parse(localStorage.getItem(WORK_GOALS_KEY)||'{}')}}
@@ -4500,6 +4501,8 @@ function exportCsv(){
  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='タクシー売上日報.csv';a.click();URL.revokeObjectURL(url);
 }
+updateHeaderDateTime();
+setInterval(updateHeaderDateTime,1000);
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 setupAppNavigation();
