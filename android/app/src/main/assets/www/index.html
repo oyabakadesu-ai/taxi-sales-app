@@ -3009,8 +3009,7 @@ function venueUpcomingSnippets(raw){
    title='';
    for(let j=index+1;j<Math.min(lines.length,index+6);j++){
     const candidate=lines[j];
-    if(fullDate.test(candidate)||monthDay.test(candidate)||dayOnly.test(candidate))break;
-    fullDate.lastIndex=0;monthDay.lastIndex=0;
+    if(new RegExp(fullDate.source).test(candidate)||new RegExp(monthDay.source).test(candidate)||dayOnly.test(candidate))break;
     if(candidate.length>2&&!noise.test(candidate)&&!timeOnly.test(candidate)&&!/^(日時|イベント名|お問い合わせ先|開場|開演)/.test(candidate)){title=candidate;break;}
    }
   }
