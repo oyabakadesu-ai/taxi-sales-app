@@ -3036,7 +3036,7 @@ function renderNagoyaShipArrivals(payload){
  list.innerHTML=rows.map(row=>{
   const parts=String(row).split('|').map(x=>x.trim()).filter(Boolean);
   const rawDate=parts[0]||'日付不明',date=/^\\d{1,2}\\//.test(rawDate)?new Date().getFullYear()+'年'+rawDate:rawDate,time=parts[1]||'時刻不明',movement=parts[2]||'入出港',berth=parts[3]||'岸壁コード不明',name=parts[4]||'船名不明',kind=/フェリー|太平洋フェリー/i.test(row)?'フェリー':'クルーズ船';
-  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(time)+'　'+eventEscape(movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(name)+'</div><div class="muted">岸壁・バース：'+eventEscape(berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">海上保安庁の入航予定情報</div></section>';
+  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(time)+'　'+eventEscape(movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(name)+'</div><div class="muted">岸壁コード（海保表記）：'+eventEscape(berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">海上保安庁の入航予定（予定情報）</div></section>';
  }).join('');
 }
 function openShipInfoSource(url){openNearbyExternal(url)}
