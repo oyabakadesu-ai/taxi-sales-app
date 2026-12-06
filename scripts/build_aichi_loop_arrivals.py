@@ -10,7 +10,7 @@ OUT=ROOT/'android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js'
 SOURCE='https://www.aikanrailway.co.jp/pdf/timetable/timetable_UD260314.pdf'
 REVISION='2026年3月14日改正'
 STATIONS=['岡崎','六名','中岡崎','北岡崎','大門','北野桝塚','三河上郷','永覚','末野原','三河豊田','新上挙母','新豊田','愛環梅坪','四郷','貝津','保見','篠原','八草','山口','瀬戸口','瀬戸市','中水野','高蔵寺']
-def norm(s:str)->str:return re.sub(r'\\s+','',s)
+def norm(s:str)->str:return re.sub(r'\s+','',s)
 def minute(t:str)->int:
  h,m=map(int,t.split(':')); n=h*60+m
  return n+1440 if n<240 else n
@@ -25,7 +25,7 @@ def page_rows(page):
  for words in groups.values():
   words.sort(key=lambda x:x[0])
   text=''.join(x[2] for x in words)
-  times=re.findall(r'(?<!\\d)(\\d{1,2}:\\d{2})(?!\\d)',text)
+  times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',text)
   if times: rows.append({'y':min(x[1] for x in words),'text':text,'times':times})
  return sorted(rows,key=lambda x:x['y'])
 def station_row(rows,station):
@@ -71,8 +71,8 @@ def main():
   if trains: data[name]={'station':name,'line':'愛知環状鉄道線','revision':REVISION,'timetableType':'公式全体時刻表','trains':trains}
  if len(data)<20: raise RuntimeError(f'Only {len(data)} Aichi Loop stations extracted; expected at least 20')
  for name,item in data.items():
-  if not item['trains'] or any(not re.fullmatch(r'\\d{2}:\\d{2}',t['time']) for t in item['trains']): raise RuntimeError(f'Invalid arrival data: {name}')
- js='window.TSUBAME_AICHI_LOOP_ARRIVALS='+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\\n'
+  if not item['trains'] or any(not re.fullmatch(r'\d{2}:\d{2}',t['time']) for t in item['trains']): raise RuntimeError(f'Invalid arrival data: {name}')
+ js='window.TSUBAME_AICHI_LOOP_ARRIVALS='+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n'
  OUT.write_text(js,encoding='utf-8')
  print(f'Aichi Loop official timetable extracted: {len(data)} stations, {sum(len(x["trains"]) for x in data.values())} directions')
  print('Source:',SOURCE)
