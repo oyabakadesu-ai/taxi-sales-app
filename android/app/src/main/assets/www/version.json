@@ -1,7 +1,7 @@
 {
-  "version": "1.9.122",
-  "releaseNotes": "ホーム画面上部の日付・時刻表示を復旧し、毎秒更新するよう修正。",
+  "version": "1.9.123",
+  "releaseNotes": "駅情報：鉄道会社別の公式時刻表リンクを整備し、時刻表ボタンの無限呼び出しを修正。新幹線は到着方向別にJR東海公式時刻表を開く。",
   "updatedAt": "2026-12-06",
-  "versionCode": 209,
-  "versionName": "1.9.122"
+  "versionCode": 210,
+  "versionName": "1.9.123"
 }

@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.122 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.123 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3011,9 +3011,12 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
+  const timetableSource=getOfficialStationTimetable(st);
   const arrivalButtons=shinkansen
-   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'新大阪方面から到着\')">新大阪方面から到着</button></div>'
-   : '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">この駅の公式時刻表を確認</button>';
+   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\\'東京方面から到着\\')">東京方面から到着・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\\'新大阪方面から到着\\')">新大阪方面から到着・公式時刻表</button></div>'
+   : timetableSource
+    ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
+    : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+arrivalButtons+'</li>';
  }).join('')+'</ol>';
 }
@@ -3677,16 +3680,18 @@ function renderNagoyaLastTrain(st){
   const links=data.trains.map((t,i)=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(i===0?'方面1の公式時刻表':'方面2の公式時刻表')+'</button></div>').join('');
   return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>最終到着時刻（公式時刻表・'+eventEscape(data.timetableType)+'）</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+'<div style="display:block;margin-top:8px">'+links+'</div><div style="font-size:11px;margin-top:6px">駅の時刻表に記載された停車時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。</div></div>';
  }
- return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：自動取得未対応<div style="margin-top:3px">この駅の到着時刻データはまだ対応していません。発車時刻を到着時刻として表示せず、公式時刻表を案内します。</div></div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：自動取得未対応<div style="margin-top:3px">発車時刻を到着時刻として代用しません。下の鉄道会社公式時刻表から確認してください。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
- if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
+ if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway/.test(operator))return {label:'名古屋市交通局・公式時刻表',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
  if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
- if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表（2026年3月14日改正）',url:'https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf'};
- if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
- if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/tetsudo/zenekijikoku.html'};
+ if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表',url:'https://global.jr-central.co.jp/en/info/timetable/'};
+ if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・駅別公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/search/index.html'};
+ if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・駅別公式時刻表',url:'https://www.kintetsu.co.jp/tetsudo/zenekijikoku.html'};
+ if(/西日本旅客鉄道|JR西日本|JR West/.test(operator))return {label:'JR西日本・公式時刻表',url:'https://timetable.jr-odekake.net/'};
+ if(/東日本旅客鉄道|JR東日本|JR East/.test(operator))return {label:'JR東日本・公式駅情報',url:'https://www.jreast.co.jp/estation/'};
  if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
  if(/名古屋臨海高速鉄道|あおなみ線|Aonami/.test(operator)){
   const slugs={'名古屋':'an01-nagoya','ささしまライブ':'an02-sasashima-raibu','小本':'an03-komoto','荒子':'an04-arako','南荒子':'an05-minami-arako','中島':'an06-nakajima','港北':'an07-kohoku','荒子川公園':'an08-arakogawa-koen','稲永':'an09-inae','野跡':'an10-noseki','金城ふ頭':'an11-kinjo-futo'};
@@ -3700,10 +3705,18 @@ function getOfficialStationTimetable(st){
 function openStationArrivalSearch(index,direction){
  const st=nearbyStationResults[index];if(!st)return;
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
- if(!/東海道新幹線|新幹線|Shinkansen/.test(operator))return openStationLastTrainSearch(index);
- openNearbyExternal('https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf');
+ if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
+  // 名古屋駅へ到着する方向に合わせて、JR東海公式の方向別時刻表を開く。
+  const url=/東京方面/.test(String(direction||''))?'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf':'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf';
+  openNearbyExternal(url);return;
+ }
+ openStationLastTrainSearch(index);
 }
-function openStationLastTrainSearch(index){openStationArrivalSearch(index,'最終到着時刻');}
+function openStationLastTrainSearch(index){
+ const st=nearbyStationResults[index];if(!st)return;
+ const source=getOfficialStationTimetable(st);
+ if(source&&source.url){openNearbyExternal(source.url);return;}
+}
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
