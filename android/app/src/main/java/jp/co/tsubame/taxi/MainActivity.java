@@ -576,6 +576,56 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
     }
+
+    // 海上保安庁の名古屋港入航予定から旅客フェリー・クルーズ船だけを抽出する。
+    @JavascriptInterface public void fetchShipArrivals(){
+      new Thread(() -> {
+        org.json.JSONObject result=new org.json.JSONObject();
+        try{
+          String page=downloadShipMovementText("https://www6.kaiho.mlit.go.jp/nagoyako/schedule/NAGOYAKO/schedule_3.html");
+          java.util.regex.Matcher updatedMatcher=java.util.regex.Pattern.compile("最終更新日時\\s*[:：]?\\s*([^\\n]+)").matcher(page);
+          if(updatedMatcher.find())result.put("updated","最終更新："+updatedMatcher.group(1).trim());
+          java.util.LinkedHashSet<String> rows=new java.util.LinkedHashSet<>();
+          for(String line:page.split("\\n")){
+            String clean=line.replaceAll("\\s+"," ").trim();
+            if(!clean.matches("^\\d{1,2}/\\d{1,2}\\s*\\|.*"))continue;
+            if(!java.util.regex.Pattern.compile("フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN").matcher(clean).find())continue;
+            String[] cells=clean.split("\\s*\\|\\s*");
+            if(cells.length<7)continue;
+            String row=cells[0]+"|"+cells[2]+"|"+cells[3]+"|"+cells[5]+"|"+cells[6];
+            rows.add(row);
+          }
+          org.json.JSONArray array=new org.json.JSONArray();
+          for(String row:rows)array.put(row);
+          result.put("rows",array);
+        }catch(Exception e){
+          try{result.put("error",e.getMessage()==null?"船舶情報を取得できませんでした":e.getMessage());}catch(Exception ignored){}
+        }
+        final String payload=result.toString();
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderNagoyaShipArrivals)window.renderNagoyaShipArrivals("+org.json.JSONObject.quote(payload)+");",null);});
+      }).start();
+    }
+
+    private String downloadShipMovementText(String address) throws IOException {
+      java.net.URL parsed=new java.net.URL(address);
+      if(!"www6.kaiho.mlit.go.jp".equals(parsed.getHost()))throw new IOException("許可されていない情報源です");
+      HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
+      c.setInstanceFollowRedirects(true);c.setConnectTimeout(7000);c.setReadTimeout(9000);
+      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+      try{
+        int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("HTTP "+code);
+        int declared=c.getContentLength();if(declared>1500000)throw new IOException("船舶情報ページが大きすぎます");
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try(InputStream in=c.getInputStream()){
+          byte[] buffer=new byte[8192];int n,total=0;
+          while((n=in.read(buffer))!=-1){total+=n;if(total>1500000)throw new IOException("船舶情報ページが大きすぎます");out.write(buffer,0,n);}
+        }
+        String html=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8)
+          .replaceAll("(?i)</tr>","\\n").replaceAll("(?i)</t[dh]>"," | ").replaceAll("(?i)<br\\s*/?>","\\n");
+        return android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+          .replaceAll("\\r","").replaceAll("[ \\t]+"," ").trim();
+      }finally{c.disconnect();}
+    }
   }
   private String downloadVenueText(String address) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
@@ -609,7 +659,7 @@ public class MainActivity extends Activity {
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
-          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host);
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www6.kaiho.mlit.go.jp".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
