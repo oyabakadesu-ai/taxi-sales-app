@@ -62,10 +62,8 @@ def main():
             print("NO TABLE HTML SAMPLE:", repr(html[:500]))
         for i, rows in enumerate(parser.tables):
             print("TABLE", i, "rows", len(rows))
-            for row in rows[:35]:
+            for row in rows:
                 print(" | ".join(row))
-            if len(rows) > 35:
-                print("... rows omitted:", len(rows)-35)
 
 if __name__ == "__main__":
     main()
