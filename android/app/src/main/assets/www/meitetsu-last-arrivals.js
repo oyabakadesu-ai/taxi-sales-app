@@ -21,11 +21,11 @@
   '西春':{
    line:'犬山線',
    weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:43',pdf:'20260314_IY_W2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:46',pdf:'20260314_IY_W2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'00:09',pdf:'20260314_IY_W1.pdf'}
    ],
    holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:36',pdf:'20260314_IY_H2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_H2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'00:09',pdf:'20260314_IY_H1.pdf'}
    ]
   },
