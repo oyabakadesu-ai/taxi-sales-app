@@ -65,6 +65,9 @@ jobs:
           assert.deepEqual(rows.trains.map(x=>x.time),['23:46','00:09']);
           rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},current);
           assert.deepEqual(rows.trains.map(x=>x.time),['23:37','23:52']);
+          assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-01-10T12:00:00+09:00')),'holiday');
+          assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-02-14T12:00:00+09:00')),'weekday');
+          assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-05-03T12:00:00+09:00')),'holiday');
           console.log('Official Meitetsu arrival schedule tests passed');
           NODE
           node --check android/app/src/main/assets/www/station-data.js

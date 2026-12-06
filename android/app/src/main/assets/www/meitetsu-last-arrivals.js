@@ -53,10 +53,56 @@
   '2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11',
   '2027-11-03','2027-11-23'
  ]);
+ function nthWeekdayOfMonth(year,month,weekday,nth){
+  const first=new Date(year,month-1,1).getDay();
+  return 1+((weekday-first+7)%7)+(nth-1)*7;
+ }
+ function equinoxDay(year,spring){
+  const base=spring?20.8431:23.2488;
+  return Math.floor(base+0.242194*(year-1980)-Math.floor((year-1980)/4));
+ }
+ function calculatedNationalHolidays(year){
+  const days=new Set();
+  const add=(month,day)=>days.add(year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'));
+  [[1,1],[2,11],[2,23],[4,29],[5,3],[5,4],[5,5],[8,11],[11,3],[11,23]].forEach(x=>add(x[0],x[1]));
+  add(1,nthWeekdayOfMonth(year,1,1,2));
+  add(7,nthWeekdayOfMonth(year,7,1,3));
+  add(9,nthWeekdayOfMonth(year,9,1,3));
+  add(10,nthWeekdayOfMonth(year,10,1,2));
+  add(3,equinoxDay(year,true));
+  add(9,equinoxDay(year,false));
+  const originals=Array.from(days);
+  // 振替休日：祝日が日曜日なら、次の祝日でない日を休日とする。
+  originals.forEach(key=>{
+   const d=new Date(key+'T12:00:00+09:00');
+   if(d.getDay()===0){
+    const next=new Date(d);next.setDate(next.getDate()+1);
+    let nextKey;
+    do{
+     nextKey=next.getFullYear()+'-'+String(next.getMonth()+1).padStart(2,'0')+'-'+String(next.getDate()).padStart(2,'0');
+     if(!days.has(nextKey))break;
+     next.setDate(next.getDate()+1);
+    }while(true);
+    days.add(nextKey);
+   }
+  });
+  // 国民の休日：祝日に挟まれた平日（5月4日など）。
+  for(let month=1;month<=12;month++){
+   const count=new Date(year,month,0).getDate();
+   for(let day=2;day<count;day++){
+    const key=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+    const prev=year+'-'+String(month).padStart(2,'0')+'-'+String(day-1).padStart(2,'0');
+    const next=year+'-'+String(month).padStart(2,'0')+'-'+String(day+1).padStart(2,'0');
+    if(days.has(prev)&&days.has(next))days.add(key);
+   }
+  }
+  return days;
+ }
  function dayType(date){
   const d=date instanceof Date?date:new Date(date||Date.now());
   const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const holiday=d.getFullYear()===2026?holidays2026.has(key):d.getFullYear()===2027?holidays2027.has(key):false;
+  const year=d.getFullYear();
+  const holiday=year===2026?holidays2026.has(key):year===2027?holidays2027.has(key):calculatedNationalHolidays(year).has(key);
   return d.getDay()===0||d.getDay()===6||holiday?'holiday':'weekday';
  }
  function normalizeName(name){return String(name||'').replace(/駅$/,'').trim();}
