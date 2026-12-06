@@ -159,8 +159,9 @@
   while((match=re.exec(section))){
    const hour=Number(match[1]),minute=Number(match[2]);
    if(hour>29||minute>59)continue;
-   const destination=String(match[3]||'').replace(/行き?$/,'').trim();
-   out.push({direction:destination+'方面行き',time:clockText(hour*60+minute),kind:'official-departure'});
+   let destination=String(match[3]||'').replace(/行き?$/,'').replace(/方面$/,'').trim();
+   const direction=destination.endsWith('行')?destination+'き':destination+'方面行き';
+   out.push({direction,time:clockText(hour*60+minute),kind:'official-departure'});
   }
   return out;
  }
