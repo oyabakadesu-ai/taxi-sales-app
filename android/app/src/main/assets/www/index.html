@@ -81,6 +81,18 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   </div>
   <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
  </section>
+<section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
+ <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
+ <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">海上保安庁の名古屋港入航予定を確認します。</p>
+ <div id="nagoyaShipArrivalsList" style="display:grid;gap:9px;margin-top:10px">
+  <div class="muted">フェリー・クルーズ船の入出港予定を表示します。</div>
+ </div>
+ <div style="display:grid;gap:6px;margin-top:10px">
+  <a href="#" onclick="openShipInfoSource('https://www.port-of-nagoya.jp/kanko/senpaku/1002548/index.html');return false">クルーズ船の長期入港予定（名古屋港公式）</a>
+  <a href="#" onclick="openShipInfoSource('https://www.taiheiyo-ferry.co.jp/koro/daiya/dec-n.html');return false">太平洋フェリーの運航日程（公式）</a>
+ </div>
+ <small class="muted" style="display:block;margin-top:9px">船舶動静は更新時点の予定です。天候・港湾状況などで変更される場合があります。旅客船以外の一般貨物船は原則表示しません。</small>
+</section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
  <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電の駅到着時刻を表示します（電車のみ）。</p>
@@ -3001,6 +3013,32 @@ function renderVenueEventPages(payload){
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
+function refreshNagoyaShipArrivals(){
+ const updated=document.getElementById('nagoyaShipArrivalsUpdated');
+ const list=document.getElementById('nagoyaShipArrivalsList');
+ if(updated)updated.textContent='海上保安庁の最新の入航予定を取得しています…';
+ if(list)list.innerHTML='<div class="muted">船舶情報を読み込み中…</div>';
+ if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchShipArrivals){AndroidVenueEventsBridge.fetchShipArrivals();return}
+ if(updated)updated.textContent='船舶情報の取得機能がまだ有効ではありません。アプリを更新してください。';
+ if(list)list.innerHTML='<div class="muted">このアプリの更新が必要です。</div>';
+}
+function renderNagoyaShipArrivals(payload){
+ let data={};try{data=JSON.parse(payload||'{}')}catch(e){}
+ const updated=document.getElementById('nagoyaShipArrivalsUpdated');
+ const list=document.getElementById('nagoyaShipArrivalsList');
+ if(!list)return;
+ if(data.error){if(updated)updated.textContent='情報を取得できませんでした：'+eventEscape(data.error);list.innerHTML='<div class="muted">通信状態を確認して、もう一度更新してください。</div>';return}
+ const rows=Array.isArray(data.rows)?data.rows:[];
+ if(updated)updated.textContent=(data.updated||'更新時刻不明')+' ／ 表示対象：直近の入航予定';
+ if(!rows.length){list.innerHTML='<div class="muted">直近の予定から対象となるフェリー・クルーズ船を確認できませんでした。長期予定は名古屋港公式ページをご確認ください。</div>';return}
+ list.innerHTML=rows.map(row=>{
+  const parts=String(row).split('|').map(x=>x.trim()).filter(Boolean);
+  const date=parts[0]||'日付不明',time=parts[1]||'時刻不明',movement=parts[2]||'入出港',berth=parts[3]||'岸壁情報なし',name=parts[4]||'船名不明',kind=/フェリー|太平洋フェリー/i.test(row)?'フェリー':'クルーズ船';
+  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+'</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(time)+'　'+eventEscape(movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(name)+'</div><div class="muted">岸壁：'+eventEscape(berth)+'</div></section>';
+ }).join('');
+}
+function openShipInfoSource(url){openNearbyExternal(url)}
+
 function refreshNearbyStations(){
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
@@ -3960,6 +3998,7 @@ restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
+refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
