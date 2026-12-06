@@ -46,7 +46,7 @@ def main():
             name = str(station.get("name") or "").strip()
             if not any(x in operator for x in OPERATOR_MARKERS):
                 continue
-            if line not in network or (line, name) not in inventory_names:
+            if line not in network or not any(line in inventory_line and station_name == name for inventory_line, station_name in inventory_names):
                 continue
             matches.append({
                 "name": name,
