@@ -99,6 +99,10 @@ jobs:
           const real=api.getSchedules({name:'名古屋',operator:'名古屋市交通局',network:'H08'});
           assert(real.length>0,'real extracted Higashiyama end table must resolve Nagoya station');
           assert(real.every(t=>t.url&&t.rows.length>1),'real subway schedule metadata incomplete');
+          for(const [line,station] of [['東山線','名古屋'],['名城線','金山'],['名港線','名古屋港'],['鶴舞線','伏見'],['桜通線','名古屋'],['上飯田線','平安通']]){
+            const schedules=api.getSchedules({name:station,operator:'名古屋市交通局',network:line});
+            assert(schedules.length>0,line+' official end table did not resolve '+station);
+          }
           window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{
             '東山線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',endTables:[{context:'藤が丘方面 / 終発',rows:[
               ['駅名','藤が丘行き'],['高畑','23:45'],['八田','23:46'],['岩塚','23:48'],['中村公園','23:50'],['中村日赤','23:52'],['本陣','23:53'],['亀島','23:55'],['名古屋','23:57'],['伏見','0:00'],['栄','0:02'],['星ヶ丘','0:16'],['藤が丘','0:23着']
