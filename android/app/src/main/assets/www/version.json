@@ -1,7 +1,7 @@
 {
-  "version": "1.9.108",
-  "releaseNotes": "東海道新幹線の公式時刻表リンクを、汎用PDFからJR東海の各駅時刻表検索へ変更。到着時刻未対応表示は維持。",
+  "version": "1.9.109",
+  "releaseNotes": "駅ごとに東京方面・大阪方面からの最終到着時刻を確認する導線を追加。到着時刻と発車時刻を混同しない表示を維持。",
   "updatedAt": "2026-12-06",
-  "versionCode": 195,
-  "versionName": "1.9.108"
+  "versionCode": 196,
+  "versionName": "1.9.109"
 }
