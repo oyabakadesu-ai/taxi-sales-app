@@ -28,11 +28,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Generate offline Aichi station data
+        run: python3 scripts/build_station_data.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/station-data.js
           node <<'NODE'
           const assert = require('assert');
           global.window = {};
