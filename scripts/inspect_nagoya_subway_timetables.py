@@ -42,7 +42,39 @@ def inspect(line, resource_id):
             extensions = Counter((n.rsplit(".", 1)[-1].lower() if "." in n else "(none)") for n in names)
             output.append("files: " + str(len(names)) + " extensions: " + repr(dict(extensions)))
             output.append("file samples: " + repr(names[:24]))
-            for name in [n for n in names if n.lower().endswith(".xlsx")][:2]:
+            # Inspect every station workbook, not just the first two examples.
+            for name in [n for n in names if n.lower().endswith(".xlsx")]:
+                book = openpyxl.load_workbook(io.BytesIO(archive.read(name)), data_only=True, read_only=False)
+                station_code = name.rsplit("/", 1)[-1].split("_")[-1].replace(".xlsx", "")
+                for sheet in book.worksheets:
+                    rows = list(sheet.iter_rows(values_only=True))
+                    for day_name, hour_col, first_col, end_col in (
+                        ("weekday", 1, 3, 48), ("holiday", 49, 51, max(51, sheet.max_column - 1))
+                    ):
+                        candidates = []
+                        for row in rows:
+                            hour_value = row[hour_col - 1] if len(row) >= hour_col else None
+                            try:
+                                hour = int(str(hour_value).strip())
+                            except (TypeError, ValueError):
+                                continue
+                            if not 0 <= hour <= 29:
+                                continue
+                            for col in range(first_col, min(end_col + 1, len(row))):
+                                value = row[col]
+                                try:
+                                    minute = int(str(value).strip())
+                                except (TypeError, ValueError):
+                                    continue
+                                if 0 <= minute <= 59:
+                                    candidates.append((hour * 60 + minute, hour, minute))
+                        if candidates:
+                            last = max(candidates, key=lambda item: item[0])
+                            output.append(
+                                "LAST_DEPARTURE_CANDIDATE: " + station_code + " / " +
+                                sheet.title + " / " + day_name + " / " +
+                                f"{last[1]:02d}:{last[2]:02d} / source_file=" + name
+                            )
                 book = openpyxl.load_workbook(io.BytesIO(archive.read(name)), data_only=True, read_only=False)
                 output.append("XLSX: " + name + " sheets: " + repr(book.sheetnames))
                 for sheet in book.worksheets[:2]:
