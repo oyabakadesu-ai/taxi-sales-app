@@ -3007,7 +3007,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  status.textContent=outsideNote+(cacheNotice||' 終電情報を取得しています…');
  box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
  }).join('')+'</ol>';
  const stationSnapshot=nearbyStationResults.slice();
  stationSnapshot.forEach(async(st,i)=>{
@@ -4526,5 +4526,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.98 build trigger: correct timetable departure vs arrival labels; remove invented 1-minute arrival estimate -->
+<!-- Android 1.9.105: deduplicate operator/line labels in offline station results -->
 </body></html>
