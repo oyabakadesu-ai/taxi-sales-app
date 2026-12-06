@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = "https://services.arcgis.com"
-STATIONS = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/RailwayStationPoint/FeatureServer/12/query"
+STATIONS = BASE + "/wlVTGRSYTzAbjjiC/arcgis/rest/services/RailwayStationPoint/FeatureServer/12/query"
 MUNICIPALITIES = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/" + urllib.parse.quote("全国市区町村界データ2022") + "/FeatureServer/0/query"
 ALLOWED = [
     "瀬戸市", "津島市", "尾張旭市", "豊明市", "日進市", "愛西市",
@@ -25,8 +25,17 @@ OUT = Path("android/app/src/main/assets/www/station-data.js")
 def request_json(url, params):
     query = urllib.parse.urlencode(params, doseq=True)
     req = urllib.request.Request(url + "?" + query, headers={"User-Agent": "TsubameTaxiDailyReport/1.9.104 (offline station asset builder)"})
-    with urllib.request.urlopen(req, timeout=45) as response:
-        data = json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=45) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        detail = ""
+        if hasattr(exc, "read"):
+            try:
+                detail = exc.read().decode("utf-8", "replace")[:500]
+            except Exception:
+                pass
+        raise RuntimeError("GIS request failed: " + req.full_url + " :: " + str(exc) + " :: " + detail) from exc
     if "error" in data:
         raise RuntimeError("ArcGIS error: " + json.dumps(data["error"], ensure_ascii=False))
     return data
