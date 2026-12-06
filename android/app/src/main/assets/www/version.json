@@ -1,7 +1,7 @@
 {
-  "version": "1.9.110",
-  "releaseNotes": "新幹線以外の駅に誤った東京・大阪方面ボタンが出ないよう修正。方向別ボタンは東海道新幹線に限定。",
+  "version": "1.9.111",
+  "releaseNotes": "あおなみ線は駅ごとの公式時刻表へ直接接続。近鉄は公式の駅別時刻表検索へ接続。",
   "updatedAt": "2026-12-06",
-  "versionCode": 197,
-  "versionName": "1.9.110"
+  "versionCode": 198,
+  "versionName": "1.9.111"
 }
