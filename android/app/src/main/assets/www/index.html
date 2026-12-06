@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.113 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.114 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -326,7 +326,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./document-pairing.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
-<script src="./station-data.js"></script>
+<script src="./station-data.js"></script>\n<script src="./meitetsu-last-arrivals.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3670,7 +3670,13 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：自動取得未対応<div style="margin-top:3px">駅への到着時刻を確認できるデータはまだ取得できていません。発車時刻を到着時刻として表示せず、公式時刻表を案内します。</div></div>';
+ const data=window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date());
+ if(data&&Array.isArray(data.trains)&&data.trains.length){
+  const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
+  const links=data.trains.map((t,i)=>'<button type="button" class="secondary" style="padding:6px 8px;font-size:11px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(i===0?'方面1の公式時刻表':'方面2の公式時刻表')+'</button>').join('');
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>最終到着時刻（公式時刻表・'+eventEscape(data.timetableType)+'）</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">'+links+'</div><div style="font-size:11px;margin-top:6px">駅の時刻表に記載された停車時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。</div></div>';
+ }
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：自動取得未対応<div style="margin-top:3px">この駅の到着時刻データはまだ対応していません。発車時刻を到着時刻として表示せず、公式時刻表を案内します。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
