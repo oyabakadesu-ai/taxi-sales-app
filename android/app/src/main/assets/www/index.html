@@ -3838,8 +3838,10 @@ function setupAppNavigation(){
   const chart=document.getElementById(id);if(!chart)return;
   const heading=chart.previousElementSibling;
   const panel=document.createElement('section');panel.className='panel';
-  if(heading&&heading.tagName==='H2')panel.appendChild(heading);
-  panel.appendChild(chart);pages.analysis.appendChild(panel);
+  const disclosure=document.createElement('details');disclosure.className='analysis-chart-detail';
+  const summary=document.createElement('summary');summary.textContent=(heading&&heading.tagName==='H2'?heading.textContent:'分析')+' の詳細を見る';
+  summary.style.cursor='pointer';summary.style.fontWeight='700';summary.style.fontSize='16px';
+  disclosure.appendChild(summary);disclosure.appendChild(chart);panel.appendChild(disclosure);pages.analysis.appendChild(panel);
  });
  groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
  groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
