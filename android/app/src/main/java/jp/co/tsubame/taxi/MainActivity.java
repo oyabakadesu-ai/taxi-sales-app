@@ -542,7 +542,7 @@ public class MainActivity extends Activity {
     }
   }
 
-  // 主要会場の公式イベントページを読み取り、今日の日付に対応する情報をWebViewへ返す。
+  // 主要会場の公式イベントページを読み取り、今日以降の日付に対応する情報をWebViewへ返す。
   // 外部APIや有料サービスは使用しない。
   private class VenueEventsBridge {
     private final String[][] pages={
@@ -553,7 +553,7 @@ public class MainActivity extends Activity {
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/index.html"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
-    @JavascriptInterface public void fetchTodayEvents(){
+    @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
