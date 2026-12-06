@@ -664,9 +664,44 @@ public class MainActivity extends Activity {
         byte[] buffer=new byte[8192];int n,total=0;
         while((n=in.read(buffer))!=-1){total+=n;if(total>700000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
       }
-      String html=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
-      String plain=android.text.Html.fromHtml(html).toString().replaceAll("[\\t\\r\\n]+"," ").replaceAll(" +"," ").trim();
-      return plain.length()>120000?plain.substring(0,120000):plain;
+      byte[] bytes=out.toByteArray();
+      String charsetName=null;
+      String contentType=c.getContentType();
+      if(contentType!=null){
+        java.util.regex.Matcher cm=java.util.regex.Pattern.compile("(?i)charset\\s*=\\s*[\"']?([a-zA-Z0-9._-]+)").matcher(contentType);
+        if(cm.find())charsetName=cm.group(1);
+      }
+      if(charsetName==null){
+        String header=new String(bytes,0,Math.min(bytes.length,8192),java.nio.charset.StandardCharsets.ISO_8859_1);
+        java.util.regex.Matcher mm=java.util.regex.Pattern.compile("(?i)<meta[^>]+charset\\s*=\\s*[\"']?([a-zA-Z0-9._-]+)").matcher(header);
+        if(mm.find())charsetName=mm.group(1);
+        if(charsetName==null){
+          mm=java.util.regex.Pattern.compile("(?i)<meta[^>]+content=[\"'][^\"']*charset\\s*=\\s*([a-zA-Z0-9._-]+)").matcher(header);
+          if(mm.find())charsetName=mm.group(1);
+        }
+      }
+      int offset=0;
+      if(bytes.length>=3&&(bytes[0]&255)==0xEF&&(bytes[1]&255)==0xBB&&(bytes[2]&255)==0xBF){charsetName="UTF-8";offset=3;}
+      else if(bytes.length>=2&&(bytes[0]&255)==0xFE&&(bytes[1]&255)==0xFF){charsetName="UTF-16BE";offset=2;}
+      else if(bytes.length>=2&&(bytes[0]&255)==0xFF&&(bytes[1]&255)==0xFE){charsetName="UTF-16LE";offset=2;}
+      java.nio.charset.Charset charset;
+      try{charset=charsetName==null?java.nio.charset.StandardCharsets.UTF_8:java.nio.charset.Charset.forName(charsetName);}
+      catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
+      String html=new String(bytes,offset,bytes.length-offset,charset);
+      html=html.replaceAll("(?is)<!--.*?-->"," ")
+        .replaceAll("(?is)<(script|style|noscript|svg|template|header|footer|nav)[^>]*>.*?</\\1>"," ")
+        .replaceAll("(?i)<br\\s*/?>","\\n")
+        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6])\\s*>","\\n")
+        .replaceAll("(?i)</t[dh]\\s*>","  ")
+        .replaceAll("<[^>]+>"," ");
+      String plain=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+      java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
+      for(String line:plain.split("\\r?\\n")){
+        String clean=line.replaceAll("[\\t\\u00a0]+"," ").replaceAll(" {2,}"," ").trim();
+        if(!clean.isEmpty()&&cleanLines.size()<500)cleanLines.add(clean);
+      }
+      String result=android.text.TextUtils.join("\\n",cleanLines);
+      return result.length()>120000?result.substring(0,120000):result;
     }finally{c.disconnect();}
   }
 
