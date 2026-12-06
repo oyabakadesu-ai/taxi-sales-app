@@ -2990,7 +2990,7 @@ function venueUpcomingSnippets(raw,venue){
  const today=new Date();today.setHours(0,0,0,0);
  const yearNow=today.getFullYear(),found=[];
  let contextYear=yearNow,contextMonth=0;
- const fullDate=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?/g;
+ const fullDate=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})(?!\d)日?/g;
  const monthDay=/(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/g;
  const dayOnly=/^\s*(\d{1,2})日(?:\s*[（(]|$)/;
  const monthHeading=/^(20\d{2})年\s*(\d{1,2})月$|^\s*(20\d{2})\s+(\d{1,2})\s*$/;
