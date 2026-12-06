@@ -3196,8 +3196,8 @@ function venueParseOfficialHtml(html,venue){
   if(venue==='愛知県芸術劇場'){
    for(const a of Array.from(doc.querySelectorAll('a[href]'))){
     const href=a.getAttribute('href')||'';
-    if(/^(?:#|javascript:)/i.test(href)||!/\\/event\\/detail\\//i.test(href))continue;
-    const anchorText=(a.textContent||'').replace(/\\s+/g,' ').trim();
+    if(/^(?:#|javascript:)/i.test(href)||!/\/event\/detail\//i.test(href))continue;
+    const anchorText=(a.textContent||'').replace(/\s+/g,' ').trim();
     const linkTitle=clean(anchorText);
     if(!validTitle(linkTitle))continue;
     let node=a.parentElement,matched=null;
