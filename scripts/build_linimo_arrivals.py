@@ -62,76 +62,39 @@ def parse_pdf(pdf_bytes):
     if not doc:
         raise RuntimeError("Linimo timetable PDF has no pages")
     page = doc[0]
-    row_groups = []
-    for block in page.get_text("dict").get("blocks", []):
-        for line in block.get("lines", []):
-            spans = line.get("spans", [])
-            if not spans:
-                continue
-            y = sum((span["bbox"][1] + span["bbox"][3]) / 2 for span in spans) / len(spans)
-            if y < 100 or y > 780:
-                continue
-            left_numbers = []
-            time_spans = []
-            for span in spans:
-                text = str(span.get("text", "")).strip()
-                x0 = span["bbox"][0]
-                if x0 < 105 and re.fullmatch(r"\d{1,2}", text):
-                    left_numbers.append(int(text))
-                elif x0 >= 105:
-                    time_spans.append(span)
-            if not time_spans:
-                continue
-            tokens = []
-            kinds = []
-            for span in time_spans:
-                values = re.findall(r"(?<!\d)(\d{1,2})(?!\d)", str(span.get("text", "")))
-                if not values:
-                    continue
-                kind = color_type(int(span.get("color", 0)))
-                for token in values:
-                    n = int(token)
-                    if 0 <= n <= 59:
-                        tokens.append(n)
-                        kinds.append(kind)
-            if tokens:
-                row_groups.append({
-                    "y": y,
-                    "hour": left_numbers[0] if left_numbers else None,
-                    "minutes": tokens,
-                    "kinds": kinds,
-                })
-    if not row_groups:
-        print("Linimo PDF text sample:", repr(page.get_text("text")[:1200]))
-        print("Linimo PDF page size:", page.rect)
-        spans = []
-        for block in page.get_text("dict").get("blocks", []):
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    spans.append((span.get("bbox"), span.get("text"), span.get("color")))
-        print("Linimo PDF span sample:", repr(spans[:80]))
-    from collections import Counter
-    color_counts = Counter()
-    span_samples = []
+    hour_marks = []
+    time_rows = {}
     for block in page.get_text("dict").get("blocks", []):
         for line in block.get("lines", []):
             for span in line.get("spans", []):
-                color_counts[hex(int(span.get("color", 0)))] += 1
-                if len(span_samples) < 60:
-                    span_samples.append((tuple(round(v, 1) for v in span.get("bbox", ())), span.get("text"), hex(int(span.get("color", 0)))))
-    print("Linimo PDF text sample:", repr(page.get_text("text")[:900]))
-    print("Linimo PDF page size:", page.rect, "color counts:", dict(color_counts))
-    print("Linimo PDF span sample:", repr(span_samples))
-    row_groups.sort(key=lambda row: row["y"])
-    current_hour = None
+                text = str(span.get("text", "")).strip()
+                x0 = span["bbox"][0]
+                y = (span["bbox"][1] + span["bbox"][3]) / 2
+                if y < 100 or y > page.rect.height - 35:
+                    continue
+                if x0 < 135 and re.fullmatch(r"\d{1,2}", text):
+                    hour = int(text)
+                    if 0 <= hour <= 23:
+                        hour_marks.append((y, hour))
+                elif x0 >= 135:
+                    values = re.findall(r"(?<!\d)(\d{1,2})(?!\d)", text)
+                    if not values:
+                        continue
+                    key = round(y / 2) * 2
+                    row = time_rows.setdefault(key, {"y": y, "values": []})
+                    kind = color_type(int(span.get("color", 0)))
+                    for token in values:
+                        minute = int(token)
+                        if 0 <= minute <= 59:
+                            row["values"].append((minute, kind))
+    if not hour_marks or not time_rows:
+        raise RuntimeError("Linimo timetable PDF hour/time rows could not be extracted")
+    hour_marks.sort()
     schedules = {"weekday1": [], "weekday2": [], "holiday": []}
-    for row in row_groups:
-        if row["hour"] is not None and 0 <= row["hour"] <= 23:
-            current_hour = row["hour"]
-        if current_hour is None:
-            continue
-        for minute, kind in zip(row["minutes"], row["kinds"]):
-            value = service_minute(current_hour, minute)
+    for row in sorted(time_rows.values(), key=lambda item: item["y"]):
+        hour = min(hour_marks, key=lambda mark: abs(mark[0] - row["y"]))[1]
+        for minute, kind in row["values"]:
+            value = service_minute(hour, minute)
             if kind == "black":
                 for key in schedules:
                     schedules[key].append(value)
@@ -145,7 +108,6 @@ def parse_pdf(pdf_bytes):
         if not schedules[key]:
             raise RuntimeError(f"Linimo timetable schedule is empty: {key}")
     return schedules
-
 
 def pdf_url(index, direction):
     # 01 = toward Fujigaoka; 02 = toward Yakusa.
