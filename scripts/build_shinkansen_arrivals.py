@@ -95,18 +95,18 @@ def extract_rows(page):
         target["spans"].append(span)
     for row in rows:
         row["spans"].sort(key=lambda s: s["x"])
-        row["label"] = norm(next((s["text"] for s in row["spans"] if s["x"] < 105), ""))
+        row["label"] = norm(row["spans"][0]["text"]) if row["spans"] else ""
     return rows
 
 
 def cells(row):
-    return {col_key(s["x"]): s["text"] for s in row["spans"] if s["x"] >= 105}
+    return {col_key(s["x"]): s["text"] for s in row["spans"][1:]}
 
 
 def time_cells(row):
     result = {}
     for span in row["spans"]:
-        if span["x"] < 105:
+        if span in row["spans"][:1]:
             continue
         value = parse_time(span["text"])
         if value is not None:
@@ -188,6 +188,9 @@ def parse_direction(pdf_bytes, direction):
     result = {}
     for day_type, values in day_values.items():
         if not values:
+            print("JR Central Shinkansen diagnostic direction:", direction, "day:", day_type)
+            print("JR Central PDF text sample:", repr(doc[0].get_text("text")[:1800]))
+            print("JR Central extracted row labels:", [r["label"] for r in extract_rows(doc[0])[:80]])
             raise RuntimeError(f"Shinkansen Nagoya arrival candidates missing: {direction} {day_type}")
         value, train_name = max(values, key=lambda item: item[0])
         result[day_type] = {"time": fmt(value), "train": train_name}
