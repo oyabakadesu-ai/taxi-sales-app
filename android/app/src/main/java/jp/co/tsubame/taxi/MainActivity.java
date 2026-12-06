@@ -691,8 +691,8 @@ public class MainActivity extends Activity {
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template|header|footer|nav)[^>]*>.*?</\\1>"," ")
         .replaceAll("(?i)<br\\s*/?>","\n")
-        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6])\\s*>","\n")
-        .replaceAll("(?i)</t[dh]\\s*>","  ")
+        .replaceAll("(?i)<a\\b[^>]*>","\n").replaceAll("(?i)</a\\s*>","\n")
+        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6]|t[dh])\\s*>","\n")
         .replaceAll("<[^>]+>"," ");
       String plain=android.text.Html.fromHtml(html).toString();
       java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
