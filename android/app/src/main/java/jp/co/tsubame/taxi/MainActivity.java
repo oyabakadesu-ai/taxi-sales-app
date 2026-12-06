@@ -587,7 +587,7 @@ public class MainActivity extends Activity {
           java.util.regex.Matcher updatedMatcher=java.util.regex.Pattern.compile("最終更新日時\\s*[:：]?\\s*([^\\n]+)").matcher(page);
           if(updatedMatcher.find())result.put("updated","最終更新："+updatedMatcher.group(1).trim());
           java.util.LinkedHashSet<String> rows=new java.util.LinkedHashSet<>();
-          java.util.regex.Pattern passenger=java.util.regex.Pattern.compile("フェリー|太平洋フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN|COSTA|コスタ|SEVEN SEAS|セブンシーズ|REGATTA|レガッタ|アマデア|AMADЕA|招商伊敦|ヘリテージ・アドベンチャラー",java.util.regex.Pattern.CASE_INSENSITIVE);
+          java.util.regex.Pattern passenger=java.util.regex.Pattern.compile("フェリー|太平洋フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN|COSTA|コスタ|SEVEN SEAS|セブンシーズ|REGATTA|レガッタ|アマデア|AMADEA|招商伊敦|ヘリテージ・アドベンチャラー",java.util.regex.Pattern.CASE_INSENSITIVE);
           for(String line:page.split("\\n")){
             String clean=line.replaceAll("\\s+"," ").trim();
             if(!clean.matches("^\\d{1,2}/\\d{1,2}\\s*\\|.*"))continue;
