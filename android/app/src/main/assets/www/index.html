@@ -88,12 +88,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
- <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電の駅到着時刻を表示します（電車のみ）。</p>
+ <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電欄は各駅から出る最終発車時刻を表示します。到着時刻とは異なるため、乗車後の到着時刻は公式時刻表で確認してください。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
   <b>🚉 近い駅・最大3件</b>
   <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
- <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定はアプリ内に収録した公開GISデータを使用し、検索時の通信は不要です。終電時刻は時刻表情報を別途確認します。出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
+ <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。終電時刻は別の時刻表情報を参照し、取得できない場合は各鉄道会社の公式時刻表を開けます。出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
 </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
@@ -3048,7 +3048,7 @@ async function loadNearbyStations(lat,lon){
  }
  writeNearbyStationCache(stations);
  renderNearbyStationResults(stations,requestId,location,inside,'端末内の駅データを使用');
- status.textContent=(inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'営業圏判定ができませんでした。':'営業圏内の最寄り駅を表示しています。')+' 通信なしで駅位置を検索しました。';
+ status.textContent=(inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'営業圏判定ができませんでした。':'営業圏内の最寄り駅を表示しています。')+' 駅位置は端末内データで検索しました（通信不要）。終電情報は別途確認します。';
 }
 function onTsubameLocationError(message){
  nearbyStationResults=[];
@@ -3699,10 +3699,10 @@ function renderNagoyaLastTrain(st){
 }
 
 function getOfficialStationTimetable(st){
- const operator=[st.operator,st.network,st.brand].filter(Boolean).join(' ');
+ const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
  if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway/.test(operator))return {label:'名古屋市交通局・公式終発時刻',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
  if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
- if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
+ if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表',url:'https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf'};\n if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
  if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
  if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
  if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
