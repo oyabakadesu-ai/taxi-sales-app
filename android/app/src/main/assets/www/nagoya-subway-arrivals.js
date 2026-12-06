@@ -63,15 +63,15 @@
   if(!raw)return null;
   const type=timetableType(date);
   function parse(text){
-   let m=String(text||'').match(/(\\d{1,2})\\s*時\\s*(\\d{1,2})\\s*分/);
-   if(!m)m=String(text||'').match(/(\\d{1,2}):(\\d{2})/);
+   let m=String(text||'').match(/(\d{1,2})\s*時\s*(\d{1,2})\s*分/);
+   if(!m)m=String(text||'').match(/(\d{1,2}):(\d{2})/);
    if(!m)return null;
    const hour=Number(m[1]),minute=Number(m[2]);
    if(hour>29||minute>59)return null;
    return {time:clockText(hour*60+minute),arrival:/着/.test(text)};
   }
-  const weekday=raw.match(/平日\\s*(\\d{1,2})\\s*時\\s*(\\d{1,2})\\s*分/);
-  const holiday=raw.match(/(?:土曜日・日曜日・休日|土日祝|土休日)\\s*(\\d{1,2})\\s*時\\s*(\\d{1,2})\\s*分/);
+  const weekday=raw.match(/平日\s*(\d{1,2})\s*時\s*(\d{1,2})\s*分/);
+  const holiday=raw.match(/(?:土曜日・日曜日・休日|土日祝|土休日)\s*(\d{1,2})\s*時\s*(\d{1,2})\s*分/);
   if(weekday&&holiday){
    const selected=type==='holiday'?holiday[0]:weekday[0];
    const parsed=parse(selected);
@@ -154,7 +154,7 @@
    }
   }
   const out=[];
-  const re=/(\\d{1,2})\\s*時\\s*(\\d{1,2})\\s*分\\s*[（(]([^）)]+)[）)]/g;
+  const re=/(\d{1,2})\s*時\s*(\d{1,2})\s*分\s*[（(]([^）)]+)[）)]/g;
   let match;
   while((match=re.exec(section))){
    const hour=Number(match[1]),minute=Number(match[2]);
