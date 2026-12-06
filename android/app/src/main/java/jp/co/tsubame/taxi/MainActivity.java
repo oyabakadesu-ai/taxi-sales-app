@@ -717,9 +717,13 @@ public class MainActivity extends Activity {
       if(month==0)return "";
       java.util.Calendar now=java.util.Calendar.getInstance();
       int year=now.get(java.util.Calendar.YEAR);
-      int currentMonth=now.get(java.util.Calendar.MONTH)+1;
-      if(month<currentMonth-6)year++;
-      else if(month>currentMonth+6)year--;
+      java.util.Calendar candidate=(java.util.Calendar)now.clone();
+      candidate.set(year,month-1,Integer.parseInt(m.group(2)),0,0,0);
+      candidate.set(java.util.Calendar.MILLISECOND,0);
+      java.util.Calendar today=(java.util.Calendar)now.clone();
+      today.set(java.util.Calendar.HOUR_OF_DAY,0);today.set(java.util.Calendar.MINUTE,0);today.set(java.util.Calendar.SECOND,0);today.set(java.util.Calendar.MILLISECOND,0);
+      // この一覧は今後の寄港予定だけを掲載するため、今年の日付が過去なら翌年として扱う。
+      if(candidate.before(today))year++;
       return year+"/"+month+"/"+Integer.parseInt(m.group(2));
     }
 
