@@ -1,7 +1,7 @@
 {
-  "version": "1.9.107",
-  "releaseNotes": "駅からの最終発車時刻を到着時刻として表示する処理を停止。到着時刻未対応の路線は未対応と表示し、公式時刻表へ案内。",
+  "version": "1.9.108",
+  "releaseNotes": "東海道新幹線の公式時刻表リンクを、汎用PDFからJR東海の各駅時刻表検索へ変更。到着時刻未対応表示は維持。",
   "updatedAt": "2026-12-06",
-  "versionCode": 194,
-  "versionName": "1.9.107"
+  "versionCode": 195,
+  "versionName": "1.9.108"
 }
