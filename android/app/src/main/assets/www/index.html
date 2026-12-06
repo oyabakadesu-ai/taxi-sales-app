@@ -3007,7 +3007,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  status.textContent=outsideNote+(cacheNotice||'');
  box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'大阪方面から到着\')">大阪方面から到着</button></div></li>';
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
@@ -3664,7 +3664,7 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">駅への最終到着時刻：未対応です（発車時刻は表示していません）</div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：時刻データ確認中（発車時刻とは区別して表示します）</div>';
 }
 
 function getOfficialStationTimetable(st){
@@ -3678,13 +3678,17 @@ function getOfficialStationTimetable(st){
  if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
  return null;
 }
-function openStationLastTrainSearch(index){
+function openStationArrivalSearch(index,direction){
  const st=nearbyStationResults[index];if(!st)return;
+ const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
+ const isShinkansen=/東海道新幹線|新幹線|Shinkansen/.test(operator);
+ if(isShinkansen){openNearbyExternal('https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf');return}
  const official=getOfficialStationTimetable(st);
  if(official){openNearbyExternal(official.url);return}
- const q=st.name+' '+[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ')+' 公式 時刻表 終電 最終列車';
+ const q=st.name+' '+operator+' '+direction+' 最終列車 到着時刻 公式 時刻表';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
+function openStationLastTrainSearch(index){openStationArrivalSearch(index,'最終到着時刻');}
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
