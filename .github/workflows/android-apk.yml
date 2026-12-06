@@ -82,6 +82,39 @@ jobs:
           node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/linimo-last-arrivals.js
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
+          node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
+          node <<'NODE'
+          const assert=require('assert');
+          global.window={};
+          require('./android/app/src/main/assets/www/nagoya-subway-end-data.generated.js');
+          const official=window.TSUBAME_NAGOYA_SUBWAY_END_DATA;
+          assert(official&&official.lines,'official Nagoya subway data missing');
+          for(const [name,line] of Object.entries(official.lines)){
+            assert(Array.isArray(line.endTables)&&line.endTables.length>=2,name+' official end tables missing');
+            assert(line.endTables.every(t=>/終発/.test(t.context||'')),name+' contains a non-terminal table');
+          }
+          require('./android/app/src/main/assets/www/nagoya-subway-arrivals.js');
+          const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
+          const real=api.getSchedules({name:'名古屋',operator:'名古屋市交通局',network:'H08'});
+          assert(real.length>0,'real extracted Higashiyama end table must resolve Nagoya station');
+          assert(real.every(t=>t.url&&t.rows.length>1),'real subway schedule metadata incomplete');
+          window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{
+            '東山線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',endTables:[{context:'藤が丘方面 / 終発',rows:[
+              ['駅名','藤が丘行き'],['高畑','23:45'],['八田','23:46'],['岩塚','23:48'],['中村公園','23:50'],['中村日赤','23:52'],['本陣','23:53'],['亀島','23:55'],['名古屋','23:57'],['伏見','0:00'],['栄','0:02'],['星ヶ丘','0:16'],['藤が丘','0:23着']
+            ]}]},
+            '名城線・名港線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',endTables:[{context:'名城線 / 終発',rows:[
+              ['駅名','左回り：ナゴヤドーム前矢田方面'],['ナゴヤドーム前矢田','23:25'],['大曽根','23:28'],['平安通','23:30着']
+            ]}]}
+          }};
+          const estimated=api.get({name:'中村公園',operator:'名古屋市交通局',network:'H04'});
+          assert(estimated&&estimated.trains.some(t=>t.kind==='estimate'&&t.time==='23:49'),'intermediate station arrival estimate invalid');
+          assert.equal(api.get({name:'名古屋',operator:'名古屋市交通局',network:'H08'}),null,'transfer station estimate must be suppressed');
+          const terminal=api.get({name:'藤が丘',operator:'名古屋市交通局',network:'H22'});
+          assert(terminal&&terminal.trains.some(t=>t.kind==='official'&&t.time==='00:23'),'official terminal arrival missing');
+          assert.equal(api.get({name:'大曽根',operator:'名古屋市交通局',network:'M01'}),null,'Meijo loop intermediate station must not get a guessed arrival');
+          assert.equal(api.get({name:'平安通',operator:'名古屋市交通局',network:'M02'}).trains[0].kind,'official','Meijo explicit terminal arrival should be retained');
+          console.log('Official Nagoya subway extraction and arrival tests passed');
+          NODE
           node <<'NODE'
           const assert=require('assert');global.window={};require('./android/app/src/main/assets/www/rail-arrival-estimator.js');const e=window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR;
           let x=e.estimateFromPreviousStation({departures:['23:48','23:51','00:02'],travelMinutes:4,direction:'東京方面',previousStation:'前駅'});
