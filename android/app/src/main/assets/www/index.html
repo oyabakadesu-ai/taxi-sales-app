@@ -3013,7 +3013,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
   const timetableSource=getOfficialStationTimetable(st);
   const arrivalButtons=shinkansen
-   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\\'東京方面から到着\\')">東京方面から到着・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\\'新大阪方面から到着\\')">新大阪方面から到着・公式時刻表</button></div>'
+   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'新大阪方面から到着\')">新大阪方面から到着・公式時刻表</button></div>'
    : timetableSource
     ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
     : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
