@@ -550,7 +550,8 @@ public class MainActivity extends Activity {
       {"愛知県武道館","https://aichi-budo.sakura.ne.jp/"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/hall/textpage/event/index.html"},
-      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/index.html"}
+      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/index.html"},
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
     @JavascriptInterface public void fetchTodayEvents(){
       new Thread(() -> {
