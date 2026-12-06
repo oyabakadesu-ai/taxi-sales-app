@@ -102,7 +102,7 @@
    if(line==='上飯田線'){
     const header=rawRows[0]||[];
     const targetColumn=header.findIndex(cell=>normalize(cell)===station);
-    if(targetColumn>0){
+    if(targetColumn>=0){
      const trains=[];
      rawRows.slice(1).forEach(row=>{
       if(!Array.isArray(row))return;
