@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Build verified offline Meitetsu last-arrival schedules from official route PDFs.
+
+The timetable matrix is read by station row and train-time cells. Only times
+printed on the station's own row are considered; explicit departure-only cells
+marked 発 are excluded. No third-party timetable or departure-time substitution.
+"""
+import html.parser
+import json
+import re
+import sys
+import urllib.parse
+import urllib.request
+from collections import defaultdict
+from pathlib import Path
+
+import fitz
+
+ROOT = "https://www.meitetsu.co.jp/train/timetable/"
+REVISION = "2026-03-14"
+OUT = Path("android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js")
+STATION_FILE = Path("android/app/src/main/assets/www/station-data.js")
+UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.129; +https://github.com/oyabakadesu-ai/taxi-sales-app)"
+
+
+class Links(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.hrefs = []
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.hrefs.append(href)
+
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=90) as response:
+        return response.read()
+
+
+def norm(value):
+    return re.sub(r"[\s　・･]", "", str(value or "")).replace("ヶ", "ケ")
+
+
+def parse_time_token(token):
+    token = str(token).strip()
+    if "発" in token:
+        return None
+    match = re.fullmatch(r"(\d{3,4})(?:着)?", token)
+    if not match:
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:着)?", token)
+        if not match:
+            return None
+        hour, minute = int(match.group(1)), int(match.group(2))
+    else:
+        digits = match.group(1)
+        hour = int(digits[:-2])
+        minute = int(digits[-2:])
+    if minute >= 60 or hour > 29:
+        return None
+    return hour * 60 + minute
+
+
+def fmt_time(minutes):
+    minutes %= 1440
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def cluster_words(words, tolerance=3.5):
+    rows = []
+    for word in sorted(words, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+        y = (word[1] + word[3]) / 2
+        if not rows or abs(y - rows[-1][0]) > tolerance:
+            rows.append([y, [word]])
+        else:
+            rows[-1][1].append(word)
+            rows[-1][0] = sum((w[1] + w[3]) / 2 for w in rows[-1][1]) / len(rows[-1][1])
+    return [sorted(items, key=lambda w: w[0]) for _, items in rows]
+
+
+def route_metadata(pdf, filename):
+    title = ""
+    origin = ""
+    for page in pdf:
+        text = page.get_text("text")[:2500]
+        if text.strip():
+            title = next((line.strip() for line in text.splitlines() if "線" in line and "→" in line), "")
+            match = re.search(r"（([^）]*→[^）]*)）", text)
+            if match:
+                parts = [p.strip() for p in match.group(1).split("→") if p.strip()]
+                if parts:
+                    origin = parts[0]
+            if title or origin:
+                break
+    line = re.sub(r"（.*", "", title).strip()
+    if not line:
+        line = re.sub(r"^20260314_|_[WH][12]\.pdf$", "", filename)
+    if origin == "神宮前":
+        origin = "名鉄名古屋"
+    if not origin:
+        origin = line
+    suffix = re.search(r"_([WH])([12])\.pdf$", filename)
+    if not suffix:
+        return None
+    day_type = "weekday" if suffix.group(1) == "W" else "holiday"
+    return line, f"{origin}方面から到着", day_type
+
+
+def station_times(pdf, station_names):
+    targets = [(name, norm(name)) for name in station_names if norm(name)]
+    targets.sort(key=lambda item: len(item[1]), reverse=True)
+    found = {}
+    for page in pdf:
+        words = page.get_text("words")
+        if not words:
+            continue
+        for row in cluster_words(words):
+            row_text = norm("".join(w[4] for w in row))
+            matched = next((name for name, key in targets if key in row_text), None)
+            if not matched:
+                continue
+            values = []
+            for word in row:
+                value = parse_time_token(word[4])
+                if value is not None:
+                    # After-midnight times belong to the end of the same service day.
+                    if value < 4 * 60:
+                        value += 1440
+                    values.append(value)
+            if values:
+                last = max(values)
+                found[matched] = max(found.get(matched, -1), last)
+    return found
+
+
+def load_station_names():
+    text = STATION_FILE.read_text(encoding="utf-8")
+    match = re.search(r"window\.TSUBAME_STATION_DATA\s*=\s*(\{.*\})\s*;", text, re.S)
+    if not match:
+        raise RuntimeError("station-data.js の JSON を読み取れません")
+    data = json.loads(match.group(1))
+    names = sorted({
+        str(st.get("name", "")).strip()
+        for st in data.get("stations", [])
+        if st.get("name") and re.search(r"名古屋鉄道|名鉄|Meitetsu", str(st.get("operator", "")))
+    })
+    if len(names) < 10:
+        raise RuntimeError(f"営業圏内の名鉄駅が不足しています: {len(names)}")
+    return names
+
+
+def main():
+    names = load_station_names()
+    page = fetch(ROOT)
+    parser = Links()
+    parser.feed(page.decode("utf-8", "replace"))
+    links = sorted({
+        urllib.parse.urljoin(ROOT, href)
+        for href in parser.hrefs
+        if re.search(rf"/{REVISION.replace('-', '')}_.*_[WH][12]\.pdf(?:$|[?#])", href)
+    })
+    if len(links) < 10:
+        raise RuntimeError(f"公式時刻表PDFの取得リンクが不足しています: {len(links)}")
+
+    schedules = defaultdict(lambda: {"line": "", "weekday": {}, "holiday": {}})
+    downloaded = 0
+    for url in links:
+        filename = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
+        try:
+            raw = fetch(url)
+            pdf = fitz.open(stream=raw, filetype="pdf")
+            meta = route_metadata(pdf, filename)
+            if not meta:
+                print("SKIP: timetable direction not identified:", filename)
+                continue
+            line, direction, day_type = meta
+            found = station_times(pdf, names)
+            for station, minutes in found.items():
+                item = schedules[station]
+                item["line"] = item["line"] or line
+                key = (line, direction)
+                current = item[day_type].get(key)
+                if current is None or minutes > current["minutes"]:
+                    item[day_type][key] = {
+                        "minutes": minutes,
+                        "pdf": filename,
+                        "line": line,
+                        "direction": direction,
+                    }
+            downloaded += 1
+            print(f"OK {filename}: {len(found)} station rows / {len(pdf)} pages")
+        except Exception as exc:
+            print(f"WARN {filename}: {exc}", file=sys.stderr)
+
+    result = {}
+    for station, item in schedules.items():
+        entry = {"line": item["line"]}
+        for day_type in ("weekday", "holiday"):
+            rows = []
+            for value in sorted(item[day_type].values(), key=lambda v: (v["line"], v["direction"])):
+                rows.append({
+                    "direction": value["direction"],
+                    "time": fmt_time(value["minutes"]),
+                    "pdf": value["pdf"],
+                })
+            if rows:
+                entry[day_type] = rows
+        if entry.get("weekday") or entry.get("holiday"):
+            result[station] = entry
+
+    if downloaded < 10 or len(result) < 10:
+        raise RuntimeError(f"公式PDF処理または駅時刻表の生成が不足: PDFs={downloaded}, stations={len(result)}")
+    required = ("徳重・名古屋芸大", "西春", "渕高")
+    missing = [name for name in required if name not in result]
+    if missing:
+        raise RuntimeError("既存の照合駅が生成データにありません: " + ", ".join(missing))
+
+    OUT.write_text(
+        "/* Generated from Meitetsu official 2026-03-14 route timetable PDFs. */\n"
+        "window.TSUBAME_MEITETSU_GENERATED=" + json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
+    print(f"Generated {len(result)} Meitetsu station schedules from {downloaded} official PDFs ({OUT.stat().st_size} bytes)")
+    for name in required:
+        print("KNOWN-STATION", name, json.dumps(result[name], ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

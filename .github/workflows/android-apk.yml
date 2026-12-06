@@ -30,16 +30,26 @@ jobs:
           gradle-version: '8.9'
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
+      - name: Generate official Meitetsu arrival timetable data
+        run: |
+          python3 -m pip install --disable-pip-version-check pymupdf
+          python3 scripts/build_meitetsu_arrivals.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node <<'NODE'
           const assert = require('assert');
           global.window = {};
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
+          const generated = window.TSUBAME_MEITETSU_GENERATED;
+          assert(generated && Object.keys(generated).length >= 10, 'generated Meitetsu station data missing');
+          for (const name of ['徳重・名古屋芸大','西春','渕高']) {
+            assert(generated[name] && (generated[name].weekday || generated[name].holiday), 'known station missing from official extraction: '+name);
+          }
           const get = window.TSUBAME_MEITETSU_ARRIVALS.get;
           const selectSchedule = window.TSUBAME_MEITETSU_ARRIVALS.selectSchedule;
           const weekdayOnly = {weekday:[{direction:'方面Aから到着',time:'23:50',pdf:'weekday.pdf'}]};
