@@ -1,7 +1,7 @@
 {
-  "version": "1.9.125",
-  "releaseNotes": "駅情報：名古屋市営地下鉄は駅別公式時刻表へ直接案内。JR東海は駅名検索付きの公式時刻表ページへ案内。",
+  "version": "1.9.126",
+  "releaseNotes": "駅情報：名鉄の方面別最終到着時刻リンクを、行先方向が分かる表示に改善。公式PDFの方向と画面表示を一致させました。",
   "updatedAt": "2026-12-06",
-  "versionCode": 212,
-  "versionName": "1.9.125"
+  "versionCode": 213,
+  "versionName": "1.9.126"
 }
