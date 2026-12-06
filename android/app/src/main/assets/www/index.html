@@ -187,7 +187,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <label for="assistantQuestion">質問する</label>
  <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
- <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
+ <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
 </section>
@@ -3373,6 +3373,14 @@ function refreshNagoyaShipArrivals(){
  if(updated)updated.textContent='船舶情報の取得機能がまだ有効ではありません。アプリを更新してください。';
  if(list)list.innerHTML='<div class="muted">このアプリの更新が必要です。</div>';
 }
+function assistantCheckCruiseArrivals(){
+ window.assistantCruiseLookupPending=true;
+ const answer=document.getElementById('assistantAnswer');
+ if(answer)answer.textContent='アッシーが名古屋港の公式予定と公開クルーズ航程を照合しています…';
+ refreshNagoyaShipArrivals();
+ const panel=document.getElementById('nagoyaShipArrivalsPanel');
+ if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
 // 名古屋港管理組合の公式クルーズ船予定表（2026/12/4更新）から、直近の長期予定を収録。
 // 公式ページで予定変更を確認できるよう、カードにも情報源を明記する。
 const nagoyaOfficialCruiseLongTermRows=[
@@ -3399,6 +3407,14 @@ function renderNagoyaShipArrivals(payload){
  const globalShipPattern=/(navigator|ナビゲーター|norwegian|ノルウェージャン|sapphire princess|サファイア・プリンセス|westerdam|ウエステルダム|seven seas|セブンシーズ|oceania|オーシャニア|silver (muse|moon|shadow)|シルバー・(ミューズ|ムーン|シャドウ)|azamara|アザマラ|explora|エクスプローラ|celebrity|セレブリティ|diamond princess|ダイヤモンド・プリンセス|queen elizabeth|クイーン・エリザベス|seabourn|シーボーン|msc bellissima|コスタ|costa|amadea|アマデア|regatta|レガッタ|crystal|クリスタル)/i;
  const sourceRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
  const merged=new Map();
+ const canonicalShipKey=name=>{
+  const n=String(name||'').toLowerCase().replace(/[\\s._・･\-]/g,'');
+  if(/navigator|ナビゲーター/.test(n))return 'navigator-of-the-seas';
+  if(/norwegianjade|ノルウェージャンジェイド/.test(n))return 'norwegian-jade';
+  if(/sapphireprincess|サファイアプリンセス/.test(n))return 'sapphire-princess';
+  if(/westerdam|ウエステルダム/.test(n))return 'westerdam';
+  return n;
+ };
  sourceRows.forEach(row=>{
   const p=String(row).split('|').map(x=>String(x||'').trim());
   if(p.length<5)return;
@@ -3426,7 +3442,7 @@ function renderNagoyaShipArrivals(payload){
    source:p[5]||'情報源未確認',previous:p[6]||'未確認',next:p[7]||'未確認',
    line:p[8]||'',passengers:p[9]||'',departure:p[10]||'',tonnage:p[11]||'',year,month,day
   };
-  const key=year+'/'+month+'/'+day+'/'+name.toLowerCase();
+  const key=year+'/'+month+'/'+day+'/'+canonicalShipKey(name);
   const old=merged.get(key);
   if(!old){merged.set(key,item);return}
   const oldOfficial=/名古屋港公式|海上保安庁/.test(old.source);
@@ -3450,6 +3466,7 @@ function renderNagoyaShipArrivals(payload){
  if(!rows.length){
   const errors=[data.coastGuardError,data.itineraryError].filter(Boolean).join(' ／ ');
   list.innerHTML='<div class="muted">現在確認できる大型国際クルーズ船の名古屋港入港予定はありません。'+(errors?'取得状況：'+eventEscape(errors):'')+'</div>';
+  if(window.assistantCruiseLookupPending){const answer=document.getElementById('assistantAnswer');if(answer)answer.textContent='アッシーの調査結果：現在、確認できる大型国際クルーズ船の入港予定はありません。情報源の更新後に再確認できます。';window.assistantCruiseLookupPending=false;}
   return;
  }
  rows=rows.slice(0,12);
@@ -3464,6 +3481,14 @@ function renderNagoyaShipArrivals(payload){
   const gt=item.tonnage?'総トン数：約'+Number(item.tonnage).toLocaleString('ja-JP')+'トン':'';
   return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>大型クルーズ客船</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:18px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+' 入港'+eventEscape(dep)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(item.name)+'</div><div class="muted">岸壁：'+eventEscape(item.berth)+'</div><div class="muted">'+eventEscape(prev)+' ／ '+eventEscape(next)+'</div>'+(line?'<div class="muted">'+eventEscape(line)+'</div>':'')+(pax?'<div class="muted">'+eventEscape(pax)+'</div>':'')+(gt?'<div class="muted">'+eventEscape(gt)+'</div>':'')+'<div class="muted" style="font-size:11px;margin-top:5px">情報源：'+eventEscape(item.source)+(official?'（公式）':'（参考情報）')+'</div></section>';
  }).join('');
+ if(window.assistantCruiseLookupPending){
+  const answer=document.getElementById('assistantAnswer');
+  if(answer){
+   const summary=rows.slice(0,6).map(x=>(x.year+'年'+(x.month+1)+'月'+x.day+'日 '+x.name+'（前港：'+(x.previous||'未確認')+'／次港：'+(x.next||'未確認')+'）')).join('\n');
+   answer.textContent='アッシーの調査結果：今後の入港予定 '+rows.length+'件を確認しました。\n'+summary+'\n詳細はホームの「名古屋港・船舶入港情報」に表示しています。';
+  }
+  window.assistantCruiseLookupPending=false;
+ }
 }
 function openShipInfoSource(url){openNearbyExternal(url)}
 
