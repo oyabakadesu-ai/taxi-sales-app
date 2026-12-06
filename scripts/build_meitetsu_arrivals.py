@@ -170,7 +170,7 @@ def station_times(pdf, station_names):
                 first, second = candidates[0], candidates[1]
                 d1, d2 = abs(first["y"] - label_y), abs(second["y"] - label_y)
                 # Label centered between arrival/departure rows: prefer 着.
-                if abs(d1 - d2) <= 2.2:
+                if abs(d1 - d2) <= 4.5:
                     arrival_rows = [row for row in candidates[:2] if row["arrival"]]
                     chosen = arrival_rows[0] if arrival_rows else min(candidates[:2], key=lambda row: row["y"])
                 elif first["departure"] and second["arrival"] and abs(d1 - d2) <= 4.0:
