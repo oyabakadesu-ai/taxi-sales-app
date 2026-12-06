@@ -19,6 +19,7 @@ on:
       - 'android/app/src/main/assets/www/rail-arrival-estimator.js'
       - 'scripts/build_area_railway_inventory.py'
       - 'scripts/build_station_data.py'
+      - 'scripts/inspect_nagoya_subway_end_pages.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -43,6 +44,8 @@ jobs:
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
         run: python3 scripts/build_area_railway_inventory.py
+      - name: Inspect official Nagoya subway end timetable tables
+        run: python3 scripts/inspect_nagoya_subway_end_pages.py
       - name: Generate official Meitetsu arrival timetable data
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
