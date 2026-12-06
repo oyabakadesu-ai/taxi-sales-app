@@ -93,6 +93,22 @@ jobs:
           NODE
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
           python3 - <<'PY'
+          import json, pathlib, re
+          manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
+          gradle = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
+          html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          match = re.search(r"versionName\\s+'([^']+)'", gradle)
+          if not match:
+              raise SystemExit("Android versionName missing")
+          app_version = match.group(1)
+          expected = f"<!-- TSUBAME_HTML_REVISION: {app_version} -->"
+          if manifest.get("version") != app_version or manifest.get("versionName") != app_version:
+              raise SystemExit("version.json and Android versionName do not match")
+          if expected not in html:
+              raise SystemExit(f"HTML revision marker does not match Android versionName: expected {expected}")
+          print(f"Android, manifest and HTML revision markers all match: {app_version}")
+          PY
+          python3 - <<'PY'
           from pathlib import Path
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           keys = "const keys=type==='sales'?['給与対象営収','営業回数','始業','終業']:"
