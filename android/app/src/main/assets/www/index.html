@@ -2985,7 +2985,7 @@ function refreshNagoyaEvents(){
  if(list)list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
- if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchTodayEvents();return}
+ if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents();return}
  if(status)status.textContent='このアプリの更新が必要です。最新版に更新してから再度お試しください。';
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
@@ -3762,10 +3762,10 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel','period'],
-  performance:['analytics'],
-  analysis:['homeGoalPanel','recentWorkPanel','assistantPanel','dispatchAnalysisPanel'],
-  reports:['entry','cameraGuide','records','photo'],
+  home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel'],
+  performance:['performanceCalendarPanel'],
+  analysis:['period','homeGoalPanel','recentWorkPanel','assistantPanel','dispatchAnalysisPanel','analytics'],
+  reports:['entry','records','photo'],
   settings:[]
  };
  const pages={};
@@ -3773,86 +3773,24 @@ function setupAppNavigation(){
   const page=document.createElement('section');page.className='app-page'+(key==='home'?' active':'');page.dataset.appPage=key;page.id='appPage-'+key;
   main.insertBefore(page,main.firstChild);pages[key]=page;
  });
- const cards=main.querySelector('.cards');
- groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
- if(cards)pages.analysis.appendChild(cards);
- groups.performance.forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
  const analytics=document.getElementById('analytics');
  if(analytics){
-  const settingsCard=document.createElement('section');settingsCard.className='panel';settingsCard.id='goalSettingsPanel';
-  settingsCard.innerHTML='<h2>売上目標・勤務回数の設定</h2>';
-  const goalGrid=analytics.querySelector('.formgrid');
-  if(goalGrid)settingsCard.appendChild(goalGrid);
-  const saveRow=Array.from(analytics.children).find(el=>el.classList?.contains('row')&&el.querySelector('button[onclick="saveGoal()"]'));
-  if(saveRow)settingsCard.appendChild(saveRow);
-  const note=Array.from(analytics.children).find(el=>el.tagName==='P'&&el.textContent.includes('初期設定は月22回'));
-  if(note)settingsCard.appendChild(note);
-  const closeDayBox=document.createElement('div');closeDayBox.style.marginTop='14px';
-  closeDayBox.innerHTML='<h3 style="font-size:15px;margin:0 0 8px">締め日の設定</h3><p class="muted">初期設定は毎月15日締め（16日〜翌15日）。変更すると集計期間・目標・ホーム画面に反映します。</p><div class="row" style="align-items:center"><label for="closingDayInput" style="margin:0">毎月の締め日</label><input id="closingDayInput" type="number" min="1" max="31" step="1" inputmode="numeric" style="max-width:100px" value="15"><span>日</span><button type="button" class="secondary" onclick="saveClosingDay()">締め日を保存</button></div><p id="closingDayStatus" class="muted" role="status"></p>';
-  settingsCard.appendChild(closeDayBox);
-  const cloudBox=document.createElement('div');cloudBox.style.marginTop='16px';cloudBox.style.paddingTop='14px';cloudBox.style.borderTop='1px solid var(--line)';
-  cloudBox.innerHTML='<h3 style="font-size:15px;margin:0 0 7px">Googleドライブ連携・自動バックアップ</h3><p class="muted">日報・営業明細・売上目標などの構造化データを、Googleドライブ内の選択したフォルダへ自動保存します。写真・自由記入メモ・入力途中の下書きは同期しません。スマホ内の保存データが正本です。</p><div class="row"><button id="cloudChooseFolderButton" type="button">Googleドライブの保存先を選ぶ</button><button id="cloudSyncNowButton" type="button" class="secondary">今すぐ同期</button></div><div class="row" style="margin-top:7px"><button id="cloudDisconnectButton" type="button" class="secondary">Googleドライブとの同期を解除</button></div><p id="cloudSyncStatus" class="muted" role="status">保存先は未設定です。</p><p class="muted">※保存先選択画面でGoogleドライブを開き、保存先フォルダを選択してください。ファイル名は「つばめタクシー日報_ChatGPT用データ.json」です。この保存はバックアップであり、ChatGPTからの直接閲覧には別途ChatGPT側のGoogleドライブ接続が必要です。</p>';
-  pages.settings.appendChild(cloudBox);
-  const cloudStatus=cloudBox.querySelector('#cloudSyncStatus');
-  cloudBox.querySelector('#cloudChooseFolderButton').addEventListener('click',function(event){
-   event.preventDefault();event.stopPropagation();
-   cloudStatus.textContent='ボタン操作を受け取りました。Android連携を確認しています…';
-   try{
-    if(!window.AndroidCloudBackupBridge){cloudStatus.textContent='Androidアプリ本体との接続がありません。アプリの更新状態を確認してください。';return;}
-    window.AndroidCloudBackupBridge.chooseFolder();
-    cloudStatus.textContent='Androidへ保存先選択を依頼しました。フォルダ選択画面が開くか確認してください。';
-   }catch(error){cloudStatus.textContent='起動エラー: '+(error&&error.message?error.message:String(error));}
-  });
-  const cloudSyncButton=cloudBox.querySelector('#cloudSyncNowButton');
-  cloudSyncButton.onclick=function(event){
-   if(event){event.preventDefault();event.stopPropagation();}
-   cloudStatus.textContent='同期ボタンを受け取りました。保存先とデータを確認しています…';
-   cloudSyncButton.disabled=true;
-   const originalLabel='今すぐ同期';
-   cloudSyncButton.textContent='同期処理中…';
-   try{
-    const bridge=window.AndroidCloudBackupBridge;
-    if(!bridge){cloudStatus.textContent='Androidアプリ本体との接続がありません。アプリを再起動してください。';return;}
-    if(!bridge.hasFolder()){cloudStatus.textContent='保存先が未設定です。「Googleドライブの保存先を選ぶ」から選択してください。';return;}
-    cloudStatus.textContent='バックアップデータを作成しています…';
-    const payload=buildCloudBackupJson();
-    if(!payload || typeof payload!=='string'){throw new Error('バックアップデータを作成できませんでした');}
-    cloudStatus.textContent='Googleドライブへ保存を依頼しました。完了通知を待っています…';
-    bridge.saveJson(payload,'つばめタクシー日報_ChatGPT用データ.json');
-   }catch(error){
-    cloudStatus.textContent='同期エラー: '+(error&&error.message?error.message:String(error));
-   }finally{
-    cloudSyncButton.disabled=false;
-    cloudSyncButton.textContent=originalLabel;
-   }
-  };
-  cloudBox.querySelector('#cloudDisconnectButton').addEventListener('click',function(event){
-   event.preventDefault();event.stopPropagation();
-   cloudStatus.textContent='解除ボタンの操作を受け取りました。';
-   try{disconnectCloudBackup();}catch(error){cloudStatus.textContent='解除エラー: '+(error&&error.message?error.message:String(error));}
-  });
-  pages.settings.appendChild(settingsCard);
-  const closingInput=document.getElementById('closingDayInput');if(closingInput)closingInput.value=closingDay();
+  const heading=Array.from(analytics.querySelectorAll('h2')).find(el=>el.textContent.includes('実績一覧（月間カレンダー）'));
+  if(heading){
+   const panel=document.createElement('section');panel.className='panel';panel.id='performanceCalendarPanel';
+   let node=heading;
+   while(node){const next=node.nextElementSibling;panel.appendChild(node);if(node.id==='performanceDetail')break;node=next;}
+   pages.performance.appendChild(panel);
+  }
  }
- ['dailyChart','weekdayChart','dispatchChart','pickupLocationChart','shiftAnalysis'].forEach(id=>{
-  const chart=document.getElementById(id);if(!chart)return;
-  const heading=chart.previousElementSibling;
-  const panel=document.createElement('section');panel.className='panel';
-  const disclosure=document.createElement('details');disclosure.className='analysis-chart-detail';
-  const summary=document.createElement('summary');summary.textContent=(heading&&heading.tagName==='H2'?heading.textContent:'分析')+' の詳細を見る';
-  summary.style.cursor='pointer';summary.style.fontWeight='700';summary.style.fontSize='16px';
-  disclosure.appendChild(summary);disclosure.appendChild(chart);panel.appendChild(disclosure);pages.analysis.appendChild(panel);
- });
+ groups.home.forEach(id=>{const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
  groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
  groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
- const menuPanel=Array.from(main.querySelectorAll(':scope > section.panel')).find(el=>el.querySelector('h2')?.textContent.trim()==='メニュー');
- if(menuPanel)pages.settings.appendChild(menuPanel);
+ const cards=main.querySelector(':scope > .cards');if(cards)pages.analysis.insertBefore(cards,pages.analysis.firstChild);
+ const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
+ Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
- window.addEventListener('popstate',event=>{if(event.state&&event.state.appPage)setAppPage(event.state.appPage,false);else setAppPage('home',false)});
  setAppPage('home',false);
- const clock=document.getElementById('headerDateTime');
- const updateClock=()=>{const d=new Date();clock.textContent=d.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'})+'　'+d.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})};
- updateClock();setInterval(updateClock,30000);
 }
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');}
 const BACKUP_LOCAL_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'];
