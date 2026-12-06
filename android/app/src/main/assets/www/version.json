@@ -1,5 +1,5 @@
 {
-  "version": "1.9.65",
-  "releaseNotes": "最寄り駅の終電情報に更新ボタンを追加",
+  "version": "1.9.66",
+  "releaseNotes": "集客イベントと駅情報を別枠に分離",
   "updatedAt": "2026-12-06"
 }
