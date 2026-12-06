@@ -2941,6 +2941,45 @@ function readNearbyStationCache(){
 function writeNearbyStationCache(stations){
  try{localStorage.setItem(NEARBY_STATION_CACHE_KEY,JSON.stringify({savedAt:Date.now(),stations:stations}));}catch(e){}
 }
+function parseNearbyStationResponse(raw,contentType){
+ const source=String(raw||'').trim();
+ if(!source)throw new Error('駅データが空でした');
+ if(source[0]==='{'||source[0]==='['){
+  try{const json=JSON.parse(source);if(json&&Array.isArray(json.elements))return json;throw new Error('JSONに駅データがありません');}
+  catch(e){throw new Error('JSON解析失敗：'+(e.message||'形式不正'));}
+ }
+ if(source[0]==='<'){
+  let doc;
+  try{doc=new DOMParser().parseFromString(source,'application/xml');}
+  catch(e){throw new Error('XML解析に失敗しました');}
+  if(!doc||doc.getElementsByTagName('parsererror').length)throw new Error('XML応答を解析できません（HTMLのエラー画面等の可能性）');
+  const root=doc.documentElement;
+  if(!root||!['osm','overpass','xml'].includes(String(root.localName||root.nodeName).toLowerCase()))throw new Error('駅データではないXML応答でした');
+  const elements=[];
+  const children=Array.from(root.children||[]);
+  for(const el of children){
+   const type=String(el.localName||el.nodeName).toLowerCase();
+   if(!['node','way','relation'].includes(type))continue;
+   const tags={};
+   for(const tag of Array.from(el.children||[])){
+    if(String(tag.localName||tag.nodeName).toLowerCase()==='tag'){
+     const k=tag.getAttribute('k'),v=tag.getAttribute('v');if(k)tags[k]=v||'';
+    }
+   }
+   const center=el.getElementsByTagName('center')[0];
+   const lat=Number(el.getAttribute('lat')||(center&&center.getAttribute('lat')));
+   const lon=Number(el.getAttribute('lon')||(center&&center.getAttribute('lon')));
+   elements.push({type:type,lat:Number.isFinite(lat)?lat:undefined,lon:Number.isFinite(lon)?lon:undefined,center:center?{lat:Number(center.getAttribute('lat')),lon:Number(center.getAttribute('lon'))}:undefined,tags:tags});
+  }
+  if(!elements.length){
+   const remark=doc.getElementsByTagName('remark')[0];
+   throw new Error(remark&&remark.textContent?'駅データ取得元：'+remark.textContent.trim().slice(0,140):'XML応答に駅データがありません');
+  }
+  return {elements:elements};
+ }
+ const preview=source.replace(/\\s+/g,' ').slice(0,100);
+ throw new Error('JSON/XML以外の応答でした：'+preview);
+}
 function normalizeNearbyStations(payload,lat,lon){
  const unique=new Map();
  for(const el of (payload.elements||[])){
@@ -2994,9 +3033,10 @@ async function loadNearbyStations(lat,lon){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
    try{
     const url=method==='GET'?endpoint+'?data='+encodeURIComponent(q):endpoint;
-    const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'}:{'Accept':'application/json'},body:method==='POST'?'data='+encodeURIComponent(q):undefined,signal:controller.signal,cache:'no-store'});
+    const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json, application/xml, text/xml;q=0.9'}:{'Accept':'application/json, application/xml, text/xml;q=0.9'},body:method==='POST'?'data='+encodeURIComponent(q):undefined,signal:controller.signal,cache:'no-store'});
     if(!response.ok)throw new Error('HTTP '+response.status);
-    const data=await response.json();
+    const raw=await response.text();
+    const data=parseNearbyStationResponse(raw,response.headers&&response.headers.get?response.headers.get('content-type')||'':'');
     if(!data||!Array.isArray(data.elements))throw new Error('駅データの形式が不正です');
     payload=data;break;
    }catch(e){
