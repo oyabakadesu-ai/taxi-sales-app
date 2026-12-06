@@ -3003,7 +3003,7 @@ function venueUpcomingSnippets(raw,venue){
    .replace(/[（(][日月火水木金土祝][)）]/g,' ')
    .replace(/^(?:開場|開演|開始|OPEN|START)\s*[:：]?\s*[0-2]?\d[:：][0-5]\d\s*/i,'')
    .replace(/^[年月日曜日()（）\s・,，.\-／/]+/,'')
-   .replace(/^\\s*(?:TODAY(?:'S)?|本日開催)\\s*/i,' ')
+   .replace(/^\s*(?:TODAY(?:'S)?|本日開催)\s*/i,' ')
    .replace(/^(開催|公演|イベント)\s*/,'').replace(/\s+/g,' ').trim();
  }
  function usableTitle(value){
