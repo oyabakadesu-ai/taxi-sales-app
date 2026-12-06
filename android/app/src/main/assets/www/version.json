@@ -1,7 +1,7 @@
 {
-  "version": "1.9.126",
-  "releaseNotes": "駅情報：名鉄の方面別最終到着時刻リンクを、行先方向が分かる表示に改善。公式PDFの方向と画面表示を一致させました。",
+  "version": "1.9.127",
+  "releaseNotes": "駅情報：2027年9月22日の国民の休日を土休日ダイヤ判定に追加し、テストを拡充。",
   "updatedAt": "2026-12-06",
-  "versionCode": 213,
-  "versionName": "1.9.126"
+  "versionCode": 214,
+  "versionName": "1.9.127"
 }

@@ -68,6 +68,7 @@ jobs:
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-01-10T12:00:00+09:00')),'holiday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-02-14T12:00:00+09:00')),'weekday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2028-05-03T12:00:00+09:00')),'holiday');
+          assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-09-22T12:00:00+09:00')),'holiday');
           console.log('Official Meitetsu arrival schedule tests passed');
           NODE
           node --check android/app/src/main/assets/www/station-data.js
