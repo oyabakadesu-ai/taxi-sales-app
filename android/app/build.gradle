@@ -1,3 +1,4 @@
+// Release build marker: Android 1.9.92
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
