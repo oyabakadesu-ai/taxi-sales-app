@@ -600,40 +600,197 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void fetchShipArrivals(){
       new Thread(() -> {
         org.json.JSONObject result=new org.json.JSONObject();
+        java.util.LinkedHashMap<String,String> rows=new java.util.LinkedHashMap<>();
+        java.util.ArrayList<String> sourceStatus=new java.util.ArrayList<>();
         try{
           String page=downloadShipMovementText("https://www6.kaiho.mlit.go.jp/nagoyako/schedule/NAGOYAKO/schedule_3.html");
           java.util.regex.Matcher updatedMatcher=java.util.regex.Pattern.compile("最終更新日時\\s*[:：]?\\s*([^\\n]+)").matcher(page);
-          if(updatedMatcher.find())result.put("updated","最終更新："+updatedMatcher.group(1).trim());
-          java.util.LinkedHashSet<String> rows=new java.util.LinkedHashSet<>();
-          java.util.regex.Pattern passenger=java.util.regex.Pattern.compile("フェリー|太平洋フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN|COSTA|コスタ|SEVEN SEAS|セブンシーズ|REGATTA|レガッタ|アマデア|AMADEA|招商伊敦|ヘリテージ・アドベンチャラー",java.util.regex.Pattern.CASE_INSENSITIVE);
+          if(updatedMatcher.find())result.put("updated","海上保安庁 "+updatedMatcher.group(1).trim());
+          java.util.regex.Pattern passenger=java.util.regex.Pattern.compile(
+            "NAVIGATOR|ナビゲーター|NORWEGIAN|ノルウェージャン|SAPPHIRE PRINCESS|サファイア・プリンセス|WESTERDAM|ウエステルダム|SEVEN SEAS|セブンシーズ|OCEANIA|オーシャニア|SILVER (MUSE|MOON|SHADOW)|シルバー・(ミューズ|ムーン|シャドウ)|AZAMARA|アザマラ|EXPLORA|エクスプローラ|CELEBRITY|セレブリティ|DIAMOND PRINCESS|ダイヤモンド・プリンセス|QUEEN ELIZABETH|クイーン・エリザベス|SEABOURN|シーボーン|MSC BELLISSIMA|コスタ|COSTA|AMADEA|アマデア|REGATTA|レガッタ|CRYSTAL|クリスタル",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
           for(String line:page.split("\\n")){
             String clean=line.replaceAll("\\s+"," ").trim();
             if(!clean.matches("^\\d{1,2}/\\d{1,2}\\s*\\|.*"))continue;
             String[] cells=clean.split("\\s*\\|\\s*");
-            // 海上保安庁ページの列順：月日・曜日・時刻・入出・航路・岸壁・船名…
-            if(cells.length<13)continue;
+            if(cells.length<9)continue;
             String movement=cells[3].trim(),name=cells[6].trim();
-            if(!("入港".equals(movement)||"出港".equals(movement)))continue;
-            boolean ferry="太平洋フェリー".equals(cells[12].trim())||name.contains("フェリー");
-            boolean knownPassenger=ferry||passenger.matcher(name).find();
-            if(!knownPassenger)continue;
-            // 大型船に限定：海保表の総トン数が10,000トン以上、または全長150m以上。
-            // 数値が欠けている場合は誤って小型船を混ぜないよう除外する。
+            if(!"入港".equals(movement))continue;
+            if(!passenger.matcher(name).find())continue;
             double grossTonnage=parseShipSizeNumber(cells[7]);
             double lengthMeters=parseShipSizeNumber(cells[8]);
             if(grossTonnage<10000d&&lengthMeters<150d)continue;
-            String row=cells[0]+"|"+cells[2]+"|"+movement+"|"+cells[5]+"|"+name;
-            rows.add(row);
+            String row=cells[0]+"|"+cells[2]+"|入港|"+cells[5]+"|"+name+
+              "|海上保安庁・名古屋港入航予定（公式）||||| |"+(grossTonnage>0?String.valueOf((long)grossTonnage):"");
+            rows.put(cells[0]+"|"+name,row);
           }
-          org.json.JSONArray array=new org.json.JSONArray();
-          for(String row:rows)array.put(row);
-          result.put("rows",array);
+          sourceStatus.add("海上保安庁：取得済み");
         }catch(Exception e){
-          try{result.put("error",e.getMessage()==null?"船舶情報を取得できませんでした":e.getMessage());}catch(Exception ignored){}
+          sourceStatus.add("海上保安庁：取得失敗");
+          try{result.put("coastGuardError",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
         }
+        try{
+          org.json.JSONArray crowdRows=fetchPortCrowdsNagoyaRows();
+          for(int i=0;i<crowdRows.length();i++){
+            String row=crowdRows.optString(i,"");
+            String[] p=row.split("\\|",-1);
+            if(p.length>=6)rows.put(p[0]+"|"+p[4],row);
+          }
+          sourceStatus.add("公開クルーズ航程：取得済み");
+        }catch(Exception e){
+          sourceStatus.add("公開クルーズ航程：取得失敗");
+          try{result.put("itineraryError",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
+        }
+        org.json.JSONArray array=new org.json.JSONArray();
+        for(String row:rows.values())array.put(row);
+        try{
+          result.put("rows",array);
+          result.put("sources",new org.json.JSONArray(sourceStatus));
+        }catch(Exception ignored){}
         final String payload=result.toString();
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderNagoyaShipArrivals)window.renderNagoyaShipArrivals("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
+    }
+
+    // 公開されている名古屋港向けクルーズ航程一覧を取得する。外部AI/APIは使用しない。
+    private org.json.JSONArray fetchPortCrowdsNagoyaRows() throws IOException {
+      String html=downloadCruiseSourceHtml("https://portcrowds.app/ports/nagoya/");
+      java.util.regex.Matcher tr=java.util.regex.Pattern.compile("(?is)<tr\\b[^>]*>(.*?)</tr>").matcher(html);
+      java.util.regex.Pattern cellPattern=java.util.regex.Pattern.compile("(?is)<t[dh]\\b[^>]*>(.*?)</t[dh]>");
+      org.json.JSONArray result=new org.json.JSONArray();
+      java.util.LinkedHashMap<String,String> routeCache=new java.util.LinkedHashMap<>();
+      while(tr.find()){
+        java.util.ArrayList<String> cells=new java.util.ArrayList<>();
+        java.util.ArrayList<String> rawCells=new java.util.ArrayList<>();
+        java.util.regex.Matcher cm=cellPattern.matcher(tr.group(1));
+        while(cm.find()){
+          rawCells.add(cm.group(1));
+          cells.add(cruiseCellText(cm.group(1)));
+        }
+        if(cells.size()<5)continue;
+        String date=parseCruiseMonthDay(cells.get(0));
+        if(date.isEmpty())continue;
+        String ship=cells.get(1).trim();
+        String slug="";
+        java.util.regex.Matcher link=java.util.regex.Pattern.compile("(?is)<a\\b[^>]*href=['\"]([^'\"]*/ships/[^'\"]+)['\"][^>]*>(.*?)</a>").matcher(rawCells.get(1));
+        if(link.find()){
+          ship=cruiseCellText(link.group(2));
+          slug=link.group(1);
+          if(!slug.startsWith("http"))slug="https://portcrowds.app"+(slug.startsWith("/")?slug:"/"+slug);
+        }
+        if(ship.isEmpty()||ship.matches("(?i)ship|vessel"))continue;
+        String line=cells.get(2).trim();
+        String arrival=cells.get(3).trim();
+        String departure=cells.get(4).trim();
+        if(!arrival.matches("\\d{1,2}:\\d{2}")||!departure.matches("\\d{1,2}:\\d{2}"))continue;
+        String passengers=cells.size()>5?cells.get(5).replaceAll("[^0-9,]","").trim():"";
+        String previous="未確認",next="未確認";
+        if(!slug.isEmpty()){
+          String route=routeCache.get(slug);
+          if(route==null){
+            try{route=fetchPortCrowdsRoute(slug);routeCache.put(slug,route);}
+            catch(Exception ignored){route="";}
+          }
+          String[] ports=portsAroundNagoya(route,date);
+          if(ports.length>0&&!ports[0].isEmpty())previous=ports[0];
+          if(ports.length>1&&!ports[1].isEmpty())next=ports[1];
+        }
+        String row=date+"|"+arrival+"|入港|未確認（岸壁未公表）|"+ship+
+          "|PortCrowds・公開クルーズ航程（非公式）|"+previous+"|"+next+"|"+line+"|"+passengers+"|"+departure+"|";
+        result.put(row);
+      }
+      if(result.length()==0)throw new IOException("公開航程一覧から名古屋寄港予定を抽出できませんでした");
+      return result;
+    }
+
+    private String cruiseCellText(String html){
+      String value=html==null?"":html.replaceAll("(?i)<br\\s*/?>"," ");
+      return android.text.Html.fromHtml(value).toString().replaceAll("\\s+"," ").trim();
+    }
+
+    private String parseCruiseMonthDay(String value){
+      java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)\\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+(\\d{1,2})\\b").matcher(value==null?"":value);
+      if(!m.find())return "";
+      String[] months={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
+      int month=0;
+      for(int i=0;i<months.length;i++)if(months[i].equalsIgnoreCase(m.group(1))){month=i+1;break;}
+      if(month==0)return "";
+      java.util.Calendar now=java.util.Calendar.getInstance();
+      int year=now.get(java.util.Calendar.YEAR);
+      int currentMonth=now.get(java.util.Calendar.MONTH)+1;
+      if(month<currentMonth-6)year++;
+      else if(month>currentMonth+6)year--;
+      return year+"/"+month+"/"+Integer.parseInt(m.group(2));
+    }
+
+    private String fetchPortCrowdsRoute(String address) throws IOException {
+      String html=downloadCruiseSourceHtml(address);
+      String prepared=html.replaceAll("(?i)</li>","\\n").replaceAll("(?i)</p>","\\n")
+        .replaceAll("(?i)</h[1-6]>","\\n").replaceAll("(?i)<br\\s*/?>","\\n");
+      String plain=android.text.Html.fromHtml(prepared).toString().replaceAll("\\r","");
+      return plain;
+    }
+
+    private String[] portsAroundNagoya(String routeText,String rawDate){
+      String[] empty={"",""};
+      if(routeText==null||routeText.isEmpty())return empty;
+      java.util.regex.Matcher dm=java.util.regex.Pattern.compile("^(\\d{4})/(\\d{1,2})/(\\d{1,2})$").matcher(rawDate);
+      if(!dm.find())return empty;
+      java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("MMM d, yyyy",java.util.Locale.US);
+      java.util.Calendar c=java.util.Calendar.getInstance();
+      c.set(Integer.parseInt(dm.group(1)),Integer.parseInt(dm.group(2))-1,Integer.parseInt(dm.group(3)));
+      String target=fmt.format(c.getTime());
+      java.util.ArrayList<String> itinerary=new java.util.ArrayList<>();
+      for(String line:routeText.split("\\n")){
+        String clean=line.replaceAll("\\s+"," ").trim();
+        if(java.util.regex.Pattern.compile("(?i)\\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+\\d{1,2},\\s+\\d{4}\\b").matcher(clean).find())
+          itinerary.add(clean);
+      }
+      int at=-1;
+      for(int i=0;i<itinerary.size();i++){
+        String line=itinerary.get(i);
+        if(line.contains(target)&&line.toLowerCase(java.util.Locale.US).contains("nagoya")){at=i;break;}
+      }
+      if(at<0)return empty;
+      String previous="",next="";
+      for(int i=at-1;i>=0;i--){previous=portFromCruiseRouteLine(itinerary.get(i));if(!previous.isEmpty())break;}
+      for(int i=at+1;i<itinerary.size();i++){next=portFromCruiseRouteLine(itinerary.get(i));if(!next.isEmpty())break;}
+      return new String[]{previous,next};
+    }
+
+    private String portFromCruiseRouteLine(String line){
+      if(line==null||line.isEmpty()||line.toLowerCase(java.util.Locale.US).contains("at sea"))return "";
+      String value=line.replaceAll("^\\s*\\d+\\.\\s*","");
+      value=value.replaceFirst("(?i)^[A-Z][a-z]{2}\\s+\\d{1,2},\\s+\\d{4}\\s*","");
+      value=value.replaceAll("(?i)·\\s*(arr|dep)\\s*\\d{1,2}:\\d{2}","");
+      value=value.replaceAll("(?i)\\b(?:Not rated|A Little Crowded|Super Crowded|Crowded|Quietest|Busiest)\\b.*$","");
+      value=value.replaceAll("(?i)\\s+\\d+\\s+ships? in port.*$","").replaceAll("\\s+"," ").trim();
+      if(value.equalsIgnoreCase("Nagoya")||value.isEmpty())return "";
+      return value;
+    }
+
+    private String downloadCruiseSourceHtml(String address) throws IOException {
+      java.net.URL parsed=new java.net.URL(address);
+      String host=parsed.getHost();
+      boolean allowed="portcrowds.app".equals(host)||"www.portcrowds.app".equals(host);
+      if(!allowed)throw new IOException("許可されていないクルーズ情報源です");
+      HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
+      c.setInstanceFollowRedirects(true);c.setConnectTimeout(8000);c.setReadTimeout(10000);
+      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+      c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+      try{
+        int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
+        int declared=c.getContentLength();if(declared>1800000)throw new IOException("航程情報ページが大きすぎます");
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        try(java.io.InputStream in=c.getInputStream()){
+          byte[] buffer=new byte[8192];int n,total=0;
+          while((n=in.read(buffer))!=-1){total+=n;if(total>1800000)throw new IOException("航程情報ページが大きすぎます");out.write(buffer,0,n);}
+        }
+        byte[] bytes=out.toByteArray();
+        String html=new String(bytes,java.nio.charset.StandardCharsets.UTF_8);
+        if(html.trim().isEmpty())throw new IOException("航程情報ページが空です");
+        return html;
+      }finally{c.disconnect();}
     }
 
     private double parseShipSizeNumber(String value) {
@@ -722,7 +879,7 @@ public class MainActivity extends Activity {
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
-          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host);
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
