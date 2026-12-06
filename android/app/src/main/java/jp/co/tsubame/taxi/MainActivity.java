@@ -173,9 +173,15 @@ public class MainActivity extends Activity {
     SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
     String html=p.getString(KEY_HTML,null);
     String js=p.getString(KEY_JS,null);
+    String cachedVersion=p.getString(KEY_VERSION,"0");
+    String installedVersion="0";
+    try { installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+    catch(Exception ignored) {}
     String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
-    // キャッシュが片方だけ欠けている／不完全な場合は、壊れた画面を表示せず同梱版へ戻す。
+    String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+cachedVersion+" -->";
+    // APK更新直後に旧HTMLキャッシュが残っていても、版数マーカーが一致しなければ同梱HTMLを優先する。
     boolean cacheValid=html!=null && html.length()>=1000 && html.contains(helperTag)
+        && html.contains(revisionMarker) && compareVersions(cachedVersion,installedVersion)>=0
         && js!=null && js.length()>=100;
     if(!cacheValid) {
       try { html=readAsset("www/index.html"); } catch(Exception e) { html="<h3>アプリを読み込めませんでした</h3>"; }
@@ -211,14 +217,18 @@ public class MainActivity extends Activity {
         String cachedHtml=p.getString(KEY_HTML,null);
         String cachedJs=p.getString(KEY_JS,null);
         String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
+        String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+latest+" -->";
         boolean cachedAssetsInvalid=cachedHtml==null || cachedHtml.length()<1000
-            || !cachedHtml.contains(helperTag) || cachedJs==null || cachedJs.length()<100;
+            || !cachedHtml.contains(helperTag) || !cachedHtml.contains(revisionMarker)
+            || cachedJs==null || cachedJs.length()<100;
         if(cachedAssetsInvalid || compareVersions(latest,current)>0) {
           stage="アプリ画面データの取得";
-          String html=download(RAW+"index.html",MAX_HTML_BYTES);
-          String js=download(RAW+"ocr-coordinate-map.js",MAX_HELPER_BYTES);
+          String cacheBuster="?rev="+latest+"&check="+System.currentTimeMillis();
+          String html=download(RAW+"index.html"+cacheBuster,MAX_HTML_BYTES);
+          String js=download(RAW+"ocr-coordinate-map.js"+cacheBuster,MAX_HELPER_BYTES);
           if(html==null || html.length()<1000 || !html.contains(helperTag) ||
-             js==null || js.length()<100) throw new IOException("更新ファイルが不完全です");
+             !html.contains(revisionMarker) || js==null || js.length()<100)
+            throw new IOException("更新ファイルが不完全、または版数マーカーが一致しません");
           boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
               .putString(KEY_VERSION,latest).commit();
           if(!saved) throw new IOException("更新データを端末に保存できませんでした");
