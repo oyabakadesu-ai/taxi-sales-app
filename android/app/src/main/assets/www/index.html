@@ -2990,27 +2990,34 @@ function venueUpcomingSnippets(raw){
  const today=new Date();today.setHours(0,0,0,0);
  const yearNow=today.getFullYear();
  const datePattern=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?|(?<![\d/])(\d{1,2})[./月\s-](\d{1,2})日?(?![\d])/;
+ const dateRegex=new RegExp(datePattern.source,'g');
  const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
  const found=[];
  for(let i=0;i<lines.length;i++){
-  const line=lines[i],m=line.match(datePattern);if(!m)continue;
-  let year,month,day;
-  if(m[1]){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
-  else{year=yearNow;month=Number(m[4]);day=Number(m[5]);}
-  if(month<1||month>12||day<1||day>31)continue;
-  let date=new Date(year,month-1,day);if(date.getMonth()!==month-1||date.getDate()!==day)continue;
-  if(!m[1]&&date<today&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
-  if(date<today)continue;
-  let title=line.replace(datePattern,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
-  if(!title||noise.test(title)){
-   for(let j=i+1;j<Math.min(lines.length,i+4);j++){const candidate=lines[j];if(datePattern.test(candidate))break;if(candidate.length>2&&!noise.test(candidate)){title=candidate;break;}}
+  const line=lines[i],matches=[...line.matchAll(dateRegex)];if(!matches.length)continue;
+  for(const m of matches){
+   let year,month,day;
+   if(m[1]){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
+   else{year=yearNow;month=Number(m[4]);day=Number(m[5]);}
+   if(month<1||month>12||day<1||day>31)continue;
+   let date=new Date(year,month-1,day);if(date.getMonth()!==month-1||date.getDate()!==day)continue;
+   if(!m[1]&&date<today&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
+   if(date<today)continue;
+   let title=line.replace(dateRegex,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
+   title=title.replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').trim();
+   if(!title||noise.test(title)){
+    for(let j=i+1;j<Math.min(lines.length,i+5);j++){
+     const candidate=lines[j],hasDate=new RegExp(datePattern.source).test(candidate);
+     if(hasDate)break;
+     if(candidate.length>2&&!noise.test(candidate)){title=candidate;break;}
+    }
+   }
+   if(!title)title='イベント名は公式ページで確認してください';
+   if(title.length>76)title=title.slice(0,76)+'…';
+   const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+   const label=(month+'月'+day+'日')+(title?'　'+title:'');
+   if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
   }
-  title=String(title||'').replace(/^(開催|公演|イベント)\s*/,'').trim();
-  if(!title)title='イベント名は公式ページで確認してください';
-  if(title.length>76)title=title.slice(0,76)+'…';
-  const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const label=(month+'月'+day+'日')+(title?'　'+title:'');
-  if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
  }
  return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
 }
@@ -3025,7 +3032,7 @@ function renderVenueEventPages(payload){
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
   const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
-  if(page&&page.error)content='<p class="muted" style="margin:7px 0">情報を取得できませんでした。公式ページで確認してください。</p>';
+  if(page&&page.error)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
   else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
   else content='<p class="muted" style="margin:7px 0">今後の開催予定をページ内から確認できませんでした。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
