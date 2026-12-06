@@ -6,7 +6,7 @@
 (function(){
  'use strict';
  const SOURCE_ROOT='https://www.meitetsu.co.jp/train/timetable/__icsFiles/afieldfile/2026/02/25/';
- const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{}, {
+ const schedules=Object.assign({}, {
   '徳重・名古屋芸大':{
    line:'犬山線',
    weekday:[
@@ -40,7 +40,7 @@
     {direction:'名鉄一宮方面から到着',time:'23:51',pdf:'20260314_BS_H1.pdf'}
    ]
   }
- });
+ },window.TSUBAME_MEITETSU_GENERATED||{});
  const holidays2026=new Set([
   '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
   '2026-04-29','2026-05-03','2026-05-04','2026-05-05','2026-05-06',

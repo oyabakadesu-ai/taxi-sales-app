@@ -97,7 +97,14 @@ def route_metadata(pdf, filename):
     line = re.sub(r"（.*", "", title).strip()
     if not line:
         line = re.sub(r"^20260314_|_[WH][12]\.pdf$", "", filename)
-    if origin == "神宮前":
+    route_code = filename.split("_")[1] if "_" in filename else ""
+    route_origin_overrides = {
+        "IY": {"1": "名鉄名古屋", "2": "名鉄岐阜"},
+        "BS": {"1": "名鉄一宮", "2": "津島"},
+    }
+    if suffix.group(2) in route_origin_overrides.get(route_code, {}):
+        origin = route_origin_overrides[route_code][suffix.group(2)]
+    elif origin == "神宮前":
         origin = "名鉄名古屋"
     if not origin:
         origin = line
@@ -116,19 +123,59 @@ def station_times(pdf, station_names):
         words = page.get_text("words")
         if not words:
             continue
-        for row in cluster_words(words):
-            row_text = norm("".join(w[4] for w in row))
-            matched = next((name for name, key in targets if key in row_text), None)
-            if not matched:
-                continue
+        # Keep close 着/発 lines separate. On some official pages the station
+        # label is vertically centered across the two rows rather than printed
+        # on either row; in that case the upper 着 row is the arrival.
+        rows = []
+        for row_words in cluster_words(words, tolerance=1.35):
+            row_text = norm("".join(w[4] for w in row_words))
+            y = sum((w[1] + w[3]) / 2 for w in row_words) / len(row_words)
             values = []
-            for word in row:
+            for word in row_words:
                 value = parse_time_token(word[4])
                 if value is not None:
-                    # After-midnight times belong to the end of the same service day.
                     if value < 4 * 60:
                         value += 1440
                     values.append(value)
+            rows.append({
+                "words": row_words,
+                "text": row_text,
+                "y": y,
+                "values": values,
+                "arrival": any(norm(w[4]) == "着" for w in row_words),
+                "departure": any(norm(w[4]) == "発" for w in row_words),
+            })
+
+        for label_row in rows:
+            matched = next((name for name, key in targets if key in label_row["text"]), None)
+            if not matched:
+                continue
+            label_words = [
+                w for w in label_row["words"]
+                if norm(w[4]) and (norm(w[4]) in norm(matched) or norm(matched) in norm(w[4]))
+            ]
+            label_y = (
+                sum((w[1] + w[3]) / 2 for w in label_words) / len(label_words)
+                if label_words else label_row["y"]
+            )
+            candidates = [
+                row for row in rows
+                if row["values"] and abs(row["y"] - label_y) <= 9.0
+            ]
+            if not candidates:
+                continue
+            candidates.sort(key=lambda row: (abs(row["y"] - label_y), row["y"]))
+            chosen = candidates[0]
+            if len(candidates) >= 2:
+                first, second = candidates[0], candidates[1]
+                d1, d2 = abs(first["y"] - label_y), abs(second["y"] - label_y)
+                # Label centered between arrival/departure rows: prefer 着.
+                if abs(d1 - d2) <= 2.2:
+                    arrival_rows = [row for row in candidates[:2] if row["arrival"]]
+                    chosen = arrival_rows[0] if arrival_rows else min(candidates[:2], key=lambda row: row["y"])
+                elif first["departure"] and second["arrival"] and abs(d1 - d2) <= 4.0:
+                    chosen = second
+            values = chosen["values"]
             if values:
                 last = max(values)
                 found[matched] = max(found.get(matched, -1), last)

@@ -51,6 +51,10 @@ jobs:
           for (const name of ['徳重・名古屋芸大','西春','渕高']) {
             assert(generated[name] && (generated[name].weekday || generated[name].holiday), 'known station missing from official extraction: '+name);
           }
+          const holidayTimes = name => generated[name].holiday.map(x=>x.time).sort();
+          assert.deepEqual(holidayTimes('徳重・名古屋芸大'), ['23:40','23:57']);
+          assert.deepEqual(holidayTimes('西春'), ['00:08','23:42']);
+          assert.deepEqual(holidayTimes('渕高'), ['23:36','23:51']);
           const get = window.TSUBAME_MEITETSU_ARRIVALS.get;
           const selectSchedule = window.TSUBAME_MEITETSU_ARRIVALS.selectSchedule;
           const weekdayOnly = {weekday:[{direction:'方面Aから到着',time:'23:50',pdf:'weekday.pdf'}]};
