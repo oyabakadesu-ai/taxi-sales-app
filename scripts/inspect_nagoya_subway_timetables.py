@@ -7,6 +7,7 @@ import zipfile
 from collections import Counter
 
 import fitz
+import openpyxl
 
 RESOURCES = {
     "東山線": "46beb3f0-6707-46ee-9d9d-2b3bb2567965",
@@ -40,11 +41,29 @@ def main():
             print("download URL:", url)
             raw = fetch(url)
             print("ZIP bytes:", len(raw))
-            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            with zipfile.ZipFile(io.BytesIO(raw), metadata_encoding='cp932') as archive:
                 names = [n for n in archive.namelist() if not n.endswith("/")]
                 extensions = Counter((n.rsplit(".", 1)[-1].lower() if "." in n else "(none)") for n in names)
                 print("files:", len(names), "extensions:", dict(extensions))
                 print("file samples:", names[:18])
+                workbooks = [n for n in names if n.lower().endswith(".xlsx")]
+                for name in workbooks[:2]:
+                    data = archive.read(name)
+                    try:
+                        book = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+                        print("XLSX:", name, "bytes:", len(data), "sheets:", book.sheetnames)
+                        for sheet in book.worksheets[:4]:
+                            print(" SHEET:", sheet.title, "dimensions:", sheet.max_row, "x", sheet.max_column)
+                            shown = 0
+                            for row in sheet.iter_rows(min_row=1, max_row=min(sheet.max_row, 35), values_only=True):
+                                values = [str(v) if v is not None else "" for v in row]
+                                if any(values):
+                                    print("  ROW:", repr(values[:18]))
+                                    shown += 1
+                                if shown >= 18:
+                                    break
+                    except Exception as exc:
+                        print("XLSX inspect error:", name, repr(exc))
                 pdfs = [n for n in names if n.lower().endswith(".pdf")]
                 for name in pdfs[:4]:
                     data = archive.read(name)
