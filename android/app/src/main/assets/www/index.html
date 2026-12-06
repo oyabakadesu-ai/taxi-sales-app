@@ -2929,31 +2929,19 @@ function onTsubameLocation(lat,lon,accuracy){
  loadNearbyStations(lat,lon);
  if(window.TSUBAME_TIME_LOCATION_ADVISOR){assistantRefreshCurrentAdvice();assistantRefreshHistoricalSpots();}
 }
-async function loadNearbyStations(lat,lon){
- const box=document.getElementById('nearbyStationsList');
- const status=document.getElementById('nearbyStationsStatus');
- const location=nagoyaLastLocation&&nagoyaLastLocation.lat===lat&&nagoyaLastLocation.lon===lon?nagoyaLastLocation:{lat,lon};
- const requestId=++nearbyStationRequestId;
- nearbyStationResults=[];
- if(box)box.textContent='つばめタクシーの営業圏内にある駅を検索しています…';
- if(status)status.textContent='現在地から営業圏内の駅までの距離を調べています…';
- // 営業圏判定は表示文言にのみ使用する。駅候補そのものは下の行政区域限定検索で必ず営業圏内に絞る。
- const inside=await checkTsubameTaxiArea(location);
- if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
- if(!box||!status)return;
- const areaNames='名古屋市|瀬戸市|津島市|尾張旭市|豊明市|日進市|愛西市|清須市|北名古屋市|弥富市|あま市|長久手市|東郷町|豊山町|大治町|蟹江町|飛島村';
- const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"station|halt"](area.nagoyaTaxiArea);way["railway"~"station|halt"](area.nagoyaTaxiArea);relation["railway"~"station|halt"](area.nagoyaTaxiArea););out center tags;';
- const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
- let payload=null;
- for(const endpoint of endpoints){
-  try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});
-   if(!response.ok)throw new Error('HTTP '+response.status);
-   payload=await response.json();break;
-  }catch(e){}
- }
- if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
- if(!payload){box.textContent='営業圏内の駅を取得できませんでした。';status.textContent='駅データの通信に失敗しました。「情報を更新」から再試行してください。';return}
+const NEARBY_STATION_CACHE_KEY='tsubameNearbyStationCacheV1';
+function readNearbyStationCache(){
+ try{
+  const raw=localStorage.getItem(NEARBY_STATION_CACHE_KEY);if(!raw)return null;
+  const data=JSON.parse(raw);
+  if(!data||!Array.isArray(data.stations)||!data.savedAt||Date.now()-data.savedAt>30*24*60*60*1000)return null;
+  return data.stations;
+ }catch(e){return null}
+}
+function writeNearbyStationCache(stations){
+ try{localStorage.setItem(NEARBY_STATION_CACHE_KEY,JSON.stringify({savedAt:Date.now(),stations:stations}));}catch(e){}
+}
+function normalizeNearbyStations(payload,lat,lon){
  const unique=new Map();
  for(const el of (payload.elements||[])){
   const tags=el.tags||{},name=tags.name||tags['name:ja'];if(!name)continue;
@@ -2963,10 +2951,15 @@ async function loadNearbyStations(lat,lon){
   const key=name+'|'+(tags.operator||'')+'|'+p.lat.toFixed(4)+'|'+p.lon.toFixed(4);
   if(!unique.has(key))unique.set(key,{name,operator:tags.operator||tags['operator:short']||tags.brand||tags.network||'',network:tags.network||'',brand:tags.brand||'',line:tags['railway:ref']||tags.ref||'',lat:p.lat,lon:p.lon,distance});
  }
- nearbyStationResults=Array.from(unique.values()).sort((a,b)=>a.distance-b.distance).slice(0,3);
+ return Array.from(unique.values());
+}
+function renderNearbyStationResults(stations,requestId,location,inside,cacheNotice){
+ const box=document.getElementById('nearbyStationsList'),status=document.getElementById('nearbyStationsStatus');
+ if(!box||!status)return;
+ nearbyStationResults=stations.map(st=>({...st,distance:eventDistanceKm(location.lat,location.lon,st.lat,st.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
- status.textContent=outsideNote+' 終電情報を取得しています…';
+ status.textContent=outsideNote+(cacheNotice||' 終電情報を取得しています…');
  box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
  }).join('')+'</ol>';
@@ -2976,7 +2969,57 @@ async function loadNearbyStations(lat,lon){
   const target=document.getElementById('stationLastTrain_'+i);
   if(target&&requestId===nearbyStationRequestId&&nagoyaLastLocation===location)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st);
  });
- status.textContent=outsideNote+' 駅情報を更新しました。';
+}
+async function loadNearbyStations(lat,lon){
+ const box=document.getElementById('nearbyStationsList');
+ const status=document.getElementById('nearbyStationsStatus');
+ const location=nagoyaLastLocation&&nagoyaLastLocation.lat===lat&&nagoyaLastLocation.lon===lon?nagoyaLastLocation:{lat,lon};
+ const requestId=++nearbyStationRequestId;
+ nearbyStationResults=[];
+ if(box)box.textContent='つばめタクシーの営業圏内にある駅を検索しています…';
+ if(status)status.textContent='現在地から営業圏内の駅までの距離を調べています…';
+ const inside=await checkTsubameTaxiArea(location);
+ if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
+ if(!box||!status)return;
+ const cached=readNearbyStationCache();
+ if(cached&&cached.length){
+  renderNearbyStationResults(cached,requestId,location,inside,'保存済みの駅データを表示中。最新情報を確認しています…');
+ }
+ const areaNames='名古屋市|瀬戸市|津島市|尾張旭市|豊明市|日進市|愛西市|清須市|北名古屋市|弥富市|あま市|長久手市|東郷町|豊山町|大治町|蟹江町|飛島村';
+ const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);way["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);relation["railway"~"^(station|halt)$"](area.nagoyaTaxiArea););out center tags;';
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+ let payload=null,lastError='接続先から応答がありません';
+ for(const method of ['GET','POST']){
+  for(const endpoint of endpoints){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   try{
+    const url=method==='GET'?endpoint+'?data='+encodeURIComponent(q):endpoint;
+    const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'}:{'Accept':'application/json'},body:method==='POST'?'data='+encodeURIComponent(q):undefined,signal:controller.signal,cache:'no-store'});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const data=await response.json();
+    if(!data||!Array.isArray(data.elements))throw new Error('駅データの形式が不正です');
+    payload=data;break;
+   }catch(e){
+    lastError=e&&e.name==='AbortError'?'通信タイムアウト':e&&e.message?e.message:'通信エラー';
+   }finally{clearTimeout(timer)}
+  }
+  if(payload)break;
+ }
+ if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
+ if(!payload){
+  if(cached&&cached.length){
+   renderNearbyStationResults(cached,requestId,location,inside,'最新データの取得に失敗（'+lastError+'）。保存済みデータを表示しています。');
+   status.textContent='駅データの更新に失敗しました（'+lastError+'）。保存済みの駅データを表示中です。通信回復後に再更新してください。';
+  }else{
+   box.textContent='駅データを取得できませんでした。通信環境を確認して再試行してください。';
+   status.textContent='駅データの通信に失敗しました（'+lastError+'）。通信環境を確認して「情報を更新」を押してください。';
+  }
+  return;
+ }
+ const stations=normalizeNearbyStations(payload,lat,lon);
+ if(stations.length)writeNearbyStationCache(stations);
+ renderNearbyStationResults(stations,requestId,location,inside,'');
+ status.textContent=(inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'営業圏内の駅を表示しています（現在地の営業圏判定は未確認）。':'営業圏内の最寄り駅を表示しています。')+' 駅情報を更新しました。';
 }
 function onTsubameLocationError(message){
  nearbyStationResults=[];
