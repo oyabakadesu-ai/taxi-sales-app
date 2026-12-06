@@ -60,7 +60,7 @@ def inspect(line, resource_id):
                                 continue
                             if not 0 <= hour <= 29:
                                 continue
-                            for col in range(first_col, min(end_col + 1, len(row))):
+                            for col in range(first_col - 1, min(end_col, len(row))):
                                 value = row[col]
                                 try:
                                     minute = int(str(value).strip())
