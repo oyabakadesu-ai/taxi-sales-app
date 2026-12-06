@@ -10,6 +10,7 @@ on:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
       - 'scripts/build_aonami_arrivals.py'
+      - 'android/app/src/main/assets/www/rail-arrival-estimator.js'
       - 'scripts/build_area_railway_inventory.py'
       - 'scripts/build_station_data.py'
       - '.github/workflows/android-apk.yml'
@@ -51,6 +52,19 @@ jobs:
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
+          node --check android/app/src/main/assets/www/rail-arrival-estimator.js
+          node <<'NODE'
+const assert=require('assert');global.window={};require('./android/app/src/main/assets/www/rail-arrival-estimator.js');const e=window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR;
+let x=e.estimateFromPreviousStation({departures:['23:48','23:51','00:02'],travelMinutes:4,direction:'東京方面',previousStation:'前駅'});
+assert.equal(x.time,'00:06');assert.equal(x.departure,'00:02');assert.equal(x.sourceType,'概算');
+x=e.estimateFromPreviousStation({departures:['23:48','23:51'],travelMinutes:4});assert.equal(x.time,'23:55');
+assert.equal(e.estimateFromPreviousStation({departures:[],travelMinutes:4}),null);
+assert.equal(e.getLinimoSegmentMinutes('藤が丘','はなみずき通'),3);
+assert.equal(e.getLinimoSegmentMinutes('藤が丘','八草'),17);
+assert.equal(e.getLinimoSegmentMinutes('八草','藤が丘'),17);
+assert.equal(e.getLinimoSegmentMinutes('藤が丘','名古屋'),null);
+console.log('Rail arrival estimate engine tests passed');
+NODE
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
           const assert = require('assert');
