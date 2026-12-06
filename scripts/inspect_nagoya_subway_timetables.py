@@ -43,7 +43,7 @@ def inspect(line, resource_id):
             output.append("files: " + str(len(names)) + " extensions: " + repr(dict(extensions)))
             output.append("file samples: " + repr(names[:24]))
             for name in [n for n in names if n.lower().endswith(".xlsx")][:2]:
-                book = openpyxl.load_workbook(io.BytesIO(archive.read(name)), data_only=True, read_only=True)
+                book = openpyxl.load_workbook(io.BytesIO(archive.read(name)), data_only=True, read_only=False)
                 output.append("XLSX: " + name + " sheets: " + repr(book.sheetnames))
                 for sheet in book.worksheets[:2]:
                     output.append(" SHEET: " + sheet.title + " dimensions: " + str(sheet.max_row) + "x" + str(sheet.max_column))
