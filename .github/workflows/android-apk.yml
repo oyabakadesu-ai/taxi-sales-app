@@ -102,6 +102,10 @@ jobs:
           const real=api.getSchedules({name:'名古屋',operator:'名古屋市交通局',network:'H08'});
           assert(real.length>0,'real extracted Higashiyama end table must resolve Nagoya station');
           assert(real.every(t=>t.url&&t.rows.length>1),'real subway schedule metadata incomplete');
+          const throughWeekday=api.get({name:'上小田井',operator:'名古屋市交通局',network:'鶴舞線'},new Date('2026-12-07T12:00:00+09:00'));
+          assert(throughWeekday&&throughWeekday.trains.some(t=>t.direction==='豊田市方面行き'&&t.time==='23:26'),'official Tsurumai through-service must be extracted from paragraph content');
+          const throughHoliday=api.get({name:'赤池',operator:'名古屋市交通局',network:'鶴舞線'},new Date('2026-12-06T12:00:00+09:00'));
+          assert(throughHoliday&&throughHoliday.trains.some(t=>t.direction==='犬山方面行き'&&t.time==='21:53')&&throughHoliday.trains.some(t=>t.direction==='岩倉方面行き'&&t.time==='22:42'),'official Tsurumai holiday through-service destinations must be separate');
           for(const [line,station] of [['東山線','名古屋'],['名城線','金山'],['名港線','名古屋港'],['鶴舞線','伏見'],['桜通線','名古屋'],['上飯田線','平安通']]){
             const schedules=api.getSchedules({name:station,operator:'名古屋市交通局',network:line});
             assert(schedules.length>0,line+' official end table did not resolve '+station);
