@@ -101,6 +101,15 @@ def parse_pdf(pdf_bytes):
                     "minutes": tokens,
                     "kinds": kinds,
                 })
+    if not row_groups:
+        print("Linimo PDF text sample:", repr(page.get_text("text")[:1200]))
+        print("Linimo PDF page size:", page.rect)
+        spans = []
+        for block in page.get_text("dict").get("blocks", []):
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    spans.append((span.get("bbox"), span.get("text"), span.get("color")))
+        print("Linimo PDF span sample:", repr(spans[:80]))
     row_groups.sort(key=lambda row: row["y"])
     current_hour = None
     schedules = {"weekday1": [], "weekday2": [], "holiday": []}
