@@ -95,6 +95,9 @@ def fetch_page(line, url):
     if not parser.tables:
         raise RuntimeError(line + ": no HTML tables found")
     end_tables = [table for table in parser.tables if "終発" in table.get("context", "")]
+    if line == "鶴舞線":
+        # Official through-service final times are paragraph content, not HTML tables.
+        end_tables.extend(extract_tsurumai_through_services(parser))
     if len(end_tables) < 2:
         raise RuntimeError(line + ": official end-of-service tables were not identified from headings")
     rows = sum(len(t["rows"]) for t in end_tables)
@@ -111,6 +114,43 @@ def fetch_page(line, url):
         "rowCount": rows,
     }
 
+
+def extract_tsurumai_through_services(parser):
+    """Capture official through-service final-train notices outside HTML tables."""
+    if not any("上小田井駅から豊田市方面行き始発・終発時刻" in x for x in parser.page_text):
+        return []
+    text = parser.page_text
+    specifications = (
+        ("上小田井駅から豊田市方面行き始発・終発時刻", "豊田市"),
+        ("赤池駅から犬山方面行き始発・終発時刻", "犬山"),
+    )
+    result = []
+    for heading, destination in specifications:
+        try:
+            start = next(i for i, value in enumerate(text) if heading in value)
+        except StopIteration:
+            raise RuntimeError("鶴舞線: official through-service heading missing: " + heading)
+        end = len(text)
+        for i in range(start + 1, len(text)):
+            if any(next_heading in text[i] for next_heading, _ in specifications if next_heading != heading):
+                end = i
+                break
+            if "鶴舞線運転間隔" in text[i]:
+                end = i
+                break
+        section = text[start:end]
+        try:
+            final_index = next(i for i, value in enumerate(section) if value.strip() == "終発")
+        except StopIteration:
+            raise RuntimeError("鶴舞線: 終発 label missing under " + heading)
+        final_value = next((value.strip() for value in section[final_index + 1:] if value.strip()), "")
+        if not final_value or not any(token in final_value for token in ("時", "分")):
+            raise RuntimeError("鶴舞線: final time missing under " + heading)
+        result.append({
+            "context": "鶴舞線 / " + heading + " / 終発",
+            "rows": [["始発", ""], ["終発", final_value]],
+        })
+    return result
 
 def main():
     result = {}
