@@ -587,13 +587,18 @@ public class MainActivity extends Activity {
           java.util.regex.Matcher updatedMatcher=java.util.regex.Pattern.compile("最終更新日時\\s*[:：]?\\s*([^\\n]+)").matcher(page);
           if(updatedMatcher.find())result.put("updated","最終更新："+updatedMatcher.group(1).trim());
           java.util.LinkedHashSet<String> rows=new java.util.LinkedHashSet<>();
+          java.util.regex.Pattern passenger=java.util.regex.Pattern.compile("フェリー|太平洋フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN|COSTA|コスタ|SEVEN SEAS|セブンシーズ|REGATTA|レガッタ|アマデア|AMADЕA|招商伊敦|ヘリテージ・アドベンチャラー",java.util.regex.Pattern.CASE_INSENSITIVE);
           for(String line:page.split("\\n")){
             String clean=line.replaceAll("\\s+"," ").trim();
             if(!clean.matches("^\\d{1,2}/\\d{1,2}\\s*\\|.*"))continue;
-            if(!java.util.regex.Pattern.compile("フェリー|MITSUI OCEAN|三井オーシャン|飛鳥|ASUKA|にっぽん丸|NIPPON MARU|PACIFIC VENUS|DIAMOND PRINCESS|QUEEN ELIZABETH|NORWEGIAN").matcher(clean).find())continue;
             String[] cells=clean.split("\\s*\\|\\s*");
-            if(cells.length<7)continue;
-            String row=cells[0]+"|"+cells[2]+"|"+cells[3]+"|"+cells[5]+"|"+cells[6];
+            // 海上保安庁ページの列順：月日・曜日・時刻・入出・航路・岸壁・船名…
+            if(cells.length<13)continue;
+            String movement=cells[3].trim(),name=cells[6].trim();
+            if(!("入港".equals(movement)||"出港".equals(movement)))continue;
+            boolean ferry="太平洋フェリー".equals(cells[12].trim())||name.contains("フェリー");
+            if(!ferry&&!passenger.matcher(name).find())continue;
+            String row=cells[0]+"|"+cells[2]+"|"+movement+"|"+cells[5]+"|"+name;
             rows.add(row);
           }
           org.json.JSONArray array=new org.json.JSONArray();
