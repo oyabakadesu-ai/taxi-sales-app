@@ -103,6 +103,16 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <small class="muted" style="display:block;margin-top:9px">海上保安庁の入航予定（公式）と、公開クルーズ航程の集約情報を照合します。前港・次港は航程情報から確認できた場合のみ表示し、未確認は推測しません。公開航程情報は非公式の参考情報として扱います。一部の船会社の航程のみを収録する情報源もあるため、全船を網羅するものではありません。最終確認は船会社・名古屋港の公式発表をご利用ください。予定は変更される場合があります。</small>
 </section>
+<section class="panel" id="cloudBackupSettingsPanel">
+ <h2>Googleドライブ同期・バックアップ</h2>
+ <p class="muted">自分のGoogleドライブ内で選択したフォルダへ、日報などの構造化データを保存します。写真・個人メモはこの同期ファイルには含まれません。Googleドライブの無料容量を超える場合は保存できません。自動課金は行いません。</p>
+ <div class="row" style="margin-top:9px">
+  <button type="button" onclick="chooseCloudBackupFolder()">Googleドライブの保存先を選ぶ</button>
+  <button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button>
+ </div>
+ <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">同期解除</button></div>
+ <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
+</section>
 <div class="period" id="period"></div>
 <section class="cards">
  <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
@@ -3638,10 +3648,23 @@ async function checkTsubameTaxiArea(location){
  const q='[out:json][timeout:10];is_in('+location.lat+','+location.lon+')->.a;area.a["boundary"="administrative"];out tags;';
  tsubameTaxiAreaCheck={key:key,inside:null,at:now,promise:null};
  tsubameTaxiAreaCheck.promise=(async function(){const allowed=['名古屋市','瀬戸市','津島市','尾張旭市','豊明市','日進市','愛西市','清須市','北名古屋市','弥富市','あま市','長久手市','東郷町','豊山町','大治町','蟹江町','飛島村'];
+  const isAllowed=name=>allowed.includes(String(name||''))||String(name||'').startsWith('名古屋市');
   for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
-   try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:controller.signal});if(!response.ok)continue;const data=await response.json();const names=(data.elements||[]).map(x=>String(x.tags&&x.tags.name||''));const inside=names.some(n=>allowed.includes(n)||n.startsWith('名古屋市'));tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}catch(e){}finally{clearTimeout(timer);}
+   try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:controller.signal});if(!response.ok)continue;const data=await response.json();const names=(data.elements||[]).map(x=>String(x.tags&&x.tags.name||''));const inside=names.some(isAllowed);tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}catch(e){}finally{clearTimeout(timer);}
   }
+  // Overpass が混雑・停止している場合は住所逆引きで市町村名を確認する。
+  // 判定できない場合は営業圏内とみなさず、安全側に倒す。
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  try{
+   const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat='+encodeURIComponent(location.lat)+'&lon='+encodeURIComponent(location.lon);
+   const response=await fetch(url,{headers:{'Accept':'application/json'},signal:controller.signal});
+   if(response.ok){
+    const data=await response.json(),a=data.address||{};
+    const municipality=a.city||a.town||a.village||a.municipality||a.county||'';
+    if(municipality){const inside=isAllowed(municipality);tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}
+   }
+  }catch(e){}finally{clearTimeout(timer);}
   tsubameTaxiAreaCheck={key:key,inside:null,at:Date.now(),promise:null};return null;
  })();return tsubameTaxiAreaCheck.promise;
 }
@@ -4190,7 +4213,7 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel'],
+  home:['currentAdvicePanel','historicalSpotPanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel'],
   performance:['performanceCalendarPanel'],
   analysis:['period','homeGoalPanel','recentWorkPanel','assistantPanel','dispatchAnalysisPanel','analytics'],
   reports:['entry','records','photo'],
@@ -4435,5 +4458,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.94 build trigger -->
+<!-- Android 1.9.95 build trigger -->
 </body></html>
