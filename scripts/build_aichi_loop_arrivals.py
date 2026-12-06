@@ -17,19 +17,11 @@ def minute(t:str)->int:
 def fmt(n:int)->str:
  n%=1440; return f'{n//60:02d}:{n%60:02d}'
 def page_rows(page):
- words=sorted(page.get_text('words'),key=lambda w:(w[1],w[0]))
- groups=[]
- for w in words:
-  x0,y0,x1,y1,word,*_=w
-  if not groups or abs(y0-groups[-1]['y'])>1.8:
-   groups.append({'y':y0,'words':[]})
-  groups[-1]['words'].append((x0,word))
+ lines=page.get_text('text').splitlines()
  rows=[]
- for group in groups:
-  parts=sorted(group['words'],key=lambda x:x[0])
-  text=''.join(word for _,word in parts)
-  times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',text)
-  if times: rows.append({'y':group['y'],'text':text,'times':times})
+ for y,line in enumerate(lines):
+  times=re.findall(r'(?<!\\d)(\\d{1,2}:\\d{2})(?!\\d)',line)
+  if times: rows.append({'y':float(y*10),'text':line,'times':times})
  return rows
 def station_row(rows,station):
  target=norm(station)
@@ -47,6 +39,8 @@ def station_row(rows,station):
 def extract_direction(page, direction, origin_index, source_url):
  rows=page_rows(page)
  direct={i:station_row(rows,name) for i,name in enumerate(STATIONS)}
+ matched=sum(1 for row in direct.values() if row)
+ print('Aichi Loop direction',direction,'matched station labels',matched,'/',len(STATIONS))
  # Fill station rows omitted by the PDF layout: a separate 着 row is printed between adjacent named stations.
  known=sorted((r['y'],i) for i,r in direct.items() if r)
  for pos,(y0,i0) in enumerate(known):
