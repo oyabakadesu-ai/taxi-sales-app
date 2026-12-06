@@ -3405,7 +3405,6 @@ function renderNagoyaShipArrivals(payload){
  if(!list)return;
  const today=new Date();today.setHours(0,0,0,0);
  const todayKey=today.getTime();
- const threeDayLimit=new Date(today);threeDayLimit.setDate(threeDayLimit.getDate()+3);
  const globalShipPattern=/(navigator|ナビゲーター|norwegian|ノルウェージャン|sapphire princess|サファイア・プリンセス|westerdam|ウエステルダム|seven seas|セブンシーズ|oceania|オーシャニア|silver (muse|moon|shadow)|シルバー・(ミューズ|ムーン|シャドウ)|azamara|アザマラ|explora|エクスプローラ|celebrity|セレブリティ|diamond princess|ダイヤモンド・プリンセス|queen elizabeth|クイーン・エリザベス|seabourn|シーボーン|msc bellissima|コスタ|costa|amadea|アマデア|regatta|レガッタ|crystal|クリスタル)/i;
  const sourceRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
  const merged=new Map();
@@ -3431,8 +3430,8 @@ function renderNagoyaShipArrivals(payload){
    if(date.getTime()<todayKey&&monthGap<=-6){year++;date=new Date(year,month,day)}
    else if(date.getTime()>todayKey&&monthGap>=6){year--;date=new Date(year,month,day)}
   }
-  // 今日を含む3日間（今日・明日・明後日）の入港予定だけを表示する。
-  if(date.getTime()<todayKey||date.getTime()>=threeDayLimit.getTime())return;
+  // 今日以降の予定を集め、後段で来航予定日が近い順に3日分だけ選ぶ。
+  if(date.getTime()<todayKey)return;
   const time=p[1]||'時刻不明';
   const movement=p[2]||'入港';
   if(movement!=='入港')return;
@@ -3462,17 +3461,21 @@ function renderNagoyaShipArrivals(payload){
   merged.set(key,primary);
  });
  let rows=Array.from(merged.values()).sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
+ // 日付が連続しているかではなく、予定が存在する日を近い順に3日分選択する。
+ const visibleArrivalDates=new Set();
+ rows.forEach(item=>{if(visibleArrivalDates.size<3)visibleArrivalDates.add(item.date.getTime())});
+ rows=rows.filter(item=>visibleArrivalDates.has(item.date.getTime()));
  if(updated){
   const status=Array.isArray(data.sources)?data.sources.join(' ／ '):'公開情報を照合';
-  updated.textContent=(data.updated?data.updated+' ／ ':'')+status+'。表示対象は今日から3日間（今日・明日・明後日）。前港が国内・海外のどちらでも対象で、該当期間の予定はすべて表示します。航程未確認の項目は未確認と表示します。';
+  updated.textContent=(data.updated?data.updated+' ／ ':'')+status+'。表示対象は今日以降で来航予定がある日付のうち、最も近い3日分です。各日付の予定は全件表示します。前港が国内・海外のどちらでも対象です。航程未確認の項目は未確認と表示します。';
  }
  if(!rows.length){
   const errors=[data.coastGuardError,data.itineraryError].filter(Boolean).join(' ／ ');
-  list.innerHTML='<div class="muted">今日から3日間の大型国際クルーズ船の名古屋港入港予定はありません。'+(errors?'取得状況：'+eventEscape(errors):'')+'</div>';
+  list.innerHTML='<div class="muted">今日以降の大型国際クルーズ船の名古屋港入港予定はありません。'+(errors?'取得状況：'+eventEscape(errors):'')+'</div>';
   if(window.assistantCruiseLookupPending){const answer=document.getElementById('assistantAnswer');if(answer)answer.textContent='アッシーの調査結果：現在、確認できる大型国際クルーズ船の入港予定はありません。情報源の更新後に再確認できます。';window.assistantCruiseLookupPending=false;}
   return;
  }
- // 3日間に該当する予定は件数制限せず、すべて表示する。
+ // 選択された3つの来航予定日は、件数制限せず全船表示する。
  list.innerHTML=rows.map(item=>{
   const date=item.year+'年'+(item.month+1)+'月'+item.day+'日';
   const official=/名古屋港公式|海上保安庁/.test(item.source);
@@ -3488,7 +3491,7 @@ function renderNagoyaShipArrivals(payload){
   const answer=document.getElementById('assistantAnswer');
   if(answer){
    const summary=rows.slice(0,6).map(x=>(x.year+'年'+(x.month+1)+'月'+x.day+'日 '+x.name+'（前港：'+(x.previous||'未確認')+'／次港：'+(x.next||'未確認')+'）')).join('\n');
-   answer.textContent='アッシーの調査結果：今日から3日間の入港予定 '+rows.length+'件を確認しました。\n'+summary+'\n詳細はホームの「名古屋港・船舶入港情報」に表示しています。';
+   answer.textContent='アッシーの調査結果：直近3来航予定日の入港予定 '+rows.length+'件を確認しました。\n'+summary+'\n詳細はホームの「名古屋港・船舶入港情報」に表示しています。';
   }
   window.assistantCruiseLookupPending=false;
  }
