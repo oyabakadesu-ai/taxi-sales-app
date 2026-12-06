@@ -2988,8 +2988,7 @@ function refreshNagoyaEvents(){
 function venueUpcomingSnippets(raw){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const today=new Date();today.setHours(0,0,0,0);
- const yearNow=today.getFullYear();
- const found=[];
+ const yearNow=today.getFullYear(),found=[];
  let contextYear=yearNow,contextMonth=0;
  const fullDate=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?/g;
  const monthDay=/(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/g;
@@ -2997,50 +2996,49 @@ function venueUpcomingSnippets(raw){
  const monthHeading=/(20\d{2})年\s*(\d{1,2})月|^\s*(20\d{2})\s+(\d{1,2})\s*$/;
  const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
  const timeOnly=/^(?:開場|開演|開始|OPEN|START|時間|[0-2]?\d[:：][0-5]\d|[0-2]?\d時(?:[0-5]?\d分)?)(?:\s|$)/i;
+ const navNoise=/(?:Zeppホールネットワーク|SCHEDULE|FLOOR\s*GUIDE|HALL\s*GOODS|FAQ|ACCESS|JOBS|チケット|アクセス|お問い合わせ|施設案内|利用案内|クロコくんホール|多目的ホール|さまざまな催し|音楽を楽しむ場)/i;
+ const calendarNoise=/(?:20\d{2}\s+\d{1,2}\s*){3,}/;
+ function cleanTitle(value){
+  return String(value||'').replace(/(?:Zeppホールネットワーク|SCHEDULE|FLOOR\s*GUIDE|HALL\s*GOODS|FAQ|ACCESS|JOBS)/ig,' ')
+   .replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').replace(/\s+/g,' ').trim();
+ }
+ function usableTitle(value){
+  const t=cleanTitle(value);
+  return t.length>=4&&!noise.test(t)&&!timeOnly.test(t)&&!navNoise.test(t)&&!/^(NGK|日本ガイシ|Zepp Nagoya)$/i.test(t)&&!/^(?:20\d{2}\s*)+$/.test(t);
+ }
  function addEvent(year,month,day,line,index,matchedText){
   if(month<1||month>12||day<1||day>31)return;
   let date=new Date(year,month-1,day);
   if(date.getMonth()!==month-1||date.getDate()!==day)return;
   if(date<today&&year===yearNow&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
   if(date<today)return;
-  let title=line.replace(matchedText,' ').replace(/[（(][日月火水木金土祝][)）]/g,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
-  title=title.replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').trim();
-  if(!title||noise.test(title)||timeOnly.test(title)){
+  if(navNoise.test(line)&&!/(B\.?LEAGUE|コンサート|公演|ライブ|大会|試合|イベント)/i.test(line))return;
+  if(calendarNoise.test(line)&&!/(B\.?LEAGUE|コンサート|公演|ライブ|大会|試合|イベント)/i.test(line))return;
+  let title=cleanTitle(line.replace(matchedText,' ').replace(/[（(][日月火水木金土祝][)）]/g,' ').replace(/[|｜・:：]/g,' '));
+  if(!usableTitle(title)){
    title='';
-   for(let j=index+1;j<Math.min(lines.length,index+6);j++){
+   for(let j=index+1;j<Math.min(lines.length,index+5);j++){
     const candidate=lines[j];
     if(new RegExp(fullDate.source).test(candidate)||new RegExp(monthDay.source).test(candidate)||dayOnly.test(candidate))break;
-    if(candidate.length>2&&!noise.test(candidate)&&!timeOnly.test(candidate)&&!/^(日時|イベント名|お問い合わせ先|開場|開演)/.test(candidate)){title=candidate;break;}
+    if(navNoise.test(candidate)||calendarNoise.test(candidate))continue;
+    if(usableTitle(candidate)&&!/^(日時|イベント名|お問い合わせ先|開場|開演)/.test(candidate)){title=cleanTitle(candidate);break;}
    }
   }
-  if(!title)title='イベント名は公式ページで確認してください';
-  title=title.replace(/\s+/g,' ').slice(0,76);
+  if(!usableTitle(title))return;
+  title=title.slice(0,76);
   const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const label=(date.getMonth()+1)+'月'+date.getDate()+'日　'+title;
   if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
  }
  for(let i=0;i<lines.length;i++){
-  const line=lines[i];
-  let heading=monthHeading.exec(line);
-  if(heading){
-   contextYear=Number(heading[1]||heading[3]);
-   contextMonth=Number(heading[2]||heading[4]);
-   continue;
-  }
+  const line=lines[i],heading=monthHeading.exec(line);
+  if(heading){contextYear=Number(heading[1]||heading[3]);contextMonth=Number(heading[2]||heading[4]);continue;}
   let matches=[...line.matchAll(fullDate)];
-  if(matches.length){
-   for(const m of matches)addEvent(Number(m[1]),Number(m[2]),Number(m[3]),line,i,m[0]);
-   continue;
-  }
+  if(matches.length){for(const m of matches)addEvent(Number(m[1]),Number(m[2]),Number(m[3]),line,i,m[0]);continue;}
   matches=[...line.matchAll(monthDay)];
-  if(matches.length){
-   for(const m of matches)addEvent(contextYear,Number(m[1]),Number(m[2]),line,i,m[0]);
-   continue;
-  }
+  if(matches.length){for(const m of matches)addEvent(contextYear,Number(m[1]),Number(m[2]),line,i,m[0]);continue;}
   const day=dayOnly.exec(line);
-  if(day&&contextMonth){
-   addEvent(contextYear,contextMonth,Number(day[1]),line,i,day[0]);
-  }
+  if(day&&contextMonth)addEvent(contextYear,contextMonth,Number(day[1]),line,i,day[0]);
  }
  return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
 }
@@ -3057,11 +3055,11 @@ function renderVenueEventPages(payload){
   let content='';
   if(page&&page.error)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
   else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
-  else content='<p class="muted" style="margin:7px 0">今後の開催予定をページ内から確認できませんでした。</p>';
+  else content='<p class="muted" style="margin:7px 0">ページは取得できましたが、イベント欄から開催日とイベント名を特定できませんでした。公式情報を開いて確認してください。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
- if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。各会場ごとに開催日が近い順で最大2日分を表示しています。';
+ if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。メニュー・施設紹介・カレンダー見出しは除外し、各会場の直近2開催日を表示します。';
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
