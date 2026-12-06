@@ -3196,14 +3196,15 @@ function venueParseOfficialHtml(html,venue){
   if(venue==='愛知県芸術劇場'){
    for(const a of Array.from(doc.querySelectorAll('a[href]'))){
     const href=a.getAttribute('href')||'';
-    if(/^(?:#|javascript:)/i.test(href))continue;
-    const linkTitle=clean(a.textContent||'');
+    if(/^(?:#|javascript:)/i.test(href)||!/\\/event\\/detail\\//i.test(href))continue;
+    const anchorText=(a.textContent||'').replace(/\\s+/g,' ').trim();
+    const linkTitle=clean(anchorText);
     if(!validTitle(linkTitle))continue;
     let node=a.parentElement,matched=null;
     for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
      const text=(node.textContent||'').replace(/\s+/g,' ').trim();
      if(text.length<8||text.length>500)continue;
-     const titleAt=text.indexOf(a.textContent.trim());
+     const titleAt=text.indexOf(anchorText);
      if(titleAt<0)continue;
      const dates=artsDatesFromContainer(text);
      if(!dates.length)continue;
