@@ -120,7 +120,7 @@
       if(!time)return;
       const destination=label.match(/[（(]([^（）()\\s]+)行[）)]/);
       const direction=destination?destination[1]+'方面行き':
-       (/終発/.test(label)?(targetColumn===1?'平安通方面':'上飯田方面'):normalize(header[header.length-1])+'方面行き');
+       (/終発/.test(label)?(targetColumn===1?'平安通方面':'上飯田方面'):(targetColumn<=1?'犬山・小牧方面':'犬山方面')+'行き');
       trains.push({direction,time});
      });
      if(trains.length)found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,trains,directTrains:true,context});
