@@ -34,8 +34,10 @@ def page_rows(page):
 def station_row(rows,station):
  target=norm(station)
  found=[r for r in rows if target in norm(r['text'])]
+ # Station labels are printed at the far left or far right of timetable rows.
+ boundary=[r for r in found if norm(r['text']).find(target)<=6 or norm(r['text']).rfind(target)>=len(norm(r['text']))-16]
+ if boundary: found=boundary
  if found:
-  # The named station's own row is preferred; arrival/departure continuation rows are handled below.
   return max(found,key=lambda r:minute(r['times'][-1]))
  return None
 def extract_direction(page, direction, origin_index, source_url):
