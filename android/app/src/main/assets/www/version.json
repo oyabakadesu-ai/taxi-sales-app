@@ -1,7 +1,7 @@
 {
-  "version": "1.9.117",
-  "releaseNotes": "駅ごとの公式時刻表リンクを縦並びに分離し、ボタンの表示崩れを修正。",
+  "version": "1.9.118",
+  "releaseNotes": "犬山線の最終到着時刻を公式時刻表と照合して修正。",
   "updatedAt": "2026-12-06",
-  "versionCode": 204,
-  "versionName": "1.9.117"
+  "versionCode": 205,
+  "versionName": "1.9.118"
 }
