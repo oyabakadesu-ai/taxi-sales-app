@@ -1,5 +1,5 @@
 {
-  "version": "1.9.71",
-  "releaseNotes": "イベント情報の文字コード自動判定と表示改善",
+  "version": "1.9.72",
+  "releaseNotes": "会場ごとに直近2日分のイベントを表示",
   "updatedAt": "2026-12-06"
 }
