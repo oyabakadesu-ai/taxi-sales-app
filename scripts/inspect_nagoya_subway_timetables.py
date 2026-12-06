@@ -49,7 +49,7 @@ def inspect(line, resource_id):
                 for sheet in book.worksheets:
                     rows = list(sheet.iter_rows(values_only=True))
                     for day_name, hour_col, first_col, end_col in (
-                        ("weekday", 1, 3, 48), ("holiday", 49, 51, max(51, sheet.max_column - 1))
+                        ("weekday", 2, 4, 49), ("holiday", 50, 52, max(52, sheet.max_column))
                     ):
                         candidates = []
                         for row in rows:
