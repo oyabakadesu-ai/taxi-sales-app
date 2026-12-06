@@ -4,11 +4,11 @@ import urllib.request
 from html.parser import HTMLParser
 
 PAGES = {
-    "東山線": "https://www.kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000188",
-    "名城線・名港線": "https://www.kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000189",
+    "東山線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm",
+    "名城線・名港線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm",
     "鶴舞線": "https://www.kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000190",
     "桜通線": "https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm",
-    "上飯田線": "https://prd.kotsu.city.nagoya.jp/rp/subway/trp0000192.htm",
+    "上飯田線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm",
 }
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.148)"
 
@@ -58,6 +58,8 @@ def main():
         parser = Tables()
         parser.feed(html)
         print("HTML bytes:", len(html.encode("utf-8")), "tables:", len(parser.tables))
+        if not parser.tables:
+            print("NO TABLE HTML SAMPLE:", repr(html[:500]))
         for i, rows in enumerate(parser.tables):
             print("TABLE", i, "rows", len(rows))
             for row in rows[:35]:
