@@ -2971,7 +2971,7 @@ async function loadNearbyStations(lat,lon){
  if(!nearbyStationResults.length){box.textContent='近くに鉄道駅が見つかりませんでした。';if(status)status.textContent='駅データは取得できましたが、該当する駅がありませんでした。';return}
  if(status)status.textContent='駅を3件表示しています。終電情報を取得しています…';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div></li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
  }).join('')+'</ol>';
  const stationSnapshot=nearbyStationResults.slice();
  stationSnapshot.forEach(async(st,i)=>{
@@ -2982,6 +2982,7 @@ async function loadNearbyStations(lat,lon){
  if(status)status.textContent='駅情報を更新しました。終電時刻は各駅の枠に表示します。';
 }
 function onTsubameLocationError(message){
+ nearbyStationResults=[];
  const stationStatus=document.getElementById('nearbyStationsStatus');if(stationStatus)stationStatus.textContent='駅情報を更新できません：'+message;
  const stationBox=document.getElementById('nearbyStationsList');if(stationBox)stationBox.textContent='位置情報を取得できません。位置情報の許可を確認して、駅の「情報を更新」を押してください。';
 }
@@ -4473,5 +4474,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.97 build trigger: restrict nearby station search to confirmed taxi area -->
+<!-- Android 1.9.97 build trigger: taxi-area-only station lookup and official timetable shortcuts -->
 </body></html>
