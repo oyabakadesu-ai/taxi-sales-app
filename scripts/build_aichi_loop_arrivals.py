@@ -17,17 +17,20 @@ def minute(t:str)->int:
 def fmt(n:int)->str:
  n%=1440; return f'{n//60:02d}:{n%60:02d}'
 def page_rows(page):
- groups={}
- for w in page.get_text('words'):
-  x0,y0,x1,y1,word,block,line,*_=w
-  groups.setdefault((block,line),[]).append((x0,y0,word))
+ words=sorted(page.get_text('words'),key=lambda w:(w[1],w[0]))
+ groups=[]
+ for w in words:
+  x0,y0,x1,y1,word,*_=w
+  if not groups or abs(y0-groups[-1]['y'])>1.8:
+   groups.append({'y':y0,'words':[]})
+  groups[-1]['words'].append((x0,word))
  rows=[]
- for words in groups.values():
-  words.sort(key=lambda x:x[0])
-  text=''.join(x[2] for x in words)
+ for group in groups:
+  parts=sorted(group['words'],key=lambda x:x[0])
+  text=''.join(word for _,word in parts)
   times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',text)
-  if times: rows.append({'y':min(x[1] for x in words),'text':text,'times':times})
- return sorted(rows,key=lambda x:x['y'])
+  if times: rows.append({'y':group['y'],'text':text,'times':times})
+ return rows
 def station_row(rows,station):
  target=norm(station)
  found=[r for r in rows if target in norm(r['text'])]
@@ -38,16 +41,21 @@ def station_row(rows,station):
 def extract_direction(page, direction, origin_index, source_url):
  rows=page_rows(page)
  direct={i:station_row(rows,name) for i,name in enumerate(STATIONS)}
- # Fill station rows omitted by the PDF layout: a separate 着/発 row is printed between adjacent named stations.
+ # Fill station rows omitted by the PDF layout: a separate 着 row is printed between adjacent named stations.
  known=sorted((r['y'],i) for i,r in direct.items() if r)
- for idx,name in enumerate(STATIONS):
-  if direct[idx] is not None: continue
-  prev=[(y,i) for y,i in known if i<idx]
-  nxt=[(y,i) for y,i in known if i>idx]
-  lo=prev[-1][0] if prev else -1
-  hi=nxt[0][0] if nxt else 10**9
-  candidates=[r for r in rows if lo<r['y']<hi and ('着' in r['text'] or 'arrival' in r['text'].lower())]
-  if candidates: direct[idx]=candidates[0]
+ for pos,(y0,i0) in enumerate(known):
+  if pos+1<len(known):
+   y1,i1=known[pos+1]
+   step=1 if i1>i0 else -1
+   missing=list(range(i0+step,i1,step))
+  else:
+   y1=10**9
+   missing=[i for i in ([len(STATIONS)-1] if i0<len(STATIONS)-1 else [0]) if i not in [x[1] for x in known]]
+  if not missing: continue
+  candidates=[r for r in rows if y0<r['y']<y1 and ('着' in r['text'] or 'arrival' in r['text'].lower())]
+  for idx in missing:
+   if candidates and direct[idx] is None:
+    direct[idx]=max(candidates,key=lambda r:minute(r['times'][-1]))
  result={}
  for idx,name in enumerate(STATIONS):
   if idx==origin_index: continue
