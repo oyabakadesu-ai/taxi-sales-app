@@ -82,7 +82,7 @@ def parse_page(page, direction, day_values):
         return 0
     count = 0
     for station_row in rows:
-        if not any(re.fullmatch(r"名古屋(?:\s*/\s*Nagoya)?", item["text"]) for item in station_row["spans"]):
+        if not any(re.search(r"名古屋|Nagoya", re.sub(r"\s+", "", item["text"]), re.I) for item in station_row["spans"]):
             continue
         header = max(
             (row for row in train_rows if row["y"] < station_row["y"]),
