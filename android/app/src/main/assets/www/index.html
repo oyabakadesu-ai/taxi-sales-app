@@ -83,7 +83,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   </div>
   <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
    <b>📍 周辺で本日開催のイベント</b>
-   <p class="muted" style="margin:7px 0">現在地に近い駅・エリア名を使って、本日のイベントを検索します。名古屋周辺では公式観光情報も確認できます。</p>
+   <p class="muted" style="margin:7px 0">現在地周辺で本日開催のイベントを検索します。駅の終電情報は下の専用枠に表示します。</p>
    <div class="row"><button type="button" onclick="searchNearbyEvents()">現在地周辺のイベントを検索</button><button class="secondary" type="button" onclick="openNagoyaEventsOfficial()">名古屋公式イベント</button></div>
   </div>
  </section>
@@ -2895,8 +2895,8 @@ function eventEscape(value){return String(value||'').replace(/[&<>"']/g,c=>({'&'
 function onTsubameLocation(lat,lon,accuracy){
  nagoyaLastLocation={lat,lon,accuracy,at:Date.now()};
  const status=document.getElementById('nagoyaLocationStatus'),hint=document.getElementById('nagoyaLocalEventHint');
- if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）・名古屋交通圏内の駅を検索';
- if(hint)hint.textContent='名古屋交通圏内の鉄道駅から、現在地に近い順に検索しています。';
+ if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）';
+ if(hint)hint.textContent='現在地周辺のイベントを検索できます。';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='検索日時：'+new Date().toLocaleString('ja-JP')+'｜名古屋交通圏内';
  loadNearbyStations(lat,lon);
@@ -2932,7 +2932,7 @@ async function loadNearbyStations(lat,lon){
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div></li>';
  }).join('')+'</ol>';
- if(document.getElementById('nagoyaLocalEventHint'))document.getElementById('nagoyaLocalEventHint').textContent='最寄り駅：'+nearbyStationResults[0].name+'（'+nearbyStationResults[0].distance.toFixed(1)+'km）｜近い駅を3件表示';
+
  const stationSnapshot=nearbyStationResults.slice();
  stationSnapshot.forEach(async(st,i)=>{const schedule=await fetchAichiStationLastTrain(st);const target=document.getElementById('stationLastTrain_'+i);if(target)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st)});
 }
@@ -2958,7 +2958,7 @@ function openNearbyExternal(url){
  window.open(url,'_blank','noopener');
 }
 function searchNearbyEvents(){
- const station=nearbyStationResults[0],place=station?station.name+' 周辺':(nagoyaLastLocation?nagoyaLastLocation.lat.toFixed(3)+','+nagoyaLastLocation.lon.toFixed(3):'現在地周辺');
+ const place=nagoyaLastLocation?nagoyaLastLocation.lat.toFixed(3)+','+nagoyaLastLocation.lon.toFixed(3):'現在地周辺';
  const q='本日 開催中 イベント '+place+' 10km以内';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
