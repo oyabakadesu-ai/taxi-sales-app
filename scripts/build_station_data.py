@@ -41,7 +41,7 @@ def request_json(url, params):
     return data
 
 
-def fetch_features(url, params, batch=800):
+def fetch_features(url, params, batch=40):
     ids = request_json(url, {**params, "returnIdsOnly": "true", "returnGeometry": "false", "f": "json"}).get("objectIds") or []
     ids = sorted(ids)
     features = []
