@@ -73,19 +73,13 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <main>
 <section class="panel" id="currentAdvicePanel"><h2>今日の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
-  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">周辺の集客イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
-  <p class="muted" id="nagoyaEventsDate" style="margin:7px 0">現在地から半径10kmの周辺情報を確認します。</p>
-  <div style="padding:12px;border-radius:10px;background:#f0f6fa;margin:10px 0">
-   <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>現在地から10km圏内を検索</b><button class="secondary" type="button" onclick="requestNearbyEventLocation()">現在地を取得・再検索</button></div>
-   <p id="nagoyaLocationStatus" class="muted" role="status" style="margin:8px 0 0">位置情報はまだ使用していません。アプリを開いた現在地を使って検索します。</p>
-   <p id="nagoyaLocalEventHint" style="margin:6px 0 0;font-weight:600">現在地を取得すると、周辺イベントを検索します。</p>
-   <small class="muted">位置情報は周辺検索にのみ使用し、日報データとして保存しません。アプリを閉じると取得を停止します。</small>
+  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・本日のイベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
+  <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
+  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、今日開催のイベントを会場別に表示します。</p>
+  <div id="nagoyaVenueEventsList" style="display:grid;gap:9px;margin-top:10px">
+   <div class="muted">IGアリーナ・愛知県武道館・バンテリンドーム ナゴヤ・日本ガイシホール・愛知県芸術劇場</div>
   </div>
-  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
-   <b>📍 周辺で本日開催のイベント</b>
-   <p class="muted" style="margin:7px 0">現在地周辺で本日開催のイベントを検索します。駅の終電情報は下の専用枠に表示します。</p>
-   <div class="row"><button type="button" onclick="searchNearbyEvents()">現在地周辺のイベントを検索</button><button class="secondary" type="button" onclick="openNagoyaEventsOfficial()">名古屋公式イベント</button></div>
-  </div>
+  <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
  </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
@@ -2963,11 +2957,50 @@ function requestNearbyEventLocation(silent){
  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
  else onTsubameLocationError('この端末では位置情報を利用できません');
 }
+const NAGOYA_VENUE_SOURCES=[
+ {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
+ {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/'},
+ {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
+ {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/hall/textpage/event/index.html'},
+ {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/index.html'}
+];
 function refreshNagoyaEvents(){
  const status=document.getElementById('nagoyaLocalEventHint');
- if(status)status.textContent='名古屋公式の「本日開催イベント」を開いて最新情報を確認します。';
- openNagoyaEventsOfficial();
+ const list=document.getElementById('nagoyaVenueEventsList');
+ if(status)status.textContent='各会場の公式ページから本日の情報を取得しています…';
+ if(list)list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
+ const date=document.getElementById('nagoyaEventsDate');
+ if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
+ if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchTodayEvents){AndroidVenueEventsBridge.fetchTodayEvents();return}
+ if(status)status.textContent='このアプリの更新が必要です。最新版に更新してから再度お試しください。';
+ if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
+function venueTodaySnippets(raw){
+ const text=String(raw||'').replace(/\\s+/g,' ').trim();
+ const now=new Date(), y=now.getFullYear(),m=now.getMonth()+1,d=now.getDate();
+ const mm=String(m).padStart(2,'0'),dd=String(d).padStart(2,'0');
+ const patterns=[y+'.'+m+'.'+d,y+'.'+mm+'.'+dd,y+'/'+m+'/'+d,y+'/'+mm+'/'+dd,y+'年'+m+'月'+d+'日',m+'/'+d,m+'/'+dd,m+'月'+d+'日',m+'月'+d+'日'];
+ const found=[];
+ for(const p of patterns){let from=0,idx;while((idx=text.indexOf(p,from))>=0){const a=Math.max(0,idx-180),b=Math.min(text.length,idx+p.length+240);const snippet=text.slice(a,b).trim();if(!found.some(x=>x===snippet))found.push(snippet);from=idx+p.length;if(found.length>=3)break;}if(found.length>=3)break;}
+ return found;
+}
+function renderVenueEventPages(payload){
+ let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
+ const list=document.getElementById('nagoyaVenueEventsList');
+ const status=document.getElementById('nagoyaLocalEventHint');
+ if(!list)return;
+ const cards=[];
+ for(const source of NAGOYA_VENUE_SOURCES){
+  const page=data.find(x=>x.venue===source.venue);
+  const snippets=page&&page.text?venueTodaySnippets(page.text):[];
+  const content=snippets.length?snippets.map(x=>'<p style="margin:6px 0">'+eventEscape(x)+'</p>').join(''):'<p class="muted" style="margin:6px 0">公式ページ内で本日の開催情報を確認できませんでした。</p>';
+  cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><b>'+eventEscape(source.venue)+'</b>'+content+'<a href="#" onclick="openVenueEventSource(\''+source.url+'\');return false" style="font-size:13px">公式情報を開く</a></section>');
+ }
+ list.innerHTML=cards.join('');
+ if(status)status.textContent='公式ページの確認が完了しました。日付や掲載形式によってはイベント情報を抽出できない場合があります。';
+}
+function openVenueEventSource(url){openNearbyExternal(url)}
+
 function refreshNearbyStations(){
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
