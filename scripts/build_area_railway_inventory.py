@@ -10,7 +10,7 @@ OUTPUT = Path("android/app/src/main/assets/www/area-railway-inventory.generated.
 
 def main():
     source = SOURCE.read_text(encoding="utf-8")
-    match = re.search(r"window\\.TSUBAME_STATION_DATA\\s*=\\s*(\\{.*\\})\\s*;", source, re.S)
+    match = re.search(r"window\.TSUBAME_STATION_DATA\s*=\s*(\{.*\})\s*;", source, re.S)
     if not match:
         raise RuntimeError("station-data.js の駅データを読み取れません")
     data = json.loads(match.group(1))
@@ -29,9 +29,11 @@ def main():
     for operator, lines in sorted(grouped.items()):
         entries = [{"name": line, "stationCount": len(names), "stations": sorted(names)}
                    for line, names in sorted(lines.items())]
+        all_names = set()
+        for names in lines.values():
+            all_names.update(names)
         operators.append({"name": operator, "lineCount": len(entries),
-                          "stationCount": len(set().union(*(x for x in lines.values()))),
-                          "lines": entries})
+                          "stationCount": len(all_names), "lines": entries})
     result = {
         "scope": "つばめタクシー営業圏内のみ",
         "stationCount": len({str(s.get("name", "")).strip() for s in stations if s.get("name")}),
@@ -40,9 +42,9 @@ def main():
         "operators": operators,
     }
     OUTPUT.write_text(
-        "/* Generated only from the service-area-clipped station-data.js. */\\n"
+        "/* Generated only from the service-area-clipped station-data.js. */\n"
         "window.TSUBAME_AREA_RAILWAY_INVENTORY=" +
-        json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\\n",
+        json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
     print("営業圏内の鉄道対象:", result["operatorCount"], "社 /",
