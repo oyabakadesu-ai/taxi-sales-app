@@ -2942,27 +2942,33 @@ function writeNearbyStationCache(stations){
  try{localStorage.setItem(NEARBY_STATION_CACHE_KEY,JSON.stringify({savedAt:Date.now(),stations:stations}));}catch(e){}
 }
 function parseNearbyStationResponse(raw,contentType){
- const source=String(raw||'').trim();
- if(!source)throw new Error('駅データが空でした');
+ const source=String(raw||'').trim(),mime=String(contentType||'').split(';')[0].trim().toLowerCase();
+ if(!source)throw new Error('駅データが空でした（Content-Type: '+(mime||'不明')+'）');
  if(source[0]==='{'||source[0]==='['){
-  try{const json=JSON.parse(source);if(json&&Array.isArray(json.elements))return json;throw new Error('JSONに駅データがありません');}
+  try{const json=JSON.parse(source);if(json&&Array.isArray(json.elements))return json;throw new Error('JSONにelements配列がありません');}
   catch(e){throw new Error('JSON解析失敗：'+(e.message||'形式不正'));}
  }
  if(source[0]==='<'){
   let doc;
   try{doc=new DOMParser().parseFromString(source,'application/xml');}
-  catch(e){throw new Error('XML解析に失敗しました');}
-  if(!doc||doc.getElementsByTagName('parsererror').length)throw new Error('XML応答を解析できません（HTMLのエラー画面等の可能性）');
+  catch(e){throw new Error('XML解析に失敗しました：'+(e.message||'不明'));}
+  if(!doc||doc.getElementsByTagName('parsererror').length)throw new Error('XML構文エラー（Content-Type: '+(mime||'不明')+'）');
   const root=doc.documentElement;
-  if(!root||!['osm','overpass','xml'].includes(String(root.localName||root.nodeName).toLowerCase()))throw new Error('駅データではないXML応答でした');
+  const rootName=String(root&&(root.localName||root.nodeName)||'不明').toLowerCase().replace(/^.*:/,'');
+  if(!root||!['osm','overpass','xml'].includes(rootName)){
+   const title=doc.getElementsByTagName('title')[0];
+   const message=doc.getElementsByTagName('message')[0]||doc.getElementsByTagName('error')[0]||doc.getElementsByTagName('faultstring')[0]||doc.getElementsByTagName('body')[0];
+   const detail=String((message&&message.textContent)||(title&&title.textContent)||root&&root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,110);
+   throw new Error('駅データ形式ではないXML（root='+rootName+', type='+(mime||'不明')+'）'+(detail?'：'+detail:''));
+  }
   const elements=[];
-  const children=Array.from(root.children||[]);
-  for(const el of children){
-   const type=String(el.localName||el.nodeName).toLowerCase();
+  const all=Array.from(root.getElementsByTagName('*'));
+  for(const el of all){
+   const type=String(el.localName||el.nodeName).toLowerCase().replace(/^.*:/,'');
    if(!['node','way','relation'].includes(type))continue;
    const tags={};
    for(const tag of Array.from(el.children||[])){
-    if(String(tag.localName||tag.nodeName).toLowerCase()==='tag'){
+    if(String(tag.localName||tag.nodeName).toLowerCase().replace(/^.*:/,'')==='tag'){
      const k=tag.getAttribute('k'),v=tag.getAttribute('v');if(k)tags[k]=v||'';
     }
    }
@@ -2973,12 +2979,12 @@ function parseNearbyStationResponse(raw,contentType){
   }
   if(!elements.length){
    const remark=doc.getElementsByTagName('remark')[0];
-   throw new Error(remark&&remark.textContent?'駅データ取得元：'+remark.textContent.trim().slice(0,140):'XML応答に駅データがありません');
+   throw new Error(remark&&remark.textContent?'駅データ取得元：'+remark.textContent.trim().slice(0,140):'Overpass XMLにnode/way/relationがありません（root='+rootName+'）');
   }
   return {elements:elements};
  }
- const preview=source.replace(/\\s+/g,' ').slice(0,100);
- throw new Error('JSON/XML以外の応答でした：'+preview);
+ const preview=source.replace(/\\s+/g,' ').slice(0,110);
+ throw new Error('JSON/XML以外の応答（Content-Type: '+(mime||'不明')+'）：'+preview);
 }
 function normalizeNearbyStations(payload,lat,lon){
  const unique=new Map();
@@ -3028,19 +3034,20 @@ async function loadNearbyStations(lat,lon){
  const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);way["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);relation["railway"~"^(station|halt)$"](area.nagoyaTaxiArea););out center tags;';
  const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
  let payload=null,lastError='接続先から応答がありません';
- for(const method of ['GET','POST']){
+ for(const method of ['POST','GET']){
   for(const endpoint of endpoints){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
    try{
     const url=method==='GET'?endpoint+'?data='+encodeURIComponent(q):endpoint;
-    const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json, application/xml, text/xml;q=0.9'}:{'Accept':'application/json, application/xml, text/xml;q=0.9'},body:method==='POST'?'data='+encodeURIComponent(q):undefined,signal:controller.signal,cache:'no-store'});
+    const response=await fetch(url,{method,headers:method==='POST'?{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json, text/plain;q=0.8, */*;q=0.5'}:{'Accept':'application/json, text/plain;q=0.8, */*;q=0.5'},body:method==='POST'?'data='+encodeURIComponent(q):undefined,signal:controller.signal,cache:'no-store'});
     if(!response.ok)throw new Error('HTTP '+response.status);
     const raw=await response.text();
     const data=parseNearbyStationResponse(raw,response.headers&&response.headers.get?response.headers.get('content-type')||'':'');
     if(!data||!Array.isArray(data.elements))throw new Error('駅データの形式が不正です');
     payload=data;break;
    }catch(e){
-    lastError=e&&e.name==='AbortError'?'通信タイムアウト':e&&e.message?e.message:'通信エラー';
+    const reason=e&&e.name==='AbortError'?'通信タイムアウト':e&&e.message?e.message:'通信エラー';
+    lastError=endpoint.replace('https://','')+' ['+method+'] '+reason;
    }finally{clearTimeout(timer)}
   }
   if(payload)break;
