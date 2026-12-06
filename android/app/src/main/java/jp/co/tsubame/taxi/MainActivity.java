@@ -562,7 +562,25 @@ public class MainActivity extends Activity {
           new Thread(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
-              String html=downloadVenueHtml(pages[index][1]);
+              String html;
+              if("愛知県芸術劇場".equals(pages[index][0])){
+                try{
+                  html=downloadVenueHtml(pages[index][1]);
+                }catch(IOException primaryError){
+                  // イベント一覧が一時的に応答しない場合は、公式トップと一覧の index.html を順に試す。
+                  try{
+                    html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/");
+                  }catch(IOException homeError){
+                    try{
+                      html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/event/index.html");
+                    }catch(IOException indexError){
+                      throw new IOException("イベント一覧: "+primaryError.getMessage()+" ／ トップページ: "+homeError.getMessage()+" ／ 一覧ページ: "+indexError.getMessage());
+                    }
+                  }
+                }
+              }else{
+                html=downloadVenueHtml(pages[index][1]);
+              }
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
@@ -570,7 +588,7 @@ public class MainActivity extends Activity {
             results[index]=item;latch.countDown();
           }).start();
         }
-        try{latch.await(30,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
         final String payload=array.toString();
@@ -655,7 +673,7 @@ public class MainActivity extends Activity {
        "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
-    c.setInstanceFollowRedirects(true);c.setConnectTimeout(9000);c.setReadTimeout(12000);
+    c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
     c.setRequestProperty("Accept","text/html,application/xhtml+xml");
     try{
