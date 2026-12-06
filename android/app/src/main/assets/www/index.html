@@ -3685,19 +3685,19 @@ function getNagoyaSubwayLastTrain(st){
  if(!/(名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway)/i.test(meta) && !(/名古屋/.test(meta)&&code))return [];
  const station=String(st.name||'').replace(/駅$/,'').trim();
  const tables=[
-  {code:'S',line:'桜通線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm',labels:['徳重方面','野並行き','今池行き（太閤通側）','太閤通方面','今池行き（徳重側）'],rows:"太閤通|23:50|0:01|0:17||\n名古屋|23:52|0:03|0:19|0:28|\n国際センター|23:53|0:04|0:20|0:26|\n丸の内|23:55|0:06|0:22|0:25|\n久屋大通|23:56|0:08|0:24|0:23|\n高岳|23:58|0:09|0:25|0:21|\n車道|0:00|0:11|0:27|0:19|\n今池|0:02|0:14|0:29着|0:17|0:24着\n吹上|0:04|0:16||0:15|\n御器所|0:06|0:17||0:13|\n桜山|0:08|0:19||0:12|\n瑞穂区役所|0:09|0:21||0:10|\n瑞穂運動場西|0:11|0:22||0:08|\n新瑞橋|0:12|0:24||0:07|\n桜本町|0:14|0:26||0:05|\n鶴里|0:16|0:28||0:03|\n野並|0:18|0:29着||0:01|\n鳴子北|0:20|||23:59|\n相生山|0:22|||23:57|\n神沢|0:24|||23:55|\n徳重|0:26着|||23:53|0:00"},
-  {code:'M',line:'名城線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',labels:['左回り：ナゴヤドーム前矢田方面','左回り：瑞穂運動場東方面','左回り：新瑞橋方面','右回り：ナゴヤドーム前矢田方面','右回り：大曽根方面','右回り：金山方面','右回り：瑞穂運動場東方面','右回り：名古屋大学方面'],rows:"ナゴヤドーム前矢田|23:25|23:42|23:53|23:19|23:29|23:41|23:59|0:09\n大曽根|23:28|23:45|23:55|0:17|0:27着|||\n平安通|23:30|23:47|23:57|0:16|0:26|||\n志賀本通|23:31|23:49|23:59|0:14|0:24|||\n黒川|23:33|23:51|0:01|0:12|0:22|||\n名城公園|23:35|23:53|0:03|0:10|0:20|||\n名古屋城|23:38|23:55|0:05|0:07|0:18|||\n久屋大通|23:40|0:00|0:07|0:05|0:16|||\n栄|23:42|0:02|0:10|0:04|0:14|||\n矢場町|23:43|0:04|0:12|0:00|0:10|||\n上前津|23:45|0:06|0:14|23:58|0:08|||\n東別院|23:47|0:08|0:16|23:56|0:06|||\n金山|23:50|0:10|0:18|23:54|0:04|0:20着||\n西高蔵|23:52|0:12|0:20|23:52|0:02|0:18||\n熱田神宮西|23:54|0:14|0:22|23:50|0:00|0:16||\n熱田神宮伝馬町|23:56|0:16|0:24|23:48|23:58|0:14||\n堀田|23:58|0:18|0:26|23:46|23:56|0:12||\n妙音通|0:00|0:20|0:28|23:44|23:54|0:10||\n新瑞橋|0:02|0:22|0:29着|23:42|23:52|0:09||\n瑞穂運動場東|0:04|0:24着||23:39|23:49|0:04|0:19着|\n総合リハビリセンター|0:06||||23:37|23:47|0:02|0:17\n八事|0:13||||23:35|23:45|0:00|0:15\n八事日赤|0:15||||23:32|23:42|23:57|0:12\n名古屋大学|0:18||||23:30|23:40|23:55|0:19着\n本山|0:20||||23:28|23:38|23:53|0:08\n自由ヶ丘|0:22||||23:25|23:35|23:47|0:05\n茶屋ヶ坂|0:25||||23:22|23:32|23:44|0:02\n砂田橋|0:27||||23:21|23:31|23:43|0:01"},
-  {code:'E',line:'名港線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',labels:['名古屋港行き','金山行き'],rows:"金山|0:18|0:03着\n日比野|0:21|0:01\n六番町|0:23|23:59\n東海通|0:25|23:57\n港区役所|0:27|23:55\n築地口|0:28|23:53\n名古屋港|0:30着|23:52"}
-  ,{code:'H',line:'東山線',url:'https://prd.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',labels:['藤が丘行き','星ヶ丘行き','高畑行き','岩塚行き'],rows:"高畑|23:45|23:55||\n八田|23:46|23:56|0:17|\n岩塚|23:48|23:58|0:15|0:29着\n中村公園|23:50|0:00|0:14|0:27\n中村日赤|23:52|0:02|0:12|0:25\n本陣|23:53|0:03|0:11|0:24\n亀島|23:55|0:05|0:09|0:22\n名古屋|23:57|0:07|0:07|0:20\n伏見|0:00|0:10|0:04|0:17\n栄|0:02|0:16|0:02|0:16\n新栄町|0:04|0:17|23:59|0:09\n千種|0:06|0:19|23:57|0:08\n今池|0:07|0:21|23:56|0:06\n池下|0:09|0:22|23:54|0:05\n覚王山|0:10|0:24|23:53|0:03\n本山|0:12|0:26|23:51|0:01\n東山公園|0:14|0:27|23:49|0:00\n星ヶ丘|0:16|0:29着|23:47|23:58\n一社|0:18||23:45|23:56\n上社|0:20||23:43|23:54\n本郷|0:21||23:42|23:52\n藤が丘|0:23着||23:40|23:50"},
-  {code:'T',line:'鶴舞線',url:'https://kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000190',labels:['赤池行き','八事行き','豊田市方面','上小田井行き','浄心行き'],rows:"上小田井|23:51|0:01|23:26|0:26着|\n庄内緑地公園|23:53|0:03|23:28||0:24\n庄内通|23:55|0:05|23:30||0:22\n浄心|23:58|0:08|23:33||0:19|0:29着\n浅間町|23:59|0:09|23:34||0:18\n丸の内|0:02|0:12|23:37||0:15\n伏見|0:04|0:14|23:39||0:13\n大須観音|0:05|0:15|23:40||0:12\n上前津|0:08|0:18|23:43||0:09\n鶴舞|0:09|0:19|23:44||0:07\n荒畑|0:12|0:22|23:47||0:05\n御器所|0:13|0:23|23:48||0:03\n川名|0:15|0:25|23:50||0:01\nいりなか|0:17|0:27|23:52||23:59\n八事|0:19|0:29着|23:54||23:58\n塩釜口|0:22||23:57||23:55\n植田|0:24||23:59||23:53\n原|0:25||0:00||23:51\n平針|0:27||0:02||23:50\n赤池|0:29着||0:05着||23:48"},
-  {code:'K',line:'上飯田線',url:'https://prd.kotsu.city.nagoya.jp/rp/subway/trp0000192.htm',labels:['平安通方面','犬山・小牧方面','小牧方面','上飯田行き'],rows:"上飯田|0:11|23:55|0:08|\n平安通|0:13着|23:53|0:06|0:28"}
+  {code:'S',line:'桜通線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm',labels:['徳重方面','野並行き','今池行き（太閤通側）','太閤通方面','今池行き（徳重側）'],forwardColumns:[true,true,true,false,false],rows:"太閤通|23:50|0:01|0:17||\n名古屋|23:52|0:03|0:19|0:28|\n国際センター|23:53|0:04|0:20|0:26|\n丸の内|23:55|0:06|0:22|0:25|\n久屋大通|23:56|0:08|0:24|0:23|\n高岳|23:58|0:09|0:25|0:21|\n車道|0:00|0:11|0:27|0:19|\n今池|0:02|0:14|0:29着|0:17|0:24着\n吹上|0:04|0:16||0:15|\n御器所|0:06|0:17||0:13|\n桜山|0:08|0:19||0:12|\n瑞穂区役所|0:09|0:21||0:10|\n瑞穂運動場西|0:11|0:22||0:08|\n新瑞橋|0:12|0:24||0:07|\n桜本町|0:14|0:26||0:05|\n鶴里|0:16|0:28||0:03|\n野並|0:18|0:29着||0:01|\n鳴子北|0:20|||23:59|\n相生山|0:22|||23:57|\n神沢|0:24|||23:55|\n徳重|0:26着|||23:53|0:00"},
+  {code:'M',line:'名城線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',labels:['左回り：ナゴヤドーム前矢田方面','左回り：瑞穂運動場東方面','左回り：新瑞橋方面','右回り：ナゴヤドーム前矢田方面','右回り：大曽根方面','右回り：金山方面','右回り：瑞穂運動場東方面','右回り：名古屋大学方面'],forwardColumns:null,rows:"ナゴヤドーム前矢田|23:25|23:42|23:53|23:19|23:29|23:41|23:59|0:09\n大曽根|23:28|23:45|23:55|0:17|0:27着|||\n平安通|23:30|23:47|23:57|0:16|0:26|||\n志賀本通|23:31|23:49|23:59|0:14|0:24|||\n黒川|23:33|23:51|0:01|0:12|0:22|||\n名城公園|23:35|23:53|0:03|0:10|0:20|||\n名古屋城|23:38|23:55|0:05|0:07|0:18|||\n久屋大通|23:40|0:00|0:07|0:05|0:16|||\n栄|23:42|0:02|0:10|0:04|0:14|||\n矢場町|23:43|0:04|0:12|0:00|0:10|||\n上前津|23:45|0:06|0:14|23:58|0:08|||\n東別院|23:47|0:08|0:16|23:56|0:06|||\n金山|23:50|0:10|0:18|23:54|0:04|0:20着||\n西高蔵|23:52|0:12|0:20|23:52|0:02|0:18||\n熱田神宮西|23:54|0:14|0:22|23:50|0:00|0:16||\n熱田神宮伝馬町|23:56|0:16|0:24|23:48|23:58|0:14||\n堀田|23:58|0:18|0:26|23:46|23:56|0:12||\n妙音通|0:00|0:20|0:28|23:44|23:54|0:10||\n新瑞橋|0:02|0:22|0:29着|23:42|23:52|0:09||\n瑞穂運動場東|0:04|0:24着||23:39|23:49|0:04|0:19着|\n総合リハビリセンター|0:06||||23:37|23:47|0:02|0:17\n八事|0:13||||23:35|23:45|0:00|0:15\n八事日赤|0:15||||23:32|23:42|23:57|0:12\n名古屋大学|0:18||||23:30|23:40|23:55|0:19着\n本山|0:20||||23:28|23:38|23:53|0:08\n自由ヶ丘|0:22||||23:25|23:35|23:47|0:05\n茶屋ヶ坂|0:25||||23:22|23:32|23:44|0:02\n砂田橋|0:27||||23:21|23:31|23:43|0:01"},
+  {code:'E',line:'名港線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',labels:['名古屋港行き','金山行き'],forwardColumns:[true,false],rows:"金山|0:18|0:03着\n日比野|0:21|0:01\n六番町|0:23|23:59\n東海通|0:25|23:57\n港区役所|0:27|23:55\n築地口|0:28|23:53\n名古屋港|0:30着|23:52"}
+  ,{code:'H',line:'東山線',url:'https://prd.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',labels:['藤が丘行き','星ヶ丘行き','高畑行き','岩塚行き'],forwardColumns:[true,true,false,false],rows:"高畑|23:45|23:55||\n八田|23:46|23:56|0:17|\n岩塚|23:48|23:58|0:15|0:29着\n中村公園|23:50|0:00|0:14|0:27\n中村日赤|23:52|0:02|0:12|0:25\n本陣|23:53|0:03|0:11|0:24\n亀島|23:55|0:05|0:09|0:22\n名古屋|23:57|0:07|0:07|0:20\n伏見|0:00|0:10|0:04|0:17\n栄|0:02|0:16|0:02|0:16\n新栄町|0:04|0:17|23:59|0:09\n千種|0:06|0:19|23:57|0:08\n今池|0:07|0:21|23:56|0:06\n池下|0:09|0:22|23:54|0:05\n覚王山|0:10|0:24|23:53|0:03\n本山|0:12|0:26|23:51|0:01\n東山公園|0:14|0:27|23:49|0:00\n星ヶ丘|0:16|0:29着|23:47|23:58\n一社|0:18||23:45|23:56\n上社|0:20||23:43|23:54\n本郷|0:21||23:42|23:52\n藤が丘|0:23着||23:40|23:50"},
+  {code:'T',line:'鶴舞線',url:'https://kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000190',labels:['赤池行き','八事行き','豊田市方面','上小田井行き','浄心行き'],forwardColumns:[true,true,true,false,false],rows:"上小田井|23:51|0:01|23:26|0:26着|\n庄内緑地公園|23:53|0:03|23:28||0:24\n庄内通|23:55|0:05|23:30||0:22\n浄心|23:58|0:08|23:33||0:19|0:29着\n浅間町|23:59|0:09|23:34||0:18\n丸の内|0:02|0:12|23:37||0:15\n伏見|0:04|0:14|23:39||0:13\n大須観音|0:05|0:15|23:40||0:12\n上前津|0:08|0:18|23:43||0:09\n鶴舞|0:09|0:19|23:44||0:07\n荒畑|0:12|0:22|23:47||0:05\n御器所|0:13|0:23|23:48||0:03\n川名|0:15|0:25|23:50||0:01\nいりなか|0:17|0:27|23:52||23:59\n八事|0:19|0:29着|23:54||23:58\n塩釜口|0:22||23:57||23:55\n植田|0:24||23:59||23:53\n原|0:25||0:00||23:51\n平針|0:27||0:02||23:50\n赤池|0:29着||0:05着||23:48"},
+  {code:'K',line:'上飯田線',url:'https://prd.kotsu.city.nagoya.jp/rp/subway/trp0000192.htm',labels:['平安通方面','犬山・小牧方面','小牧方面','上飯田行き'],forwardColumns:[true,false,false,false],rows:"上飯田|0:11|23:55|0:08|\n平安通|0:13着|23:53|0:06|0:28"}
 
  ];
  const matches=tables.filter(t=>(!code||t.code===code)&&t.rows.split('\n').some(row=>row.split('|')[0]===station));
  return matches.map(t=>{
   const row=t.rows.split('\n').find(x=>x.split('|')[0]===station);
   const trains=row.split('|').slice(1).map((time,i)=>({direction:t.labels[i],time:String(time||'').trim()})).filter(x=>x.time);
-  return {line:t.line,url:t.url,trains};
+  return {line:t.line,url:t.url,station,code:t.code,rows:t.rows.split('\\n').map(x=>x.split('|')),forwardColumns:t.forwardColumns,trains};
  });
 }
 let aichiStationIndexPromise=null;
@@ -3712,7 +3712,59 @@ function stationArrivalEstimate(time){
 function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
+function subwayClockMinutes(value){
+ const m=String(value||'').replace('着','').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+ if(!m)return null;
+ let n=Number(m[1])*60+Number(m[2]);
+ if(n<240)n+=1440;
+ return n;
+}
+function subwayClockText(total){
+ const n=((total%1440)+1440)%1440;
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+}
+function getNagoyaSubwayArrivalEstimate(st){
+ const schedule=getNagoyaSubwayLastTrain(st)[0];
+ if(!schedule)return null;
+ const target=schedule.rows.findIndex(row=>row[0]===schedule.station);
+ if(target<0)return null;
+ const targetRow=schedule.rows[target];
+ const trains=[];
+ (schedule.trains||[]).forEach(train=>{
+  const col=schedule.labels.indexOf(train.direction);
+  if(col<0)return;
+  if(/着/.test(train.time)){
+   trains.push({direction:train.direction,time:train.time.replace('着',''),kind:'official'});
+   return;
+  }
+  if(!Array.isArray(schedule.forwardColumns)||typeof schedule.forwardColumns[col]!=='boolean')return;
+  const previousIndex=schedule.forwardColumns[col]?target-1:target+1;
+  const previous=schedule.rows[previousIndex];
+  if(!previous)return;
+  const departure=subwayClockMinutes(previous[col+1]);
+  const current=subwayClockMinutes(train.time);
+  if(departure===null||current===null)return;
+  let gap=current-departure;
+  if(gap<=0)gap+=1440;
+  if(gap<1||gap>8)return;
+  // 公式表の隣駅発車時刻差から停車時間約1分を差し引いた区間所要時間で概算。
+  const travel=Math.max(1,gap-1);
+  trains.push({direction:train.direction,time:subwayClockText(departure+travel),kind:'estimate',previousStation:previous[0],previousDeparture:previous[col+1]});
+ });
+ return {line:schedule.line,url:schedule.url,trains};
+}
+function renderNagoyaSubwayLastTrain(st){
+ const data=getNagoyaSubwayArrivalEstimate(st);
+ if(!data||!data.trains.length){
+  const isMeijo=(st.line||'').toUpperCase().includes('M')||/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '));
+  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の到着時刻はまだ確認中です。発車時刻を到着時刻として表示しません。<div style="margin-top:3px">'+(isMeijo?'名城線は環状運転・折返し列車の方向別確認を続けています。':'公式時刻表をご確認ください。')+'</div></div>';
+ }
+ const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='estimate'?'（概算）':'（公式表記）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
+ return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>地下鉄・最終到着時刻</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+'</div>'+rows+'<div style="font-size:11px;margin-top:6px">「概算」は隣駅の公式終発表にある発車時刻差から算出した目安です。終点の「着」は公式表記です。<a href="#" onclick="openNearbyExternal(\\''+data.url+'\\');return false">名古屋市交通局・公式終発表</a></div></div>';
+}
 function renderNagoyaLastTrain(st){
+ const subway=renderNagoyaSubwayLastTrain(st);
+ if(getNagoyaSubwayLastTrain(st).length)return subway;
  const official=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
  const estimated=!official&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR.get(st,new Date());
  const data=official||estimated;
