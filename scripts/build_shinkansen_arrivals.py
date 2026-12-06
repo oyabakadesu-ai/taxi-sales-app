@@ -65,57 +65,39 @@ def page_rows(page):
     return rows
 
 
-def nearest_text(row, x, tolerance=24):
-    matches = [item for item in row["spans"] if abs(item["x"] - x) <= tolerance]
-    return " ".join(item["text"] for item in matches)
+def nearest_text(row, x, tolerance=18):
+    if not row or not row.get("spans"):
+        return ""
+    item = min(row["spans"], key=lambda value: abs(value["x"] - x))
+    return item["text"] if abs(item["x"] - x) <= tolerance else ""
 
 
 def parse_page(page, direction, day_values):
+    """Read Nagoya's own station row; no train-name column inference is needed."""
     rows = page_rows(page)
     if not rows:
         return 0
-    train_rows = [
-        row for row in rows
-        if sum(bool(TRAIN_RE.search(item["text"])) for item in row["spans"]) >= 5
-    ]
-    if not train_rows:
-        return 0
     count = 0
     for station_row in rows:
-        if not any(re.search(r"名古屋|Nagoya", re.sub(r"\s+", "", item["text"]), re.I) for item in station_row["spans"]):
+        if not any(
+            re.search(r"名古屋|Nagoya", re.sub(r"\\s+", "", item["text"]), re.I)
+            for item in station_row["spans"]
+        ):
             continue
-        header = max(
-            (row for row in train_rows if row["y"] < station_row["y"]),
-            key=lambda row: row["y"],
-            default=None,
-        )
-        if header is None:
-            continue
-        columns = []
-        for item in header["spans"]:
-            match = TRAIN_RE.search(item["text"])
-            if match:
-                columns.append((item["x"], match.group(0).replace(" ", "")))
-        if not columns:
-            continue
-        between = [row for row in rows if header["y"] < row["y"] < station_row["y"]]
-        run_row = next((row for row in between if "運転日注意" in row["text"]), None)
-        dest_row = next((row for row in between if "行先" in row["text"]), None)
+        preceding = [row for row in rows if row["y"] < station_row["y"]]
+        run_row = next((row for row in reversed(preceding) if "運転日注意" in row["text"] or "Days of running" in row["text"]), None)
+        dest_row = next((row for row in reversed(preceding) if "行先" in row["text"] or "Destination" in row["text"]), None)
         for cell in station_row["spans"]:
             value = parse_time(cell["text"])
             if value is None:
                 continue
-            x = cell["x"]
-            col = min(columns, key=lambda pair: abs(pair[0] - x))
-            if abs(col[0] - x) > 26:
-                continue
-            run_mark = nearest_text(run_row, col[0]) if run_row else ""
-            destination = nearest_text(dest_row, col[0]) if dest_row else ""
-            if "◆" in run_mark:
-                continue
-            weekday_ok = "土休日運休" not in destination
-            holiday_ok = "平日運休" not in destination
-            record = {"time": fmt(value), "train": col[1]}
+            destination = nearest_text(dest_row, cell["x"]) if dest_row else ""
+            run_mark = nearest_text(run_row, cell["x"]) if run_row else ""
+            # ◆ is only a caution marker. Exclude a train only when the
+            # official destination/day cell explicitly says it does not run.
+            weekday_ok = "平日運休" not in destination
+            holiday_ok = "土休日運休" not in destination
+            record = {"time": fmt(value), "train": "JR東海公式時刻表"}
             if weekday_ok and (day_values[direction]["weekday"] is None or value > day_values[direction]["weekday"][0]):
                 day_values[direction]["weekday"] = (value, record)
             if holiday_ok and (day_values[direction]["holiday"] is None or value > day_values[direction]["holiday"][0]):
