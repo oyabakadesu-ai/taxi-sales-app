@@ -120,18 +120,15 @@ def extract_rows(page):
     return rows
 
 
-def page_direction(page):
-    head = norm("\n".join(page.get_text("text").splitlines()[:8]))
-    if "東京⇒新大阪" in head or "tokyo→shin-osaka" in head:
+def page_direction(page, page_count):
+    content = norm(page.get_text("text"))
+    if "東京⇒新大阪" in content or "tokyo→shinosaka" in content:
         return "tokyo"
-    if "鹿児島中央⇒博多⇒新大阪⇒東京" in head or "kagoshimachuo→hakata→shin-osaka→tokyo" in head:
+    if "鹿児島中央⇒博多⇒新大阪⇒東京" in content or "kagoshimachuo→hakata→shinosaka→tokyo" in content:
         return "osaka"
-    # Some PDF pages repeat only the short English route title.
-    if "tokyo→shin-osaka" in head:
-        return "tokyo"
-    if "kagoshimachuo" in head and "tokyo" in head:
-        return "osaka"
-    return None
+    # The official PDF is split into two direction sections. If its route title
+    # is rendered as artwork rather than text, use the page's half of the PDF.
+    return "tokyo" if page.number < max(1, page_count / 2) else "osaka"
 
 
 def station_name_for_span(text):
@@ -246,12 +243,20 @@ def main():
         doc = fitz.open(stream=fetch(PDF_URL), filetype="pdf")
         results = {}
         current_direction = None
+        print("JR Central Shinkansen official PDF pages:", doc.page_count)
         for page in doc:
-            detected = page_direction(page)
+            detected = page_direction(page, doc.page_count)
             if detected:
                 current_direction = detected
+            print("JR Central Shinkansen page", page.number, "direction", current_direction, "text head", repr(page.get_text("text")[:220]))
             if current_direction in ("tokyo", "osaka"):
-                results[current_direction] = parse_direction(page, current_direction)
+                page_result = parse_direction(page, current_direction)
+                if current_direction not in results:
+                    results[current_direction] = page_result
+                else:
+                    for day_type in ("weekday", "holiday"):
+                        if parse_time(page_result[day_type]["time"]) > parse_time(results[current_direction][day_type]["time"]):
+                            results[current_direction][day_type] = page_result[day_type]
         if set(results) != {"tokyo", "osaka"}:
             raise RuntimeError("Both Tokyo-side and Osaka-side timetable pages were not parsed")
         payload = {
