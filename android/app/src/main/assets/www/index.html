@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.143 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.144 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -337,6 +337,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./aichi-loop-last-arrivals.js"></script>
 <script src="./linimo-last-arrivals.generated.js"></script>
 <script src="./linimo-last-arrivals.js"></script>
+<script src="./shinkansen-last-arrivals.generated.js"></script>
+<script src="./shinkansen-last-arrivals.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3710,14 +3712,14 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- const official=(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
+ const official=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
  const estimated=!official&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR.get(st,new Date());
  const data=official||estimated;
  const isEstimate=!!(data&&data.sourceType==='概算');
  if(data&&Array.isArray(data.trains)&&data.trains.length){
   const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
   const links=data.trains.filter(t=>t.sourceUrl).map((t,i)=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(t.direction+(isEstimate?'・計算元の公式時刻表':'・公式時刻表'))+'</button></div>').join('');
-  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+(isEstimate?'最終到着時刻（概算）':'最終到着時刻（公式時刻表・'+eventEscape(data.timetableType)+'）')+'</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+(links?'<div style="display:block;margin-top:8px">'+links+'</div>':'')+'<div style="font-size:11px;margin-top:6px">'+(isEstimate?'前駅の公式発車時刻に駅間所要時間を加算した概算です。実際の到着時刻とずれる場合があります。':'駅の時刻表に記載された停車時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。')+'</div></div>';
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+(isEstimate?'最終到着時刻（概算）':'最終到着時刻（公式時刻表・'+eventEscape(data.timetableType)+'）')+'</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+(links?'<div style="display:block;margin-top:8px">'+links+'</div>':'')+'<div style="font-size:11px;margin-top:6px">'+(data.sourceNote?eventEscape(data.sourceNote):isEstimate?'前駅の公式発車時刻に駅間所要時間を加算した概算です。実際の到着時刻とずれる場合があります。':'駅の時刻表に記載された停車時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。')+'</div></div>';
  }
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">方面別の最終到着時刻は未登録です<div style="margin-top:3px">発車時刻を到着時刻として代用しません。下の鉄道会社公式時刻表から確認してください。</div></div>';
 }

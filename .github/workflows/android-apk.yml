@@ -9,6 +9,8 @@ on:
     paths:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
+      - 'scripts/build_shinkansen_arrivals.py'
+      - 'android/app/src/main/assets/www/shinkansen-last-arrivals.js'
       - 'scripts/build_aonami_arrivals.py'
       - 'scripts/build_aichi_loop_arrivals.py'
       - 'android/app/src/main/assets/www/aichi-loop-last-arrivals.js'
@@ -45,6 +47,8 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
           python3 scripts/build_meitetsu_arrivals.py
+      - name: Generate official Shinkansen arrival data
+        run: python3 scripts/build_shinkansen_arrivals.py
       - name: Generate official Aonami arrival timetable data
         run: python3 scripts/build_aonami_arrivals.py
       - name: Generate official Aichi Loop arrival timetable data
@@ -58,6 +62,8 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
+          node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           node --check android/app/src/main/assets/www/rail-arrival-estimator.js
@@ -101,6 +107,14 @@ jobs:
           const linimoYearEnd=window.TSUBAME_LINIMO_ARRIVALS.get({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date('2026-12-29T12:00:00+09:00'));
           assert.equal(linimoYearEnd.timetableType,'土休日','Linimo year-end special holiday timetable must be applied');
           console.log('Linimo arrival estimate tests passed');
+          require('./android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js');
+          require('./android/app/src/main/assets/www/shinkansen-last-arrivals.js');
+          const shinkansen=window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'東海道新幹線'},new Date('2026-12-07T12:00:00+09:00'));
+          assert(shinkansen && shinkansen.trains.length===2,'Shinkansen must have Tokyo-side and Osaka-side Nagoya times');
+          assert(shinkansen.trains.some(t=>t.direction==='東京方面から到着') && shinkansen.trains.some(t=>t.direction==='大阪方面から到着'),'Shinkansen arrival directions are incomplete');
+          assert(shinkansen.trains.every(t=>/^\\d{2}:\\d{2}$/.test(t.time) && t.sourceUrl.includes('jr-central.co.jp')),'Shinkansen time or official source invalid');
+          assert.equal(window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'中央本線'},new Date('2026-12-07T12:00:00+09:00')),null);
+          console.log('JR Central Shinkansen arrival tests passed');
           NODE
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
