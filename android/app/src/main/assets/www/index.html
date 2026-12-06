@@ -3022,7 +3022,17 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  const aichiArrivalCount=Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS||{}).length;
  const linimoArrivalCount=Object.keys((window.TSUBAME_LINIMO_GENERATED||{}).stations||{}).length;
  const areaRail=window.TSUBAME_AREA_RAILWAY_INVENTORY||{operatorCount:0,lineCount:0,stationCount:0};
- const lineInventory=(areaRail.operators||[]).map(op=>'<div style="margin:5px 0"><b>'+eventEscape(op.name)+'</b><div style="font-size:12px">'+(op.lines||[]).map(line=>eventEscape(line.name)+'（'+line.stationCount+'駅）').join('、')+'</div></div>').join('');
+ const arrivalCoverage={
+  '名古屋鉄道':new Set(Object.keys(window.TSUBAME_MEITETSU_GENERATED||{})),
+  '名古屋臨海高速鉄道':new Set(Object.keys((window.TSUBAME_AONAMI_GENERATED||{}).stations||{})),
+  '愛知環状鉄道':new Set(Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS||{})),
+  '愛知高速交通':new Set(Object.keys((window.TSUBAME_LINIMO_GENERATED||{}).stations||{}))
+ };
+ const lineInventory=(areaRail.operators||[]).map(op=>{
+  const names=Array.from(new Set((op.lines||[]).flatMap(line=>line.stations||[])));
+  const covered=names.filter(name=>arrivalCoverage[op.name]&&arrivalCoverage[op.name].has(name)).length;
+  return '<div style="margin:7px 0"><b>'+eventEscape(op.name)+'</b> <span class="muted">到着時刻 '+covered+'/'+names.length+'駅</span><div style="font-size:12px">'+(op.lines||[]).map(line=>eventEscape(line.name)+'（'+line.stationCount+'駅）').join('、')+'</div></div>';
+ }).join('');
  status.innerHTML=eventEscape(outsideNote)+' 駅位置データは営業圏内だけを収録（通信不要）。対象は'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。方面別の最終到着時刻は、名鉄'+meitetsuArrivalCount+'駅・あおなみ線'+aonamiArrivalCount+'駅・愛知環状鉄道'+aichiArrivalCount+'駅を公式時刻表から収録、リニモ'+linimoArrivalCount+'駅を公式時刻表と駅間所要時間から概算。その他の路線も営業圏内台帳に照合して対応を進めています。未確認の到着時刻を発車時刻で代用しません。<details style="margin-top:7px"><summary>営業圏内の対象路線（全'+areaRail.lineCount+'路線）</summary>'+lineInventory+'</details>';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');

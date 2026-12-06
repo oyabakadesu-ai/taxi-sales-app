@@ -108,6 +108,9 @@ jobs:
           const area = window.TSUBAME_AREA_RAILWAY_INVENTORY;
           assert(area && area.scope === 'つばめタクシー営業圏内のみ', 'service-area-only inventory missing');
           assert(area.operatorCount > 0 && area.lineCount > 0 && area.stationCount > 0, 'service-area railway inventory is empty');
+          assert.equal(area.operatorCount,9,'service-area operator coverage must match all 9 operators');
+          assert.equal(area.lineCount,26,'service-area line coverage must match all 26 lines');
+          assert.equal(area.stationCount,202,'service-area station coverage must match all 202 stations');
           assert(area.operators.every(x => x.lines.length === x.lineCount), 'service-area line count mismatch');
           console.log('営業圏内路線台帳テスト成功:', area.operatorCount, '社 /', area.lineCount, '路線 /', area.stationCount, '駅');
           require('./android/app/src/main/assets/www/aonami-last-arrivals.generated.js');
