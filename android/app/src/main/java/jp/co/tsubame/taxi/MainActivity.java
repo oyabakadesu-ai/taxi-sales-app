@@ -550,8 +550,8 @@ public class MainActivity extends Activity {
       {"愛知県武道館","https://aichi-budo.sakura.ne.jp/"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/hall/textpage/event/index.html"},
-      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/index.html"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
+      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"}
     };
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
@@ -570,7 +570,7 @@ public class MainActivity extends Activity {
             results[index]=item;latch.countDown();
           }).start();
         }
-        try{latch.await(18,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(30,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
         final String payload=array.toString();
@@ -653,7 +653,7 @@ public class MainActivity extends Activity {
        "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
-    c.setInstanceFollowRedirects(true);c.setConnectTimeout(6000);c.setReadTimeout(7000);
+    c.setInstanceFollowRedirects(true);c.setConnectTimeout(9000);c.setReadTimeout(12000);
     c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
     c.setRequestProperty("Accept","text/html,application/xhtml+xml");
     try{
