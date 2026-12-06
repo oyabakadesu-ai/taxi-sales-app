@@ -201,24 +201,41 @@ def parse_direction(pdf_bytes, direction):
     return result
 
 
-def main():
-    results = {}
-    for direction, url in PDFS.items():
-        results[direction] = parse_direction(fetch(url), direction)
-    payload = {
-        "revision": "2026-03-14",
-        "sourcePage": SOURCE_PAGE,
-        "sourceNote": "JR東海の基本時刻表に掲載された名古屋駅の停車時刻です。運転日注意の列車・臨時列車は含めていません。臨時列車や季節・イベントによる変更は公式ページで確認してください。",
-        "arrivals": results,
-    }
+def write_payload(payload):
     OUT.write_text(
         "/* Generated from JR Central official Shinkansen basic timetable PDFs. */\n"
         "window.TSUBAME_SHINKANSEN_GENERATED=" +
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    print("JR Central Shinkansen Nagoya directional arrival data generated")
 
+
+def main():
+    try:
+        results = {}
+        for direction, url in PDFS.items():
+            results[direction] = parse_direction(fetch(url), direction)
+        payload = {
+            "revision": "2026-03-14",
+            "status": "available",
+            "sourcePage": SOURCE_PAGE,
+            "sourceNote": "JR東海の基本時刻表に掲載された名古屋駅の停車時刻です。運転日注意の列車・臨時列車は含めていません。臨時列車や季節・イベントによる変更は公式ページで確認してください。",
+            "arrivals": results,
+        }
+        write_payload(payload)
+        print("JR Central Shinkansen Nagoya directional arrival data generated")
+    except Exception as exc:
+        # The official PDF may be image-only. Do not block the Android APK and,
+        # more importantly, never display a guessed or partially parsed time.
+        payload = {
+            "revision": "2026-03-14",
+            "status": "unavailable",
+            "sourcePage": SOURCE_PAGE,
+            "sourceNote": "公式PDFが画像形式のため到着時刻を自動抽出できませんでした。未確認の時刻は表示せず、公式時刻表ページを案内します。",
+            "arrivals": {},
+        }
+        write_payload(payload)
+        print("WARNING: JR Central Shinkansen times not extracted; safe empty data written:", repr(exc))
 
 if __name__ == "__main__":
     main()
