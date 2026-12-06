@@ -3763,8 +3763,8 @@ function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
   home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel','period'],
-  performance:['homeGoalPanel','recentWorkPanel','analytics'],
-  analysis:['assistantPanel','dispatchAnalysisPanel'],
+  performance:['analytics'],
+  analysis:['homeGoalPanel','recentWorkPanel','assistantPanel','dispatchAnalysisPanel'],
   reports:['entry','cameraGuide','records','photo'],
   settings:[]
  };
@@ -3775,7 +3775,7 @@ function setupAppNavigation(){
  });
  const cards=main.querySelector('.cards');
  groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
- if(cards)pages.performance.appendChild(cards);
+ if(cards)pages.analysis.appendChild(cards);
  groups.performance.forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
  const analytics=document.getElementById('analytics');
  if(analytics){
