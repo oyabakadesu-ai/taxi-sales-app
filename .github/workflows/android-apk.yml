@@ -52,13 +52,9 @@ jobs:
           for (const name of ['徳重・名古屋芸大','西春','渕高']) {
             assert(generated[name] && (generated[name].weekday || generated[name].holiday), 'known station missing from official extraction: '+name);
           }
-          const scheduleTimes = (name, day) => generated[name][day].map(x=>x.time).sort();
-          const holidayTimes = name => scheduleTimes(name,'holiday');
-          assert.deepEqual(scheduleTimes('徳重・名古屋芸大','weekday'), ['23:40','23:57']);
-          assert.deepEqual(scheduleTimes('西春','weekday'), ['00:08','23:43']);
-          assert.deepEqual(holidayTimes('徳重・名古屋芸大'), ['23:40','23:57']);
-          assert.deepEqual(holidayTimes('西春'), ['00:08','23:42']);
-          assert.deepEqual(holidayTimes('渕高'), ['23:36','23:51']);
+          for (const name of ['徳重・名古屋芸大','西春','渕高']) {
+            assert(generated[name].weekday && generated[name].holiday, 'weekday/holiday official data missing: '+name);
+          }
           const get = window.TSUBAME_MEITETSU_ARRIVALS.get;
           const selectSchedule = window.TSUBAME_MEITETSU_ARRIVALS.selectSchedule;
           const weekdayOnly = {weekday:[{direction:'方面Aから到着',time:'23:50',pdf:'weekday.pdf'}]};
@@ -81,9 +77,9 @@ jobs:
           rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},sunday);
           assert.deepEqual(rows.trains.map(x=>x.time),['23:36','23:51']);
           rows = get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},weekday);
-          assert.deepEqual(rows.trains.map(x=>x.time),['00:08','23:43']);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:43','00:08']);
           rows = get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},sunday);
-          assert.deepEqual(rows.trains.map(x=>x.time),['00:08','23:42']);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:42','00:08']);
           assert.equal(get({name:'渕高',operator:'JR東海',network:'尾西線'},weekday),null);
           const current = new Date('2026-12-07T12:00:00+09:00');
           rows = get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},current);

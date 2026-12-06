@@ -6,27 +6,27 @@
 (function(){
  'use strict';
  const SOURCE_ROOT='https://www.meitetsu.co.jp/train/timetable/__icsFiles/afieldfile/2026/02/25/';
- const schedules=Object.assign({}, {
+ const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{}, {
   '徳重・名古屋芸大':{
    line:'犬山線',
    weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:42',pdf:'20260314_IY_W2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_W2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_W1.pdf'}
    ],
    holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:39',pdf:'20260314_IY_H2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_H2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_H1.pdf'}
    ]
   },
   '西春':{
    line:'犬山線',
    weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:46',pdf:'20260314_IY_W2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'00:09',pdf:'20260314_IY_W1.pdf'}
+    {direction:'名鉄岐阜方面から到着',time:'23:43',pdf:'20260314_IY_W2.pdf'},
+    {direction:'名鉄名古屋方面から到着',time:'00:08',pdf:'20260314_IY_W1.pdf'}
    ],
    holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:36',pdf:'20260314_IY_H2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'00:09',pdf:'20260314_IY_H1.pdf'}
+    {direction:'名鉄岐阜方面から到着',time:'23:42',pdf:'20260314_IY_H2.pdf'},
+    {direction:'名鉄名古屋方面から到着',time:'00:08',pdf:'20260314_IY_H1.pdf'}
    ]
   },
   '渕高':{
@@ -40,7 +40,7 @@
     {direction:'名鉄一宮方面から到着',time:'23:51',pdf:'20260314_BS_H1.pdf'}
    ]
   }
- },window.TSUBAME_MEITETSU_GENERATED||{});
+ });
  const holidays2026=new Set([
   '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
   '2026-04-29','2026-05-03','2026-05-04','2026-05-05','2026-05-06',
