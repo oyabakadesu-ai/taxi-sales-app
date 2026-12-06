@@ -3270,29 +3270,42 @@ function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
- let success=0,parsedVenues=0;const cards=[];
+ const cacheKey='tsubame_nagoya_venue_events_v1';
+ let cached=[];try{cached=JSON.parse(localStorage.getItem(cacheKey)||'[]')}catch(e){}
+ if(!Array.isArray(cached))cached=[];
+ let success=0,parsedVenues=0,usingCache=0;const cards=[],nextCache=[...cached];
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
-  let pageText='',events=[];
-  if(page&&page.html){
-   try{const d=new DOMParser().parseFromString(page.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-   events=venueParseOfficialHtml(page.html,source.venue);
-  }else if(page&&page.text){
-   pageText=page.text;events=venueUpcomingSnippets(page.text,source.venue);
+  let activePage=page,pageText='',events=[],stale=false;
+  if(page&&(page.html||page.text)){
+   const at=nextCache.findIndex(x=>x.venue===source.venue);
+   const saved={venue:source.venue,url:source.url,html:page.html||'',text:page.text||'',savedAt:new Date().toISOString()};
+   if(at>=0)nextCache[at]=saved;else nextCache.push(saved);
+  }else if(page&&page.error){
+   const previous=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
+   if(previous){activePage=previous;stale=true;usingCache++;}
+  }
+  if(activePage&&activePage.html){
+   try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
+   events=venueParseOfficialHtml(activePage.html,source.venue);
+  }else if(activePage&&activePage.text){
+   pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
   }
   if(page&&(page.html||page.text))success++;
   if(events.length)parsedVenues++;
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
   const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
-  if(page&&page.error)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
-  else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
-  else if(pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
-  else content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、今後の開催日とイベント名を組み合わせられませんでした。公式情報を開いて確認してください。</p>';
+  if(stale&&snippets.length)content='<p class="muted" style="margin:7px 0">最新情報の取得に失敗したため、前回取得した公式情報を表示しています。</p>';
+  else if(page&&page.error&&!stale)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
+  if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
+  else if(!content&&pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
+  else if(!content)content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、今後の開催日とイベント名を組み合わせられませんでした。公式情報を開いて確認してください。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
+ try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
  list.innerHTML=cards.join('');
- if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+'/'+NAGOYA_VENUE_SOURCES.length+' 会場。会場別に日付とイベント名を端末内で照合し、各会場の直近2開催日を表示します。';
+ if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+'/'+NAGOYA_VENUE_SOURCES.length+' 会場'+(usingCache?' ／ 前回取得分 '+usingCache+' 会場を表示':'')+'。会場別に日付とイベント名を端末内で照合し、各会場の直近2開催日を表示します。';
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
