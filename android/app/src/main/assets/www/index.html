@@ -3055,11 +3055,12 @@ function renderVenueEventPages(payload){
   let content='';
   if(page&&page.error)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
   else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
-  else content='<p class="muted" style="margin:7px 0">ページは取得できましたが、イベント欄から開催日とイベント名を特定できませんでした。公式情報を開いて確認してください。</p>';
+  else if(page&&page.text&&page.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(page.text))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
+   else content='<p class="muted" style="margin:7px 0">ページは取得できましたが、イベント欄から開催日とイベント名を特定できませんでした。公式情報を開いて確認してください。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
- if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。メニュー・施設紹介・カレンダー見出しは除外し、各会場の直近2開催日を表示します。';
+ if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。各会場のイベント欄を優先して読み取り、直近2開催日を表示します。武道館は公式の年度中止案内も表示します。';
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
