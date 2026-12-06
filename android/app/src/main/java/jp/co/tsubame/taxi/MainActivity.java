@@ -306,6 +306,7 @@ public class MainActivity extends Activity {
     });
   }
 
+  // Release build trigger: Android 1.9.92.
   // APK通信が途中で切れても、.partを保持して最大3回再試行し、HTTP Rangeで続きから取得する。
   private void downloadToFile(String address,File target,int maxBytes) throws IOException {
     File temp=new File(target.getParentFile(),target.getName()+".part");
