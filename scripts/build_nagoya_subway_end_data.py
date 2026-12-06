@@ -94,15 +94,20 @@ def fetch_page(line, url):
         raise RuntimeError(line + ": official page does not contain 終発 marker")
     if not parser.tables:
         raise RuntimeError(line + ": no HTML tables found")
-    rows = sum(len(t["rows"]) for t in parser.tables)
+    end_tables = [table for table in parser.tables if "終発" in table.get("context", "")]
+    if len(end_tables) < 2:
+        raise RuntimeError(line + ": official end-of-service tables were not identified from headings")
+    rows = sum(len(t["rows"]) for t in end_tables)
     if rows < 2:
-        raise RuntimeError(line + ": timetable table rows are incomplete")
+        raise RuntimeError(line + ": official end-of-service table rows are incomplete")
     return {
         "line": line,
         "sourceUrl": url,
         "retrievedAtBuild": True,
         "tables": parser.tables,
+        "endTables": end_tables,
         "tableCount": len(parser.tables),
+        "endTableCount": len(end_tables),
         "rowCount": rows,
     }
 
