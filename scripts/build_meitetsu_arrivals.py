@@ -97,6 +97,9 @@ def route_metadata(pdf, filename):
     line = re.sub(r"（.*", "", title).strip()
     if not line:
         line = re.sub(r"^20260314_|_[WH][12]\.pdf$", "", filename)
+    suffix = re.search(r"_([WH])([12])\.pdf$", filename)
+    if not suffix:
+        return None
     route_code = filename.split("_")[1] if "_" in filename else ""
     route_origin_overrides = {
         "IY": {"1": "名鉄名古屋", "2": "名鉄岐阜"},
@@ -108,9 +111,6 @@ def route_metadata(pdf, filename):
         origin = "名鉄名古屋"
     if not origin:
         origin = line
-    suffix = re.search(r"_([WH])([12])\.pdf$", filename)
-    if not suffix:
-        return None
     day_type = "weekday" if suffix.group(1) == "W" else "holiday"
     return line, f"{origin}方面から到着", day_type
 
