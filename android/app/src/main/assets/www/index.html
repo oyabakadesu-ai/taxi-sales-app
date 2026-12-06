@@ -3026,7 +3026,6 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   '名古屋鉄道':new Set(Object.keys(window.TSUBAME_MEITETSU_GENERATED||{})),
   '名古屋臨海高速鉄道':new Set(Object.keys((window.TSUBAME_AONAMI_GENERATED||{}).stations||{})),
   '愛知環状鉄道':new Set(Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS||{})),
-  '愛知高速交通':new Set(Object.keys((window.TSUBAME_LINIMO_GENERATED||{}).stations||{}))
  };
  const areaCoverageCount=(operatorName,set)=>{
   const op=(areaRail.operators||[]).find(item=>item.name===operatorName);
@@ -3036,7 +3035,6 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  const meitetsuCoverage=areaCoverageCount('名古屋鉄道',arrivalCoverage['名古屋鉄道']);
  const aonamiCoverage=areaCoverageCount('名古屋臨海高速鉄道',arrivalCoverage['名古屋臨海高速鉄道']);
  const aichiCoverage=areaCoverageCount('愛知環状鉄道',arrivalCoverage['愛知環状鉄道']);
- const linimoCoverage=areaCoverageCount('愛知高速交通',arrivalCoverage['愛知高速交通']);
  const lineInventory=(areaRail.operators||[]).map(op=>{
   const lines=(op.lines||[]).map(line=>{
    const names=Array.from(new Set(line.stations||[]));
@@ -3047,7 +3045,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   const covered=names.filter(name=>arrivalCoverage[op.name]&&arrivalCoverage[op.name].has(name)).length;
   return '<div style="margin:7px 0"><b>'+eventEscape(op.name)+'</b> <span class="muted">到着時刻 '+covered+'/'+names.length+'駅</span>'+lines+'</div>';
  }).join('');
- status.innerHTML=eventEscape(outsideNote)+' 駅位置データは営業圏内だけを収録（通信不要）。対象は'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。方面別の最終到着時刻データは、名鉄'+meitetsuCoverage.covered+'/'+meitetsuCoverage.total+'駅、あおなみ線'+aonamiCoverage.covered+'/'+aonamiCoverage.total+'駅、愛環'+aichiCoverage.covered+'/'+aichiCoverage.total+'駅、リニモ'+linimoCoverage.covered+'/'+linimoCoverage.total+'駅（リニモは概算）です。未対応駅は公式時刻表へのリンクを表示し、未確認の発車時刻を到着時刻として代用しません。<details style="margin-top:7px"><summary>営業圏内の対象路線（全'+areaRail.lineCount+'路線）と到着時刻の対応状況</summary>'+lineInventory+'</details>';
+ status.innerHTML=eventEscape(outsideNote)+' 駅位置データは営業圏内だけを収録（通信不要）。対象は'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。方面別の最終到着時刻データは、名鉄'+meitetsuCoverage.covered+'/'+meitetsuCoverage.total+'駅、あおなみ線'+aonamiCoverage.covered+'/'+aonamiCoverage.total+'駅、愛環'+aichiCoverage.covered+'/'+aichiCoverage.total+'駅、リニモは公式到着時刻が未確認のため未対応です。未対応駅は公式時刻表へのリンクを表示し、未確認の発車時刻を到着時刻として代用しません。<details style="margin-top:7px"><summary>営業圏内の対象路線（全'+areaRail.lineCount+'路線）と到着時刻の対応状況</summary>'+lineInventory+'</details>';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
@@ -3707,13 +3705,13 @@ function subwayClockText(total){
  const n=((total%1440)+1440)%1440;
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 }
-function getNagoyaSubwayArrivalEstimate(st){
+function getNagoyaSubwayOfficialTimes(st){
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  return api&&api.get?api.get(st):null;
 }
 
 function renderNagoyaSubwayLastTrain(st){
- const data=getNagoyaSubwayArrivalEstimate(st);
+ const data=getNagoyaSubwayOfficialTimes(st);
  if(!data||!data.trains.length){
   return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の公式終発時刻は未登録です。発車時刻と到着時刻を混同しないため、未確認の時刻は表示しません。</div>';
  }
@@ -3724,13 +3722,12 @@ function renderNagoyaLastTrain(st){
  const subway=renderNagoyaSubwayLastTrain(st);
  if(getNagoyaSubwayLastTrain(st).length)return subway;
  const data=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
- const isEstimate=false;
  if(data&&Array.isArray(data.trains)&&data.trains.length){
   const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
-  const links=data.trains.filter(t=>t.sourceUrl).map((t,i)=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(t.direction+(isEstimate?'・計算元の公式時刻表':'・公式時刻表'))+'</button></div>').join('');
-  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+(isEstimate?'最終到着時刻（概算）':'最終到着時刻（公式時刻表・'+eventEscape(data.timetableType)+'）')+'</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+(links?'<div style="display:block;margin-top:8px">'+links+'</div>':'')+'<div style="font-size:11px;margin-top:6px">'+(data.sourceNote?eventEscape(data.sourceNote):isEstimate?'前駅の公式発車時刻に駅間所要時間を加算した概算です。実際の到着時刻とずれる場合があります。':'駅の時刻表に記載された停車時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。')+'</div></div>';
+  const links=data.trains.filter(t=>t.sourceUrl).map(t=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\\''+t.sourceUrl+'\\')">'+eventEscape(t.direction+'・公式時刻表')+'</button></div>').join('');
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>最終到着時刻（公式時刻表・'+eventEscape(data.timetableType) +'）</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+' ／ '+eventEscape(data.revision)+'</div>'+rows+(links?'<div style="display:block;margin-top:8px">'+links+'</div>':'')+'<div style="font-size:11px;margin-top:6px">'+(data.sourceNote?eventEscape(data.sourceNote):'駅の時刻表に記載された到着時刻を表示しています。臨時列車・運休・ダイヤ変更は反映されない場合があります。')+'</div></div>';
  }
- return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">方面別の最終到着時刻は未登録です<div style="margin-top:3px">発車時刻を到着時刻として代用しません。下の鉄道会社公式時刻表から確認してください。</div></div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">方面別の公式到着時刻は未登録です<div style="margin-top:3px">未確認の発車時刻や概算時刻を到着時刻として代用しません。下の鉄道会社公式時刻表から確認してください。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
