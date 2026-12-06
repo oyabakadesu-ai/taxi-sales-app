@@ -3153,13 +3153,19 @@ function venueParseOfficialHtml(html,venue){
  }
  try{
   const doc=new DOMParser().parseFromString(String(html||''),'text/html');
-  // 月見出しがある会場では年月を引き継ぐ。
-  for(const h of Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,caption,[class*="month"],[class*="year"]'))){
+  // 年月見出しがページ内に複数あるカレンダーでは、最後の月を全イベントへ誤適用しない。
+  const headingDates=[];
+  for(const h of Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,caption'))){
    const t=(h.textContent||'').replace(/\s+/g,' ').trim();
    const hm=t.match(/(20\d{2})年?\s*([0-1]?\d)月/);
    const hm2=!hm?t.match(/(20\d{2})[.\/-]([0-1]?\d)/):null;
-   if(hm){contextYear=Number(hm[1]);contextMonth=Number(hm[2]);}
-   else if(hm2){contextYear=Number(hm2[1]);contextMonth=Number(hm2[2]);}
+   if(hm)headingDates.push({year:Number(hm[1]),month:Number(hm[2])});
+   else if(hm2)headingDates.push({year:Number(hm2[1]),month:Number(hm2[2])});
+  }
+  const uniqueHeadingDates=[...new Map(headingDates.map(x=>[x.year+'/'+x.month,x])).values()];
+  if(uniqueHeadingDates.length===1){
+   contextYear=uniqueHeadingDates[0].year;
+   contextMonth=uniqueHeadingDates[0].month;
   }
   // 表形式：日付セルを探し、同じ行の別セルからイベント名を取る。
   for(const row of Array.from(doc.querySelectorAll('tr'))){
@@ -3232,7 +3238,7 @@ function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
- let success=0;const cards=[];
+ let success=0,parsedVenues=0;const cards=[];
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
   let pageText='',events=[];
@@ -3243,6 +3249,7 @@ function renderVenueEventPages(payload){
    pageText=page.text;events=venueUpcomingSnippets(page.text,source.venue);
   }
   if(page&&(page.html||page.text))success++;
+  if(events.length)parsedVenues++;
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
   const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
@@ -3253,7 +3260,7 @@ function renderVenueEventPages(payload){
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
- if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件の公式ページを取得しました。会場別のHTML構造を端末内で解析し、各会場の直近2開催日を表示します。武道館は公式の年度中止案内も確認します。';
+ if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+'/'+NAGOYA_VENUE_SOURCES.length+' 会場。会場別に日付とイベント名を端末内で照合し、各会場の直近2開催日を表示します。';
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
