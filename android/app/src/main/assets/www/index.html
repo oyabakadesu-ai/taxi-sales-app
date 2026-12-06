@@ -88,7 +88,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   </div>
  </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
- <h2>最寄り駅・終電情報</h2>
+ <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
  <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電の駅到着時刻を表示します（電車のみ）。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
   <b>🚉 近い駅・最大3件</b>
@@ -2948,6 +2948,10 @@ function requestNearbyEventLocation(silent){
 function refreshNagoyaEvents(){
  if(nagoyaLastLocation)onTsubameLocation(nagoyaLastLocation.lat,nagoyaLastLocation.lon,nagoyaLastLocation.accuracy);
  else requestNearbyEventLocation();
+}
+function refreshNearbyStations(){
+ const box=document.getElementById('nearbyStationsList');if(box)box.textContent='現在地を取得して駅情報を更新しています…';
+ requestNearbyEventLocation();
 }
 function openNearbyExternal(url){
  if(window.AndroidLocationBridge&&AndroidLocationBridge.openExternalUrl){AndroidLocationBridge.openExternalUrl(url);return}
