@@ -3003,7 +3003,7 @@ function venueUpcomingSnippets(raw){
   if(date.getMonth()!==month-1||date.getDate()!==day)return;
   if(date<today&&year===yearNow&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
   if(date<today)return;
-  let title=line.replace(matchedText,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
+  let title=line.replace(matchedText,' ').replace(/[（(][日月火水木金土祝][)）]/g,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
   title=title.replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').trim();
   if(!title||noise.test(title)||timeOnly.test(title)){
    title='';
