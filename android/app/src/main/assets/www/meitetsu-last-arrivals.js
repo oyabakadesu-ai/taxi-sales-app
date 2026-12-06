@@ -102,7 +102,8 @@
   const d=date instanceof Date?date:new Date(date||Date.now());
   const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const year=d.getFullYear();
-  const holiday=year===2026?holidays2026.has(key):year===2027?holidays2027.has(key):calculatedNationalHolidays(year).has(key);
+  const specialYearEnd=key>='2026-12-29'&&key<='2027-01-03';
+  const holiday=specialYearEnd||(year===2026?holidays2026.has(key):year===2027?holidays2027.has(key):calculatedNationalHolidays(year).has(key));
   return d.getDay()===0||d.getDay()===6||holiday?'holiday':'weekday';
  }
  function normalizeName(name){return String(name||'').replace(/駅$/,'').trim();}
