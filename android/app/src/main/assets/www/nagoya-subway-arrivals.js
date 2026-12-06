@@ -135,7 +135,7 @@
    if(target<0||headers.length<2)continue;
    const labels=headers.slice(1);
    const targetRow=rows[target];
-   const trains=labels.map((direction,i)=>({direction,time:String(targetRow[i+1]||'').trim()})).filter(x=>x.time);
+   const trains=labels.map((direction,i)=>({direction,time:String(targetRow[i+1]||'').trim(),columnIndex:i})).filter(x=>x.time);
    found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows,labels,trains,context});
   }
   return found;
@@ -206,7 +206,7 @@
    if(target<0)return;
    const selected=selectedDirectionIndexes(schedule.labels||[],date);
    (schedule.trains||[]).forEach((train,index)=>{
-    if(!selected.has(index))return;
+    if(!selected.has(Number.isInteger(train.columnIndex)?train.columnIndex:index))return;
     const parsed=parseOfficialTime(train.time,date);
     if(!parsed)return;
     trains.push({direction:train.direction,time:parsed.time,kind:parsed.arrival?'official-arrival':'official-departure'});
