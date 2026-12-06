@@ -3090,7 +3090,7 @@ function venueParseOfficialHtml(html,venue){
   .replace(/(?:OPEN|START|開場|開演)\s*[:：]?\s*\d{1,2}[:：]\d{2}/ig,' ')
   .replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：\s]+/,'').trim();
  function normalizeYear(month,yearHint){
-  if(yearHint&&yearHint>=nowYear)return yearHint;
+  if(yearHint&&yearHint>nowYear)return yearHint;
   return month<nowMonth-1?nowYear+1:(yearHint||nowYear);
  }
  function dateFrom(value,yearHint,monthHint){
