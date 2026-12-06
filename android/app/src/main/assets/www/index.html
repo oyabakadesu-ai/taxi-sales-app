@@ -93,7 +93,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
- <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">海上保安庁の最新の入航予定を確認します（予定情報）。</p>
+ <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">海外の港が前港と確認できる大型クルーズ客船だけを表示します。船籍だけでは海外発と判定しません。</p>
  <div id="nagoyaShipArrivalsList" style="display:grid;gap:9px;margin-top:10px">
   <div class="muted">フェリー・クルーズ船の入出港予定を表示します。</div>
  </div>
@@ -3068,7 +3068,8 @@ function renderNagoyaShipArrivals(payload){
  const today=new Date();
  today.setHours(0,0,0,0);
  const todayKey=today.getTime();
- const inputRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
+ // 前港が海外と明示されたデータだけを採用。船籍や船名、港内の航路方向から海外発と推測しない。
+ const inputRows=(Array.isArray(data.rows)?data.rows:[]).filter(row=>{const p=String(row).split('|');return p.length>=6&&/^前港海外[:：]/.test(p[5]||'');});
  let rows=inputRows.map(row=>{
   const parts=String(row).split('|').map(x=>x.trim());
   const rawDate=parts[0]||'';
@@ -3091,8 +3092,8 @@ function renderNagoyaShipArrivals(payload){
  const officialKeys=new Set(rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0).map(x=>x.year+'/'+x.month+'/'+x.day+'/'+x.name));
  rows=rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0||!officialKeys.has(x.year+'/'+x.month+'/'+x.day+'/'+x.name));
  rows.sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
- if(updated)updated.textContent=(data.updated?'短期：'+data.updated+' ／ ':'')+'長期：名古屋港公式予定表（2026/12/4更新） ／ '+(today.getFullYear()+'年'+(today.getMonth()+1)+'月'+today.getDate()+'日現在、今日以降の予定を近い順に表示');
- if(!rows.length){list.innerHTML='<div class="muted">今日以降の対象となるフェリー・クルーズ船の予定は見つかりませんでした。公式予定表もご確認ください。</div>';return}
+ if(updated)updated.textContent=(data.updated?data.updated+' ／ ':'')+'前港が海外と確認できた大型クルーズ客船のみ表示';
+ if(!rows.length){list.innerHTML='<div class="muted">前港が海外と確認できる大型クルーズ客船の予定は、現在の取得情報から確認できません。船籍や船名だけで海外発と誤判定しないため、前港情報が確認できる公式予定が取得できた場合に表示します。</div>';return}
  list.innerHTML=rows.map(item=>{
   const date=item.year+'年'+(item.month+1)+'月'+item.day+'日';
   const kind=/フェリー|太平洋フェリー/i.test(item.raw)?'フェリー':'クルーズ船';
