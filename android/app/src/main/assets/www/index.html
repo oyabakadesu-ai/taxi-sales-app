@@ -3007,7 +3007,12 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  status.textContent=outsideNote+(cacheNotice||'');
  box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'大阪方面から到着\')">大阪方面から到着</button></div></li>';
+  const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
+  const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
+  const arrivalButtons=shinkansen
+   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'新大阪方面から到着\')">新大阪方面から到着</button></div>'
+   : '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">この駅の公式時刻表を確認</button>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+arrivalButtons+'</li>';
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
@@ -3681,12 +3686,8 @@ function getOfficialStationTimetable(st){
 function openStationArrivalSearch(index,direction){
  const st=nearbyStationResults[index];if(!st)return;
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
- const isShinkansen=/東海道新幹線|新幹線|Shinkansen/.test(operator);
- if(isShinkansen){openNearbyExternal('https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf');return}
- const official=getOfficialStationTimetable(st);
- if(official){openNearbyExternal(official.url);return}
- const q=st.name+' '+operator+' '+direction+' 最終列車 到着時刻 公式 時刻表';
- openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
+ if(!/東海道新幹線|新幹線|Shinkansen/.test(operator))return openStationLastTrainSearch(index);
+ openNearbyExternal('https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf');
 }
 function openStationLastTrainSearch(index){openStationArrivalSearch(index,'最終到着時刻');}
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
