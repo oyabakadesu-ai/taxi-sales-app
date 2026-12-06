@@ -93,16 +93,17 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
- <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">海外の港が前港と確認できる大型クルーズ客船だけを表示します。船籍だけでは海外発と判定しません。</p>
+ <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">世界各国を巡る大型クルーズ客船を対象に、前港が国内・海外を問わず表示します。公式予定と公開航程情報を照合します。</p>
  <div id="nagoyaShipArrivalsList" style="display:grid;gap:9px;margin-top:10px">
   <div class="muted">フェリー・クルーズ船の入出港予定を表示します。</div>
  </div>
  <div style="display:grid;gap:6px;margin-top:10px">
   <a href="#" onclick="openShipInfoSource('https://www6.kaiho.mlit.go.jp/nagoyako/schedule/NAGOYAKO/schedule_3.html');return false">海上保安庁・直近の入航予定</a>
   <a href="#" onclick="openShipInfoSource('https://www.port-of-nagoya.jp/kanko/senpaku/1002548/index.html');return false">クルーズ船の長期入港予定（名古屋港公式）</a>
+  <a href="#" onclick="openShipInfoSource('https://portcrowds.app/ports/nagoya/');return false">公開クルーズ航程情報（参考・非公式）</a>
   <a href="#" onclick="openShipInfoSource('https://www.taiheiyo-ferry.co.jp/koro/daiya/');return false">太平洋フェリーの運航日程（公式）</a>
  </div>
- <small class="muted" style="display:block;margin-top:9px">短期の入出港予定は海上保安庁の最新情報から抽出します。長期クルーズ予定は名古屋港管理組合の公式PDF（2026年12月4日更新分）に掲載された予定を収録しています。長期予定の変更は公式ページで確認してください。予定は天候・港湾状況などで変更される場合があります。</small>
+ <small class="muted" style="display:block;margin-top:9px">海上保安庁の入航予定（公式）と、公開クルーズ航程の集約情報を照合します。前港・次港は航程情報から確認できた場合のみ表示し、未確認は推測しません。公開航程情報は非公式の参考情報として扱い、最終確認は船会社・名古屋港の公式発表をご利用ください。予定は変更される場合があります。</small>
 </section>
 <div class="period" id="period"></div>
 <section class="cards">
@@ -173,7 +174,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <h2 style="margin-top:18px">日勤・夜勤の売上比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
 </section>
 <section class="panel" id="assistantPanel">
- <h2>専属アシスタント</h2>
+ <h2>アッシー</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真やデータは外部AIへ送信しません。</p>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
@@ -584,7 +585,7 @@ let currentOcrDetailRowStepRatio=.03155;
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){
  localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
- // 帳票の保存・修正直後にアシスタント側の履歴集計も更新する。
+ // 帳票の保存・修正直後にアッシー側の履歴集計も更新する。
  if(typeof assistantRefreshCurrentAdvice==='function'&&document.getElementById('currentAdvice'))assistantRefreshCurrentAdvice();
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -2009,7 +2010,7 @@ function extractSalesSummary(lines,geometryData){
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
 }
-// OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
+// OCRの複数候補をアッシーが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
 // Tesseractの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
 function buildDetailRowsFromGeometry(candidates){
  // v1.9.0: adaptive time-anchor row alignment; CI 24-row fixture keeps dispatch glyph out of place-column assertions.
@@ -2512,7 +2513,7 @@ function renderDocumentPreview(d){
    const a=d.assistantReview,m=a.missing||{};
    const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
-   html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
+   html+='<tr><th>アッシー照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }
   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>迎車欄</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
@@ -3366,7 +3367,7 @@ function openVenueEventSource(url){openNearbyExternal(url)}
 function refreshNagoyaShipArrivals(){
  const updated=document.getElementById('nagoyaShipArrivalsUpdated');
  const list=document.getElementById('nagoyaShipArrivalsList');
- if(updated)updated.textContent='海上保安庁の最新の入航予定を取得しています…';
+ if(updated)updated.textContent='名古屋港の公式予定と公開クルーズ航程を照合しています…';
  if(list)list.innerHTML='<div class="muted">船舶情報を読み込み中…</div>';
  if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchShipArrivals){AndroidVenueEventsBridge.fetchShipArrivals();return}
  if(updated)updated.textContent='船舶情報の取得機能がまだ有効ではありません。アプリを更新してください。';
@@ -3393,41 +3394,75 @@ function renderNagoyaShipArrivals(payload){
  const updated=document.getElementById('nagoyaShipArrivalsUpdated');
  const list=document.getElementById('nagoyaShipArrivalsList');
  if(!list)return;
- if(data.error){if(updated)updated.textContent='短期予定を取得できませんでした：'+eventEscape(data.error)+' ／ 長期予定は公式予定表の掲載分を表示';}
- const today=new Date();
- today.setHours(0,0,0,0);
+ const today=new Date();today.setHours(0,0,0,0);
  const todayKey=today.getTime();
- // 前港が海外と明示されたデータだけを採用。船籍や船名、港内の航路方向から海外発と推測しない。
- const inputRows=(Array.isArray(data.rows)?data.rows:[]).filter(row=>{const p=String(row).split('|');return p.length>=6&&/^前港海外[:：]/.test(p[5]||'');});
- let rows=inputRows.map(row=>{
-  const parts=String(row).split('|').map(x=>x.trim());
-  const rawDate=parts[0]||'';
-  const match=rawDate.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})$/);
-  if(!match)return null;
-  const month=Number(match[2])-1,day=Number(match[3]);
-  let year=match[1]?Number(match[1]):today.getFullYear();
+ const globalShipPattern=/(navigator|ナビゲーター|norwegian|ノルウェージャン|sapphire princess|サファイア・プリンセス|westerdam|ウエステルダム|seven seas|セブンシーズ|oceania|オーシャニア|silver (muse|moon|shadow)|シルバー・(ミューズ|ムーン|シャドウ)|azamara|アザマラ|explora|エクスプローラ|celebrity|セレブリティ|diamond princess|ダイヤモンド・プリンセス|queen elizabeth|クイーン・エリザベス|seabourn|シーボーン|msc bellissima|コスタ|costa|amadea|アマデア|regatta|レガッタ|crystal|クリスタル)/i;
+ const sourceRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
+ const merged=new Map();
+ sourceRows.forEach(row=>{
+  const p=String(row).split('|').map(x=>String(x||'').trim());
+  if(p.length<5)return;
+  const rawDate=p[0]||'';
+  const m=rawDate.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})$/);
+  if(!m)return;
+  const month=Number(m[2])-1,day=Number(m[3]);
+  let year=m[1]?Number(m[1]):today.getFullYear();
   let date=new Date(year,month,day);
-  if(!match[1]){
+  if(!m[1]){
    const monthGap=month-today.getMonth();
    if(date.getTime()<todayKey&&monthGap<=-6){year++;date=new Date(year,month,day)}
    else if(date.getTime()>todayKey&&monthGap>=6){year--;date=new Date(year,month,day)}
   }
-  if(date.getTime()<todayKey)return null;
-  const time=parts[1]||'時刻不明';
+  if(date.getTime()<todayKey)return;
+  const time=p[1]||'時刻不明';
+  const movement=p[2]||'入港';
+  if(movement!=='入港')return;
+  const name=p[4]||'船名不明';
+  if(!globalShipPattern.test(name))return;
   const tm=time.match(/^(\d{1,2}):(\d{2})$/);
   const sortTime=tm?Number(tm[1])*60+Number(tm[2]):0;
-  return {raw:row,date,time,sortTime,movement:parts[2]||'入出港',berth:parts[3]||'岸壁コード不明',name:parts[4]||'船名不明',source:parts[5]||'海上保安庁の入航予定（予定情報）',year,month,day};
- }).filter(Boolean);
- const officialKeys=new Set(rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0).map(x=>x.year+'/'+x.month+'/'+x.day+'/'+x.name));
- rows=rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0||!officialKeys.has(x.year+'/'+x.month+'/'+x.day+'/'+x.name));
- rows.sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
- if(updated)updated.textContent=(data.updated?data.updated+' ／ ':'')+'前港が海外と確認できた大型クルーズ客船のみ表示';
- if(!rows.length){list.innerHTML='<div class="muted">前港が海外と確認できる大型クルーズ客船の予定は、現在の取得情報から確認できません。船籍や船名だけで海外発と誤判定しないため、前港情報が確認できる公式予定が取得できた場合に表示します。</div>';return}
+  const item={
+   date,time,sortTime,movement,berth:p[3]||'岸壁未確認',name,
+   source:p[5]||'情報源未確認',previous:p[6]||'未確認',next:p[7]||'未確認',
+   line:p[8]||'',passengers:p[9]||'',departure:p[10]||'',tonnage:p[11]||'',year,month,day
+  };
+  const key=year+'/'+month+'/'+day+'/'+name.toLowerCase();
+  const old=merged.get(key);
+  if(!old){merged.set(key,item);return}
+  const oldOfficial=/名古屋港公式|海上保安庁/.test(old.source);
+  const newOfficial=/名古屋港公式|海上保安庁/.test(item.source);
+  const primary=newOfficial&&!oldOfficial?item:old;
+  const secondary=primary===item?old:item;
+  primary.previous=primary.previous==='未確認'?secondary.previous:primary.previous;
+  primary.next=primary.next==='未確認'?secondary.next:primary.next;
+  primary.line=primary.line||secondary.line;
+  primary.passengers=primary.passengers||secondary.passengers;
+  primary.departure=primary.departure||secondary.departure;
+  primary.tonnage=primary.tonnage||secondary.tonnage;
+  if(primary.berth.indexOf('未確認')===0&&secondary.berth.indexOf('未確認')!==0)primary.berth=secondary.berth;
+  merged.set(key,primary);
+ });
+ let rows=Array.from(merged.values()).sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
+ if(updated){
+  const status=Array.isArray(data.sources)?data.sources.join(' ／ '):'公開情報を照合';
+  updated.textContent=(data.updated?data.updated+' ／ ':'')+status+'。前港が国内・海外のどちらでも対象。航程未確認の項目は未確認と表示します。';
+ }
+ if(!rows.length){
+  const errors=[data.coastGuardError,data.itineraryError].filter(Boolean).join(' ／ ');
+  list.innerHTML='<div class="muted">現在確認できる大型国際クルーズ船の名古屋港入港予定はありません。'+(errors?'取得状況：'+eventEscape(errors):'')+'</div>';
+  return;
+ }
+ rows=rows.slice(0,12);
  list.innerHTML=rows.map(item=>{
   const date=item.year+'年'+(item.month+1)+'月'+item.day+'日';
-  const kind=/フェリー|太平洋フェリー/i.test(item.raw)?'フェリー':'クルーズ船';
-  const berthLabel=item.source.indexOf('名古屋港公式予定表')===0?'着岸予定岸壁':'岸壁コード（海保表記）';
-  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+'　'+eventEscape(item.movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(item.name)+'</div><div class="muted">'+berthLabel+'：'+eventEscape(item.berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">'+eventEscape(item.source)+'</div></section>';
+  const official=/名古屋港公式|海上保安庁/.test(item.source);
+  const dep=item.departure?' ／ 出港 '+item.departure:'';
+  const prev=item.previous&&item.previous!=='未確認'?'前港：'+item.previous:'前港：未確認';
+  const next=item.next&&item.next!=='未確認'?'次港：'+item.next:'次港：未確認';
+  const line=item.line?'運航会社：'+item.line:'';
+  const pax=item.passengers?'乗客定員目安：約'+item.passengers+'人':'';
+  const gt=item.tonnage?'総トン数：約'+Number(item.tonnage).toLocaleString('ja-JP')+'トン':'';
+  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>大型クルーズ客船</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:18px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+' 入港'+eventEscape(dep)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(item.name)+'</div><div class="muted">岸壁：'+eventEscape(item.berth)+'</div><div class="muted">'+eventEscape(prev)+' ／ '+eventEscape(next)+'</div>'+(line?'<div class="muted">'+eventEscape(line)+'</div>':'')+(pax?'<div class="muted">'+eventEscape(pax)+'</div>':'')+(gt?'<div class="muted">'+eventEscape(gt)+'</div>':'')+'<div class="muted" style="font-size:11px;margin-top:5px">情報源：'+eventEscape(item.source)+(official?'（公式）':'（参考情報）')+'</div></section>';
  }).join('');
 }
 function openShipInfoSource(url){openNearbyExternal(url)}
@@ -3703,7 +3738,7 @@ function assistantSafeAction(action){
   else if(action==='audit')assistantRunAudit();
   else throw new Error('未対応の処理です');
  }catch(e){
-  console.error('アシスタント処理エラー',e);
+  console.error('アッシー処理エラー',e);
   el.textContent='処理中にエラーが発生しました。\\n'+(e&&e.message?e.message:String(e))+'\\nアプリを閉じて開き直しても再発する場合は、この表示を教えてください。';
  }
 }
