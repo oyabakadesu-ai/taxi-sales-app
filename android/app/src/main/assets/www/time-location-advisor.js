@@ -54,12 +54,15 @@
   return {weekday,slotStart,slotEnd,rows,ranked,areaRanked,recommendations,currentArea,dateCount:dates.size,enough:rows.length>0&&dates.size>=2};
  }
  function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- function render(container,documents,now,location){
+ function render(container,documents,now,location,insideTaxiArea){
   if(!container)return;
-  const a=analyze(documents,now,location),pad=n=>String(n).padStart(2,'0');
+  const locationIsInArea=insideTaxiArea===true;
+  const a=analyze(documents,now,locationIsInArea?location:null),pad=n=>String(n).padStart(2,'0');
   const heading=WEEKDAYS[a.weekday]+'曜日 '+pad(a.slotStart)+':00〜'+pad(a.slotEnd)+':00';
   let html='<b>現在の時間帯：'+heading+'</b>';
-  if(a.currentArea)html+='<p class="muted">現在地の目安：'+escapeHtml(a.currentArea.name)+'（中心から約'+a.currentArea.distance.toFixed(1)+'km）</p>';
+  if(locationIsInArea&&a.currentArea)html+='<p class="muted">現在地の近いエリア：'+escapeHtml(a.currentArea.name)+'（中心から約'+a.currentArea.distance.toFixed(1)+'km）</p>';
+  if(insideTaxiArea===false)html+='<p class="muted">現在地は営業圏外のため、現在地のエリア表示は行いません。以下は過去の営業実績全体の集計です。</p>';
+  else if(insideTaxiArea===null&&location)html+='<p class="muted">営業圏を確認できないため、現在地のエリア表示は行いません。以下は過去の営業実績全体の集計です。</p>';
   if(!a.enough){html+='<p>同じ曜日・時間帯の過去の仕事データがまだ十分にありません。</p><p class="muted">日報を蓄積すると、実際の乗車場所・降車場所・売上をもとにおすすめを表示します。</p>';container.innerHTML=html;return;}
   const focus=a.currentArea?a.recommendations:a.areaRanked;
   if(focus.length){
