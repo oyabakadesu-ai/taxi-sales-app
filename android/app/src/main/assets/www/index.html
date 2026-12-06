@@ -88,6 +88,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div class="muted">フェリー・クルーズ船の入出港予定を表示します。</div>
  </div>
  <div style="display:grid;gap:6px;margin-top:10px">
+  <a href="#" onclick="openShipInfoSource('https://www6.kaiho.mlit.go.jp/nagoyako/schedule/NAGOYAKO/schedule_3.html');return false">海上保安庁・直近の入航予定</a>
   <a href="#" onclick="openShipInfoSource('https://www.port-of-nagoya.jp/kanko/senpaku/1002548/index.html');return false">クルーズ船の長期入港予定（名古屋港公式）</a>
   <a href="#" onclick="openShipInfoSource('https://www.taiheiyo-ferry.co.jp/koro/daiya/');return false">太平洋フェリーの運航日程（公式）</a>
  </div>
@@ -3034,7 +3035,7 @@ function renderNagoyaShipArrivals(payload){
  if(!rows.length){list.innerHTML='<div class="muted">直近の予定から対象となるフェリー・クルーズ船を確認できませんでした。長期予定は名古屋港公式ページをご確認ください。</div>';return}
  list.innerHTML=rows.map(row=>{
   const parts=String(row).split('|').map(x=>x.trim()).filter(Boolean);
-  const date=parts[0]||'日付不明',time=parts[1]||'時刻不明',movement=parts[2]||'入出港',berth=parts[3]||'岸壁情報なし',name=parts[4]||'船名不明',kind=/フェリー|太平洋フェリー/i.test(row)?'フェリー':'クルーズ船';
+  const rawDate=parts[0]||'日付不明',date=/^\\d{1,2}\\//.test(rawDate)?new Date().getFullYear()+'年'+rawDate:rawDate,time=parts[1]||'時刻不明',movement=parts[2]||'入出港',berth=parts[3]||'岸壁コード不明',name=parts[4]||'船名不明',kind=/フェリー|太平洋フェリー/i.test(row)?'フェリー':'クルーズ船';
   return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(time)+'　'+eventEscape(movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(name)+'</div><div class="muted">岸壁・バース：'+eventEscape(berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">海上保安庁の入航予定情報</div></section>';
  }).join('');
 }
