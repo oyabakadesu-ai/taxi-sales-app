@@ -1,7 +1,7 @@
 {
-  "version": "1.9.120",
-  "releaseNotes": "現在の名鉄公式時刻表（2026年3月14日改正）に基づき、最終到着時刻を再表示。",
+  "version": "1.9.121",
+  "releaseNotes": "画面データの版数マーカー不一致を修正。更新処理の検証を強化。",
   "updatedAt": "2026-12-06",
-  "versionCode": 207,
-  "versionName": "1.9.120"
+  "versionCode": 208,
+  "versionName": "1.9.121"
 }
