@@ -597,7 +597,13 @@ public class MainActivity extends Activity {
             String movement=cells[3].trim(),name=cells[6].trim();
             if(!("入港".equals(movement)||"出港".equals(movement)))continue;
             boolean ferry="太平洋フェリー".equals(cells[12].trim())||name.contains("フェリー");
-            if(!ferry&&!passenger.matcher(name).find())continue;
+            boolean knownPassenger=ferry||passenger.matcher(name).find();
+            if(!knownPassenger)continue;
+            // 大型船に限定：海保表の総トン数が10,000トン以上、または全長150m以上。
+            // 数値が欠けている場合は誤って小型船を混ぜないよう除外する。
+            double grossTonnage=parseShipSizeNumber(cells[7]);
+            double lengthMeters=parseShipSizeNumber(cells[8]);
+            if(grossTonnage<10000d&&lengthMeters<150d)continue;
             String row=cells[0]+"|"+cells[2]+"|"+movement+"|"+cells[5]+"|"+name;
             rows.add(row);
           }
@@ -610,6 +616,13 @@ public class MainActivity extends Activity {
         final String payload=result.toString();
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderNagoyaShipArrivals)window.renderNagoyaShipArrivals("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
+    }
+
+    private double parseShipSizeNumber(String value) {
+      if(value==null)return 0d;
+      String normalized=value.replaceAll("[^0-9.]", "");
+      if(normalized.isEmpty())return 0d;
+      try{return Double.parseDouble(normalized);}catch(NumberFormatException e){return 0d;}
     }
 
     private String downloadShipMovementText(String address) throws IOException {
