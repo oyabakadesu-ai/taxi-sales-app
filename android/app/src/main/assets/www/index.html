@@ -2924,17 +2924,29 @@ function eventEscape(value){return String(value||'').replace(/[&<>"']/g,c=>({'&'
 function onTsubameLocation(lat,lon,accuracy){
  nagoyaLastLocation={lat,lon,accuracy,at:Date.now()};
  const status=document.getElementById('nearbyStationsStatus');
- if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）。駅情報を検索しています…';
+ if(status)status.textContent='現在地を取得しました。つばめタクシーの営業圏を確認しています…';
  loadNearbyStations(lat,lon);
  if(window.TSUBAME_TIME_LOCATION_ADVISOR){assistantRefreshCurrentAdvice();assistantRefreshHistoricalSpots();}
 }
 async function loadNearbyStations(lat,lon){
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
- if(box)box.textContent='近くの駅を検索しています…';
+ const location=nagoyaLastLocation&&nagoyaLastLocation.lat===lat&&nagoyaLastLocation.lon===lon?nagoyaLastLocation:{lat,lon};
+ nearbyStationResults=[];
+ if(box)box.textContent='つばめタクシーの営業圏を確認しています…';
+ if(status)status.textContent='営業圏の確認が終わるまで駅検索は行いません。';
+ const inside=await checkTsubameTaxiArea(location);
+ if(!box||!status)return;
+ if(nagoyaLastLocation!==location&&nagoyaLastLocation&&(nagoyaLastLocation.lat!==lat||nagoyaLastLocation.lon!==lon))return;
+ if(inside!==true){
+  box.textContent=inside===false?'':'';
+  status.textContent=inside===false?'現在地はつばめタクシーの営業圏外です。営業圏内に戻ると最寄り駅・終電情報を表示します。':'営業圏を確認できないため、駅情報を表示していません。通信状況を確認して再更新してください。';
+  return;
+ }
+ if(box)box.textContent='営業圏内です。近くの駅を検索しています…';
  if(status)status.textContent='名古屋交通圏内の駅を検索しています…';
  const areaNames='名古屋市|瀬戸市|津島市|尾張旭市|豊明市|日進市|愛西市|清須市|北名古屋市|弥富市|あま市|長久手市|東郷町|豊山町|大治町|蟹江町|飛島村';
-  const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"station|halt"](area.nagoyaTaxiArea);way["railway"~"station|halt"](area.nagoyaTaxiArea);relation["railway"~"station|halt"](area.nagoyaTaxiArea););out center tags;';
+ const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"station|halt"](area.nagoyaTaxiArea);way["railway"~"station|halt"](area.nagoyaTaxiArea);relation["railway"~"station|halt"](area.nagoyaTaxiArea););out center tags;';
  const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
  let payload=null;
  for(const endpoint of endpoints){
@@ -2944,7 +2956,7 @@ async function loadNearbyStations(lat,lon){
    payload=await response.json();break;
   }catch(e){}
  }
- if(!payload){if(box)box.textContent='周辺駅を取得できませんでした。';if(status)status.textContent='駅データの通信に失敗しました。イベント情報とは別に再試行できます。';return}
+ if(!payload){if(box)box.textContent='周辺駅を取得できませんでした。';if(status)status.textContent='駅データの通信に失敗しました。営業圏内で「情報を更新」から再試行できます。';return}
  const unique=new Map();
  for(const el of (payload.elements||[])){
   const tags=el.tags||{},name=tags.name||tags['name:ja'];if(!name)continue;
@@ -2961,9 +2973,12 @@ async function loadNearbyStations(lat,lon){
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([st.operator,st.network,st.line].filter(Boolean).join(' / ')||'鉄道駅')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div></li>';
  }).join('')+'</ol>';
-
  const stationSnapshot=nearbyStationResults.slice();
- stationSnapshot.forEach(async(st,i)=>{const schedule=await fetchAichiStationLastTrain(st);const target=document.getElementById('stationLastTrain_'+i);if(target)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st)});
+ stationSnapshot.forEach(async(st,i)=>{
+  const schedule=await fetchAichiStationLastTrain(st);
+  const target=document.getElementById('stationLastTrain_'+i);
+  if(target&&nagoyaLastLocation&&await checkTsubameTaxiArea(nagoyaLastLocation)===true)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st);
+ });
  if(status)status.textContent='駅情報を更新しました。終電時刻は各駅の枠に表示します。';
 }
 function onTsubameLocationError(message){
@@ -4458,5 +4473,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.96 build trigger -->
+<!-- Android 1.9.97 build trigger: restrict nearby station search to confirmed taxi area -->
 </body></html>
