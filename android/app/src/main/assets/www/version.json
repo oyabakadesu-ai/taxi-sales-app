@@ -1,7 +1,7 @@
 {
-  "version": "1.9.118",
+  "version": "1.9.119",
   "releaseNotes": "犬山線の最終到着時刻を公式時刻表と照合して修正。",
   "updatedAt": "2026-12-06",
-  "versionCode": 205,
-  "versionName": "1.9.118"
+  "versionCode": 206,
+  "versionName": "1.9.119"
 }
