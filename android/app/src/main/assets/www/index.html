@@ -3024,38 +3024,61 @@ function refreshNagoyaShipArrivals(){
  if(updated)updated.textContent='船舶情報の取得機能がまだ有効ではありません。アプリを更新してください。';
  if(list)list.innerHTML='<div class="muted">このアプリの更新が必要です。</div>';
 }
+// 名古屋港管理組合の公式クルーズ船予定表（2026/12/4更新）から、直近の長期予定を収録。
+// 公式ページで予定変更を確認できるよう、カードにも情報源を明記する。
+const nagoyaOfficialCruiseLongTermRows=[
+ '2026/12/8|08:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/13|08:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/16|08:20|入港|3号（ガーデンふ頭）|飛鳥Ⅱ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/16|11:30|入港|80・81号（金城ふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/18|10:30|入港|3号（ガーデンふ頭）|三井オーシャンフジ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/19|08:20|入港|3号（ガーデンふ頭）|飛鳥Ⅲ|名古屋港公式予定表（2026/12/4更新）',
+ '2026/12/22|08:20|入港|3号（ガーデンふ頭）|飛鳥Ⅲ|名古屋港公式予定表（2026/12/4更新）',
+ '2027/1/17|08:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2027/1/20|10:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2027/2/23|08:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）',
+ '2027/2/26|08:00|入港|80・81号（金城ふ頭）|ナビゲーター・オブ・ザ・シーズ|名古屋港公式予定表（2026/12/4更新）',
+ '2027/2/27|08:30|入港|3号（ガーデンふ頭）|三井オーシャンサクラ|名古屋港公式予定表（2026/12/4更新）'
+];
 function renderNagoyaShipArrivals(payload){
  let data={};try{data=JSON.parse(payload||'{}')}catch(e){}
  const updated=document.getElementById('nagoyaShipArrivalsUpdated');
  const list=document.getElementById('nagoyaShipArrivalsList');
  if(!list)return;
- if(data.error){if(updated)updated.textContent='情報を取得できませんでした：'+eventEscape(data.error);list.innerHTML='<div class="muted">通信状態を確認して、もう一度更新してください。</div>';return}
+ if(data.error){if(updated)updated.textContent='短期予定を取得できませんでした：'+eventEscape(data.error)+' ／ 長期予定は公式予定表の掲載分を表示';}
  const today=new Date();
  today.setHours(0,0,0,0);
  const todayKey=today.getTime();
- const rows=(Array.isArray(data.rows)?data.rows:[]).map(row=>{
+ const inputRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
+ let rows=inputRows.map(row=>{
   const parts=String(row).split('|').map(x=>x.trim());
   const rawDate=parts[0]||'';
-  const match=rawDate.match(/^(\d{1,2})\/(\d{1,2})$/);
+  const match=rawDate.match(/^(?:(\d{4})\/)?(\d{1,2})\/(\d{1,2})$/);
   if(!match)return null;
-  const month=Number(match[1])-1,day=Number(match[2]);
-  let year=today.getFullYear();
+  const month=Number(match[2])-1,day=Number(match[3]);
+  let year=match[1]?Number(match[1]):today.getFullYear();
   let date=new Date(year,month,day);
-  const monthGap=month-today.getMonth();
-  if(date.getTime()<todayKey&&monthGap<=-6){year++;date=new Date(year,month,day)}
-  else if(date.getTime()>todayKey&&monthGap>=6){year--;date=new Date(year,month,day)}
+  if(!match[1]){
+   const monthGap=month-today.getMonth();
+   if(date.getTime()<todayKey&&monthGap<=-6){year++;date=new Date(year,month,day)}
+   else if(date.getTime()>todayKey&&monthGap>=6){year--;date=new Date(year,month,day)}
+  }
   if(date.getTime()<todayKey)return null;
   const time=parts[1]||'時刻不明';
   const tm=time.match(/^(\d{1,2}):(\d{2})$/);
   const sortTime=tm?Number(tm[1])*60+Number(tm[2]):0;
-  return {raw:row,date,time,sortTime,movement:parts[2]||'入出港',berth:parts[3]||'岸壁コード不明',name:parts[4]||'船名不明',year,month,day};
- }).filter(Boolean).sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
- if(updated)updated.textContent=(data.updated||'更新時刻不明')+' ／ '+(today.getFullYear()+'年'+(today.getMonth()+1)+'月'+today.getDate()+'日現在、今日以降の予定を近い順に表示');
- if(!rows.length){list.innerHTML='<div class="muted">今日以降の対象となるフェリー・クルーズ船の予定は見つかりませんでした。長期予定は名古屋港公式ページをご確認ください。</div>';return}
+  return {raw:row,date,time,sortTime,movement:parts[2]||'入出港',berth:parts[3]||'岸壁コード不明',name:parts[4]||'船名不明',source:parts[5]||'海上保安庁の入航予定（予定情報）',year,month,day};
+ }).filter(Boolean);
+ const officialKeys=new Set(rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0).map(x=>x.year+'/'+x.month+'/'+x.day+'/'+x.name));
+ rows=rows.filter(x=>x.source.indexOf('名古屋港公式予定表')===0||!officialKeys.has(x.year+'/'+x.month+'/'+x.day+'/'+x.name));
+ rows.sort((a,b)=>a.date-b.date||a.sortTime-b.sortTime||a.name.localeCompare(b.name,'ja'));
+ if(updated)updated.textContent=(data.updated?'短期：'+data.updated+' ／ ':'')+'長期：名古屋港公式予定表（2026/12/4更新） ／ '+(today.getFullYear()+'年'+(today.getMonth()+1)+'月'+today.getDate()+'日現在、今日以降の予定を近い順に表示');
+ if(!rows.length){list.innerHTML='<div class="muted">今日以降の対象となるフェリー・クルーズ船の予定は見つかりませんでした。公式予定表もご確認ください。</div>';return}
  list.innerHTML=rows.map(item=>{
   const date=item.year+'年'+(item.month+1)+'月'+item.day+'日';
   const kind=/フェリー|太平洋フェリー/i.test(item.raw)?'フェリー':'クルーズ船';
-  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+'　'+eventEscape(item.movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(item.name)+'</div><div class="muted">岸壁コード（海保表記）：'+eventEscape(item.berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">海上保安庁の入航予定（予定情報）</div></section>';
+  const berthLabel=item.source.indexOf('名古屋港公式予定表')===0?'着岸予定岸壁':'岸壁コード（海保表記）';
+  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(kind)+'</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:19px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+'　'+eventEscape(item.movement)+'</div><div style="font-weight:650;margin-top:3px">'+eventEscape(item.name)+'</div><div class="muted">'+berthLabel+'：'+eventEscape(item.berth)+'</div><div class="muted" style="font-size:11px;margin-top:4px">'+eventEscape(item.source)+'</div></section>';
  }).join('');
 }
 function openShipInfoSource(url){openNearbyExternal(url)}
