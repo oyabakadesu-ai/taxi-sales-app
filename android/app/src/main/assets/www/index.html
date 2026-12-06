@@ -56,9 +56,10 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .saved-thumb img{width:72px;height:88px;object-fit:cover;border:1px solid #d5dee5;border-radius:6px;background:#f5f7f8}
 .saved-thumb span{max-width:76px;overflow-wrap:anywhere;text-align:center;line-height:1.2}
 .saved-thumb-file{width:72px;height:88px;display:flex;align-items:center;justify-content:center;border:1px solid #d5dee5;border-radius:6px;background:#f1f5f8;font-weight:700;color:#526879}
+.ship-date-toggle:focus-visible{outline:3px solid #2878a8;outline-offset:-3px}.ship-date-details{background:#fff}.ship-date-chevron{transition:transform .15s ease}
 #savedDocuments table{min-width:760px}
 </style>
-<!-- CI trigger: next three scheduled arrival dates; Android release 1.9.90 -->
+<!-- CI trigger: next three scheduled arrival dates expandable by date; Android release 1.9.91 -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
 </head>
 <body>
@@ -97,12 +98,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">世界各国を巡る大型クルーズ客船を対象に、前港が国内・海外を問わず表示します。公式予定と公開航程情報を照合します。</p>
  <div id="nagoyaShipArrivalsList" style="display:grid;gap:9px;margin-top:10px">
   <div class="muted">フェリー・クルーズ船の入出港予定を表示します。</div>
- </div>
- <div style="display:grid;gap:6px;margin-top:10px">
-  <a href="#" onclick="openShipInfoSource('https://www6.kaiho.mlit.go.jp/nagoyako/schedule/NAGOYAKO/schedule_3.html');return false">海上保安庁・直近の入航予定</a>
-  <a href="#" onclick="openShipInfoSource('https://www.port-of-nagoya.jp/kanko/senpaku/1002548/index.html');return false">クルーズ船の長期入港予定（名古屋港公式）</a>
-  <a href="#" onclick="openShipInfoSource('https://portcrowds.app/ports/nagoya/');return false">公開クルーズ航程情報（参考・非公式）</a>
-  <a href="#" onclick="openShipInfoSource('https://www.taiheiyo-ferry.co.jp/koro/daiya/');return false">太平洋フェリーの運航日程（公式）</a>
  </div>
  <small class="muted" style="display:block;margin-top:9px">海上保安庁の入航予定（公式）と、公開クルーズ航程の集約情報を照合します。前港・次港は航程情報から確認できた場合のみ表示し、未確認は推測しません。公開航程情報は非公式の参考情報として扱います。一部の船会社の航程のみを収録する情報源もあるため、全船を網羅するものではありません。最終確認は船会社・名古屋港の公式発表をご利用ください。予定は変更される場合があります。</small>
 </section>
@@ -3476,17 +3471,29 @@ function renderNagoyaShipArrivals(payload){
   if(window.assistantCruiseLookupPending){const answer=document.getElementById('assistantAnswer');if(answer)answer.textContent='アッシーの調査結果：現在、確認できる大型国際クルーズ船の入港予定はありません。情報源の更新後に再確認できます。';window.assistantCruiseLookupPending=false;}
   return;
  }
- // 選択された3つの来航予定日は、件数制限せず全船表示する。
- list.innerHTML=rows.map(item=>{
-  const date=item.year+'年'+(item.month+1)+'月'+item.day+'日';
-  const official=/名古屋港公式|海上保安庁/.test(item.source);
-  const dep=item.departure?' ／ 出港 '+item.departure:'';
-  const prev=item.previous&&item.previous!=='未確認'?'前港：'+item.previous:'前港：未確認';
-  const next=item.next&&item.next!=='未確認'?'次港：'+item.next:'次港：未確認';
-  const line=item.line?'運航会社：'+item.line:'';
-  const pax=item.passengers?'乗客定員目安：約'+item.passengers+'人':'';
-  const gt=item.tonnage?'総トン数：約'+Number(item.tonnage).toLocaleString('ja-JP')+'トン':'';
-  return '<section style="border:1px solid #dce4e9;border-radius:10px;padding:11px;background:#f7fafc"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>大型クルーズ客船</b><span class="muted">'+eventEscape(date)+' ／ 予定</span></div><div style="font-size:18px;font-weight:750;margin-top:5px">'+eventEscape(item.time)+' 入港'+eventEscape(dep)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(item.name)+'</div><div class="muted">岸壁：'+eventEscape(item.berth)+'</div><div class="muted">'+eventEscape(prev)+' ／ '+eventEscape(next)+'</div>'+(line?'<div class="muted">'+eventEscape(line)+'</div>':'')+(pax?'<div class="muted">'+eventEscape(pax)+'</div>':'')+(gt?'<div class="muted">'+eventEscape(gt)+'</div>':'')+'<div class="muted" style="font-size:11px;margin-top:5px">情報源：'+eventEscape(item.source)+(official?'（公式）':'（参考情報）')+'</div></section>';
+ // 直近3つの来航予定日を日付単位でまとめ、タップするとその日の全船の詳細を開く。
+ const dateGroups=new Map();
+ rows.forEach(item=>{
+  const key=item.year+'-'+String(item.month+1).padStart(2,'0')+'-'+String(item.day).padStart(2,'0');
+  if(!dateGroups.has(key))dateGroups.set(key,[]);
+  dateGroups.get(key).push(item);
+ });
+ list.innerHTML=Array.from(dateGroups.entries()).map(([key,items],index)=>{
+  const first=items[0];
+  const date=first.year+'年'+(first.month+1)+'月'+first.day+'日';
+  const weekday=['日','月','火','水','木','金','土'][first.date.getDay()];
+  const names=items.map(x=>eventEscape(x.name)).join('・');
+  const details=items.map(item=>{
+   const official=/名古屋港公式|海上保安庁/.test(item.source);
+   const dep=item.departure?' ／ 出港 '+item.departure:'';
+   const prev=item.previous&&item.previous!=='未確認'?'前港：'+item.previous:'前港：未確認';
+   const next=item.next&&item.next!=='未確認'?'次港：'+item.next:'次港：未確認';
+   const line=item.line?'運航会社：'+item.line:'';
+   const pax=item.passengers?'乗客定員目安：約'+item.passengers+'人':'';
+   const gt=item.tonnage?'総トン数：約'+Number(item.tonnage).toLocaleString('ja-JP')+'トン':'';
+   return '<article style="border-top:1px solid #dce4e9;padding:11px 2px 3px"><div style="font-size:17px;font-weight:750">'+eventEscape(item.time)+' 入港'+eventEscape(dep)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(item.name)+'</div><div class="muted">岸壁：'+eventEscape(item.berth)+'</div><div class="muted">'+eventEscape(prev)+' ／ '+eventEscape(next)+'</div>'+(line?'<div class="muted">'+eventEscape(line)+'</div>':'')+(pax?'<div class="muted">'+eventEscape(pax)+'</div>':'')+(gt?'<div class="muted">'+eventEscape(gt)+'</div>':'')+'<div class="muted" style="font-size:11px;margin-top:5px">情報源：'+eventEscape(item.source)+(official?'（公式）':'（参考情報）')+'</div></article>';
+  }).join('');
+  return '<section class="ship-date-group" style="border:1px solid #dce4e9;border-radius:11px;background:#f7fafc;overflow:hidden"><button type="button" class="ship-date-toggle" aria-expanded="false" aria-controls="ship-date-details-'+index+'" onclick="toggleShipDateDetails(this)" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:13px;background:#f7fafc;color:#173b57;border-radius:0"><span><strong style="font-size:16px">'+eventEscape(date)+'（'+weekday+'）</strong><span class="muted" style="display:block;margin-top:4px">'+items.length+'隻 ／ '+names+'</span></span><span class="ship-date-chevron" aria-hidden="true" style="font-size:20px;flex:none">＋</span></button><div id="ship-date-details-'+index+'" class="ship-date-details hidden" style="padding:0 11px 11px">'+details+'</div></section>';
  }).join('');
  if(window.assistantCruiseLookupPending){
   const answer=document.getElementById('assistantAnswer');
@@ -3496,6 +3503,16 @@ function renderNagoyaShipArrivals(payload){
   }
   window.assistantCruiseLookupPending=false;
  }
+}
+function toggleShipDateDetails(button){
+ const detailsId=button&&button.getAttribute('aria-controls');
+ const details=detailsId?document.getElementById(detailsId):null;
+ if(!details)return;
+ const opening=details.classList.contains('hidden');
+ details.classList.toggle('hidden',!opening);
+ button.setAttribute('aria-expanded',opening?'true':'false');
+ const icon=button.querySelector('.ship-date-chevron');
+ if(icon)icon.textContent=opening?'－':'＋';
 }
 function openShipInfoSource(url){openNearbyExternal(url)}
 
