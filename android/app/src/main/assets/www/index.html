@@ -2913,11 +2913,8 @@ function eventDistanceKm(a,b,c,d){
 function eventEscape(value){return String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function onTsubameLocation(lat,lon,accuracy){
  nagoyaLastLocation={lat,lon,accuracy,at:Date.now()};
- const status=document.getElementById('nagoyaLocationStatus'),hint=document.getElementById('nagoyaLocalEventHint');
- if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）';
- if(hint)hint.textContent='現在地を確認しました。イベント情報は公式ページから確認できます。';
- const date=document.getElementById('nagoyaEventsDate');
- if(date)date.textContent='位置情報確認：'+new Date().toLocaleString('ja-JP')+'｜名古屋交通圏内';
+ const status=document.getElementById('nearbyStationsStatus');
+ if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）。駅情報を検索しています…';
  loadNearbyStations(lat,lon);
  if(window.TSUBAME_TIME_LOCATION_ADVISOR&&document.getElementById("currentAdvice"))assistantRefreshCurrentAdvice();
 }
@@ -2960,12 +2957,11 @@ async function loadNearbyStations(lat,lon){
  if(status)status.textContent='駅情報を更新しました。終電時刻は各駅の枠に表示します。';
 }
 function onTsubameLocationError(message){
- const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent=message+'（位置情報を許可すると周辺情報を確認できます）';
  const stationStatus=document.getElementById('nearbyStationsStatus');if(stationStatus)stationStatus.textContent='駅情報を更新できません：'+message;
  const stationBox=document.getElementById('nearbyStationsList');if(stationBox)stationBox.textContent='位置情報を取得できません。位置情報の許可を確認して、駅の「情報を更新」を押してください。';
 }
 function requestNearbyEventLocation(silent){
- const status=document.getElementById('nagoyaLocationStatus');if(status)status.textContent='現在地を取得しています…';
+ const status=document.getElementById('nearbyStationsStatus');if(status)status.textContent='駅情報用に現在地を取得しています…';
  if(window.AndroidLocationBridge){if(silent&&!AndroidLocationBridge.hasPermission())return;AndroidLocationBridge.requestLocation();return}
  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
  else onTsubameLocationError('この端末では位置情報を利用できません');
@@ -3112,7 +3108,7 @@ function refreshNearbyStations(){
   loadNearbyStations(nagoyaLastLocation.lat,nagoyaLastLocation.lon);
  }else{
   if(box)box.textContent='現在地を取得しています…';
-  requestNearbyEventLocation();
+  requestNearbyEventLocation(false);
  }
 }
 function openNearbyExternal(url){
@@ -3212,7 +3208,7 @@ function openStationLastTrainSearch(index){
 function openNagoyaEventsOfficial(){openNearbyExternal('https://www.nagoya-info.jp/event/today/')}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
- else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation(true)},5*60*1000);}
+ else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 });
 function assistantRefreshCurrentAdvice(){
  const el=document.getElementById('currentAdvice');
@@ -4003,7 +3999,7 @@ updateEntryBusinessHours();refresh();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
 refreshNagoyaShipArrivals();
-if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden)requestNearbyEventLocation()},5*60*1000);}
+if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 </body></html>
