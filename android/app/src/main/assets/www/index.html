@@ -3009,7 +3009,8 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  nearbyStationResults=stations.map(st=>({...st,distance:eventDistanceKm(location.lat,location.lon,st.lat,st.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
- status.textContent=outsideNote+' 駅位置は端末内データで検索しました（通信不要）。方面別の最終到着時刻データは現在一部の名鉄駅のみ登録済みです。未登録駅は公式時刻表への案内を表示します。全線の到着時刻データは整備中です。';
+ const meitetsuArrivalCount=Object.keys(window.TSUBAME_MEITETSU_GENERATED||{}).length;
+ status.textContent=outsideNote+' 駅位置は端末内データで検索しました（通信不要）。名鉄は公式時刻表から'+meitetsuArrivalCount+'駅分の方面別最終到着時刻を収録しています。JR・近鉄・地下鉄など他社線は未登録駅の公式時刻表へ案内します。全線対応は引き続き整備中です。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
