@@ -44,6 +44,7 @@ jobs:
           node <<'NODE'
           const assert = require('assert');
           global.window = {};
+          require('./android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
           const generated = window.TSUBAME_MEITETSU_GENERATED;
           assert(generated && Object.keys(generated).length >= 10, 'generated Meitetsu station data missing');
