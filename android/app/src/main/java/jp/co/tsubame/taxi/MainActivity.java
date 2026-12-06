@@ -698,10 +698,10 @@ public class MainActivity extends Activity {
       java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
       for(String line:plain.split("\\r?\\n")){
         String clean=line.replaceAll("[\\t\\u00a0]+"," ").replaceAll(" {2,}"," ").trim();
-        if(!clean.isEmpty()&&cleanLines.size()<500)cleanLines.add(clean);
+        if(!clean.isEmpty()&&cleanLines.size()<1500)cleanLines.add(clean);
       }
       String result=android.text.TextUtils.join("\n",cleanLines);
-      return result.length()>120000?result.substring(0,120000):result;
+      return result.length()>240000?result.substring(0,240000):result;
     }finally{c.disconnect();}
   }
 
