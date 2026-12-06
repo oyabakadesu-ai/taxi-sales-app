@@ -3003,6 +3003,7 @@ function venueUpcomingSnippets(raw,venue){
    .replace(/[（(][日月火水木金土祝][)）]/g,' ')
    .replace(/^(?:開場|開演|開始|OPEN|START)\s*[:：]?\s*[0-2]?\d[:：][0-5]\d\s*/i,'')
    .replace(/^[年月日曜日()（）\s・,，.\-／/]+/,'')
+   .replace(/^\\s*(?:TODAY(?:'S)?|本日開催)\\s*/i,' ')
    .replace(/^(開催|公演|イベント)\s*/,'').replace(/\s+/g,' ').trim();
  }
  function usableTitle(value){
@@ -3161,6 +3162,31 @@ function venueParseOfficialHtml(html,venue){
  try{
   const doc=new DOMParser().parseFromString(String(html||''),'text/html');
   if(venue==='愛知県武道館')return [];
+  // バンテリンドーム公式スマホ版は日付・時刻とイベント名リンクが別要素。
+  // 文書順で次の日付までを探索し、直後の公式イベントリンクを対応付ける。
+  if(venue==='バンテリンドーム ナゴヤ'){
+   const walker=doc.createTreeWalker(doc.body,4),textNodes=[];
+   let textNode;
+   while((textNode=walker.nextNode()))textNodes.push(textNode);
+   for(let i=0;i<textNodes.length;i++){
+    const raw=(textNodes[i].nodeValue||'').replace(/\s+/g,' ').trim();
+    const info=dateFrom(raw,contextYear,contextMonth);
+    if(!info)continue;
+    let title='';
+    for(let j=i+1;j<Math.min(textNodes.length,i+25);j++){
+     const candidate=(textNodes[j].nodeValue||'').replace(/\s+/g,' ').trim();
+     if(dateFrom(candidate,contextYear,contextMonth))break;
+     const anchor=textNodes[j].parentElement&&textNodes[j].parentElement.closest('a[href]');
+     if(!anchor)continue;
+     const href=anchor.getAttribute('href')||'';
+     if(/^(?:#|javascript:)/i.test(href))continue;
+     const candidateTitle=titleFromContainer(anchor);
+     if(validTitle(candidateTitle)){title=candidateTitle;break;}
+    }
+    if(title)add(info,title);
+   }
+   return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
+  }
   // 見出しと表の行を文書順に処理し、月ごとの日付コンテキストを維持する。
   for(const el of Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,caption,tr'))){
    if(!el.matches('tr')){
