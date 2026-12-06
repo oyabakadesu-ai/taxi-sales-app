@@ -3715,19 +3715,16 @@ function getNagoyaSubwayArrivalEstimate(st){
 function renderNagoyaSubwayLastTrain(st){
  const data=getNagoyaSubwayArrivalEstimate(st);
  if(!data||!data.trains.length){
-  const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\bM\s*0?\d{1,2}\b/i.test([st.line,st.network].join(' '));
-  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の到着時刻はまだ確認中です。発車時刻を到着時刻として表示しません。<div style="margin-top:3px">'+(isMeijo?'名城線は環状運転・折返し列車の方向別確認を続けています。':'公式時刻表をご確認ください。')+'</div></div>';
+  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の公式終発時刻は未登録です。発車時刻と到着時刻を混同しないため、未確認の時刻は表示しません。</div>';
  }
- const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='estimate'?'（概算）':'（公式表記）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
- return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>地下鉄・最終到着時刻</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+'</div>'+rows+'<div style="font-size:11px;margin-top:6px">「概算」は隣駅の公式終発表にある発車時刻差から算出した目安です。終点の「着」は公式表記です。時刻表は平日ダイヤです。'+'<a href="'+data.url+'" target="_blank" rel="noopener">名古屋市交通局・公式終発表</a></div></div>';
+ const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='official-arrival'?'（到着）':'（発車）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
+ return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>地下鉄・最終列車時刻</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+'</div>'+rows+'<div style="font-size:11px;margin-top:6px">公式終発表の時刻です。途中駅は発車時刻、「着」の記載がある駅は到着時刻として表示します。休日ダイヤの時刻が公表されている場合は休日値を優先します。'+'<a href="'+data.url+'" target="_blank" rel="noopener">名古屋市交通局・公式終発表</a></div></div>';
 }
 function renderNagoyaLastTrain(st){
  const subway=renderNagoyaSubwayLastTrain(st);
  if(getNagoyaSubwayLastTrain(st).length)return subway;
- const official=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
- const estimated=!official&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR.get(st,new Date());
- const data=official||estimated;
- const isEstimate=!!(data&&data.sourceType==='概算');
+ const data=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
+ const isEstimate=false;
  if(data&&Array.isArray(data.trains)&&data.trains.length){
   const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
   const links=data.trains.filter(t=>t.sourceUrl).map((t,i)=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(t.direction+(isEstimate?'・計算元の公式時刻表':'・公式時刻表'))+'</button></div>').join('');
