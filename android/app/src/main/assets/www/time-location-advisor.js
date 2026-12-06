@@ -74,5 +74,16 @@
   html+='<p class="muted">対象：'+a.dateCount+'日分・'+a.rows.length+'乗車。効率の目安は実際の乗車回数・平均売上・実績日数です。待機時間・空車走行距離は使っていません。料金未確認の行は平均売上から除外しています。</p>';
   container.innerHTML=html;
  }
- window.TSUBAME_TIME_LOCATION_ADVISOR={analyze,render};
+ function renderLive(container,now,location,insideTaxiArea){
+  if(!container)return;
+  if(insideTaxiArea!==true){container.innerHTML=insideTaxiArea===false?'<b>現在地は営業圏外です。</b><p>つばめタクシーの営業圏内に戻ると、周辺の営業アドバイスを再開します。</p>':'<b>営業圏を確認しています。</b><p>営業圏の確認が完了するまで地域別の提案は表示しません。</p>';return;}
+  const d=now instanceof Date?now:new Date(),hour=d.getHours(),minute=String(d.getMinutes()).padStart(2,'0'),weekday=WEEKDAYS[d.getDay()],area=areaFromLocation(location);
+  const periods=[{from:5,to:9,spots:['名古屋駅・名駅','金山・熱田','千種・今池'],reason:'通勤・通学、出張などの移動が重なる朝の時間帯'},{from:9,to:16,spots:['名古屋駅・名駅','栄・伏見','金山・熱田'],reason:'買い物・通院・業務移動など日中の移動需要が考えられる時間帯'},{from:16,to:19,spots:['名古屋駅・名駅','栄・伏見','金山・熱田'],reason:'退勤・帰宅や繁華街へ向かう移動が増え始める時間帯'},{from:19,to:23,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店・繁華街から駅や住宅地方面への移動が考えられる時間帯'},{from:23,to:5,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店の閉店・終電前後の移動が考えられる時間帯'}];
+  const p=periods.find(x=>x.from<x.to?hour>=x.from&&hour<x.to:hour>=x.from||hour<x.to)||periods[1],spots=p.spots.slice();
+  if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
+  let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p><p>'+escapeHtml(p.reason)+'。次の候補を確認してみてください。</p><ol>';
+  spots.forEach(n=>{html+='<li><b>'+escapeHtml(n)+'</b>'+(area&&n===area.name?'（現在地に近い候補）':'')+'</li>';});
+  html+='</ol><p class="muted">曜日・時刻・営業圏内の一般的な需要傾向に基づく目安です。実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
+ }
+ window.TSUBAME_TIME_LOCATION_ADVISOR={analyze,render ,renderLive};
 })();
