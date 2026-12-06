@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'scripts/build_meitetsu_arrivals.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
