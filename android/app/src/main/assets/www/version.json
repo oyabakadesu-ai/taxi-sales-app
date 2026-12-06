@@ -1,5 +1,5 @@
 {
-  "version": "1.9.66",
-  "releaseNotes": "集客イベントと駅情報を別枠に分離",
+  "version": "1.9.67",
+  "releaseNotes": "クルーズ船・フェリーの直近来航予定を表示",
   "updatedAt": "2026-12-06"
 }
