@@ -64,7 +64,7 @@ jobs:
         run: python3 scripts/build_aonami_arrivals.py
       - name: Generate official Aichi Loop arrival timetable data
         run: python3 scripts/build_aichi_loop_arrivals.py
-      - name: Validate app JavaScript and JSON assets
+      - name: Validate official railway data and app JavaScript assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
