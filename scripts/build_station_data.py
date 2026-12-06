@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = "https://services.arcgis.com"
-STATIONS = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/RailroadStationPoint_view/FeatureServer/0/query"
+STATIONS = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/RailwayStationPoint/FeatureServer/12/query"
 MUNICIPALITIES = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/" + urllib.parse.quote("全国市区町村界データ2022") + "/FeatureServer/0/query"
 ALLOWED = [
     "瀬戸市", "津島市", "尾張旭市", "豊明市", "日進市", "愛西市",
