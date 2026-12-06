@@ -93,7 +93,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <b>🚉 近い駅・最大3件</b>
   <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
- <p class="muted" style="margin-top:8px">到着時刻は時刻表記載、または発車時刻からの概算です。概算は「頃」と表示します。曜日・祝日や遅延・運休で変わる場合があります。</p>
+ <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定はアプリ内に収録した公開GISデータを使用し、検索時の通信は不要です。終電時刻は時刻表情報を別途確認します。出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
 </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
@@ -325,6 +325,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./document-pairing.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
+<script src="./station-data.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3021,57 +3022,33 @@ async function loadNearbyStations(lat,lon){
  const location=nagoyaLastLocation&&nagoyaLastLocation.lat===lat&&nagoyaLastLocation.lon===lon?nagoyaLastLocation:{lat,lon};
  const requestId=++nearbyStationRequestId;
  nearbyStationResults=[];
- if(box)box.textContent='つばめタクシーの営業圏内にある駅を検索しています…';
- if(status)status.textContent='現在地から営業圏内の駅までの距離を調べています…';
+ if(box)box.textContent='端末内の駅データから営業圏内の駅を検索しています…';
+ if(status)status.textContent='保存済みの駅位置データを使って距離を計算しています…';
  const inside=await checkTsubameTaxiArea(location);
  if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
  if(!box||!status)return;
- const cached=readNearbyStationCache();
- if(cached&&cached.length){
-  renderNearbyStationResults(cached,requestId,location,inside,'保存済みの駅データを表示中。最新情報を確認しています…');
- }
- const areaNames='名古屋市|瀬戸市|津島市|尾張旭市|豊明市|日進市|愛西市|清須市|北名古屋市|弥富市|あま市|長久手市|東郷町|豊山町|大治町|蟹江町|飛島村';
- const q='[out:json][timeout:60];area["boundary"="administrative"]["name"~"^('+areaNames+')$"]->.nagoyaTaxiArea;(node["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);way["railway"~"^(station|halt)$"](area.nagoyaTaxiArea);relation["railway"~"^(station|halt)$"](area.nagoyaTaxiArea););out center tags;';
- const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
- let payload=null;
- const endpointErrors=[];
- for(const endpoint of endpoints){
-  const endpointName=endpoint.replace('https://','');
-  if(status)status.textContent='駅データを取得しています… '+(endpointErrors.length+1)+'/'+endpoints.length+'（POST）';
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(q),signal:controller.signal,cache:'no-store'});
-   const raw=await response.text();
-   const contentType=response.headers&&response.headers.get?response.headers.get('content-type')||'':'';
-   if(!response.ok){
-    const preview=String(raw||'').replace(/\\s+/g,' ').trim().slice(0,100);
-    throw new Error('HTTP '+response.status+'（type='+(contentType||'不明')+'）'+(preview?'：'+preview:''));
-   }
-   const data=parseNearbyStationResponse(raw,contentType);
-   if(!data||!Array.isArray(data.elements))throw new Error('駅データの形式が不正です');
-   payload=data;
-   break;
-  }catch(e){
-   const reason=e&&e.name==='AbortError'?'通信タイムアウト':e&&e.message?e.message:'通信エラー';
-   endpointErrors.push(endpointName+' [POST] '+reason);
-  }finally{clearTimeout(timer)}
- }
- const lastError=endpointErrors.join(' ／ ')||'接続先から応答がありません';
- if(requestId!==nearbyStationRequestId||nagoyaLastLocation!==location)return;
- if(!payload){
-  if(cached&&cached.length){
-   renderNearbyStationResults(cached,requestId,location,inside,'最新データの取得に失敗（'+lastError+'）。保存済みデータを表示しています。');
-   status.textContent='駅データの更新に失敗しました（'+lastError+'）。保存済みの駅データを表示中です。通信回復後に再更新してください。';
-  }else{
-   box.textContent='駅データを取得できませんでした。通信環境を確認して再試行してください。';
-   status.textContent='駅データの通信に失敗しました（'+lastError+'）。通信環境を確認して「情報を更新」を押してください。';
-  }
+ const dataset=window.TSUBAME_STATION_DATA;
+ if(!dataset||!Array.isArray(dataset.stations)||!dataset.stations.length){
+  box.textContent='端末内の駅データを読み込めませんでした。アプリを最新版に更新してください。';
+  status.textContent='駅データがアプリに含まれていません。通信による代替取得は行わず、安全のため駅候補を表示していません。';
   return;
  }
- const stations=normalizeNearbyStations(payload,lat,lon);
- if(stations.length)writeNearbyStationCache(stations);
- renderNearbyStationResults(stations,requestId,location,inside,'');
- status.textContent=(inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'営業圏内の駅を表示しています（現在地の営業圏判定は未確認）。':'営業圏内の最寄り駅を表示しています。')+' 駅情報を更新しました。';
+ const stations=dataset.stations.map(st=>({
+  name:String(st.name||''),
+  operator:String(st.operator||''),
+  network:String(st.network||''),
+  line:String(st.line||''),
+  lat:Number(st.lat),
+  lon:Number(st.lon)
+ })).filter(st=>st.name&&Number.isFinite(st.lat)&&Number.isFinite(st.lon));
+ if(!stations.length){
+  box.textContent='端末内の駅データに有効な駅がありません。';
+  status.textContent='駅データを確認できませんでした。アプリを最新版に更新してください。';
+  return;
+ }
+ writeNearbyStationCache(stations);
+ renderNearbyStationResults(stations,requestId,location,inside,'端末内の駅データを使用');
+ status.textContent=(inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'営業圏判定ができませんでした。':'営業圏内の最寄り駅を表示しています。')+' 通信なしで駅位置を検索しました。';
 }
 function onTsubameLocationError(message){
  nearbyStationResults=[];
@@ -3744,33 +3721,20 @@ document.addEventListener('visibilitychange',()=>{
  else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 });
 let tsubameTaxiAreaCheck={key:'',inside:null,at:0,promise:null};
-async function checkTsubameTaxiArea(location){
+function checkTsubameTaxiArea(location){
  if(!location||!Number.isFinite(location.lat)||!Number.isFinite(location.lon))return null;
- const key=location.lat.toFixed(4)+','+location.lon.toFixed(4),now=Date.now();
- if(tsubameTaxiAreaCheck.key===key&&now-tsubameTaxiAreaCheck.at<600000)return tsubameTaxiAreaCheck.inside;
- if(tsubameTaxiAreaCheck.key===key&&tsubameTaxiAreaCheck.promise)return tsubameTaxiAreaCheck.promise;
- const q='[out:json][timeout:10];is_in('+location.lat+','+location.lon+')->.a;area.a["boundary"="administrative"];out tags;';
- tsubameTaxiAreaCheck={key:key,inside:null,at:now,promise:null};
- tsubameTaxiAreaCheck.promise=(async function(){const allowed=['名古屋市','瀬戸市','津島市','尾張旭市','豊明市','日進市','愛西市','清須市','北名古屋市','弥富市','あま市','長久手市','東郷町','豊山町','大治町','蟹江町','飛島村'];
-  const isAllowed=name=>allowed.includes(String(name||''))||String(name||'').startsWith('名古屋市');
-  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
-   try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:controller.signal});if(!response.ok)continue;const data=await response.json();const names=(data.elements||[]).map(x=>String(x.tags&&x.tags.name||''));const inside=names.some(isAllowed);tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}catch(e){}finally{clearTimeout(timer);}
+ const dataset=window.TSUBAME_STATION_DATA;
+ if(!dataset||!Array.isArray(dataset.areas)||!dataset.areas.length)return null;
+ const inRing=(lon,lat,ring)=>{
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const xi=Number(ring[i][0]),yi=Number(ring[i][1]),xj=Number(ring[j][0]),yj=Number(ring[j][1]);
+   if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/((yj-yi)||1e-30)+xi))inside=!inside;
   }
-  // Overpass が混雑・停止している場合は住所逆引きで市町村名を確認する。
-  // 判定できない場合は営業圏内とみなさず、安全側に倒す。
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
-  try{
-   const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat='+encodeURIComponent(location.lat)+'&lon='+encodeURIComponent(location.lon);
-   const response=await fetch(url,{headers:{'Accept':'application/json'},signal:controller.signal});
-   if(response.ok){
-    const data=await response.json(),a=data.address||{};
-    const municipality=a.city||a.town||a.village||a.municipality||a.county||'';
-    if(municipality){const inside=isAllowed(municipality);tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}
-   }
-  }catch(e){}finally{clearTimeout(timer);}
-  tsubameTaxiAreaCheck={key:key,inside:null,at:Date.now(),promise:null};return null;
- })();return tsubameTaxiAreaCheck.promise;
+  return inside;
+ };
+ const inRings=(lon,lat,rings)=>rings.reduce((count,ring)=>count+(Array.isArray(ring)&&ring.length>=4&&inRing(lon,lat,ring)?1:0),0)%2===1;
+ return dataset.areas.some(area=>Array.isArray(area.rings)&&inRings(location.lon,location.lat,area.rings));
 }
 async function assistantRefreshCurrentAdvice(){const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
 async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
