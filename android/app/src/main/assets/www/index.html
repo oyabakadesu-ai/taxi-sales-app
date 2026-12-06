@@ -3678,7 +3678,7 @@ function getOfficialStationTimetable(st){
  if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
  if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表（2026年3月14日改正）',url:'https://railway.jr-central.co.jp/pwd/_pdf/N700S-every.pdf'};
  if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/'};
- if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/railway/Dia/'};
+ if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・公式時刻表',url:'https://www.kintetsu.co.jp/tetsudo/zenekijikoku.html'};
  if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
  if(/名古屋臨海高速鉄道|あおなみ線|Aonami/.test(operator)){
   const slugs={'名古屋':'an01-nagoya','ささしまライブ':'an02-sasashima-raibu','小本':'an03-komoto','荒子':'an04-arako','南荒子':'an05-minami-arako','中島':'an06-nakajima','港北':'an07-kohoku','荒子川公園':'an08-arakogawa-koen','稲永':'an09-inae','野跡':'an10-noseki','金城ふ頭':'an11-kinjo-futo'};
