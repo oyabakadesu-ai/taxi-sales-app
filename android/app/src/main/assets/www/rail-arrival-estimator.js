@@ -4,7 +4,7 @@ const LINIMO_STATIONS=['藤が丘','はなみずき通','杁ヶ池公園','長�
 const LINIMO_SEGMENT_MINUTES=[3,2,2,2,2,2,2,2];
 const LINIMO_ROUTE_SOURCE='https://www.pref.aichi.jp/kotsu/linimoensenmap2.pdf';
 function parseTime(value){
- const m=String(value||'').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+ const m=String(value||'').trim().match(/^(\d{1,2}):(\d{2})$/);
  if(!m)return null;
  const h=Number(m[1]),minute=Number(m[2]);
  if(h>29||minute>59)return null;
