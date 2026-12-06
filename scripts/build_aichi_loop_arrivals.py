@@ -76,6 +76,10 @@ def main():
  req=urllib.request.Request(SOURCE,headers={'User-Agent':'TsubameTaxiTimetableBuilder/1.0'})
  with urllib.request.urlopen(req,timeout=60) as r: pdf=fitz.open(stream=r.read(),filetype='pdf')
  if len(pdf)<2: raise RuntimeError('Aichi Loop full timetable PDF must have two direction pages')
+ print('Aichi PDF pages',len(pdf),'metadata',pdf.metadata)
+ for pi in range(min(2,len(pdf))):
+  print('Aichi PDF page',pi,'text sample',repr(pdf[pi].get_text('text')[:700]))
+  print('Aichi PDF page',pi,'word sample',repr(pdf[pi].get_text('words')[:15]))
  # Page 0: trains toward Kozoji originate at Okazaki. Page 1: trains toward Okazaki originate at Kozoji.
  toward_kozoji=extract_direction(pdf[0],'岡崎方面から到着',0,SOURCE)
  toward_okazaki=extract_direction(pdf[1],'高蔵寺方面から到着',len(STATIONS)-1,SOURCE)
