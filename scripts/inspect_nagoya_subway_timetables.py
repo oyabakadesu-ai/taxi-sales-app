@@ -52,16 +52,19 @@ def main():
                     try:
                         book = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
                         print("XLSX:", name, "bytes:", len(data), "sheets:", book.sheetnames)
-                        for sheet in book.worksheets[:4]:
+                        for sheet in book.worksheets[:2]:
                             print(" SHEET:", sheet.title, "dimensions:", sheet.max_row, "x", sheet.max_column)
-                            shown = 0
-                            for row in sheet.iter_rows(min_row=1, max_row=min(sheet.max_row, 35), values_only=True):
-                                values = [str(v) if v is not None else "" for v in row]
-                                if any(values):
-                                    print("  ROW:", repr(values[:18]))
-                                    shown += 1
-                                if shown >= 18:
-                                    break
+                            for row_idx in range(1, sheet.max_row + 1):
+                                row = [sheet.cell(row_idx, col).value for col in range(1, sheet.max_column + 1)]
+                                row_text = "".join(str(v) for v in row if v is not None)
+                                if any(marker in row_text for marker in ("平日", "土休日", "休日", "日曜")):
+                                    print("  DAY MARKER:", row_idx, repr(row_text))
+                            sample_rows = list(range(1, min(14, sheet.max_row) + 1)) + list(range(max(15, sheet.max_row - 8), sheet.max_row + 1))
+                            for row_idx in sample_rows:
+                                row = [sheet.cell(row_idx, col).value for col in range(1, sheet.max_column + 1)]
+                                cells = [(openpyxl.utils.get_column_letter(i + 1), str(v)) for i, v in enumerate(row) if v is not None]
+                                if cells:
+                                    print("  ROW", row_idx, "CELLS:", repr(cells))
                     except Exception as exc:
                         print("XLSX inspect error:", name, repr(exc))
                 pdfs = [n for n in names if n.lower().endswith(".pdf")]
