@@ -123,13 +123,30 @@ jobs:
               ['駅名','左回り：ナゴヤドーム前矢田方面'],['ナゴヤドーム前矢田','23:25'],['大曽根','23:28'],['平安通','23:30着']
             ]}]}
           }};
-          const estimated=api.get({name:'中村公園',operator:'名古屋市交通局',network:'H04'});
-          assert(estimated&&estimated.trains.some(t=>t.kind==='estimate'&&t.time==='23:49'),'intermediate station arrival estimate invalid');
-          assert.equal(api.get({name:'名古屋',operator:'名古屋市交通局',network:'H08'}),null,'transfer station estimate must be suppressed');
+          const intermediate=api.get({name:'中村公園',operator:'名古屋市交通局',network:'H04'});
+          assert(intermediate&&intermediate.trains.some(t=>t.kind==='official-departure'&&t.time==='23:50'),'intermediate station must preserve the official departure time');
+          const transfer=api.get({name:'名古屋',operator:'名古屋市交通局',network:'H08'});
+          assert(transfer&&transfer.trains.some(t=>t.kind==='official-departure'&&t.time==='23:57'),'transfer station must retain official departure times');
           const terminal=api.get({name:'藤が丘',operator:'名古屋市交通局',network:'H22'});
-          assert(terminal&&terminal.trains.some(t=>t.kind==='official'&&t.time==='00:23'),'official terminal arrival missing');
-          assert.equal(api.get({name:'大曽根',operator:'名古屋市交通局',network:'M01'}),null,'Meijo loop intermediate station must not get a guessed arrival');
-          assert.equal(api.get({name:'平安通',operator:'名古屋市交通局',network:'M02'}).trains[0].kind,'official','Meijo explicit terminal arrival should be retained');
+          assert(terminal&&terminal.trains.some(t=>t.kind==='official-arrival'&&t.time==='00:23'),'official terminal arrival missing');
+          const meijoIntermediate=api.get({name:'大曽根',operator:'名古屋市交通局',network:'M01'});
+          assert(meijoIntermediate&&meijoIntermediate.trains.some(t=>t.kind==='official-departure'&&t.time==='23:28'),'Meijo intermediate departure must be preserved');
+          const meijoTerminal=api.get({name:'平安通',operator:'名古屋市交通局',network:'M02'});
+          assert(meijoTerminal&&meijoTerminal.trains.some(t=>t.kind==='official-arrival'&&t.time==='23:30'),'Meijo explicit terminal arrival should be retained');
+          window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{'上飯田線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm',endTables:[
+            {context:'上飯田線 / 終発',rows:[['','上飯田','平安通'],['始発','5時35分','5時36分着'],['終発','0時11分','0時13分着']]},
+            {context:'上飯田線 / 終発',rows:[['平安通','上飯田','小牧','犬山'],['平日23時53分、土曜日・日曜日・休日23時44分','平日23時55分、土曜日・日曜日・休日23時46分','平日0時10分、土曜日・日曜日・休日0時3分','平日0時26分着、土曜日・日曜日・休日0時19分着'],['0時06分（小牧行）','0時08分','0時23分着',''],['0時28分（上飯田行）','0時29分着','','']]}
+          ]}}};
+          const weekday=new Date('2026-12-07T12:00:00+09:00');
+          const holiday=new Date('2026-12-06T12:00:00+09:00');
+          const heianWeekday=api.get({name:'平安通',operator:'名古屋市交通局',network:'上飯田線'},weekday);
+          assert(heianWeekday&&heianWeekday.trains.some(t=>t.kind==='official-arrival'&&t.time==='00:13'),'Kamiiida-line terminal arrival must parse');
+          assert(heianWeekday.trains.some(t=>t.direction==='犬山方面行き'&&t.time==='23:53'&&t.kind==='official-departure'),'Kamiiida-line weekday departure must parse');
+          const heianHoliday=api.get({name:'平安通',operator:'名古屋市交通局',network:'上飯田線'},holiday);
+          assert(heianHoliday&&heianHoliday.trains.some(t=>t.direction==='犬山方面行き'&&t.time==='23:44'),'Kamiiida-line holiday time must be selected');
+          const kami=api.get({name:'上飯田',operator:'名古屋市交通局',network:'上飯田線'},weekday);
+          assert(kami&&kami.trains.some(t=>t.kind==='official-departure'&&t.time==='00:11'),'Kamiiida final departure must remain a departure');
+          assert(kami.trains.some(t=>t.kind==='official-arrival'&&t.time==='00:29'),'Kamiiida terminal arrival from Heian-dori must parse');
           console.log('Official Nagoya subway extraction and arrival tests passed');
           NODE
           node <<'NODE'
