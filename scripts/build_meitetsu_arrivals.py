@@ -150,31 +150,40 @@ def station_times(pdf, station_names):
             matched = next((name for name, key in targets if key in label_row["text"]), None)
             if not matched:
                 continue
-            label_words = [
-                w for w in label_row["words"]
-                if norm(w[4]) and (norm(w[4]) in norm(matched) or norm(matched) in norm(w[4]))
-            ]
-            label_y = (
-                sum((w[1] + w[3]) / 2 for w in label_words) / len(label_words)
-                if label_words else label_row["y"]
-            )
-            candidates = [
-                row for row in rows
-                if row["values"] and abs(row["y"] - label_y) <= 9.0
-            ]
-            if not candidates:
-                continue
-            candidates.sort(key=lambda row: (abs(row["y"] - label_y), row["y"]))
-            chosen = candidates[0]
-            if len(candidates) >= 2:
-                first, second = candidates[0], candidates[1]
-                d1, d2 = abs(first["y"] - label_y), abs(second["y"] - label_y)
-                # Label centered between arrival/departure rows: prefer 着.
-                if abs(d1 - d2) <= 4.5:
-                    arrival_rows = [row for row in candidates[:2] if row["arrival"]]
-                    chosen = arrival_rows[0] if arrival_rows else min(candidates[:2], key=lambda row: row["y"])
-                elif first["departure"] and second["arrival"] and abs(d1 - d2) <= 4.0:
-                    chosen = second
+            # A station printed on its own timetable row has an unambiguous
+            # value. Never borrow a neighboring station's 着 row when this
+            # station's own row is blank/レ (no service).
+            if label_row["values"]:
+                chosen = label_row
+            else:
+                label_words = [
+                    w for w in label_row["words"]
+                    if norm(w[4]) and (norm(w[4]) in norm(matched) or norm(matched) in norm(w[4]))
+                ]
+                label_y = (
+                    sum((w[1] + w[3]) / 2 for w in label_words) / len(label_words)
+                    if label_words else label_row["y"]
+                )
+                before = [
+                    row for row in rows
+                    if row["values"] and row["y"] < label_y and label_y - row["y"] <= 9.0
+                ]
+                after = [
+                    row for row in rows
+                    if row["values"] and row["y"] > label_y and row["y"] - label_y <= 9.0
+                ]
+                # A merged station label for a two-line 着/発 pair sits
+                # between those two rows. Use the upper arrival row only.
+                if not before or not after:
+                    continue
+                upper = max(before, key=lambda row: row["y"])
+                lower = min(after, key=lambda row: row["y"])
+                if upper["arrival"]:
+                    chosen = upper
+                elif lower["arrival"]:
+                    chosen = lower
+                else:
+                    chosen = upper
             values = chosen["values"]
             if values:
                 last = max(values)
