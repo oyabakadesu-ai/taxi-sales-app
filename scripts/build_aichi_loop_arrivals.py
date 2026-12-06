@@ -17,11 +17,19 @@ def minute(t:str)->int:
 def fmt(n:int)->str:
  n%=1440; return f'{n//60:02d}:{n%60:02d}'
 def page_rows(page):
- lines=page.get_text('text').splitlines()
+ words=sorted(page.get_text('words'),key=lambda w:(w[1],w[0]))
+ groups=[]
+ for w in words:
+  x0,y0,x1,y1,word,*_=w
+  if not groups or abs(y0-groups[-1]['y'])>2.5:
+   groups.append({'y':y0,'words':[]})
+  groups[-1]['words'].append((x0,word))
  rows=[]
- for y,line in enumerate(lines):
-  times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',line)
-  if times: rows.append({'y':float(y*10),'text':line,'times':times})
+ for group in groups:
+  parts=sorted(group['words'],key=lambda x:x[0])
+  line=' '.join(word for _,word in parts)
+  times=re.findall(r'(?<!\\d)(\\d{1,2}:\\d{2})(?!\\d)',line)
+  if times: rows.append({'y':group['y'],'text':line,'times':times})
  return rows
 def station_row(rows,station):
  target=norm(station)
