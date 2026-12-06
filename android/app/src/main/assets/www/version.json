@@ -1,7 +1,7 @@
 {
-  "version": "1.9.116",
-  "releaseNotes": "名鉄犬山線・西春駅の方面別最終到着時刻を追加（平日・土休日）。",
+  "version": "1.9.117",
+  "releaseNotes": "駅ごとの公式時刻表リンクを縦並びに分離し、ボタンの表示崩れを修正。",
   "updatedAt": "2026-12-06",
-  "versionCode": 203,
-  "versionName": "1.9.116"
+  "versionCode": 204,
+  "versionName": "1.9.117"
 }
