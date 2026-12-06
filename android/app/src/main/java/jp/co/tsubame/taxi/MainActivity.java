@@ -547,9 +547,9 @@ public class MainActivity extends Activity {
   private class VenueEventsBridge {
     private final String[][] pages={
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
-      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/"},
+      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
-      {"日本ガイシホール","https://www.nespa.or.jp/hall/textpage/event/index.html"},
+      {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"}
     };
