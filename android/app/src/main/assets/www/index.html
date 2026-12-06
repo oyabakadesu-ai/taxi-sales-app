@@ -3037,7 +3037,7 @@ function renderVenueEventPages(payload){
   }else{
    content='<p class="muted" style="margin:7px 0">今日以降の開催予定をページ内から確認できませんでした。</p>';
   }
-  cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" onclick="openVenueEventSource(\\''+source.url+'\\');return false" style="font-size:13px">公式情報を開く</a></section>');
+  cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
  if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。開催日と内容を確認してください。';
