@@ -2991,12 +2991,12 @@ function refreshNagoyaEvents(){
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
 function venueUpcomingSnippets(raw){
- const text=String(raw||'').replace(/\\s+/g,' ').trim();
+ const text=String(raw||'').replace(/\s+/g,' ').trim();
  const now=new Date();now.setHours(0,0,0,0);
  const currentYear=now.getFullYear();
  const patterns=[
-  /(20\\d{2})[./年-](\\d{1,2})[./月-](\\d{1,2})日?/g,
-  /(?<![\\d/])(\\d{1,2})[./月](\\d{1,2})日?(?![\\d])/g
+  /(20\d{2})[./年-](\d{1,2})[./月-](\d{1,2})日?/g,
+  /(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/g
  ];
  const found=[];
  for(let pi=0;pi<patterns.length;pi++){
@@ -3010,7 +3010,7 @@ function venueUpcomingSnippets(raw){
    if(pi===1&&date<now&&now.getMonth()>=9&&month<=3)date=new Date(currentYear+1,month-1,day);
    if(date<now)continue;
    const a=Math.max(0,m.index-160),b=Math.min(text.length,m.index+m[0].length+220);
-   const snippet=text.slice(a,b).trim().replace(/\\s+/g,' ');
+   const snippet=text.slice(a,b).trim().replace(/\s+/g,' ');
    const key=date.getFullYear()+'/'+(date.getMonth()+1)+'/'+date.getDate()+'/'+snippet;
    if(!found.some(x=>x.key===key))found.push({key,date,snippet});
   }
