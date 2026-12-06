@@ -3006,7 +3006,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  status.textContent=outsideNote+(cacheNotice||'');
- box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
+ box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
   const arrivalButtons=shinkansen
@@ -3669,7 +3669,7 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：時刻データ確認中（発車時刻とは区別して表示します）</div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">最終到着時刻：自動取得未対応<div style="margin-top:3px">駅への到着時刻を確認できるデータはまだ取得できていません。発車時刻を到着時刻として表示せず、公式時刻表を案内します。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
