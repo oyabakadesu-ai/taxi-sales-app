@@ -48,26 +48,33 @@ def inspect(line, resource_id):
                 station_code = name.rsplit("/", 1)[-1].split("_")[-1].replace(".xlsx", "")
                 for sheet in book.worksheets:
                     rows = list(sheet.iter_rows(values_only=True))
-                    for day_name, hour_col, first_col, end_col in (
-                        ("weekday", 2, 4, 49), ("holiday", 50, 52, max(52, sheet.max_column))
+                    for day_name, hour_col, minute_cols in (
+                        ("weekday", 2, list(range(4, 47, 3))),
+                        ("holiday", 50, list(range(52, 95, 3))),
                     ):
                         candidates = []
+                        current_hour = None
                         for row in rows:
                             hour_value = row[hour_col - 1] if len(row) >= hour_col else None
-                            try:
-                                hour = int(str(hour_value).strip())
-                            except (TypeError, ValueError):
+                            if hour_value is not None:
+                                try:
+                                    parsed_hour = int(str(hour_value).strip())
+                                    if 0 <= parsed_hour <= 29:
+                                        current_hour = parsed_hour
+                                except (TypeError, ValueError):
+                                    pass
+                            if current_hour is None:
                                 continue
-                            if not 0 <= hour <= 29:
-                                continue
-                            for col in range(first_col - 1, min(end_col, len(row))):
+                            for col in minute_cols:
+                                if col >= len(row):
+                                    continue
                                 value = row[col]
                                 try:
                                     minute = int(str(value).strip())
                                 except (TypeError, ValueError):
                                     continue
                                 if 0 <= minute <= 59:
-                                    candidates.append((hour * 60 + minute, hour, minute))
+                                    candidates.append((current_hour * 60 + minute, current_hour, minute))
                         if candidates:
                             last = max(candidates, key=lambda item: item[0])
                             output.append(
@@ -75,6 +82,8 @@ def inspect(line, resource_id):
                                 sheet.title + " / " + day_name + " / " +
                                 f"{last[1]:02d}:{last[2]:02d} / source_file=" + name
                             )
+                        else:
+                            output.append("NO_TIMES: " + station_code + " / " + sheet.title + " / " + day_name)
                 book = openpyxl.load_workbook(io.BytesIO(archive.read(name)), data_only=True, read_only=False)
                 output.append("XLSX: " + name + " sheets: " + repr(book.sheetnames))
                 for sheet in book.worksheets[:2]:
