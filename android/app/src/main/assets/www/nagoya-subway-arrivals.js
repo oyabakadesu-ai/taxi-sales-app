@@ -1,5 +1,6 @@
 (function(global){
  'use strict';
+ // Arrival display is built from the extracted official end-of-service tables.
  const TRANSFER_STATIONS = new Set([
   '名古屋','栄','伏見','今池','久屋大通','丸の内','上前津','金山',
   '御器所','八事','新瑞橋','平安通','本山','大曽根','鶴舞','名古屋大学'
