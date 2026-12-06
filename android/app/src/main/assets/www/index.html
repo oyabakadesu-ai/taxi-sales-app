@@ -73,9 +73,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <main>
 <section class="panel" id="currentAdvicePanel"><h2>今日の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
-  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・本日のイベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
+  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
   <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
-  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、今日以降に開催予定のイベントを会場別に表示します。</p>
+  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、開催日が近いイベントを、全会場から直近2日分だけ表示します。</p>
   <div id="nagoyaVenueEventsList" style="display:grid;gap:9px;margin-top:10px">
    <div class="muted">IGアリーナ・愛知県武道館・バンテリンドーム ナゴヤ・日本ガイシホール・愛知県芸術劇場</div>
   </div>
@@ -2977,7 +2977,7 @@ const NAGOYA_VENUE_SOURCES=[
 function refreshNagoyaEvents(){
  const status=document.getElementById('nagoyaLocalEventHint');
  const list=document.getElementById('nagoyaVenueEventsList');
- if(status)status.textContent='各会場の公式ページから今日以降の情報を取得しています…';
+ if(status)status.textContent='各会場の公式ページから直近イベントを取得しています…';
  if(list)list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
@@ -2986,15 +2986,14 @@ function refreshNagoyaEvents(){
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
 function venueUpcomingSnippets(raw){
- const lines=String(raw||'').split(/\\r?\\n/).map(x=>x.replace(/\\s+/g,' ').trim()).filter(Boolean);
+ const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const today=new Date();today.setHours(0,0,0,0);
  const yearNow=today.getFullYear();
- const datePattern=/(20\\d{2})[./年-](\\d{1,2})[./月-](\\d{1,2})日?|(?<![\\d/])(\\d{1,2})[./月](\\d{1,2})日?(?![\\d])/;
+ const datePattern=/(20\d{2})[./年-](\d{1,2})[./月-](\d{1,2})日?|(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/;
  const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
  const found=[];
  for(let i=0;i<lines.length;i++){
-  const line=lines[i];
-  const m=line.match(datePattern);if(!m)continue;
+  const line=lines[i],m=line.match(datePattern);if(!m)continue;
   let year,month,day;
   if(m[1]){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
   else{year=yearNow;month=Number(m[4]);day=Number(m[5]);}
@@ -3002,47 +3001,44 @@ function venueUpcomingSnippets(raw){
   let date=new Date(year,month-1,day);if(date.getMonth()!==month-1||date.getDate()!==day)continue;
   if(!m[1]&&date<today&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
   if(date<today)continue;
-  let title=line.replace(datePattern,' ').replace(/[|｜・:：]/g,' ').replace(/\\s+/g,' ').trim();
+  let title=line.replace(datePattern,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
   if(!title||noise.test(title)){
-   for(let j=i+1;j<Math.min(lines.length,i+4);j++){
-    const candidate=lines[j];
-    if(datePattern.test(candidate))break;
-    if(candidate.length>2&&!noise.test(candidate)){title=candidate;break;}
-   }
+   for(let j=i+1;j<Math.min(lines.length,i+4);j++){const candidate=lines[j];if(datePattern.test(candidate))break;if(candidate.length>2&&!noise.test(candidate)){title=candidate;break;}}
   }
-  title=String(title||'').replace(/^(開催|公演|イベント)\\s*/,'').trim();
+  title=String(title||'').replace(/^(開催|公演|イベント)\s*/,'').trim();
   if(!title)title='イベント名は公式ページで確認してください';
   if(title.length>76)title=title.slice(0,76)+'…';
+  const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const label=(month+'月'+day+'日')+(title?'　'+title:'');
-  if(!found.includes(label))found.push(label);
+  if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
  }
- return found.slice(0,8);
+ return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
 }
 function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
- const list=document.getElementById('nagoyaVenueEventsList');
- const status=document.getElementById('nagoyaLocalEventHint');
+ const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
- const cards=[];
- let success=0;
+ let success=0;const eventsByVenue={},allEvents=[];
  for(const source of NAGOYA_VENUE_SOURCES){
-  const page=data.find(x=>x.venue===source.venue);
-  const snippets=page&&page.text?venueUpcomingSnippets(page.text):[];
+  const page=data.find(x=>x.venue===source.venue),events=page&&page.text?venueUpcomingSnippets(page.text):[];
   if(page&&page.text)success++;
+  eventsByVenue[source.venue]={page,events};
+  events.forEach(event=>allEvents.push({venue:source.venue,...event}));
+ }
+ const nearestDates=[...new Set(allEvents.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates),cards=[];
+ for(const source of NAGOYA_VENUE_SOURCES){
+  const entry=eventsByVenue[source.venue]||{},page=entry.page,snippets=(entry.events||[]).filter(x=>nearestSet.has(x.dateKey));
   let content='';
-  if(page&&page.error){
-   content='<p class="muted" style="margin:7px 0">情報を取得できませんでした。公式ページで確認してください。</p>';
-  }else if(snippets.length){
-   content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x)+'</li>').join('')+'</ul>';
-  }else{
-   content='<p class="muted" style="margin:7px 0">今日以降の開催予定をページ内から確認できませんでした。</p>';
-  }
+  if(page&&page.error)content='<p class="muted" style="margin:7px 0">情報を取得できませんでした。公式ページで確認してください。</p>';
+  else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
+  else if(nearestDates.length)content='<p class="muted" style="margin:7px 0">直近2日分の開催予定はありません。</p>';
+  else content='<p class="muted" style="margin:7px 0">開催予定をページ内から確認できませんでした。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
- if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。開催日と内容を確認してください。';
+ const range=nearestDates.length?'表示対象：'+nearestDates.map(k=>{const p=k.split('-');return Number(p[1])+'月'+Number(p[2])+'日';}).join('・'):'直近の開催予定は見つかりませんでした';
+ if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。'+range+'のイベントだけ表示しています。';
 }
-
 function openVenueEventSource(url){openNearbyExternal(url)}
 
 function refreshNagoyaShipArrivals(){
