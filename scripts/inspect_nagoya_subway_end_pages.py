@@ -6,11 +6,11 @@ from html.parser import HTMLParser
 PAGES = {
     "東山線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm",
     "名城線・名港線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm",
-    "鶴舞線": "https://www.kotsu.city.nagoya.jp/jp/trp_redirect.html?trp=trp0000190",
+    "鶴舞線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000190.htm",
     "桜通線": "https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm",
     "上飯田線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm",
 }
-UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.148)"
+UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.149)"
 
 class Tables(HTMLParser):
     def __init__(self):
