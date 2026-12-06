@@ -6,6 +6,7 @@ official departures from explicit arrival cells marked 着; no arrival estimates
 are calculated from neighboring stations.
 """
 import json
+import re
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -141,14 +142,15 @@ def extract_tsurumai_through_services(parser):
         section = text[start:end]
         final_value = ""
         for i, value in enumerate(section):
-            if "終発" not in value:
+            stripped = value.strip()
+            if not (stripped == "終発" or re.match(r"^終発(?:\\s|[|:：])", stripped)):
                 continue
-            inline = value.split("終発", 1)[1].strip(" :：|　")
-            if any(token in inline for token in ("時", "分")):
+            inline = re.sub(r"^終発", "", stripped, count=1).strip(" :：|　")
+            if re.search(r"\\d{1,2}\\s*時\\s*\\d{1,2}\\s*分", inline):
                 final_value = inline
                 break
             final_value = next((item.strip() for item in section[i + 1:]
-                                if any(token in item for token in ("時", "分"))), "")
+                                if re.search(r"\\d{1,2}\\s*時\\s*\\d{1,2}\\s*分", item)), "")
             if final_value:
                 break
         if not final_value:
