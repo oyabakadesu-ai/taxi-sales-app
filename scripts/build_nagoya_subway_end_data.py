@@ -6,7 +6,6 @@ official departures from explicit arrival cells marked 着; no arrival estimates
 are calculated from neighboring stations.
 """
 import json
-import re
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
