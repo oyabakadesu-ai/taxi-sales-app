@@ -12,6 +12,7 @@ import sys
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import fitz
@@ -36,7 +37,7 @@ class Links(html.parser.HTMLParser):
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=90) as response:
+    with urllib.request.urlopen(req, timeout=45) as response:
         return response.read()
 
 
@@ -223,10 +224,23 @@ def main():
 
     schedules = defaultdict(lambda: {"line": "", "weekday": {}, "holiday": {}})
     downloaded = 0
-    for url in links:
-        filename = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
+    def download_pdf(url):
         try:
-            raw = fetch(url)
+            return url, fetch(url), None
+        except Exception as exc:
+            return url, None, exc
+
+    # Fetch the official PDFs in a small bounded pool; parsing remains serial
+    # so the station merge order and output stay deterministic.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        downloaded_pdfs = list(pool.map(download_pdf, links))
+
+    for url, raw, download_error in downloaded_pdfs:
+        filename = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
+        if download_error is not None:
+            print(f"WARN {filename}: {download_error}", file=sys.stderr)
+            continue
+        try:
             pdf = fitz.open(stream=raw, filetype="pdf")
             meta = route_metadata(pdf, filename)
             if not meta:
