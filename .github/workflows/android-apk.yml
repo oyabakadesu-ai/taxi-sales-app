@@ -59,9 +59,12 @@ jobs:
           assert.deepEqual(rows.trains.map(x=>x.time),['23:36','00:09']);
           assert.equal(get({name:'渕高',operator:'JR東海',network:'尾西線'},weekday),null);
           const current = new Date('2026-12-07T12:00:00+09:00');
-          assert.equal(get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},current),null);
-          assert.equal(get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},current),null);
-          assert.equal(get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},current),null);
+          rows = get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},current);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:42','23:57']);
+          rows = get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},current);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:46','00:09']);
+          rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},current);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:37','23:52']);
           console.log('Official Meitetsu arrival schedule tests passed');
           NODE
           node --check android/app/src/main/assets/www/station-data.js
@@ -97,8 +100,7 @@ jobs:
               raise SystemExit("Sales OCR still includes handwritten dispatch heading")
           start = source.find("// まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。")
           end = source.find("  // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため", start)
-          if start < 0 or end < 0 or "let first=await runOne('日本語＋英数字',0);" not in source[start:end]:
-              raise SystemExit("Sales report full-page OCR fallback was not restored")
+          if start < 0 or end < 0 or "let first=await runOne('日本語＋英数字',0);" not in source[start:end]:              raise SystemExit("Sales report full-page OCR fallback was not restored")
           if "Tesseract.createWorker('jpn+eng'" not in source:
               raise SystemExit("Japanese + English OCR worker was not restored")
           if "recognized='';" in source:
@@ -197,8 +199,7 @@ jobs:
             throw new Error("Insufficient heading coverage must trigger fallback");
           console.log("Sales OCR coverage tests passed: handwritten dispatch is not a fallback prerequisite");
           """
-          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
-              f.write(sales_helper + "\n" + completion_test)
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:              f.write(sales_helper + "\n" + completion_test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
@@ -297,8 +298,7 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
-      - name: Configure stable release signing
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+      - name: Configure stable release signing        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
