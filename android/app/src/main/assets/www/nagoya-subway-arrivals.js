@@ -1,0 +1,123 @@
+(function(global){
+ 'use strict';
+ const TRANSFER_STATIONS = new Set([
+  '名古屋','栄','伏見','今池','久屋大通','丸の内','上前津','金山',
+  '御器所','八事','新瑞橋','平安通','本山','大曽根','鶴舞','名古屋大学'
+ ]);
+ const LINE_CODES = {H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'桜通線',K:'上飯田線'};
+ const SOURCE_URLS = {
+  '東山線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',
+  '名城線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',
+  '名港線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',
+  '鶴舞線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000190.htm',
+  '桜通線':'https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm',
+  '上飯田線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm'
+ };
+ function normalize(value){return String(value||'').replace(/駅$/,'').replace(/\s+/g,'').trim();}
+ function clockMinutes(value){
+  const m=String(value||'').replace(/着/g,'').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if(!m)return null;
+  let n=Number(m[1])*60+Number(m[2]);
+  if(n<240)n+=1440;
+  return n;
+ }
+ function clockText(value){
+  const n=((value%1440)+1440)%1440;
+  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ }
+ function getLine(st){
+  const meta=[st.operator,st.network,st.brand,st.line].filter(Boolean).join(' ');
+  const codeMatch=String([st.line,st.network,st.brand].filter(Boolean).join(' ')).toUpperCase().match(/\b([SMEHTK])\s*0?\d{1,2}\b/);
+  const code=codeMatch?codeMatch[1]:'';
+  const hint=Object.values(LINE_CODES).find(name=>meta.includes(name));
+  if(!/(名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway)/i.test(meta) &&
+     !(/名古屋/.test(meta)&&(code||hint)))return null;
+  return {code:code||(hint?Object.keys(LINE_CODES).find(k=>LINE_CODES[k]===hint):''),line:code?LINE_CODES[code]:hint};
+ }
+ function getLineData(line){
+  const root=global.TSUBAME_NAGOYA_SUBWAY_END_DATA;
+  if(!root||!root.lines)return null;
+  if(line==='名城線'||line==='名港線')return root.lines['名城線・名港線']||null;
+  return root.lines[line]||null;
+ }
+ function getDestinationIndex(label,rows){
+  const cleaned=String(label||'').replace(/（[^）]*）/g,'').replace(/\([^)]*\)/g,'');
+  const match=cleaned.match(/([^：:／/]+?)(?:行き|方面)/);
+  if(!match)return -1;
+  const candidates=match[1].split(/[・、]/).map(normalize).filter(Boolean);
+  for(const candidate of candidates){
+   const index=rows.findIndex(row=>normalize(row[0])===candidate);
+   if(index>=0)return index;
+  }
+  return -1;
+ }
+ function getSchedules(st){
+  const identified=getLine(st);
+  if(!identified||!identified.line)return [];
+  const line=identified.line;
+  const data=getLineData(line);
+  if(!data)return [];
+  const station=normalize(st.name);
+  if(!station)return [];
+  const tables=data.endTables||data.tables||[];
+  const found=[];
+  for(const table of tables){
+   if(!/終発/.test(String(table.context||'')))continue;
+   const rawRows=Array.isArray(table.rows)?table.rows:[];
+   const headerIndex=rawRows.findIndex(row=>Array.isArray(row)&&/駅名/.test(String(row[0]||'')));
+   if(headerIndex<0)continue;
+   const headers=rawRows[headerIndex].map(x=>String(x||'').trim());
+   const rows=rawRows.slice(headerIndex+1).filter(row=>Array.isArray(row)&&normalize(row[0]));
+   const target=rows.findIndex(row=>normalize(row[0])===station);
+   if(target<0||headers.length<2)continue;
+   const labels=headers.slice(1);
+   const forwardColumns=labels.map(label=>{
+    if(line==='名城線')return null;
+    const destination=getDestinationIndex(label,rows);
+    return destination<0||destination===target?null:destination>target;
+   });
+   const targetRow=rows[target];
+   const trains=labels.map((direction,i)=>({direction,time:String(targetRow[i+1]||'').trim()})).filter(x=>x.time);
+   found.push({
+    line,url:data.sourceUrl||SOURCE_URLS[line],station,rows,labels,
+    forwardColumns,trains,context:String(table.context||''),
+    allowEstimate:line!=='名城線'&&!TRANSFER_STATIONS.has(station)
+   });
+  }
+  return found;
+ }
+ function get(st){
+  const schedules=getSchedules(st);
+  if(!schedules.length)return null;
+  const trains=[];
+  schedules.forEach(schedule=>{
+   const target=schedule.rows.findIndex(row=>normalize(row[0])===schedule.station);
+   if(target<0)return;
+   (schedule.trains||[]).forEach(train=>{
+    const col=schedule.labels.indexOf(train.direction);
+    if(col<0)return;
+    if(/着/.test(train.time)){
+     trains.push({direction:train.direction,time:train.time.replace(/着/g,''),kind:'official'});
+     return;
+    }
+    if(!schedule.allowEstimate||typeof schedule.forwardColumns[col]!=='boolean')return;
+    const previousIndex=schedule.forwardColumns[col]?target-1:target+1;
+    const previous=schedule.rows[previousIndex];
+    if(!previous)return;
+    const departure=clockMinutes(previous[col+1]);
+    const current=clockMinutes(train.time);
+    if(departure===null||current===null)return;
+    let gap=current-departure;
+    if(gap<=0)gap+=1440;
+    if(gap<2||gap>8)return;
+    const travel=Math.max(1,gap-1);
+    trains.push({
+     direction:train.direction,time:clockText(departure+travel),kind:'estimate',
+     previousStation:previous[0],previousDeparture:previous[col+1]
+    });
+   });
+  });
+  return trains.length?{line:schedules[0].line,url:schedules[0].url,trains}:null;
+ }
+ global.TSUBAME_NAGOYA_SUBWAY_ARRIVALS={getSchedules,get,getLine,clockMinutes};
+})(window);
