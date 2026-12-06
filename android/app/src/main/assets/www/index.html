@@ -3683,7 +3683,7 @@ function getOfficialStationTimetable(st){
  if(/名古屋臨海高速鉄道|あおなみ線|Aonami/.test(operator)){
   const slugs={'名古屋':'an01-nagoya','ささしまライブ':'an02-sasashima-raibu','小本':'an03-komoto','荒子':'an04-arako','南荒子':'an05-minami-arako','中島':'an06-nakajima','港北':'an07-kohoku','荒子川公園':'an08-arakogawa-koen','稲永':'an09-inae','野跡':'an10-noseki','金城ふ頭':'an11-kinjo-futo'};
   const slug=slugs[String(st.name||'').replace(/駅$/,'')];
-  if(slug)return {label:'あおなみ線・'+st.name+'駅公式時刻表',url:'https://www.aonamiline.co.jp/train/'+slug+'/'+slug.replace(/^an\\d+-/,'an')+'-timetable'};
+  if(slug)return {label:'あおなみ線・'+st.name+'駅公式時刻表',url:'https://www.aonamiline.co.jp/train/'+slug+'/'+slug.slice(0,4)+'-timetable'};
   return {label:'あおなみ線・公式駅別時刻表',url:'https://www.aonamiline.co.jp/aonamitimetable'};
  }
  if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};
