@@ -137,7 +137,7 @@ def main():
     for index, station in enumerate(STATIONS):
         directions = {}
         for direction in ("up", "down"):
-            if (direction == "up" and index == len(STATIONS) - 1) or (direction == "down" and index == 0):
+            if (direction == "up" and index == 0) or (direction == "down" and index == len(STATIONS) - 1):
                 continue
             url = pdf_url(index, direction)
             directions[direction] = parse_pdf(fetch(url))
