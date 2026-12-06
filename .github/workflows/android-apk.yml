@@ -21,6 +21,8 @@ on:
       - 'scripts/build_area_subway_inventory.py'
       - 'scripts/build_station_data.py'
       - 'scripts/inspect_nagoya_subway_end_pages.py'
+      - 'scripts/build_nagoya_subway_end_data.py'
+      - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -49,6 +51,8 @@ jobs:
         run: python3 scripts/build_area_subway_inventory.py
       - name: Inspect official Nagoya subway end timetable tables
         run: python3 scripts/inspect_nagoya_subway_end_pages.py
+      - name: Extract all official Nagoya subway end timetable rows
+        run: python3 scripts/build_nagoya_subway_end_data.py
       - name: Generate official Meitetsu arrival timetable data
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
@@ -77,6 +81,7 @@ jobs:
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
           node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/linimo-last-arrivals.js
+          node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
           node <<'NODE'
           const assert=require('assert');global.window={};require('./android/app/src/main/assets/www/rail-arrival-estimator.js');const e=window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR;
           let x=e.estimateFromPreviousStation({departures:['23:48','23:51','00:02'],travelMinutes:4,direction:'東京方面',previousStation:'前駅'});
