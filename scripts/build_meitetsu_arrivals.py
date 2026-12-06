@@ -20,7 +20,7 @@ ROOT = "https://www.meitetsu.co.jp/train/timetable/"
 REVISION = "2026-03-14"
 OUT = Path("android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js")
 STATION_FILE = Path("android/app/src/main/assets/www/station-data.js")
-UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.129; +https://github.com/oyabakadesu-ai/taxi-sales-app)"
+UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.140; +https://github.com/oyabakadesu-ai/taxi-sales-app)"
 
 
 class Links(html.parser.HTMLParser):
