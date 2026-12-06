@@ -3605,32 +3605,28 @@ async function fetchAichiStationLastTrain(st){
   const weekday=parse('平日'),saturday=parse('土曜'),holiday=parse('休日');
   if(!weekday.length&&!saturday.length&&!holiday.length)return null;
   const m=body.match(/時刻の出典[\s\S]{0,140}?(20\d{2}-\d{2}-\d{2})\s*取得/);
-  return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし'};
+  return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし',sourceLabel:'終電列島（各社時刻表を集計）',sourceUrl:'https://shuden-retto.com/sources.html'};
  }catch(e){return null}
 }
 function stationArrivalEstimate(time){
  const raw=String(time||'').trim();
  if(!raw)return null;
- if(/着$/.test(raw))return {time:raw.replace(/着$/,''),label:'時刻表記載'};
+ if(/着$/.test(raw))return {time:raw.replace(/着$/,''),label:'時刻表に記載された到着時刻'};
  const m=raw.match(/^(翌)?(\d{1,2}):(\d{2})$/);
- if(!m)return {time:raw,label:'概算'};
- let mins=Number(m[2])*60+Number(m[3])-1;
- let nextDay=!!m[1];
- if(mins<0){mins+=1440;nextDay=false;}
- const h=Math.floor(mins/60),mm=mins%60;
- return {time:(nextDay?'翌':'')+h+':'+String(mm).padStart(2,'0')+'頃',label:'概算'};
+ if(!m)return {time:raw,label:'時刻表掲載時刻'};
+ return {time:(m[1]?'翌':'')+Number(m[2])+':'+m[3],label:'駅での最終発車時刻'};
 }
 function renderAichiStationSchedule(data){
- if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の到着時刻データを取得できませんでした</div>';
+ if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の終電データを取得できませんでした</div>';
  const parts=[['平日',data.weekday],['土曜',data.saturday],['休日',data.holiday]].filter(x=>x[1]&&x[1].length);
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の駅到着時刻・行先別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>{const a=stationArrivalEstimate(x.time);return '<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+eventEscape(a?a.label:'未取得')+')</span></div>'}).join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">時刻表の発車時刻から到着を約1分前として概算しています。時刻に「着」とあるものは時刻表記載の到着時刻です。出典取得日：'+eventEscape(data.sourceDate)+'。遅延・運休は反映されません。</div></div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の最終発車時刻・方面別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>{const a=stationArrivalEstimate(x.time);return '<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+eventEscape(a?a.label:'未取得')+')</span></div>'}).join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">出典：'+eventEscape(data.sourceLabel||'終電列島')+'。掲載時刻は各駅からの最終発車時刻です。「着」と明記された時刻のみ到着時刻です。出典取得日：'+eventEscape(data.sourceDate||'記載なし')+'。正確な到着時刻・当日の遅延や運休は各鉄道会社の公式情報で確認してください。</div></div>';
 }
 function renderNagoyaLastTrain(st){
  const schedules=getNagoyaSubwayLastTrain(st);
- if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">駅到着時刻：アプリ内時刻表データ未対応です</div>';
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の駅到着時刻・行先別</b>'+
+ if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">終電時刻：アプリ内時刻表データ未対応です</div>';
+ return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の最終発車時刻・方面別</b>'+
  schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>{const a=stationArrivalEstimate(t.time);return eventEscape(t.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+(a?a.label:'未取得')+')</span>'}).join('<br>')+'</div>').join('')+
- '<div class="muted" style="margin-top:5px">時刻表の発車時刻から到着を約1分前として概算しています。「着」は時刻表記載の到着時刻です。登録済み時刻表のため、曜日・祝日・臨時変更や遅延は反映されない場合があります。</div></div>';
+ '<div class="muted" style="margin-top:5px">掲載時刻は各駅からの最終発車時刻です。「着」と明記された時刻のみ到着時刻です。公式時刻表のため、臨時変更・遅延・運休は反映されない場合があります。</div></div>';
 }
 
 function getOfficialStationTimetable(st){
@@ -4474,5 +4470,5 @@ refreshNagoyaShipArrivals();
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
-<!-- Android 1.9.97 build trigger: taxi-area-only station lookup and official timetable shortcuts -->
+<!-- Android 1.9.98 build trigger: correct timetable departure vs arrival labels; remove invented 1-minute arrival estimate -->
 </body></html>
