@@ -15,8 +15,8 @@ PDFS = {
 }
 SOURCE_PAGE = "https://global.jr-central.co.jp/en/info/timetable/"
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.149)"
-TRAIN_RE = re.compile(r"(のぞみ|ひかり|こだま|みずほ|さくら|つばめ)\\s*\\d+")
-TIME_RE = re.compile(r"^\\d{1,2}:?\\d{2}$")
+TRAIN_RE = re.compile(r"(のぞみ|ひかり|こだま|みずほ|さくら|つばめ)\s*\d+")
+TIME_RE = re.compile(r"^\d{1,2}:?\d{2}$")
 
 
 def fetch(url):
@@ -26,7 +26,7 @@ def fetch(url):
 
 
 def parse_time(value):
-    value = re.sub(r"\\s+", "", str(value or ""))
+    value = re.sub(r"\s+", "", str(value or ""))
     if not TIME_RE.fullmatch(value):
         return None
     digits = value.replace(":", "")
@@ -82,7 +82,7 @@ def parse_page(page, direction, day_values):
         return 0
     count = 0
     for station_row in rows:
-        if not any(re.fullmatch(r"名古屋(?:\\s*/\\s*Nagoya)?", item["text"]) for item in station_row["spans"]):
+        if not any(re.fullmatch(r"名古屋(?:\s*/\s*Nagoya)?", item["text"]) for item in station_row["spans"]):
             continue
         header = max(
             (row for row in train_rows if row["y"] < station_row["y"]),
@@ -170,9 +170,9 @@ def main():
         if diagnostics:
             print("JR Central Shinkansen diagnostics:", json.dumps(diagnostics, ensure_ascii=False))
     OUT.write_text(
-        "/* Generated from JR Central official directional Shinkansen timetable PDFs. */\\n"
+        "/* Generated from JR Central official directional Shinkansen timetable PDFs. */\n"
         "window.TSUBAME_SHINKANSEN_GENERATED=" +
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\\n",
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
     if payload["status"] == "available":
