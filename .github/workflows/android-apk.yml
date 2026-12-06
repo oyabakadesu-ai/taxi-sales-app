@@ -35,6 +35,28 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node <<'NODE'
+          const assert = require('assert');
+          global.window = {};
+          require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
+          const get = window.TSUBAME_MEITETSU_ARRIVALS.get;
+          const weekday = new Date('2026-12-07T12:00:00+09:00');
+          const sunday = new Date('2026-12-06T12:00:00+09:00');
+          let rows = get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},weekday);
+          assert.equal(rows.timetableType,'平日');
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:40','23:57']);
+          rows = get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},sunday);
+          assert.equal(rows.timetableType,'土休日');
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:40','23:57']);
+          rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},weekday);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:37','23:52']);
+          rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},sunday);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:36','23:51']);
+          assert.equal(get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},weekday),null);
+          assert.equal(get({name:'渕高',operator:'JR東海',network:'尾西線'},weekday),null);
+          console.log('Official Meitetsu arrival schedule tests passed');
+          NODE
           node --check android/app/src/main/assets/www/station-data.js
           node <<'NODE'
           const assert = require('assert');
