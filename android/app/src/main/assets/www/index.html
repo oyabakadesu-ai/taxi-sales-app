@@ -3027,11 +3027,21 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   '名古屋臨海高速鉄道':new Set(Object.keys((window.TSUBAME_AONAMI_GENERATED||{}).stations||{})),
   '愛知環状鉄道':new Set(Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS||{})),
  };
+ const subwayApi=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
+ const subwayOperator=(areaRail.operators||[]).find(item=>item.name==='名古屋市');
+ const subwayCovered=new Set();
+ (subwayOperator&&subwayOperator.lines||[]).forEach(line=>{
+  (line.stations||[]).forEach(name=>{
+   if(subwayApi&&subwayApi.getSchedules&&subwayApi.getSchedules({name,operator:'名古屋市交通局',network:line.name}).length)subwayCovered.add(name);
+  });
+ });
+ arrivalCoverage['名古屋市']=subwayCovered;
  const areaCoverageCount=(operatorName,set)=>{
   const op=(areaRail.operators||[]).find(item=>item.name===operatorName);
   const names=Array.from(new Set((op&&op.lines||[]).flatMap(line=>line.stations||[])));
   return {covered:names.filter(name=>set.has(name)).length,total:names.length};
  };
+ const subwayCoverage=areaCoverageCount('名古屋市',arrivalCoverage['名古屋市']);
  const meitetsuCoverage=areaCoverageCount('名古屋鉄道',arrivalCoverage['名古屋鉄道']);
  const aonamiCoverage=areaCoverageCount('名古屋臨海高速鉄道',arrivalCoverage['名古屋臨海高速鉄道']);
  const aichiCoverage=areaCoverageCount('愛知環状鉄道',arrivalCoverage['愛知環状鉄道']);
@@ -3045,7 +3055,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   const covered=names.filter(name=>arrivalCoverage[op.name]&&arrivalCoverage[op.name].has(name)).length;
   return '<div style="margin:7px 0"><b>'+eventEscape(op.name)+'</b> <span class="muted">到着時刻 '+covered+'/'+names.length+'駅</span>'+lines+'</div>';
  }).join('');
- status.innerHTML=eventEscape(outsideNote)+' 駅位置データは営業圏内だけを収録（通信不要）。対象は'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。方面別の最終到着時刻データは、名鉄'+meitetsuCoverage.covered+'/'+meitetsuCoverage.total+'駅、あおなみ線'+aonamiCoverage.covered+'/'+aonamiCoverage.total+'駅、愛環'+aichiCoverage.covered+'/'+aichiCoverage.total+'駅、リニモは公式到着時刻が未確認のため未対応です。未対応駅は公式時刻表へのリンクを表示し、未確認の発車時刻を到着時刻として代用しません。<details style="margin-top:7px"><summary>営業圏内の対象路線（全'+areaRail.lineCount+'路線）と到着時刻の対応状況</summary>'+lineInventory+'</details>';
+ status.innerHTML=eventEscape(outsideNote)+' 駅位置データは営業圏内だけを収録（通信不要）。対象は'+areaRail.operatorCount+'社・'+areaRail.lineCount+'路線・'+areaRail.stationCount+'駅です。公式終発表の対応状況は、地下鉄'+subwayCoverage.covered+'/'+subwayCoverage.total+'駅、名鉄'+meitetsuCoverage.covered+'/'+meitetsuCoverage.total+'駅、あおなみ線'+aonamiCoverage.covered+'/'+aonamiCoverage.total+'駅、愛環'+aichiCoverage.covered+'/'+aichiCoverage.total+'駅、リニモは公式到着時刻が未確認のため未対応です。未対応駅は公式時刻表へのリンクを表示し、未確認の発車時刻を到着時刻として代用しません。<details style="margin-top:7px"><summary>営業圏内の対象路線（全'+areaRail.lineCount+'路線）と到着時刻の対応状況</summary>'+lineInventory+'</details>';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
