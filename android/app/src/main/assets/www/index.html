@@ -3697,7 +3697,7 @@ function getNagoyaSubwayLastTrain(st){
  return matches.map(t=>{
   const row=t.rows.split('\n').find(x=>x.split('|')[0]===station);
   const trains=row.split('|').slice(1).map((time,i)=>({direction:t.labels[i],time:String(time||'').trim()})).filter(x=>x.time);
-  return {line:t.line,url:t.url,station,code:t.code,rows:t.rows.split('\\n').map(x=>x.split('|')),forwardColumns:t.forwardColumns,trains};
+  return {line:t.line,url:t.url,station,code:t.code,rows:t.rows.split('\n').map(x=>x.split('|')),forwardColumns:t.forwardColumns,trains};
  });
 }
 let aichiStationIndexPromise=null;
@@ -3713,7 +3713,7 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function subwayClockMinutes(value){
- const m=String(value||'').replace('着','').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+ const m=String(value||'').replace('着','').trim().match(/^(\d{1,2}):(\d{2})$/);
  if(!m)return null;
  let n=Number(m[1])*60+Number(m[2]);
  if(n<240)n+=1440;
