@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.134 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.135 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -333,6 +333,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./aonami-last-arrivals.generated.js"></script>
 <script src="./aonami-last-arrivals.js"></script>
 <script src="./rail-arrival-estimator.js"></script>
+<script src="./aichi-loop-last-arrivals.generated.js"></script>
+<script src="./aichi-loop-last-arrivals.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3682,7 +3684,7 @@ function renderAichiStationSchedule(data){
  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- const official=(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()));
+ const official=(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
  const estimated=!official&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR&&window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR.get(st,new Date());
  const data=official||estimated;
  const isEstimate=!!(data&&data.sourceType==='概算');

@@ -10,6 +10,8 @@ on:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
       - 'scripts/build_aonami_arrivals.py'
+      - 'scripts/build_aichi_loop_arrivals.py'
+      - 'android/app/src/main/assets/www/aichi-loop-last-arrivals.js'
       - 'android/app/src/main/assets/www/rail-arrival-estimator.js'
       - 'scripts/build_area_railway_inventory.py'
       - 'scripts/build_station_data.py'
@@ -43,6 +45,8 @@ jobs:
           python3 scripts/build_meitetsu_arrivals.py
       - name: Generate official Aonami arrival timetable data
         run: python3 scripts/build_aonami_arrivals.py
+      - name: Generate official Aichi Loop arrival timetable data
+        run: python3 scripts/build_aichi_loop_arrivals.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -53,6 +57,8 @@ jobs:
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           node --check android/app/src/main/assets/www/rail-arrival-estimator.js
+          node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js
+          node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
           node <<'NODE'
           const assert=require('assert');global.window={};require('./android/app/src/main/assets/www/rail-arrival-estimator.js');const e=window.TSUBAME_RAIL_ARRIVAL_ESTIMATOR;
           let x=e.estimateFromPreviousStation({departures:['23:48','23:51','00:02'],travelMinutes:4,direction:'東京方面',previousStation:'前駅'});
@@ -64,6 +70,18 @@ jobs:
           assert.equal(e.getLinimoSegmentMinutes('八草','藤が丘'),17);
           assert.equal(e.getLinimoSegmentMinutes('藤が丘','名古屋'),null);
           console.log('Rail arrival estimate engine tests passed');
+          NODE
+          node <<'NODE'
+          const assert = require('assert');
+          global.window = {};
+          require('./android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js');
+          require('./android/app/src/main/assets/www/aichi-loop-last-arrivals.js');
+          const api=window.TSUBAME_AICHI_LOOP_ARRIVALS_API;
+          const row=api.get({name:'愛環梅坪',operator:'愛知環状鉄道',network:'愛知環状鉄道線'});
+          assert(row && row.trains.length===2,'Aikan-Umetsubo must have arrivals from both directions');
+          assert(row.trains.every(x=>/^\\d{2}:\\d{2}$/.test(x.time)&&x.sourceUrl.includes('aikanrailway.co.jp')),'Aichi Loop arrival time/source invalid');
+          assert.equal(api.get({name:'名古屋',operator:'愛知環状鉄道',network:'東海道本線'}),null);
+          console.log('Official Aichi Loop arrival timetable tests passed');
           NODE
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
