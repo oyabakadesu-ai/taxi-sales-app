@@ -62,6 +62,10 @@
  function normalizeName(name){return String(name||'').replace(/駅$/,'').trim();}
  function get(st,date){
   if(!st)return null;
+  const d=date instanceof Date?date:new Date(date||Date.now());
+  // 2026-10-23以降は公式の駅別時刻表が更新されているため、3/14改正の旧データを表示しない。
+  // 新しい駅別到着データを確認できるまで公式時刻表リンクへ誘導する。
+  if(d>=new Date('2026-10-23T00:00:00+09:00'))return null;
   const name=normalizeName(st.name);
   const item=schedules[name];
   if(!item)return null;
