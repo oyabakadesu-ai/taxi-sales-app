@@ -47,10 +47,17 @@ def inspect(line, resource_id):
                 output.append("XLSX: " + name + " sheets: " + repr(book.sheetnames))
                 for sheet in book.worksheets[:2]:
                     output.append(" SHEET: " + sheet.title + " dimensions: " + str(sheet.max_row) + "x" + str(sheet.max_column))
-                    for row in sheet.iter_rows(min_row=1, max_row=min(sheet.max_row, 12), values_only=True):
-                        cells = [str(v) for v in row if v is not None]
+                    rows = list(sheet.iter_rows(values_only=True))
+                    for row_idx, row in enumerate(rows, 1):
+                        row_text = "".join(str(v) for v in row if v is not None)
+                        if any(marker in row_text for marker in ("平日", "土休日", "休日", "日曜")):
+                            output.append("  DAY MARKER: " + str(row_idx) + " " + repr(row_text))
+                    sample_rows = list(range(1, min(14, len(rows)) + 1)) + list(range(max(15, len(rows) - 8), len(rows) + 1))
+                    for row_idx in sample_rows:
+                        row = rows[row_idx - 1]
+                        cells = [(openpyxl.utils.get_column_letter(i + 1), str(v)) for i, v in enumerate(row) if v is not None]
                         if cells:
-                            output.append("  ROW: " + repr(cells[:30]))
+                            output.append("  ROW " + str(row_idx) + " CELLS: " + repr(cells))
             for name in [n for n in names if n.lower().endswith(".pdf")][:5]:
                 doc = fitz.open(stream=archive.read(name), filetype="pdf")
                 text = "\n".join(page.get_text("text") for page in doc)

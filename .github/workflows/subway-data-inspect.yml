@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/inspect_nagoya_subway_timetables.py'
       - '.github/workflows/subway-data-inspect.yml'
+concurrency:
+  group: subway-data-inspect
+  cancel-in-progress: true
 jobs:
   inspect:
     runs-on: ubuntu-latest
