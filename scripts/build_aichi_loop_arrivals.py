@@ -35,7 +35,11 @@ def station_row(rows,station):
  target=norm(station)
  found=[r for r in rows if target in norm(r['text'])]
  # Station labels are printed at the far left or far right of timetable rows.
- boundary=[r for r in found if norm(r['text']).find(target)<=6 or norm(r['text']).rfind(target)>=len(norm(r['text']))-16]
+ def is_station_label(row):
+  text=norm(row['text'])
+  positions=[m.start() for m in re.finditer(re.escape(target),text)]
+  return any((pos<=6 or pos>=len(text)-16) and (pos==0 or text[pos-1].isdigit()) for pos in positions)
+ boundary=[r for r in found if is_station_label(r)]
  if boundary: found=boundary
  if found:
   return max(found,key=lambda r:minute(r['times'][-1]))
