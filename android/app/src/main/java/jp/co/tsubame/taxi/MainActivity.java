@@ -621,8 +621,8 @@ public class MainActivity extends Activity {
           while((n=in.read(buffer))!=-1){total+=n;if(total>1500000)throw new IOException("船舶情報ページが大きすぎます");out.write(buffer,0,n);}
         }
         String html=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8)
-          .replaceAll("(?i)</tr>","\\n").replaceAll("(?i)</t[dh]>"," | ").replaceAll("(?i)<br\\s*/?>","\\n");
-        return android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+          .replaceAll("(?i)</tr>","<br/>").replaceAll("(?i)</t[dh]>"," | ").replaceAll("(?i)<br\\s*/?>","<br/>");
+        return android.text.Html.fromHtml(html).toString()
           .replaceAll("\\r","").replaceAll("[ \\t]+"," ").trim();
       }finally{c.disconnect();}
     }
