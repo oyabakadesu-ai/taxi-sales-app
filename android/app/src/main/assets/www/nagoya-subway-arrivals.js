@@ -99,6 +99,14 @@
     if(line==='名港線'&&!/名港線/.test(section))continue;
    }
    const rawRows=Array.isArray(table.rows)?table.rows:[];
+   if(line==='鶴舞線'&&rawRows.length===2&&String(rawRows[1][0]||'').includes('終発')){
+    const throughStation=context.includes('上小田井')?'上小田井':context.includes('赤池')?'赤池':'';
+    if(throughStation&&throughStation===station){
+     found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,directTrains:true,specialThrough:true,context,
+      trains:[{direction:throughStation+'駅発・直通方面',time:String(rawRows[1][1]||'').trim()}]});
+    }
+    continue;
+   }
    if(line==='上飯田線'){
     const header=rawRows[0]||[];
     const targetColumn=header.findIndex(cell=>normalize(cell)===station);
@@ -132,6 +140,30 @@
   }
   return found;
  }
+ function parseSpecialThroughTimes(value,date){
+  const raw=String(value||'');
+  const type=timetableType(date);
+  let section=raw;
+  if(/平日/.test(raw)&&/(?:土曜日・日曜日・休日|土日祝|土休日)/.test(raw)){
+   if(type==='holiday'){
+    const match=raw.match(/(?:土曜日・日曜日・休日|土日祝|土休日)(.*)$/);
+    section=match?match[1]:'';
+   }else{
+    const match=raw.match(/平日(.*?)(?=(?:土曜日・日曜日・休日|土日祝|土休日)|$)/);
+    section=match?match[1]:'';
+   }
+  }
+  const out=[];
+  const re=/(\\d{1,2})\\s*時\\s*(\\d{1,2})\\s*分\\s*[（(]([^）)]+)[）)]/g;
+  let match;
+  while((match=re.exec(section))){
+   const hour=Number(match[1]),minute=Number(match[2]);
+   if(hour>29||minute>59)continue;
+   const destination=String(match[3]||'').replace(/行き?$/,'').trim();
+   out.push({direction:destination+'方面行き',time:clockText(hour*60+minute),kind:'official-departure'});
+  }
+  return out;
+ }
  function selectedDirectionIndexes(labels,date){
   const type=timetableType(date);
   const groups=new Map();
@@ -161,6 +193,10 @@
   schedules.forEach(schedule=>{
    if(schedule.directTrains){
     (schedule.trains||[]).forEach(train=>{
+     if(schedule.specialThrough){
+      parseSpecialThroughTimes(train.time,date).forEach(item=>trains.push(item));
+      return;
+     }
      const parsed=parseOfficialTime(train.time,date);
      if(parsed)trains.push({direction:train.direction,time:parsed.time,kind:parsed.arrival?'official-arrival':'official-departure'});
     });
