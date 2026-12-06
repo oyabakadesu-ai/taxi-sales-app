@@ -3101,10 +3101,11 @@ function venueParseOfficialHtml(html,venue){
    .replace(/[0-1]?\d[./月][0-3]?\d日?/g,' ')
    .replace(/[0-3]?\d日(?:[（(][日月火水木金土祝][)）])?/g,' ')
    .replace(/\b(?:MON|TUE|WED|THU|FRI|SAT|SUN)\b/ig,' ')
-   .replace(/(?:OPEN|START|開場|開演)\s*[:：]?\s*\d{1,2}[:：]\d{2}/ig,' ')
+   .replace(/(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*(?:\d{1,2}[:：]\d{2}|---|未定)/ig,' ')
    .replace(/\s*(?:\[|［)?(?:OPEN|START|PRICE|お問合せ|お問い合わせ)(?:\]|］)?[\s\S]*$/i,' ')
    .replace(/READ\s*MORE/ig,' ')
-   .replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：\s]+/,'').trim();
+   .replace(/^(?:TODAY(?:'S)?|本日開催)\s*/i,' ')
+   .replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：／/\-\s]+/,'').trim();
  }
  function normalizeYear(month,yearHint){
   if(yearHint&&yearHint>=nowYear)return yearHint;
@@ -3129,7 +3130,8 @@ function venueParseOfficialHtml(html,venue){
   return title.length>=4&&!genericNoise.test(title)&&!navNoise.test(title)&&
    !/^(?:20\d{2}\s*)+$/.test(title)&&!/(?:20\d{2}\s+\d{1,2}\s*){3,}/.test(title)&&
    !/^(?:1月|2月|3月|4月|5月|6月|7月|8月|9月|10月|11月|12月)$/.test(title)&&
-   !/^(?:▲上部へ戻る|休\s*館\s*日|施設利用料|公益財団法人)/.test(title);
+   !/^(?:▲上部へ戻る|休\s*館\s*日|施設利用料|公益財団法人)/.test(title)&&
+   !/^(?:(?:開場|開演|開始|OPEN|START)\s*)?(?:---|未定|\d{1,2}[:：]\d{2})(?:\s*[／/・]\s*(?:(?:開場|開演|開始|OPEN|START)\s*)?(?:---|未定|\d{1,2}[:：]\d{2}))*$/i.test(title);
  }
  function add(info,titleValue){
   if(!info)return;
@@ -3177,13 +3179,22 @@ function venueParseOfficialHtml(html,venue){
     if(parsed){info=parsed;dateIndex=i;break;}
    }
    if(!info)continue;
-   const eventCell=cells.find((cell,i)=>i!==dateIndex&&
-    (cell.querySelector('a[href],h1,h2,h3,h4,h5,strong,b')||clean(cell.textContent).length>=4));
-   if(!eventCell)continue;
-   let title=titleFromContainer(eventCell);
-   if(!validTitle(title)){
-    const raw=clean(eventCell.textContent||'');
-    if(validTitle(raw))title=raw;
+   // 日付・時刻・イベント名が別セルの場合、時刻セルを誤ってイベント名にしない。
+   const titleCandidates=cells.filter((cell,i)=>i!==dateIndex)
+    .map(cell=>titleFromContainer(cell))
+    .filter(validTitle);
+   let title=titleCandidates.sort((a,b)=>b.length-a.length)[0]||'';
+   // ドーム公式カレンダーのように、日付・時刻行の次行にイベント名が置かれる構造にも対応。
+   if(!title){
+    const nextRow=el.nextElementSibling;
+    if(nextRow&&nextRow.matches('tr')){
+     const nextText=(nextRow.textContent||'').replace(/\s+/g,' ').trim();
+     const nextHasDate=Array.from(nextRow.querySelectorAll('th,td')).some(cell=>dateFrom(cell.textContent,contextYear,contextMonth));
+     if(nextText.length>=4&&nextText.length<=300&&!nextHasDate&&!navNoise.test(nextText)){
+      const nextTitle=titleFromContainer(nextRow);
+      if(validTitle(nextTitle))title=nextTitle;
+     }
+    }
    }
    add(info,title);
   }
