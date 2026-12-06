@@ -112,9 +112,9 @@ jobs:
           const meijoAtKanayama=api.getSchedules({name:'金山',operator:'名古屋市交通局',network:'名城線'});
           const meikoAtKanayama=api.getSchedules({name:'金山',operator:'名古屋市交通局',network:'名港線'});
           assert.equal(meijoAtKanayama.length,1,'Meijo must not include Meiko tables at shared Kanayama station');
-          assert(/名城線/.test(meijoAtKanayama[0].context.split(' / ').pop()),'Meijo section heading mismatch');
+          assert(/名城線/.test(meijoAtKanayama[0].context.split(' / ').reverse().find(part=>/名城線|名港線/.test(part))),'Meijo section heading mismatch');
           assert.equal(meikoAtKanayama.length,1,'Meiko must not include Meijo tables at shared Kanayama station');
-          assert(/名港線/.test(meikoAtKanayama[0].context.split(' / ').pop()),'Meiko section heading mismatch');
+          assert(/名港線/.test(meikoAtKanayama[0].context.split(' / ').reverse().find(part=>/名城線|名港線/.test(part))),'Meiko section heading mismatch');
           window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{
             '東山線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',endTables:[{context:'藤が丘方面 / 終発',rows:[
               ['駅名','藤が丘行き'],['高畑','23:45'],['八田','23:46'],['岩塚','23:48'],['中村公園','23:50'],['中村日赤','23:52'],['本陣','23:53'],['亀島','23:55'],['名古屋','23:57'],['伏見','0:00'],['栄','0:02'],['星ヶ丘','0:16'],['藤が丘','0:23着']
