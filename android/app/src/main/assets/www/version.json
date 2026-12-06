@@ -1,5 +1,5 @@
 {
-  "version": "1.9.72",
-  "releaseNotes": "会場ごとに直近2日分のイベントを表示",
+  "version": "1.9.73",
+  "releaseNotes": "Zepp Nagoyaと愛知県芸術劇場のイベント取得先を修正し、取得待ち時間を延長",
   "updatedAt": "2026-12-06"
 }
