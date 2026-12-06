@@ -53,7 +53,10 @@ jobs:
           assert.deepEqual(rows.trains.map(x=>x.time),['23:37','23:52']);
           rows = get({name:'渕高',operator:'名古屋鉄道',network:'尾西線'},sunday);
           assert.deepEqual(rows.trains.map(x=>x.time),['23:36','23:51']);
-          assert.equal(get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},weekday),null);
+          rows = get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},weekday);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:43','00:09']);
+          rows = get({name:'西春',operator:'名古屋鉄道',network:'犬山線'},sunday);
+          assert.deepEqual(rows.trains.map(x=>x.time),['23:36','00:09']);
           assert.equal(get({name:'渕高',operator:'JR東海',network:'尾西線'},weekday),null);
           console.log('Official Meitetsu arrival schedule tests passed');
           NODE
