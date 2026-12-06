@@ -3409,7 +3409,7 @@ function renderNagoyaShipArrivals(payload){
  const sourceRows=[...(Array.isArray(data.rows)?data.rows:[]),...nagoyaOfficialCruiseLongTermRows];
  const merged=new Map();
  const canonicalShipKey=name=>{
-  const n=String(name||'').toLowerCase().replace(/[\\s._・･\-]/g,'');
+  const n=String(name||'').toLowerCase().replace(/[\s._・･-]/g,'');
   if(/navigator|ナビゲーター/.test(n))return 'navigator-of-the-seas';
   if(/norwegianjade|ノルウェージャンジェイド/.test(n))return 'norwegian-jade';
   if(/sapphireprincess|サファイアプリンセス/.test(n))return 'sapphire-princess';
