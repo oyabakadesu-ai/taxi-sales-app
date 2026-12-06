@@ -139,12 +139,19 @@ def extract_tsurumai_through_services(parser):
                 end = i
                 break
         section = text[start:end]
-        try:
-            final_index = next(i for i, value in enumerate(section) if value.strip() == "終発")
-        except StopIteration:
-            raise RuntimeError("鶴舞線: 終発 label missing under " + heading)
-        final_value = next((value.strip() for value in section[final_index + 1:] if value.strip()), "")
-        if not final_value or not any(token in final_value for token in ("時", "分")):
+        final_value = ""
+        for i, value in enumerate(section):
+            if "終発" not in value:
+                continue
+            inline = value.split("終発", 1)[1].strip(" :：|　")
+            if any(token in inline for token in ("時", "分")):
+                final_value = inline
+                break
+            final_value = next((item.strip() for item in section[i + 1:]
+                                if any(token in item for token in ("時", "分"))), "")
+            if final_value:
+                break
+        if not final_value:
             raise RuntimeError("鶴舞線: final time missing under " + heading)
         result.append({
             "context": "鶴舞線 / " + heading + " / 終発",
