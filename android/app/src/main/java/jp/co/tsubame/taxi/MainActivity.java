@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
+    web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -541,20 +542,81 @@ public class MainActivity extends Activity {
     }
   }
 
+  // 主要会場の公式イベントページを読み取り、今日の日付に対応する情報をWebViewへ返す。
+  // 外部APIや有料サービスは使用しない。
+  private class VenueEventsBridge {
+    private final String[][] pages={
+      {"IGアリーナ","https://www.ig-arena.jp/events/"},
+      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/"},
+      {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
+      {"日本ガイシホール","https://www.nespa.or.jp/hall/textpage/event/index.html"},
+      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/index.html"}
+    };
+    @JavascriptInterface public void fetchTodayEvents(){
+      new Thread(() -> {
+        final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
+        final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
+        for(int i=0;i<pages.length;i++){
+          final int index=i;
+          new Thread(() -> {
+            org.json.JSONObject item=new org.json.JSONObject();
+            try{
+              String text=downloadVenueText(pages[index][1]);
+              item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("text",text);
+            }catch(Exception e){
+              try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
+            }
+            results[index]=item;latch.countDown();
+          }).start();
+        }
+        try{latch.await(18,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        org.json.JSONArray array=new org.json.JSONArray();
+        for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
+        final String payload=array.toString();
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(payload)+");",null);});
+      }).start();
+    }
+  }
+  private String downloadVenueText(String address) throws IOException {
+    java.net.URL parsed=new java.net.URL(address);
+    String host=parsed.getHost();
+    if(!("www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
+       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)))
+      throw new IOException("許可されていない情報源です");
+    HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
+    c.setInstanceFollowRedirects(true);c.setConnectTimeout(6000);c.setReadTimeout(7000);
+    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+    c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+    try{
+      int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("HTTP "+code);
+      int declared=c.getContentLength();if(declared>700000)throw new IOException("ページが大きすぎます");
+      ByteArrayOutputStream out=new ByteArrayOutputStream();
+      try(InputStream in=c.getInputStream()){
+        byte[] buffer=new byte[8192];int n,total=0;
+        while((n=in.read(buffer))!=-1){total+=n;if(total>700000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
+      }
+      String html=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+      String plain=android.text.Html.fromHtml(html).toString().replaceAll("[\\t\\r\\n]+"," ").replaceAll(" +"," ").trim();
+      return plain.length()>120000?plain.substring(0,120000):plain;
+    }finally{c.disconnect();}
+  }
+
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
   private class LocationBridge {
     @JavascriptInterface public void openExternalUrl(String rawUrl){
       try{
         Uri uri=Uri.parse(rawUrl);
         String host=uri.getHost();
-        boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host);
+        boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
+          "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
           "www.kintetsu.co.jp".equals(host) || "www.aikanrailway.co.jp".equals(host) || "www.toyotetsu.com".equals(host);
         if(!(eventHost||searchHost||railHost)) return;
         String path=uri.getPath();
-        if(path==null || (eventHost && !path.startsWith("/event/")) ||
+        if(path==null || (("db.nagoya-info.jp".equals(host)||"www.nagoya-info.jp".equals(host)) && !path.startsWith("/event/")) ||
           (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.startsWith("/timetable/") && !path.equals("/"))) return;
         Intent intent=new Intent(Intent.ACTION_VIEW,uri);
         startActivity(intent);
