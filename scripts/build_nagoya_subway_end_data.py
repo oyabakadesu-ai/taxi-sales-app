@@ -117,47 +117,28 @@ def fetch_page(line, url):
 
 
 def extract_tsurumai_through_services(parser):
-    """Capture official through-service final-train notices outside HTML tables."""
-    if not any("上小田井駅から豊田市方面行き始発・終発時刻" in x for x in parser.page_text):
-        return []
-    text = parser.page_text
-    specifications = (
-        ("上小田井駅から豊田市方面行き始発・終発時刻", "豊田市"),
-        ("赤池駅から犬山方面行き始発・終発時刻", "犬山"),
-    )
+    """Capture the two short official through-service tables on the Tsurumai page."""
     result = []
-    for heading, destination in specifications:
-        try:
-            start = next(i for i, value in enumerate(text) if heading in value)
-        except StopIteration:
-            raise RuntimeError("鶴舞線: official through-service heading missing: " + heading)
-        end = len(text)
-        for i in range(start + 1, len(text)):
-            if any(next_heading in text[i] for next_heading, _ in specifications if next_heading != heading):
-                end = i
-                break
-            if "鶴舞線運転間隔" in text[i]:
-                end = i
-                break
-        section = text[start:end]
-        final_value = ""
-        for i, value in enumerate(section):
-            stripped = value.strip()
-            if not (stripped == "終発" or re.match(r"^終発(?:\\s|[|:：])", stripped)):
+    specifications = (
+        ("豊田市行き", "上小田井駅から豊田市方面行き始発・終発時刻"),
+        ("犬山行き", "赤池駅から犬山方面行き始発・終発時刻"),
+    )
+    for destination_marker, heading in specifications:
+        matches = []
+        for table in parser.tables:
+            rows = table.get("rows") or []
+            if len(rows) != 2 or len(rows[0]) < 2 or len(rows[1]) < 2:
                 continue
-            inline = re.sub(r"^終発", "", stripped, count=1).strip(" :：|　")
-            if re.search(r"\\d{1,2}\\s*時\\s*\\d{1,2}\\s*分", inline):
-                final_value = inline
-                break
-            final_value = next((item.strip() for item in section[i + 1:]
-                                if re.search(r"\\d{1,2}\\s*時\\s*\\d{1,2}\\s*分", item)), "")
-            if final_value:
-                break
-        if not final_value:
-            raise RuntimeError("鶴舞線: final time missing under " + heading)
+            if str(rows[0][0]).strip() != "始発" or str(rows[1][0]).strip() != "終発":
+                continue
+            final_value = str(rows[1][1]).strip()
+            if destination_marker in final_value:
+                matches.append(final_value)
+        if len(matches) != 1:
+            raise RuntimeError("鶴舞線: expected one official through-service table for " + destination_marker + ", found " + str(len(matches)))
         result.append({
             "context": "鶴舞線 / " + heading + " / 終発",
-            "rows": [["始発", ""], ["終発", final_value]],
+            "rows": [["始発", ""], ["終発", matches[0]]],
         })
     return result
 
