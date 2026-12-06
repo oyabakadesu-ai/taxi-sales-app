@@ -73,7 +73,7 @@ def fetch(url):
 
 
 def norm(value):
-    return re.sub(r"[\s　・･/]", "", str(value or "")).lower()
+    return re.sub(r"[\s　・･/‐‑‒–—−-]", "", str(value or "")).lower()
 
 
 def parse_time(text):
@@ -139,7 +139,8 @@ def station_name_for_span(text):
     for jp, aliases in STATIONS.items():
         if norm(jp) in value:
             return jp
-        if aliases[1] and aliases[1] in value:
+        alias = norm(aliases[1])
+        if alias and alias in value:
             return jp
     return None
 
