@@ -306,46 +306,101 @@ public class MainActivity extends Activity {
     });
   }
 
+  // APK通信が途中で切れても、.partを保持して最大3回再試行し、HTTP Rangeで続きから取得する。
   private void downloadToFile(String address,File target,int maxBytes) throws IOException {
-    HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
-    c.setInstanceFollowRedirects(true);
-    c.setConnectTimeout(10000);
-    c.setReadTimeout(30000);
-    c.setRequestProperty("Cache-Control","no-cache");
-    c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
     File temp=new File(target.getParentFile(),target.getName()+".part");
-    try {
-      int response=c.getResponseCode();
-      if(response!=HttpURLConnection.HTTP_OK)
-        throw new IOException("ダウンロード先の応答エラー (HTTP "+response+")");
-      int declared=c.getContentLength();
-      if(declared>maxBytes) throw new IOException("APKが上限サイズを超えています");
-      try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(temp)) {
-        byte[] buf=new byte[16384]; int n,total=0,lastPercent=-1;
-        updateApkDownloadProgress(declared>0?0:-1);
-        while((n=in.read(buf))!=-1) {
-          total+=n;
-          if(total>maxBytes) throw new IOException("APKが上限サイズを超えています");
-          out.write(buf,0,n);
-          if(declared>0) {
-            int percent=(int)Math.min(100L,(long)total*100L/declared);
-            if(percent!=lastPercent){lastPercent=percent;updateApkDownloadProgress(percent);}
+    IOException lastError=null;
+    for(int attempt=0;attempt<=3;attempt++) {
+      HttpURLConnection c=null;
+      try {
+        long offset=temp.exists()?temp.length():0L;
+        if(offset>maxBytes) { temp.delete(); offset=0L; }
+        c=(HttpURLConnection)new URL(address).openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(45000);
+        c.setRequestProperty("Cache-Control","no-cache");
+        c.setRequestProperty("Accept-Encoding","identity");
+        c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
+        if(offset>0) c.setRequestProperty("Range","bytes="+offset+"-");
+
+        int response=c.getResponseCode();
+        if(response==416) {
+          temp.delete();
+          throw new IOException("再開位置を確認できませんでした。最初から再取得します");
+        }
+        if(offset>0 && response==HttpURLConnection.HTTP_OK) {
+          // 配信側がRangeに対応しない場合は、古い断片を捨てて先頭から取得する。
+          temp.delete();
+          offset=0L;
+        } else if(response!=HttpURLConnection.HTTP_OK && response!=HttpURLConnection.HTTP_PARTIAL) {
+          throw new IOException("ダウンロード先の応答エラー (HTTP "+response+")");
+        }
+
+        long declared=c.getContentLength();
+        if(declared>maxBytes-offset) throw new IOException("APKが上限サイズを超えています");
+        long expectedTotal=declared>=0?offset+declared:-1L;
+        String contentRange=c.getHeaderField("Content-Range");
+        if(response==HttpURLConnection.HTTP_PARTIAL) {
+          java.util.regex.Matcher range=java.util.regex.Pattern
+              .compile("(?i)bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)")
+              .matcher(contentRange==null?"":contentRange);
+          if(!range.find()) throw new IOException("再開ダウンロードの範囲情報が不正です");
+          long rangeStart=Long.parseLong(range.group(1));
+          if(rangeStart!=offset) throw new IOException("再開位置が一致しません");
+          if(!"*".equals(range.group(3))) expectedTotal=Long.parseLong(range.group(3));
+        }
+        if(expectedTotal>maxBytes) throw new IOException("APKが上限サイズを超えています");
+
+        long total=offset;
+        int lastPercent=-1;
+        updateApkDownloadProgress(expectedTotal>0?(int)Math.min(99L,total*100L/expectedTotal):-1);
+        try(InputStream in=c.getInputStream();
+            FileOutputStream out=new FileOutputStream(temp,offset>0)) {
+          byte[] buf=new byte[16384];
+          int n;
+          while((n=in.read(buf))!=-1) {
+            total+=n;
+            if(total>maxBytes) throw new IOException("APKが上限サイズを超えています");
+            out.write(buf,0,n);
+            if(expectedTotal>0) {
+              int percent=(int)Math.min(99L,total*100L/expectedTotal);
+              if(percent!=lastPercent) { lastPercent=percent; updateApkDownloadProgress(percent); }
+            }
           }
+          out.getFD().sync();
         }
         if(total==0) throw new IOException("APKが空でした。通信状態を確認してください");
-        out.getFD().sync();
-      }
-      if(!temp.renameTo(target)) {
-        try(InputStream in=new FileInputStream(temp); FileOutputStream out=new FileOutputStream(target)) {
-          byte[] buf=new byte[16384]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+        if(expectedTotal>0 && total!=expectedTotal)
+          throw new java.io.EOFException("APKの受信が途中で終了しました ("+total+"/"+expectedTotal+" bytes)");
+        if(temp.length()!=total) throw new IOException("一時ファイルのサイズが一致しません");
+        if(target.exists() && !target.delete()) throw new IOException("古い更新ファイルを置き換えられません");
+        if(!temp.renameTo(target)) {
+          try(InputStream in=new FileInputStream(temp); FileOutputStream out=new FileOutputStream(target)) {
+            byte[] buf=new byte[16384]; int n;
+            while((n=in.read(buf))!=-1) out.write(buf,0,n);
+            out.getFD().sync();
+          }
+          temp.delete();
         }
-        temp.delete();
+        updateApkDownloadProgress(100);
+        return;
+      } catch(Exception e) {
+        lastError=e instanceof IOException?(IOException)e:new IOException("APKを取得できませんでした",e);
+        android.util.Log.w("TsubameUpdater",
+            "APKダウンロード失敗。再試行 "+attempt+"/3、受信済み="+(temp.exists()?temp.length():0),e);
+        if(attempt>=3) break;
+        try { Thread.sleep(1000L*(attempt+1)); }
+        catch(InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          throw new IOException("APKのダウンロードが中断されました",interrupted);
+        }
+      } finally {
+        if(c!=null) c.disconnect();
       }
-    } catch(Exception e) {
-      temp.delete();
-      if(e instanceof IOException) throw (IOException)e;
-      throw new IOException("APKを取得できませんでした",e);
-    } finally { c.disconnect(); }
+    }
+    throw new IOException("APKの取得に3回再試行しましたが完了しませんでした。通信状態を確認して再度お試しください。"+
+        (lastError==null?"":" ("+lastError.getMessage()+")"),lastError);
   }
 
   private void showApkDownloadProgress(String version) {
