@@ -3160,8 +3160,8 @@ function venueParseOfficialHtml(html,venue){
   return clean(node.textContent||'');
  }
  function artsDatesFromContainer(value){
-  const text=decodeText(value).replace(/\\s+/g,' ').trim(),dates=[];
-  const full=[...text.matchAll(/(20\\d{2})年\\s*([01]?\\d)月\\s*([0-3]?\\d)日?/g)];
+  const text=decodeText(value).replace(/\s+/g,' ').trim(),dates=[];
+  const full=[...text.matchAll(/(20\d{2})年\s*([01]?\d)月\s*([0-3]?\d)日?/g)];
   function push(y,m,d){
    y=Number(y);m=Number(m);d=Number(d);
    if(!y||m<1||m>12||d<1||d>31)return;
@@ -3175,15 +3175,15 @@ function venueParseOfficialHtml(html,venue){
     push(year,month,m[3]);
     const end=m.index+m[0].length,next=full[i+1]?full[i+1].index:text.length;
     const tail=text.slice(end,next);
-    for(const day of tail.matchAll(/[・･、,，/／～〜\-－]\\s*([0-3]?\\d)日/g))push(year,month,day[1]);
+    for(const day of tail.matchAll(/[・･、,，/／～〜\-－]\s*([0-3]?\d)日/g))push(year,month,day[1]);
    }
   }else{
-   const m=text.match(/([01]?\\d)月\\s*([0-3]?\\d)日/);
+   const m=text.match(/([01]?\d)月\s*([0-3]?\d)日/);
    if(m){
     const month=Number(m[1]),year=normalizeYear(month,0);
     push(year,month,m[2]);
     const tail=text.slice(m.index+m[0].length);
-    for(const day of tail.matchAll(/[・･、,，/／～〜\-－]\\s*([0-3]?\\d)日/g))push(year,month,day[1]);
+    for(const day of tail.matchAll(/[・･、,，/／～〜\-－]\s*([0-3]?\d)日/g))push(year,month,day[1]);
    }
   }
   return dates;
@@ -3201,13 +3201,13 @@ function venueParseOfficialHtml(html,venue){
     if(!validTitle(linkTitle))continue;
     let node=a.parentElement,matched=null;
     for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
-     const text=(node.textContent||'').replace(/\\s+/g,' ').trim();
+     const text=(node.textContent||'').replace(/\s+/g,' ').trim();
      if(text.length<8||text.length>500)continue;
      const titleAt=text.indexOf(a.textContent.trim());
      if(titleAt<0)continue;
      const dates=artsDatesFromContainer(text);
      if(!dates.length)continue;
-     const dateAt=text.search(/20\\d{2}年\\s*[01]?\\d月\\s*[0-3]?\\d日|[01]?\\d月\\s*[0-3]?\\d日/);
+     const dateAt=text.search(/20\d{2}年\s*[01]?\d月\s*[0-3]?\d日|[01]?\d月\s*[0-3]?\d日/);
      if(dateAt<0||Math.abs(titleAt-dateAt)>260)continue;
      matched={dates};break;
     }
