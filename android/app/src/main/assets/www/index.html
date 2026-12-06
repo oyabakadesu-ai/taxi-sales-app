@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.124 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.125 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3685,18 +3685,19 @@ function renderNagoyaLastTrain(st){
 
 function getOfficialStationTimetable(st){
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
- if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway/.test(operator))return {label:'名古屋市交通局・公式時刻表',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000187.htm'};
- if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
+ const stationName=String(st.name||'').replace(/駅$/,'').trim();
+ if(/名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway/.test(operator))return {label:'名古屋市交通局・'+stationName+'駅公式時刻表',url:'https://www.kotsu.city.nagoya.jp/rp/subway/timetable_list.html?name='+encodeURIComponent(stationName)};
+ if(/名古屋鉄道|名鉄|Meitetsu/.test(operator))return {label:'名鉄・路線別公式時刻表',url:'https://www.meitetsu.co.jp/train/timetable/'};
  if(/東海道新幹線|新幹線|Shinkansen/.test(operator))return {label:'JR東海・東海道新幹線公式時刻表',url:'https://global.jr-central.co.jp/en/info/timetable/'};
- if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・駅別公式時刻表',url:'https://railway.jr-central.co.jp/time-schedule/search/index.html'};
+ if(/東海旅客鉄道|JR東海|JR Central/.test(operator))return {label:'JR東海・駅別公式時刻表（駅名検索）',url:'https://railway.jr-central.co.jp/time-schedule/search/?tm=201003'};
  if(/近畿日本鉄道|近鉄|Kintetsu/.test(operator))return {label:'近鉄・駅別公式時刻表',url:'https://www.kintetsu.co.jp/tetsudo/zenekijikoku.html'};
  if(/西日本旅客鉄道|JR西日本|JR West/.test(operator))return {label:'JR西日本・公式時刻表',url:'https://timetable.jr-odekake.net/'};
  if(/東日本旅客鉄道|JR東日本|JR East/.test(operator))return {label:'JR東日本・公式駅情報',url:'https://www.jreast.co.jp/estation/'};
  if(/愛知環状鉄道|愛環|Aichi Loop/.test(operator))return {label:'愛知環状鉄道・公式時刻表',url:'https://www.aikanrailway.co.jp/timetable/index.html'};
  if(/名古屋臨海高速鉄道|あおなみ線|Aonami/.test(operator)){
   const slugs={'名古屋':'an01-nagoya','ささしまライブ':'an02-sasashima-raibu','小本':'an03-komoto','荒子':'an04-arako','南荒子':'an05-minami-arako','中島':'an06-nakajima','港北':'an07-kohoku','荒子川公園':'an08-arakogawa-koen','稲永':'an09-inae','野跡':'an10-noseki','金城ふ頭':'an11-kinjo-futo'};
-  const slug=slugs[String(st.name||'').replace(/駅$/,'')];
-  if(slug)return {label:'あおなみ線・'+st.name+'駅公式時刻表',url:'https://www.aonamiline.co.jp/train/'+slug+'/'+slug.slice(0,4)+'-timetable'};
+  const slug=slugs[stationName];
+  if(slug)return {label:'あおなみ線・'+stationName+'駅公式時刻表',url:'https://www.aonamiline.co.jp/train/'+slug+'/'+slug.slice(0,4)+'-timetable'};
   return {label:'あおなみ線・公式駅別時刻表',url:'https://www.aonamiline.co.jp/aonamitimetable'};
  }
  if(/豊橋鉄道|Toyohashi Railroad/.test(operator))return {label:'豊橋鉄道・公式時刻表',url:'https://www.toyotetsu.com/'};

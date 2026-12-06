@@ -1,7 +1,7 @@
 {
-  "version": "1.9.124",
-  "releaseNotes": "駅情報：時刻表データ未登録駅の案内を明確化。名鉄の土休日判定を2028年以降の祝日・振替休日にも対応。",
+  "version": "1.9.125",
+  "releaseNotes": "駅情報：名古屋市営地下鉄は駅別公式時刻表へ直接案内。JR東海は駅名検索付きの公式時刻表ページへ案内。",
   "updatedAt": "2026-12-06",
-  "versionCode": 211,
-  "versionName": "1.9.124"
+  "versionCode": 212,
+  "versionName": "1.9.125"
 }
