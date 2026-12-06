@@ -106,6 +106,14 @@
   return d.getDay()===0||d.getDay()===6||holiday?'holiday':'weekday';
  }
  function normalizeName(name){return String(name||'').replace(/駅$/,'').trim();}
+ // 平日ダイヤのみ公式公開されている路線は、土日祝日も平日値を採用する。
+ // 土休日ダイヤが存在する場合は、必ず土休日値を優先する。
+ function selectSchedule(item,type){
+  if(!item)return {rows:[],usedWeekdayFallback:false};
+  if(Array.isArray(item[type]))return {rows:item[type],usedWeekdayFallback:false};
+  if(type==='holiday'&&Array.isArray(item.weekday))return {rows:item.weekday,usedWeekdayFallback:true};
+  return {rows:[],usedWeekdayFallback:false};
+ }
  function get(st,date){
   if(!st)return null;
   const d=date instanceof Date?date:new Date(date||Date.now());
@@ -116,7 +124,7 @@
   const op=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
   if(!/名古屋鉄道|名鉄|Meitetsu/i.test(op))return null;
   const type=dayType(date);
-  const trains=item[type].map(t=>({
+  const selected=selectSchedule(item,type);\n  if(!selected.rows.length)return null;\n  const trains=selected.rows.map(t=>({
    direction:t.direction,
    time:t.time,
    sourceUrl:SOURCE_ROOT+t.pdf
@@ -124,11 +132,11 @@
   return {
    station:name,
    line:item.line,
-   timetableType:type==='holiday'?'土休日':'平日',
+   timetableType:type==='holiday'?(selected.usedWeekdayFallback?'平日ダイヤ（公式土休日データなし・平日値を使用）':'土休日'):'平日',
    revision:'2026年3月14日改正',
    sourcePage:'https://www.meitetsu.co.jp/train/timetable/',
    trains
   };
  }
- window.TSUBAME_MEITETSU_ARRIVALS={get:get,dayType:dayType};
+ window.TSUBAME_MEITETSU_ARRIVALS={get:get,dayType:dayType,selectSchedule:selectSchedule};
 })();

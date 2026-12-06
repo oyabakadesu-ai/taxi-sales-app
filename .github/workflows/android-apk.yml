@@ -41,6 +41,14 @@ jobs:
           global.window = {};
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
           const get = window.TSUBAME_MEITETSU_ARRIVALS.get;
+          const selectSchedule = window.TSUBAME_MEITETSU_ARRIVALS.selectSchedule;
+          const weekdayOnly = {weekday:[{direction:'方面Aから到着',time:'23:50',pdf:'weekday.pdf'}]};
+          assert.equal(selectSchedule(weekdayOnly,'weekday').usedWeekdayFallback,false);
+          assert.deepEqual(selectSchedule(weekdayOnly,'holiday').rows.map(x=>x.time),['23:50']);
+          assert.equal(selectSchedule(weekdayOnly,'holiday').usedWeekdayFallback,true);
+          const bothDayTypes = {weekday:[{time:'23:50'}],holiday:[{time:'23:40'}]};
+          assert.deepEqual(selectSchedule(bothDayTypes,'holiday').rows.map(x=>x.time),['23:40']);
+          assert.equal(selectSchedule(bothDayTypes,'holiday').usedWeekdayFallback,false);
           const weekday = new Date('2026-03-16T12:00:00+09:00');
           const sunday = new Date('2026-03-15T12:00:00+09:00');
           let rows = get({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},weekday);
