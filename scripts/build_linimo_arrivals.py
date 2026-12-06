@@ -110,6 +110,18 @@ def parse_pdf(pdf_bytes):
                 for span in line.get("spans", []):
                     spans.append((span.get("bbox"), span.get("text"), span.get("color")))
         print("Linimo PDF span sample:", repr(spans[:80]))
+    from collections import Counter
+    color_counts = Counter()
+    span_samples = []
+    for block in page.get_text("dict").get("blocks", []):
+        for line in block.get("lines", []):
+            for span in line.get("spans", []):
+                color_counts[hex(int(span.get("color", 0)))] += 1
+                if len(span_samples) < 60:
+                    span_samples.append((tuple(round(v, 1) for v in span.get("bbox", ())), span.get("text"), hex(int(span.get("color", 0)))))
+    print("Linimo PDF text sample:", repr(page.get_text("text")[:900]))
+    print("Linimo PDF page size:", page.rect, "color counts:", dict(color_counts))
+    print("Linimo PDF span sample:", repr(span_samples))
     row_groups.sort(key=lambda row: row["y"])
     current_hour = None
     schedules = {"weekday1": [], "weekday2": [], "holiday": []}
