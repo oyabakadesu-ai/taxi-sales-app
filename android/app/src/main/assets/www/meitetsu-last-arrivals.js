@@ -124,7 +124,9 @@
   const op=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
   if(!/名古屋鉄道|名鉄|Meitetsu/i.test(op))return null;
   const type=dayType(date);
-  const selected=selectSchedule(item,type);\n  if(!selected.rows.length)return null;\n  const trains=selected.rows.map(t=>({
+  const selected=selectSchedule(item,type);
+  if(!selected.rows.length)return null;
+  const trains=selected.rows.map(t=>({
    direction:t.direction,
    time:t.time,
    sourceUrl:SOURCE_ROOT+t.pdf
