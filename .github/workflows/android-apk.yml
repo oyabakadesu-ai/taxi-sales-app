@@ -52,7 +52,7 @@ jobs:
         run: python3 scripts/build_area_subway_inventory.py
       - name: Inspect official Nagoya subway end timetable tables
         run: python3 scripts/inspect_nagoya_subway_end_pages.py
-      - name: Extract all official Nagoya subway end timetable rows
+      - name: Extract official subway end tables without arrival estimates
         run: python3 scripts/build_nagoya_subway_end_data.py
       - name: Generate official Meitetsu arrival timetable data
         run: |
