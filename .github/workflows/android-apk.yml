@@ -9,6 +9,7 @@ on:
     paths:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
+      - 'scripts/build_aonami_arrivals.py'
       - 'scripts/build_area_railway_inventory.py'
       - 'scripts/build_station_data.py'
       - '.github/workflows/android-apk.yml'
@@ -39,6 +40,8 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
           python3 scripts/build_meitetsu_arrivals.py
+      - name: Generate official Aonami arrival timetable data
+        run: python3 scripts/build_aonami_arrivals.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -46,6 +49,8 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
+          node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
           const assert = require('assert');
@@ -56,6 +61,16 @@ jobs:
           assert(area.operatorCount > 0 && area.lineCount > 0 && area.stationCount > 0, 'service-area railway inventory is empty');
           assert(area.operators.every(x => x.lines.length === x.lineCount), 'service-area line count mismatch');
           console.log('営業圏内路線台帳テスト成功:', area.operatorCount, '社 /', area.lineCount, '路線 /', area.stationCount, '駅');
+          require('./android/app/src/main/assets/www/aonami-last-arrivals.generated.js');
+          require('./android/app/src/main/assets/www/aonami-last-arrivals.js');
+          const aonami = window.TSUBAME_AONAMI_ARRIVALS;
+          const mid = aonami.get({name:'中島',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00'));
+          assert(mid && mid.trains.length === 2, 'Aonami 中島 must have arrivals from both directions');
+          assert(mid.trains.every(x => /^\\d{2}:\\d{2}$/.test(x.time) && x.sourceUrl.includes('aonamiline.co.jp')), 'Aonami times/source invalid');
+          assert.equal(aonami.get({name:'金城ふ頭',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
+          assert.equal(aonami.get({name:'名古屋',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
+          assert.equal(aonami.get({name:'中島',operator:'名鉄',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')),null);
+          console.log('Official Aonami arrival schedule tests passed');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
           const generated = window.TSUBAME_MEITETSU_GENERATED;
