@@ -10,10 +10,12 @@ function get(st,date){
  const item=(root.stations||{})[name];
  if(!item)return null;
  const d=date instanceof Date?date:new Date(date||Date.now());
+ const ymd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  let key='weekday1';
- const holiday=window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.dayType
+ const specialHoliday=ymd>='2026-12-29'&&ymd<='2027-01-03';
+ const holiday=specialHoliday||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.dayType
   ?window.TSUBAME_MEITETSU_ARRIVALS.dayType(d)==='holiday'
-  :(d.getDay()===0||d.getDay()===6);
+  :(d.getDay()===0||d.getDay()===6));
  if(holiday)key='holiday';
  else if([2,3,8,9].includes(d.getMonth()+1))key='weekday2';
  const trains=item[key]||[];
