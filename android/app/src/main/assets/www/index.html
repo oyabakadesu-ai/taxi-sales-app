@@ -227,7 +227,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
    <button type="button" onclick="openGuidedCamera()">📷 カメラで撮影</button>
    <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">🖼️ 写真を選ぶ</button>
   </div>
-  <p class="muted">撮影した写真は従来どおり確認・読み取り・保存できます。</p>
+  <p class="muted">読み取り対象は次の3枚です。①営業日報・表面 ②営業日報・裏面（印字） ③手書き日報・裏面。運転日報と手書き表面は対象外です。</p>
  </div>
  <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
   <b>選択・撮影した写真</b>
@@ -270,7 +270,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
-  <select id="documentType"><option value="sales">営業日報</option><option value="detail">営業明細</option><option value="driver">運転日報</option><option value="handwritten">手書きチェック表</option></select>
+  <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
   <p id="documentHelp"></p><label for="documentDate">営業日</label><input id="documentDate" type="date">
   <input id="reportPhoto" type="file" accept="image/*">
   <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
@@ -589,10 +589,9 @@ function setSavedDocuments(a){
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const documentHelpText={
- sales:'営業日報：売上・営業回数などを読み取ります。手書き表の売上とは混ぜません。',
- detail:'営業明細：1乗車ごとの乗車/降車時刻・乗車/降車地・料金・支払方法を記録します。',
- driver:'運転日報：車両情報・出庫時刻・走行距離を読み取ります。',
- handwritten:'手書き営業チェック表：配車欄の記号とチェック項目を原文のまま残します。売上集計には使いません。'
+ sales:'営業日報・表面：営業日・始業終業・営業回数・下車回数・迎車回数・総営収・給与対象営収を読み取ります。',
+ detail:'営業日報・裏面（印字）：乗車/降車時刻・乗降場所・営業Km・印字された売上明細を読み取ります。',
+ handwritten:'手書き日報・裏面：印字裏面と照合し、手書きの配車会社チェックを判定します。手書き金額を別売上として二重計上しません。'
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 let guidedCameraStream=null;
@@ -3762,8 +3761,8 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','period','homeGoalPanel','recentWorkPanel'],
-  performance:['analytics'],
+  home:['currentAdvicePanel','nagoyaEventsPanel','nearbyStationsPanel','nagoyaShipArrivalsPanel','period'],
+  performance:['homeGoalPanel','recentWorkPanel','analytics'],
   analysis:['assistantPanel','dispatchAnalysisPanel'],
   reports:['entry','cameraGuide','records','photo'],
   settings:[]
@@ -3775,8 +3774,8 @@ function setupAppNavigation(){
  });
  const cards=main.querySelector('.cards');
  groups.home.forEach(id=>{if(!id)return;const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
- if(cards)pages.home.appendChild(cards);
- ['analytics'].forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
+ if(cards)pages.performance.appendChild(cards);
+ groups.performance.forEach(id=>{const el=document.getElementById(id);if(el)pages.performance.appendChild(el)});
  const analytics=document.getElementById('analytics');
  if(analytics){
   const settingsCard=document.createElement('section');settingsCard.className='panel';settingsCard.id='goalSettingsPanel';
