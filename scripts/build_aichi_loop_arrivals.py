@@ -28,7 +28,7 @@ def page_rows(page):
  for group in groups:
   parts=sorted(group['words'],key=lambda x:x[0])
   line=' '.join(word for _,word in parts)
-  times=re.findall(r'(?<!\\d)(\\d{1,2}:\\d{2})(?!\\d)',line)
+  times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',line)
   if times: rows.append({'y':group['y'],'text':line,'times':times})
  return rows
 def station_row(rows,station):
@@ -80,6 +80,8 @@ def main():
  for pi in range(min(2,len(pdf))):
   print('Aichi PDF page',pi,'text sample',repr(pdf[pi].get_text('text')[:700]))
   print('Aichi PDF page',pi,'word sample',repr(pdf[pi].get_text('words')[:15]))
+  diagnostic=[(round(w[0],1),round(w[1],1),w[4]) for w in pdf[pi].get_text('words') if re.search(r'\\d{1,2}:\\d{2}',w[4]) or any(ch in w[4] for ch in '岡崎高蔵寺六名中水野')]
+  print('Aichi diagnostic time/station words',pi,repr(diagnostic[:100]))
  # Page 0: trains toward Kozoji originate at Okazaki. Page 1: trains toward Okazaki originate at Kozoji.
  toward_kozoji=extract_direction(pdf[0],'岡崎方面から到着',0,SOURCE)
  toward_okazaki=extract_direction(pdf[1],'高蔵寺方面から到着',len(STATIONS)-1,SOURCE)
