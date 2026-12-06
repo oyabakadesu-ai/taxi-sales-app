@@ -562,8 +562,8 @@ public class MainActivity extends Activity {
           new Thread(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
-              String text=downloadVenueText(pages[index][1]);
-              item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("text",text);
+              String html=downloadVenueHtml(pages[index][1]);
+              item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }
@@ -646,7 +646,9 @@ public class MainActivity extends Activity {
       }finally{c.disconnect();}
     }
   }
-  private String downloadVenueText(String address) throws IOException {
+  // 会場ごとのHTML構造を端末内WebViewで解析するため、テキスト化前のHTMLを返す。
+  // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
+  private String downloadVenueHtml(String address) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
     if(!("www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
@@ -689,19 +691,8 @@ public class MainActivity extends Activity {
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
       html=html.replaceAll("(?is)<!--.*?-->"," ")
-        .replaceAll("(?is)<(script|style|noscript|svg|template|header|footer|nav)[^>]*>.*?</\\1>"," ")
-        .replaceAll("(?i)<br\\s*/?>","\n")
-        .replaceAll("(?i)<(a|li|dt|dd)\\b[^>]*>","\\n").replaceAll("(?i)</(a|li|dt|dd|time)\\s*>","\\n")
-        .replaceAll("(?i)</(p|div|section|article|tr|h[1-6]|t[dh])\\s*>","\\n")
-        .replaceAll("<[^>]+>"," ");
-      String plain=android.text.Html.fromHtml(html).toString();
-      java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
-      for(String line:plain.split("\\r?\\n")){
-        String clean=line.replaceAll("[\\t\\u00a0]+"," ").replaceAll(" {2,}"," ").trim();
-        if(!clean.isEmpty()&&cleanLines.size()<1500)cleanLines.add(clean);
-      }
-      String result=android.text.TextUtils.join("\n",cleanLines);
-      return result.length()>240000?result.substring(0,240000):result;
+        .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
+      return html.length()>650000?html.substring(0,650000):html;
     }finally{c.disconnect();}
   }
 
