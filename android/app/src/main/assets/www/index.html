@@ -2970,7 +2970,7 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
  {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
  {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
- {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/sports-plaza/hall/'},
+ {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
  {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/event/'},
  {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/'}
 ];
@@ -2989,34 +2989,58 @@ function venueUpcomingSnippets(raw){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const today=new Date();today.setHours(0,0,0,0);
  const yearNow=today.getFullYear();
- const datePattern=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?|(?<![\d/])(\d{1,2})[./月\s-](\d{1,2})日?(?![\d])/;
- const dateRegex=new RegExp(datePattern.source,'g');
- const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
  const found=[];
- for(let i=0;i<lines.length;i++){
-  const line=lines[i],matches=[...line.matchAll(dateRegex)];if(!matches.length)continue;
-  for(const m of matches){
-   let year,month,day;
-   if(m[1]){year=Number(m[1]);month=Number(m[2]);day=Number(m[3]);}
-   else{year=yearNow;month=Number(m[4]);day=Number(m[5]);}
-   if(month<1||month>12||day<1||day>31)continue;
-   let date=new Date(year,month-1,day);if(date.getMonth()!==month-1||date.getDate()!==day)continue;
-   if(!m[1]&&date<today&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
-   if(date<today)continue;
-   let title=line.replace(dateRegex,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
-   title=title.replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').trim();
-   if(!title||noise.test(title)){
-    for(let j=i+1;j<Math.min(lines.length,i+5);j++){
-     const candidate=lines[j],hasDate=new RegExp(datePattern.source).test(candidate);
-     if(hasDate)break;
-     if(candidate.length>2&&!noise.test(candidate)){title=candidate;break;}
-    }
+ let contextYear=yearNow,contextMonth=0;
+ const fullDate=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?/g;
+ const monthDay=/(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/g;
+ const dayOnly=/^\s*(\d{1,2})日(?:\s*[（(]|$)/;
+ const monthHeading=/(20\d{2})年\s*(\d{1,2})月|^\s*(20\d{2})\s+(\d{1,2})\s*$/;
+ const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
+ const timeOnly=/^(?:開場|開演|開始|OPEN|START|時間|[0-2]?\d[:：][0-5]\d|[0-2]?\d時(?:[0-5]?\d分)?)(?:\s|$)/i;
+ function addEvent(year,month,day,line,index,matchedText){
+  if(month<1||month>12||day<1||day>31)return;
+  let date=new Date(year,month-1,day);
+  if(date.getMonth()!==month-1||date.getDate()!==day)return;
+  if(date<today&&year===yearNow&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
+  if(date<today)return;
+  let title=line.replace(matchedText,' ').replace(/[|｜・:：]/g,' ').replace(/\s+/g,' ').trim();
+  title=title.replace(/^[年月日曜日()（）\s・,，.-]+/,'').replace(/^(開催|公演|イベント)\s*/,'').trim();
+  if(!title||noise.test(title)||timeOnly.test(title)){
+   title='';
+   for(let j=index+1;j<Math.min(lines.length,index+6);j++){
+    const candidate=lines[j];
+    if(fullDate.test(candidate)||monthDay.test(candidate)||dayOnly.test(candidate))break;
+    fullDate.lastIndex=0;monthDay.lastIndex=0;
+    if(candidate.length>2&&!noise.test(candidate)&&!timeOnly.test(candidate)&&!/^(日時|イベント名|お問い合わせ先|開場|開演)/.test(candidate)){title=candidate;break;}
    }
-   if(!title)title='イベント名は公式ページで確認してください';
-   if(title.length>76)title=title.slice(0,76)+'…';
-   const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-   const label=(month+'月'+day+'日')+(title?'　'+title:'');
-   if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
+  }
+  if(!title)title='イベント名は公式ページで確認してください';
+  title=title.replace(/\s+/g,' ').slice(0,76);
+  const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const label=(date.getMonth()+1)+'月'+date.getDate()+'日　'+title;
+  if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
+ }
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  let heading=monthHeading.exec(line);
+  if(heading){
+   contextYear=Number(heading[1]||heading[3]);
+   contextMonth=Number(heading[2]||heading[4]);
+   continue;
+  }
+  let matches=[...line.matchAll(fullDate)];
+  if(matches.length){
+   for(const m of matches)addEvent(Number(m[1]),Number(m[2]),Number(m[3]),line,i,m[0]);
+   continue;
+  }
+  matches=[...line.matchAll(monthDay)];
+  if(matches.length){
+   for(const m of matches)addEvent(contextYear,Number(m[1]),Number(m[2]),line,i,m[0]);
+   continue;
+  }
+  const day=dayOnly.exec(line);
+  if(day&&contextMonth){
+   addEvent(contextYear,contextMonth,Number(day[1]),line,i,day[0]);
   }
  }
  return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
