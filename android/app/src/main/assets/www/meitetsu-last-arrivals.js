@@ -10,11 +10,11 @@
   '徳重・名古屋芸大':{
    line:'犬山線',
    weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_W2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:42',pdf:'20260314_IY_W2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_W1.pdf'}
    ],
    holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_H2.pdf'},
+    {direction:'名鉄岐阜方面から到着',time:'23:39',pdf:'20260314_IY_H2.pdf'},
     {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_H1.pdf'}
    ]
   },
