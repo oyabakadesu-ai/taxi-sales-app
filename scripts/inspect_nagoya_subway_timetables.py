@@ -52,7 +52,8 @@ def inspect(line, resource_id):
                         row_text = "".join(str(v) for v in row if v is not None)
                         if any(marker in row_text for marker in ("平日", "土休日", "休日", "日曜")):
                             output.append("  DAY MARKER: " + str(row_idx) + " " + repr(row_text))
-                    sample_rows = list(range(1, min(14, len(rows)) + 1)) + list(range(max(15, len(rows) - 8), len(rows) + 1))
+                    output.append("  MERGED: " + repr([str(x) for x in list(sheet.merged_cells.ranges)[:30]]))
+                    sample_rows = list(range(1, min(14, len(rows)) + 1)) + list(range(max(15, len(rows) - 16), len(rows) + 1))
                     for row_idx in sample_rows:
                         row = rows[row_idx - 1]
                         cells = [(openpyxl.utils.get_column_letter(i + 1), str(v)) for i, v in enumerate(row) if v is not None]
