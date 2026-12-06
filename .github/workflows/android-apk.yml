@@ -69,7 +69,7 @@ jobs:
           assert(mid.trains.every(x => x.time.length === 5 && x.time[2] === ':' && x.sourceUrl.includes('aonamiline.co.jp')), 'Aonami times/source invalid');
           assert.equal(aonami.get({name:'金城ふ頭',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
           assert.equal(aonami.get({name:'名古屋',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
-          assert.equal(aonami.get({name:'中島',operator:'名鉄',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')),null);
+          assert.equal(aonami.get({name:'中島',operator:'名鉄',network:'名鉄名古屋本線',line:'名鉄名古屋本線'},new Date('2026-12-07T12:00:00+09:00')),null);
           console.log('Official Aonami arrival schedule tests passed');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
