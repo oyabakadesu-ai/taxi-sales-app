@@ -97,7 +97,7 @@ def route_metadata(pdf, filename):
     line = re.sub(r"（.*", "", title).strip()
     if not line:
         line = re.sub(r"^20260314_|_[WH][12]\.pdf$", "", filename)
-    suffix = re.search(r"_([WH])([12])\.pdf$", filename)
+    suffix = re.search(r"_([WH])([12])(?:_\d+)?\.pdf$", filename)
     if not suffix:
         return None
     normalized_filename = filename[4:] if filename.startswith("kai_") else filename
@@ -216,7 +216,7 @@ def main():
     links = sorted({
         urllib.parse.urljoin(ROOT, href)
         for href in parser.hrefs
-        if re.search(rf"/(?:kai_)?{REVISION.replace('-', '')}_.*_[WH][12]\.pdf(?:$|[?#])", href)
+        if re.search(rf"/(?:kai_)?{REVISION.replace('-', '')}_.*_[WH][12](?:_\d+)?\.pdf(?:$|[?#])", href)
     })
     if len(links) < 10:
         raise RuntimeError(f"公式時刻表PDFの取得リンクが不足しています: {len(links)}")
@@ -270,9 +270,13 @@ def main():
     if downloaded < 10 or len(result) < 10:
         raise RuntimeError(f"公式PDF処理または駅時刻表の生成が不足: PDFs={downloaded}, stations={len(result)}")
     missing_area_stations = sorted(set(names) - set(result))
+    missing_day_types = sorted(name for name in names if name in result and (not result[name].get("weekday") or not result[name].get("holiday")))
     print(f"Meitetsu service-area station coverage: {len(result)}/{len(names)}")
+    print(f"Meitetsu weekday/holiday timetable coverage: {len(names)-len(missing_day_types)}/{len(names)}")
     if missing_area_stations:
         raise RuntimeError("営業圏内の名鉄駅で時刻表が未生成です: " + ", ".join(missing_area_stations))
+    if missing_day_types:
+        raise RuntimeError("平日または土休日の時刻表が未生成の名鉄駅があります: " + ", ".join(missing_day_types))
     required = ("徳重・名古屋芸大", "西春", "渕高")
     missing = [name for name in required if name not in result]
     if missing:
