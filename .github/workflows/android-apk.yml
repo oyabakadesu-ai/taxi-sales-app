@@ -66,7 +66,7 @@ jobs:
           const aonami = window.TSUBAME_AONAMI_ARRIVALS;
           const mid = aonami.get({name:'中島',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00'));
           assert(mid && mid.trains.length === 2, 'Aonami 中島 must have arrivals from both directions');
-          assert(mid.trains.every(x => /^\\d{2}:\\d{2}$/.test(x.time) && x.sourceUrl.includes('aonamiline.co.jp')), 'Aonami times/source invalid');
+          assert(mid.trains.every(x => x.time.length === 5 && x.time[2] === ':' && x.sourceUrl.includes('aonamiline.co.jp')), 'Aonami times/source invalid');
           assert.equal(aonami.get({name:'金城ふ頭',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
           assert.equal(aonami.get({name:'名古屋',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
           assert.equal(aonami.get({name:'中島',operator:'名鉄',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')),null);

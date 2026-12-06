@@ -2,6 +2,9 @@
 (function(){
  'use strict';
  function dayType(date){
+  if(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.dayType){
+   return window.TSUBAME_MEITETSU_ARRIVALS.dayType(date);
+  }
   const d=date instanceof Date?date:new Date(date||Date.now());
   return d.getDay()===0||d.getDay()===6?'holiday':'weekday';
  }
