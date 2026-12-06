@@ -132,6 +132,28 @@
   }
   return found;
  }
+ function selectedDirectionIndexes(labels,date){
+  const type=timetableType(date);
+  const groups=new Map();
+  labels.forEach((label,index)=>{
+   const value=String(label||'');
+   const kind=/土休日|土曜日・日曜日・休日|土日祝/.test(value)?'holiday':
+    /平日/.test(value)?'weekday':/全日/.test(value)?'all':'generic';
+   const key=value.replace(/[（(](?:平日|土休日|土曜日・日曜日・休日|土日祝|全日)[）)]/g,'').replace(/発$/,'').trim();
+   if(!groups.has(key))groups.set(key,{weekday:[],holiday:[],all:[],generic:[]});
+   groups.get(key)[kind].push(index);
+  });
+  const selected=new Set();
+  groups.forEach(group=>{
+   group.all.concat(group.generic).forEach(index=>selected.add(index));
+   if(type==='holiday'){
+    (group.holiday.length?group.holiday:group.weekday).forEach(index=>selected.add(index));
+   }else{
+    group.weekday.forEach(index=>selected.add(index));
+   }
+  });
+  return selected;
+ }
  function get(st,date){
   const schedules=getSchedules(st);
   if(!schedules.length)return null;
@@ -146,7 +168,9 @@
    }
    const target=schedule.rows.findIndex(row=>normalize(row[0])===schedule.station);
    if(target<0)return;
-   (schedule.trains||[]).forEach(train=>{
+   const selected=selectedDirectionIndexes(schedule.labels||[],date);
+   (schedule.trains||[]).forEach((train,index)=>{
+    if(!selected.has(index))return;
     const parsed=parseOfficialTime(train.time,date);
     if(!parsed)return;
     trains.push({direction:train.direction,time:parsed.time,kind:parsed.arrival?'official-arrival':'official-departure'});
