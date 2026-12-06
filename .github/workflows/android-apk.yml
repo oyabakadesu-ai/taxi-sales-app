@@ -64,8 +64,6 @@ jobs:
         run: python3 scripts/build_aonami_arrivals.py
       - name: Generate official Aichi Loop arrival timetable data
         run: python3 scripts/build_aichi_loop_arrivals.py
-      - name: Generate official Linimo arrival timetable estimates
-        run: python3 scripts/build_linimo_arrivals.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -77,11 +75,8 @@ jobs:
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
-          node --check android/app/src/main/assets/www/rail-arrival-estimator.js
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
-          node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/linimo-last-arrivals.js
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
           node <<'NODE'
@@ -176,15 +171,6 @@ jobs:
           }
           assert.equal(api.get({name:'名古屋',operator:'愛知環状鉄道',network:'東海道本線'}),null);
           console.log('Official Aichi Loop arrival timetable tests passed');
-          require('./android/app/src/main/assets/www/linimo-last-arrivals.generated.js');
-          require('./android/app/src/main/assets/www/linimo-last-arrivals.js');
-          const linimo=window.TSUBAME_LINIMO_ARRIVALS.get({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date('2026-12-07T12:00:00+09:00'));
-          assert(linimo && linimo.trains.length===2,'Linimo station must have arrivals from both directions');
-          assert(linimo.trains.every(t=>t.sourceType==='概算' && /^\d{2}:\d{2}$/.test(t.time) && t.sourceUrl.includes('linimo.jp')),'Linimo estimated arrival/source invalid');
-          assert.equal(window.TSUBAME_LINIMO_ARRIVALS.get({name:'名古屋',operator:'愛知高速交通',network:'東海道本線'},new Date('2026-12-07T12:00:00+09:00')),null);
-          const linimoYearEnd=window.TSUBAME_LINIMO_ARRIVALS.get({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date('2026-12-29T12:00:00+09:00'));
-          assert.equal(linimoYearEnd.timetableType,'土休日','Linimo year-end special holiday timetable must be applied');
-          console.log('Linimo arrival estimate tests passed');
           require('./android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/shinkansen-last-arrivals.js');
           const shinkansen=window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'東海道新幹線'},new Date('2026-12-07T12:00:00+09:00'));
