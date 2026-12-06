@@ -88,12 +88,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
- <p class="muted">アプリ起動時に取得した現在地から、名古屋交通圏内の近い駅を3件表示します。終電欄は各駅から出る最終発車時刻を表示します。到着時刻とは異なるため、乗車後の到着時刻は公式時刻表で確認してください。</p>
+ <p class="muted">アプリ起動時に取得した現在地から、つばめタクシー営業圏内の近い駅を3件表示します。終電欄には、各方面からその駅へ到着する最終列車の時刻を表示します。到着時刻を確認できていない路線は、発車時刻で代用せず「未対応」と表示します。</p>
  <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
   <b>🚉 近い駅・最大3件</b>
   <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
- <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。終電時刻は別の時刻表情報を参照し、取得できない場合は各鉄道会社の公式時刻表を開けます。出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
+ <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。到着時刻は各鉄道会社の公式時刻表で確認できたデータだけを表示します。未対応路線は「未対応」とし、公式時刻表を開いて確認できます。駅位置データ出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
 </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
@@ -3005,16 +3005,10 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  nearbyStationResults=stations.map(st=>({...st,distance:eventDistanceKm(location.lat,location.lon,st.lat,st.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
- status.textContent=outsideNote+(cacheNotice||' 終電情報を取得しています…');
+ status.textContent=outsideNote+(cacheNotice||'');
  box.innerHTML='<div class="muted" style="font-size:12px;margin-bottom:6px">'+eventEscape(outsideNote)+'</div><ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">公式時刻表・終電情報を確認</button></li>';
  }).join('')+'</ol>';
- const stationSnapshot=nearbyStationResults.slice();
- stationSnapshot.forEach(async(st,i)=>{
-  const schedule=await fetchAichiStationLastTrain(st);
-  const target=document.getElementById('stationLastTrain_'+i);
-  if(target&&requestId===nearbyStationRequestId&&nagoyaLastLocation===location)target.innerHTML=schedule?renderAichiStationSchedule(schedule):renderNagoyaLastTrain(st);
- });
 }
 async function loadNearbyStations(lat,lon){
  const box=document.getElementById('nearbyStationsList');
@@ -3659,43 +3653,18 @@ function getNagoyaSubwayLastTrain(st){
 }
 let aichiStationIndexPromise=null;
 async function fetchAichiStationLastTrain(st){
- try{
-  if(!aichiStationIndexPromise)aichiStationIndexPromise=fetch('https://shuden-retto.com/area/23/',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('index '+r.status);return r.text()}).then(h=>new DOMParser().parseFromString(h,'text/html'));
-  const doc=await aichiStationIndexPromise;
-  const norm=v=>String(v||'').replace(/駅/g,'').replace(/[　\s]/g,'').trim();
-  const target=norm(st.name),links=Array.from(doc.querySelectorAll('a[href*="/station/"]'));
-  const a=links.find(x=>norm(x.textContent)===target)||links.find(x=>{const n=norm(x.textContent);return n&&target&&(n.includes(target)||target.includes(n))});
-  if(!a)return null;
-  const url=new URL(a.getAttribute('href'),'https://shuden-retto.com/').href;
-  const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw new Error('station '+res.status);
-  const page=new DOMParser().parseFromString(await res.text(),'text/html');
-  const body=(page.body&&page.body.innerText)||page.documentElement.textContent||'';
-  const parse=label=>{const start=body.indexOf('終電LAST · '+label);if(start<0)return [];const end=body.indexOf('始発FIRST',start);return body.slice(start,end>start?end:start+1800).split(/\n+/).map(x=>x.trim()).filter(Boolean).map(line=>{const m=line.match(/^(.*?)\s*((?:翌)?\d{1,2}:\d{2})$/);return m?{direction:m[1].trim(),time:m[2]}:null}).filter(x=>x&&x.direction)};
-  const weekday=parse('平日'),saturday=parse('土曜'),holiday=parse('休日');
-  if(!weekday.length&&!saturday.length&&!holiday.length)return null;
-  const m=body.match(/時刻の出典[\s\S]{0,140}?(20\d{2}-\d{2}-\d{2})\s*取得/);
-  return {weekday,saturday,holiday,sourceDate:m?m[1]:'記載なし',sourceLabel:'終電列島（各社時刻表を集計）',sourceUrl:'https://shuden-retto.com/sources.html'};
- }catch(e){return null}
+ // 旧データ源は駅からの最終発車時刻であり、駅への最終到着時刻ではないため使用しない。
+ return null;
 }
 function stationArrivalEstimate(time){
- const raw=String(time||'').trim();
- if(!raw)return null;
- if(/着$/.test(raw))return {time:raw.replace(/着$/,''),label:'時刻表に記載された到着時刻'};
- const m=raw.match(/^(翌)?(\d{1,2}):(\d{2})$/);
- if(!m)return {time:raw,label:'時刻表掲載時刻'};
- return {time:(m[1]?'翌':'')+Number(m[2])+':'+m[3],label:'駅での最終発車時刻'};
+ // 発車時刻を到着時刻として扱わない。到着データの形式・出典が確定するまで未対応。
+ return null;
 }
 function renderAichiStationSchedule(data){
- if(!data)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅の終電データを取得できませんでした</div>';
- const parts=[['平日',data.weekday],['土曜',data.saturday],['休日',data.holiday]].filter(x=>x[1]&&x[1].length);
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の最終発車時刻・方面別</b>'+parts.map(([label,rows])=>'<div style="margin-top:5px"><b>'+label+'ダイヤ</b>'+rows.map(x=>{const a=stationArrivalEstimate(x.time);return '<div>'+eventEscape(x.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+eventEscape(a?a.label:'未取得')+')</span></div>'}).join('')+'</div>').join('')+'<div class="muted" style="margin-top:5px">出典：'+eventEscape(data.sourceLabel||'終電列島')+'。掲載時刻は各駅からの最終発車時刻です。「着」と明記された時刻のみ到着時刻です。出典取得日：'+eventEscape(data.sourceDate||'記載なし')+'。正確な到着時刻・当日の遅延や運休は各鉄道会社の公式情報で確認してください。</div></div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">この駅への最終到着時刻は未対応です。発車時刻を到着時刻として表示しません。公式時刻表でご確認ください。</div>';
 }
 function renderNagoyaLastTrain(st){
- const schedules=getNagoyaSubwayLastTrain(st);
- if(!schedules.length)return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">終電時刻：アプリ内時刻表データ未対応です</div>';
- return '<div style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#eef3f6;font-size:12px"><b>終電の最終発車時刻・方面別</b>'+
- schedules.map(sc=>'<div style="margin-top:4px"><b>'+eventEscape(sc.line)+'</b><br>'+sc.trains.map(t=>{const a=stationArrivalEstimate(t.time);return eventEscape(t.direction)+'：<strong>'+eventEscape(a?a.time:'—')+'</strong> <span class="muted">('+(a?a.label:'未取得')+')</span>'}).join('<br>')+'</div>').join('')+
- '<div class="muted" style="margin-top:5px">掲載時刻は各駅からの最終発車時刻です。「着」と明記された時刻のみ到着時刻です。公式時刻表のため、臨時変更・遅延・運休は反映されない場合があります。</div></div>';
+ return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">駅への最終到着時刻：未対応です（発車時刻は表示していません）</div>';
 }
 
 function getOfficialStationTimetable(st){
