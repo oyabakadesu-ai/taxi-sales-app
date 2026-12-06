@@ -690,17 +690,17 @@ public class MainActivity extends Activity {
       String html=new String(bytes,offset,bytes.length-offset,charset);
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template|header|footer|nav)[^>]*>.*?</\\1>"," ")
-        .replaceAll("(?i)<br\\s*/?>","\\n")
-        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6])\\s*>","\\n")
+        .replaceAll("(?i)<br\\s*/?>","\n")
+        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6])\\s*>","\n")
         .replaceAll("(?i)</t[dh]\\s*>","  ")
         .replaceAll("<[^>]+>"," ");
-      String plain=android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+      String plain=android.text.Html.fromHtml(html).toString();
       java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
       for(String line:plain.split("\\r?\\n")){
         String clean=line.replaceAll("[\\t\\u00a0]+"," ").replaceAll(" {2,}"," ").trim();
         if(!clean.isEmpty()&&cleanLines.size()<500)cleanLines.add(clean);
       }
-      String result=android.text.TextUtils.join("\\n",cleanLines);
+      String result=android.text.TextUtils.join("\n",cleanLines);
       return result.length()>120000?result.substring(0,120000):result;
     }finally{c.disconnect();}
   }
