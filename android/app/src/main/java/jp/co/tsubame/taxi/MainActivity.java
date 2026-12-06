@@ -689,7 +689,7 @@ public class MainActivity extends Activity {
           String route=routeCache.get(slug);
           if(route==null){
             try{route=fetchPortCrowdsRoute(slug);routeCache.put(slug,route);}
-            catch(Exception ignored){route="";}
+            catch(Exception ignored){route="";routeCache.put(slug,route);}
           }
           String[] ports=portsAroundNagoya(route,date);
           if(ports.length>0&&!ports[0].isEmpty())previous=ports[0];
