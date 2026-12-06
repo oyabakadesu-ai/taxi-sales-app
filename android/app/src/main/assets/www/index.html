@@ -3018,26 +3018,20 @@ function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
- let success=0;const eventsByVenue={},allEvents=[];
+ let success=0;const cards=[];
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue),events=page&&page.text?venueUpcomingSnippets(page.text):[];
   if(page&&page.text)success++;
-  eventsByVenue[source.venue]={page,events};
-  events.forEach(event=>allEvents.push({venue:source.venue,...event}));
- }
- const nearestDates=[...new Set(allEvents.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates),cards=[];
- for(const source of NAGOYA_VENUE_SOURCES){
-  const entry=eventsByVenue[source.venue]||{},page=entry.page,snippets=(entry.events||[]).filter(x=>nearestSet.has(x.dateKey));
+  const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
+  const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
   if(page&&page.error)content='<p class="muted" style="margin:7px 0">情報を取得できませんでした。公式ページで確認してください。</p>';
   else if(snippets.length)content='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
-  else if(nearestDates.length)content='<p class="muted" style="margin:7px 0">直近2日分の開催予定はありません。</p>';
-  else content='<p class="muted" style="margin:7px 0">開催予定をページ内から確認できませんでした。</p>';
+  else content='<p class="muted" style="margin:7px 0">今後の開催予定をページ内から確認できませんでした。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  list.innerHTML=cards.join('');
- const range=nearestDates.length?'表示対象：'+nearestDates.map(k=>{const p=k.split('-');return Number(p[1])+'月'+Number(p[2])+'日';}).join('・'):'直近の開催予定は見つかりませんでした';
- if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。'+range+'のイベントだけ表示しています。';
+ if(status)status.textContent='会場 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件のページを取得しました。各会場ごとに開催日が近い順で最大2日分を表示しています。';
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
