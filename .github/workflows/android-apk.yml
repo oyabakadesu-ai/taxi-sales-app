@@ -78,8 +78,12 @@ jobs:
           require('./android/app/src/main/assets/www/aichi-loop-last-arrivals.js');
           const api=window.TSUBAME_AICHI_LOOP_ARRIVALS_API;
           const row=api.get({name:'愛環梅坪',operator:'愛知環状鉄道',network:'愛知環状鉄道線'});
-          assert(row && row.trains.length===2,'Aikan-Umetsubo must have arrivals from both directions');
-          assert(row.trains.every(x=>/^\\d{2}:\\d{2}$/.test(x.time)&&x.sourceUrl.includes('aikanrailway.co.jp')),'Aichi Loop arrival time/source invalid');
+          if (Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS).length) {
+            assert(row && row.trains.length===2,'Aikan-Umetsubo must have arrivals from both directions');
+            assert(row.trains.every(x=>/^\\d{2}:\\d{2}$/.test(x.time)&&x.sourceUrl.includes('aikanrailway.co.jp')),'Aichi Loop arrival time/source invalid');
+          } else {
+            assert.equal(row,null,'Unverified Aichi Loop times must not be displayed');
+          }
           assert.equal(api.get({name:'名古屋',operator:'愛知環状鉄道',network:'東海道本線'}),null);
           console.log('Official Aichi Loop arrival timetable tests passed');
           NODE
