@@ -43,7 +43,7 @@
  }
  function getDestinationIndex(label,rows){
   const cleaned=String(label||'').replace(/（[^）]*）/g,'').replace(/\([^)]*\)/g,'');
-  const match=cleaned.match(/([^：:／/]+?)(?:行き|方面)/);
+  const match=cleaned.match(/([^：:／/]+?)(?:行き?|方面)/);
   if(!match)return -1;
   const candidates=match[1].split(/[・、]/).map(normalize).filter(Boolean);
   for(const candidate of candidates){
@@ -63,7 +63,15 @@
   const tables=data.endTables||data.tables||[];
   const found=[];
   for(const table of tables){
-   if(!/終発/.test(String(table.context||'')))continue;
+   const context=String(table.context||'');
+   if(!/終発/.test(context))continue;
+   // The official Meijo/Meiko page combines both lines. Filter by its
+   // most-specific section heading so Kanayama is not cross-matched.
+   if(line==='名城線'||line==='名港線'){
+    const section=context.split(' / ').pop()||context;
+    if(line==='名城線'&&!/名城線/.test(section))continue;
+    if(line==='名港線'&&!/名港線/.test(section))continue;
+   }
    const rawRows=Array.isArray(table.rows)?table.rows:[];
    const headerIndex=rawRows.findIndex(row=>Array.isArray(row)&&/駅名/.test(String(row[0]||'')));
    if(headerIndex<0)continue;
