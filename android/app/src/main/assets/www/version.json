@@ -1,7 +1,7 @@
 {
-  "version": "1.9.112",
-  "releaseNotes": "駅情報の営業圏外案内の重複を修正。終電到着時刻が未対応であることを明確に表示。",
+  "version": "1.9.113",
+  "releaseNotes": "古い画面キャッシュを検出して最新版へ切替。駅情報の案内重複を防止。",
   "updatedAt": "2026-12-06",
-  "versionCode": 199,
-  "versionName": "1.9.112"
+  "versionCode": 200,
+  "versionName": "1.9.113"
 }
