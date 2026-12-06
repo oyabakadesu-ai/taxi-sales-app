@@ -20,7 +20,7 @@ def page_rows(page):
  lines=page.get_text('text').splitlines()
  rows=[]
  for y,line in enumerate(lines):
-  times=re.findall(r'(?<!\\d)(\\d{1,2}:\\d{2})(?!\\d)',line)
+  times=re.findall(r'(?<!\d)(\d{1,2}:\d{2})(?!\d)',line)
   if times: rows.append({'y':float(y*10),'text':line,'times':times})
  return rows
 def station_row(rows,station):
