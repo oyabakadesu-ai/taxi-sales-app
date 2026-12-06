@@ -551,7 +551,7 @@ public class MainActivity extends Activity {
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"}
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
@@ -691,8 +691,8 @@ public class MainActivity extends Activity {
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template|header|footer|nav)[^>]*>.*?</\\1>"," ")
         .replaceAll("(?i)<br\\s*/?>","\n")
-        .replaceAll("(?i)<a\\b[^>]*>","\n").replaceAll("(?i)</a\\s*>","\n")
-        .replaceAll("(?i)</(p|div|section|article|li|tr|h[1-6]|t[dh])\\s*>","\n")
+        .replaceAll("(?i)<(a|li|dt|dd)\\b[^>]*>","\\n").replaceAll("(?i)</(a|li|dt|dd|time)\\s*>","\\n")
+        .replaceAll("(?i)</(p|div|section|article|tr|h[1-6]|t[dh])\\s*>","\\n")
         .replaceAll("<[^>]+>"," ");
       String plain=android.text.Html.fromHtml(html).toString();
       java.util.LinkedHashSet<String> cleanLines=new java.util.LinkedHashSet<>();
