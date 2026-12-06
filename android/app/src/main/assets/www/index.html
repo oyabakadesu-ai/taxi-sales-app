@@ -74,7 +74,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
-<section class="panel" id="currentAdvicePanel"><h2>今日の営業アドバイス</h2><div id="currentAdvice" class="muted">保存済みの乗車実績を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アッシーの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
   <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
@@ -584,7 +585,7 @@ function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT
 function setSavedDocuments(a){
  localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
  // 帳票の保存・修正直後にアッシー側の履歴集計も更新する。
- if(typeof assistantRefreshCurrentAdvice==='function'&&document.getElementById('currentAdvice'))assistantRefreshCurrentAdvice();
+ if(typeof assistantRefreshHistoricalSpots==='function'&&document.getElementById('historicalSpotAdvice'))assistantRefreshHistoricalSpots();
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const documentHelpText={
@@ -2915,7 +2916,7 @@ function onTsubameLocation(lat,lon,accuracy){
  const status=document.getElementById('nearbyStationsStatus');
  if(status)status.textContent='現在地を取得しました（位置精度 約'+Math.round(accuracy||0)+'m）。駅情報を検索しています…';
  loadNearbyStations(lat,lon);
- if(window.TSUBAME_TIME_LOCATION_ADVISOR&&document.getElementById("currentAdvice"))assistantRefreshCurrentAdvice();
+ if(window.TSUBAME_TIME_LOCATION_ADVISOR){assistantRefreshCurrentAdvice();assistantRefreshHistoricalSpots();}
 }
 async function loadNearbyStations(lat,lon){
  const box=document.getElementById('nearbyStationsList');
@@ -3628,11 +3629,20 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=null;if(window.AndroidLocationBridge)AndroidLocationBridge.stopLocation();}
  else if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);if(nagoyaLocationTimer)clearInterval(nagoyaLocationTimer);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 });
-function assistantRefreshCurrentAdvice(){
- const el=document.getElementById('currentAdvice');
- if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}
- window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),nagoyaLastLocation);
+let tsubameTaxiAreaCheck={key:'',inside:null,at:0,promise:null};
+async function checkTsubameTaxiArea(location){
+ if(!location||!Number.isFinite(location.lat)||!Number.isFinite(location.lon))return null;
+ const key=location.lat.toFixed(4)+','+location.lon.toFixed(4),now=Date.now();
+ if(tsubameTaxiAreaCheck.key===key&&now-tsubameTaxiAreaCheck.at<600000)return tsubameTaxiAreaCheck.inside;
+ if(tsubameTaxiAreaCheck.key===key&&tsubameTaxiAreaCheck.promise)return tsubameTaxiAreaCheck.promise;
+ const q='[out:json][timeout:20];is_in('+location.lat+','+location.lon+')->.a;area.a["boundary"="administrative"];out tags;';
+ tsubameTaxiAreaCheck={key:key,inside:null,at:now,promise:null};
+ tsubameTaxiAreaCheck.promise=(async function(){const allowed=['名古屋市','瀬戸市','津島市','尾張旭市','豊明市','日進市','愛西市','清須市','北名古屋市','弥富市','あま市','長久手市','豊山町','大治町','蟹江町','飛島村'];
+  for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});if(!response.ok)continue;const data=await response.json();const names=(data.elements||[]).map(x=>String(x.tags&&x.tags.name||''));const inside=names.some(n=>allowed.includes(n));tsubameTaxiAreaCheck={key:key,inside:inside,at:Date.now(),promise:null};return inside;}catch(e){}}
+  tsubameTaxiAreaCheck={key:key,inside:null,at:Date.now(),promise:null};return null;})();return tsubameTaxiAreaCheck.promise;
 }
+async function assistantRefreshCurrentAdvice(){const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),nagoyaLastLocation,null);const inside=await checkTsubameTaxiArea(nagoyaLastLocation);if(el&&document.getElementById('currentAdvice'))window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),nagoyaLastLocation,inside);}
+function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),nagoyaLastLocation);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
