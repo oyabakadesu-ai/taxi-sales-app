@@ -3679,10 +3679,11 @@ function searchNearbyEvents(){
 }
 
 function getNagoyaSubwayLastTrain(st){
- const meta=[st.operator,st.network,st.brand].filter(Boolean).join(' ');
- const codeMatch=String(st.line||'').toUpperCase().match(/\b([SMEHTK])\s*0?\d{1,2}\b/);
+ const meta=[st.operator,st.network,st.brand,st.line].filter(Boolean).join(' ');
+ const codeMatch=String([st.line,st.network,st.brand].filter(Boolean).join(' ')).toUpperCase().match(/\b([SMEHTK])\s*0?\d{1,2}\b/);
  const code=codeMatch?codeMatch[1]:'';
- if(!/(名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway)/i.test(meta) && !(/名古屋/.test(meta)&&code))return [];
+ const lineHint=['東山線','名城線','名港線','鶴舞線','桜通線','上飯田線'].find(name=>meta.includes(name));
+ if(!/(名古屋市交通局|名古屋市営地下鉄|Nagoya Municipal Subway|Nagoya City Subway)/i.test(meta) && !(/名古屋/.test(meta)&& (code||lineHint)))return [];
  const station=String(st.name||'').replace(/駅$/,'').trim();
  const tables=[
   {code:'S',line:'桜通線',url:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm',labels:['徳重方面','野並行き','今池行き（太閤通側）','太閤通方面','今池行き（徳重側）'],forwardColumns:[true,true,true,false,false],rows:"太閤通|23:50|0:01|0:17||\n名古屋|23:52|0:03|0:19|0:28|\n国際センター|23:53|0:04|0:20|0:26|\n丸の内|23:55|0:06|0:22|0:25|\n久屋大通|23:56|0:08|0:24|0:23|\n高岳|23:58|0:09|0:25|0:21|\n車道|0:00|0:11|0:27|0:19|\n今池|0:02|0:14|0:29着|0:17|0:24着\n吹上|0:04|0:16||0:15|\n御器所|0:06|0:17||0:13|\n桜山|0:08|0:19||0:12|\n瑞穂区役所|0:09|0:21||0:10|\n瑞穂運動場西|0:11|0:22||0:08|\n新瑞橋|0:12|0:24||0:07|\n桜本町|0:14|0:26||0:05|\n鶴里|0:16|0:28||0:03|\n野並|0:18|0:29着||0:01|\n鳴子北|0:20|||23:59|\n相生山|0:22|||23:57|\n神沢|0:24|||23:55|\n徳重|0:26着|||23:53|0:00"},
@@ -3693,7 +3694,7 @@ function getNagoyaSubwayLastTrain(st){
   {code:'K',line:'上飯田線',url:'https://prd.kotsu.city.nagoya.jp/rp/subway/trp0000192.htm',labels:['平安通方面','犬山・小牧方面','小牧方面','上飯田行き'],forwardColumns:[true,false,false,false],rows:"上飯田|0:11|23:55|0:08|\n平安通|0:13着|23:53|0:06|0:28"}
 
  ];
- const matches=tables.filter(t=>(!code||t.code===code)&&t.rows.split('\n').some(row=>row.split('|')[0]===station));
+ const matches=tables.filter(t=>(code?t.code===code:(lineHint?t.line===lineHint:true))&&t.rows.split('\n').some(row=>row.split('|')[0]===station));
  return matches.map(t=>{
   const row=t.rows.split('\n').find(x=>x.split('|')[0]===station);
   const trains=row.split('|').slice(1).map((time,i)=>({direction:t.labels[i],time:String(time||'').trim()})).filter(x=>x.time);
@@ -3756,7 +3757,7 @@ function getNagoyaSubwayArrivalEstimate(st){
 function renderNagoyaSubwayLastTrain(st){
  const data=getNagoyaSubwayArrivalEstimate(st);
  if(!data||!data.trains.length){
-  const isMeijo=(st.line||'').toUpperCase().includes('M')||/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '));
+  const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\bM\s*0?\d{1,2}\b/i.test([st.line,st.network].join(' '));
   return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の到着時刻はまだ確認中です。発車時刻を到着時刻として表示しません。<div style="margin-top:3px">'+(isMeijo?'名城線は環状運転・折返し列車の方向別確認を続けています。':'公式時刻表をご確認ください。')+'</div></div>';
  }
  const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='estimate'?'（概算）':'（公式表記）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
