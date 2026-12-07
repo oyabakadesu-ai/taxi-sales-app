@@ -38,10 +38,10 @@ def main() -> None:
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
-        "/* Generated from Cabinet Office official holiday CSV; do not edit. */\\n"
+        "/* Generated from Cabinet Office official holiday CSV; do not edit. */\n"
         + "window.TSUBAME_JAPAN_HOLIDAY_DATES="
         + json.dumps(dates, ensure_ascii=False, separators=(",", ":"))
-        + ";\\n",
+        + ";\n",
         encoding="utf-8",
     )
     print(f"Generated {len(dates)} official holiday dates from {SOURCE}")
