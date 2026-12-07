@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild railway assets whenever official timetable parsers are corrected.
 concurrency:
   group: android-apk-${{ github.ref }}
   cancel-in-progress: true
