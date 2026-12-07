@@ -27,5 +27,36 @@
    trains
   };
  }
- window.TSUBAME_AONAMI_ARRIVALS={get,dayType};
+ function getNextDepartures(st,date){
+  if(!st)return null;
+  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
+  if(!/名古屋臨海高速鉄道|あおなみ線|Aonami/i.test(operator))return null;
+  const name=String(st.name||'').replace(/駅$/,'').trim();
+  const station=(window.TSUBAME_AONAMI_GENERATED||{}).departures?.[name];
+  if(!station)return null;
+  const d=date instanceof Date?new Date(date.getTime()):new Date(date||Date.now());
+  const serviceDate=new Date(d.getTime());
+  if(serviceDate.getHours()<4)serviceDate.setDate(serviceDate.getDate()-1);
+  const type=dayType(serviceDate);
+  let queryTotal=d.getHours()*60+d.getMinutes()+(d.getHours()<4?1440:0);
+  if(d.getSeconds()>0||d.getMilliseconds()>0)queryTotal++;
+  return Object.entries(station).map(([key,item])=>{
+   const times=(item[type]||[]).map(time=>{
+    const m=String(time).match(/^(\\d{1,2}):(\\d{2})$/);
+    if(!m)return null;
+    const hour=Number(m[1]),minute=Number(m[2]);
+    if(hour>23||minute>59)return null;
+    return {time,total:hour*60+minute+(hour<4?1440:0)};
+   }).filter(Boolean).sort((a,b)=>a.total-b.total);
+   const future=times.filter(x=>x.total>=queryTotal);
+   return {
+    direction:item.direction|| (key==='from_kinjo'?'名古屋方面':'金城ふ頭方面'),
+    next:future.length?future[0].time:null,
+    isLast:future.length===1,
+    hasSchedule:times.length>0,
+    sourceUrl:item.sourceUrl||''
+   };
+  });
+ }
+ window.TSUBAME_AONAMI_ARRIVALS={get,dayType,getNextDepartures};
 })();
