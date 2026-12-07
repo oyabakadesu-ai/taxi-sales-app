@@ -3092,6 +3092,7 @@ async function loadNearbyStations(lat,lon){
  }
  writeNearbyStationCache(stations);
  renderNearbyStationResults(stations,requestId,location,inside,'端末内の駅データを使用');
+ requestHigashiyamaEndTimes(false);
  // 案内文はrenderNearbyStationResultsで一度だけ設定する。
 }
 function onTsubameLocationError(message){
@@ -3678,6 +3679,75 @@ function searchNearbyEvents(){
  const q='本日 開催中 イベント '+place+' 10km以内';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
+
+// 東山線の公式始発・終発表は駅カード表示時にオンライン取得し、メモリ上だけで使用する。
+let subwayEndFetchInFlight=false;
+let subwayEndFetchAt=0;
+let subwayEndCallbackId=0;
+function requestHigashiyamaEndTimes(force){
+ if(!window.AndroidSubwayTimetableBridge || typeof AndroidSubwayTimetableBridge.fetchHigashiyamaEndTimes!=='function')return;
+ if(subwayEndFetchInFlight)return;
+ if(!force && Date.now()-subwayEndFetchAt<5*60*1000)return;
+ subwayEndFetchInFlight=true;
+ const id=String(++subwayEndCallbackId);
+ try{AndroidSubwayTimetableBridge.fetchHigashiyamaEndTimes(id);}
+ catch(e){subwayEndFetchInFlight=false;console.warn('東山線公式時刻表の取得を開始できませんでした',e);}
+}
+window.onSubwayOfficialHtml=function(id,html,error){
+ subwayEndFetchInFlight=false;
+ subwayEndFetchAt=Date.now();
+ const status=document.getElementById('nearbyStationsStatus');
+ if(error || !html){
+  if(status)status.textContent+=' 東山線公式時刻表の更新に失敗しました。前回の表示がある場合は前回取得データです。';
+  console.warn('東山線公式時刻表の取得失敗:',error||'空の応答');
+  return;
+ }
+ try{
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const headings={h1:'',h2:'',h3:'',h4:''};
+  const tables=[];
+  Array.from(doc.querySelectorAll('h1,h2,h3,h4,table')).forEach(node=>{
+   const tag=String(node.tagName||'').toLowerCase();
+   if(/^h[1-4]$/.test(tag)){
+    headings[tag]=String(node.textContent||'').replace(/\\s+/g,' ').trim();
+    const level=Number(tag.slice(1));
+    for(let n=level+1;n<=4;n++)headings['h'+n]='';
+    return;
+   }
+   const context=['h1','h2','h3','h4'].map(k=>headings[k]).filter(Boolean).join(' / ');
+   const rows=Array.from(node.querySelectorAll('tr')).map(tr=>
+    Array.from(tr.querySelectorAll('th,td')).map(cell=>String(cell.textContent||'').replace(/\\s+/g,' ').trim())
+   ).filter(row=>row.length);
+   if(/終発/.test(context) && rows.some(row=>/駅名/.test(String(row[0]||'')))){
+    tables.push({context,rows});
+   }
+  });
+  if(tables.length<2)throw new Error('公式ページから東山線の方面別終発表を2表確認できませんでした');
+  const root=window.TSUBAME_NAGOYA_SUBWAY_END_DATA||{lines:{}};
+  if(!root.lines)root.lines={};
+  root.lines['東山線']={
+   line:'東山線',
+   sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',
+   retrievedAt:new Date().toISOString(),
+   tables,
+   endTables:tables
+  };
+  window.TSUBAME_NAGOYA_SUBWAY_END_DATA=root;
+  if(Array.isArray(nearbyStationResults)){
+   nearbyStationResults.forEach((st,index)=>{
+    const target=document.getElementById('stationLastTrain_'+index);
+    if(target && /名古屋市交通局|名古屋市営地下鉄|名古屋市|Nagoya Municipal Subway|Nagoya City Subway/.test([st.operator,st.network,st.brand,st.line].join(' ')) &&
+       /東山線|\\bH\\s*0?\\d{1,2}\\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
+      target.innerHTML=renderNagoyaLastTrain(st);
+    }
+   });
+  }
+  if(status)status.textContent+=' 東山線の公式終発表を取得しました（'+tables.length+'方面別表・'+new Date().toLocaleTimeString('ja-JP')+'）。';
+ }catch(e){
+  if(status)status.textContent+=' 東山線公式時刻表の形式を確認できませんでした。';
+  console.warn('東山線公式時刻表の解析失敗:',e);
+ }
+};
 
 function getNagoyaSubwayLastTrain(st){
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
