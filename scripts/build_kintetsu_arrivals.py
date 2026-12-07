@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = "https://eki.kintetsu.co.jp/english/T5"
+BASE = "https://eki.kintetsu.co.jp/norikae/T5"
 REVISION = "2026-03-14"
 OUT = Path("android/app/src/main/assets/www/kintetsu-last-arrivals.generated.js")
 # Official Kintetsu English T5 endpoint station codes (413-1 through 413-11).
@@ -69,9 +69,9 @@ class TimetableParser(html.parser.HTMLParser):
 
 def fetch_page(station_code, direction, day_type):
     params = {
-        "USR": "PC", "d": str(direction),
+        "USR": "PC", "d": str(direction), "dmode": "simple",
         "dw": "0" if day_type == "weekday" else "1",
-        "slCode": station_code,
+        "pattern": "A", "slCode": station_code, "uid": "82588",
     }
     url = BASE + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -145,22 +145,8 @@ def main():
             rows = []
             for direction, label in ((1, "近鉄名古屋方面"), (2, "伊勢中川方面")):
                 html, url = fetch_page(code, direction, day_type)
-                english_names = {
-                    "近鉄名古屋": "Kintetsu-Nagoya",
-                    "米野": "Komeno",
-                    "黄金": "Kogane",
-                    "烏森": "Karasumori",
-                    "近鉄八田": "Kintetsu-Hatta",
-                    "伏屋": "Fushiya",
-                    "戸田": "Toda",
-                    "近鉄蟹江": "Kintetsu-Kanie",
-                    "富吉": "Tomiyoshi",
-                    "佐古木": "Sakogi",
-                    "近鉄弥富": "Kintetsu-Yatomi",
-                }
-                expected = english_names[station]
-                if expected.lower() not in html.lower():
-                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} ({expected}) {url}")
+                if station not in html:
+                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} {url}")
                 time = parse_last_departure(html, station, label)
                 rows.append({"direction": label, "time": time, "sourceUrl": url, "kind": "official-departure"})
                 print(f"{station} {day_type} {label}: {time}")
@@ -168,7 +154,7 @@ def main():
         result["stations"][station] = entry
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(
-        "/* Generated from Kintetsu official T5 station timetables, revision 2026-03-14. */\n"
+        "/* Generated from Kintetsu official Japanese T5 station timetables, revision 2026-03-14. */\n"
         "window.TSUBAME_KINTETSU_GENERATED=" +
         json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
