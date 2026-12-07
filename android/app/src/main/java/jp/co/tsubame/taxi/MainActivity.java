@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
     web.addJavascriptInterface(new SubwayOfficialBridge(), "AndroidSubwayOfficialBridge");
+    web.addJavascriptInterface(new RailDisruptionBridge(), "AndroidRailDisruptionBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -899,7 +900,7 @@ public class MainActivity extends Activity {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
     if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
-       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)))
+       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
     c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
@@ -1129,6 +1130,80 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public void fetchHigashiyamaEndPage(){fetchNagoyaSubwayEndPages();}
   }
+
+
+  // 営業圏に関係する鉄道と東海道新幹線の公式運行情報を取得する。
+  // HTMLは端末内で判定し、外部AIや有料APIには送信しない。
+  private class RailDisruptionBridge {
+    private final String[][] sources={
+      {"名古屋市営地下鉄","https://www.kotsu.city.nagoya.jp/rp/emergency/"},
+      {"東海道新幹線（名古屋駅関連）","https://traininfo.jr-central.co.jp/shinkansen/pc/ja/index.html"},
+      {"JR東海・在来線","https://traininfo.jr-central.co.jp/zairaisen/index.html"},
+      {"名古屋鉄道","https://top.meitetsu.co.jp/em/"},
+      {"近鉄名古屋線","https://www.kintetsu.jp/unkou/unkou.html"},
+      {"あおなみ線","https://www.aonamiline.co.jp/railinfo"}
+    };
+    @JavascriptInterface public void fetchRailDisruptions(){
+      new Thread(() -> {
+        final org.json.JSONObject[] rows=new org.json.JSONObject[sources.length];
+        final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(sources.length);
+        for(int i=0;i<sources.length;i++){
+          final int index=i;
+          new Thread(() -> {
+            org.json.JSONObject item=new org.json.JSONObject();
+            try{
+              String html=downloadVenueHtml(sources[index][1]);
+              String plain=android.text.Html.fromHtml(html).toString().replace('\u00a0',' ')
+                .replaceAll("[\\r\\t]+"," ").replaceAll("\\s+"," ").trim();
+              String status="unknown";
+              String detail="";
+              boolean normal=plain.contains("平常運行")||plain.contains("平常通り運転")||
+                plain.contains("平常通り運行")||plain.contains("通常通り運転")||
+                plain.contains("15分以上の列車の遅れはございません")||
+                plain.contains("１５分以上の列車の遅れはございません")||
+                plain.contains("概ね平常運行しております")||plain.contains("概ね平常運行しています");
+              boolean alert=plain.contains("運転を見合わせております")||plain.contains("運転を見合わせています")||
+                plain.contains("運転を見合わせ")||plain.contains("運転見合わせ")||
+                plain.contains("一部列車に運休")||plain.contains("運休が発生")||
+                plain.contains("遅延が発生")||plain.contains("遅れが発生")||
+                plain.contains("ダイヤが乱れ")||plain.contains("ダイヤ乱れ");
+              if(alert){status="alert";detail=plain.length()>700?plain.substring(0,700)+"…":plain;}
+              else if(normal){status="normal";}
+              else if(plain.contains("JavaScriptが無効")||plain.length()<30){status="unknown";}
+              item.put("ok",true);
+              item.put("name",sources[index][0]);
+              item.put("url",sources[index][1]);
+              item.put("status",status);
+              item.put("detail",detail);
+              item.put("retrievedAt",System.currentTimeMillis());
+            }catch(Exception e){
+              try{
+                item.put("ok",false);item.put("name",sources[index][0]);item.put("url",sources[index][1]);
+                item.put("status","unknown");item.put("detail","公式ページを取得できませんでした。");
+                item.put("error",e.getMessage()==null?"取得失敗":e.getMessage());
+              }catch(Exception ignored){}
+            }
+            rows[index]=item;latch.countDown();
+          }).start();
+        }
+        try{latch.await(55,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        org.json.JSONArray items=new org.json.JSONArray();
+        for(int i=0;i<rows.length;i++){
+          if(rows[i]!=null)items.put(rows[i]);
+          else{
+            org.json.JSONObject timeout=new org.json.JSONObject();
+            try{timeout.put("ok",false);timeout.put("name",sources[i][0]);timeout.put("url",sources[i][1]);timeout.put("status","unknown");timeout.put("detail","確認がタイムアウトしました。");}catch(Exception ignored){}
+            items.put(timeout);
+          }
+        }
+        org.json.JSONObject result=new org.json.JSONObject();
+        try{result.put("ok",true);result.put("retrievedAt",System.currentTimeMillis());result.put("items",items);}catch(Exception ignored){}
+        final String payload=result.toString();
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderRailDisruptions)window.renderRailDisruptions("+org.json.JSONObject.quote(payload)+");",null);});
+      }).start();
+    }
+  }
+
 
   // 位置情報はアプリが前面にある間だけ継続取得する。バックグラウンド取得・履歴保存は行わない。
   private class LocationBridge {
