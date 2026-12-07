@@ -3967,7 +3967,7 @@ function parseSubwayNextTimes(html,hour,minute){
   .replace(/[：]/g,':').replace(/\s+/g,' ').trim();
  // 交通局の応答は端末・HTML形式によって「14時。55分。」「14時55分」
  // 「14:55」のいずれでも返るため、時刻表開始位置を確認してから複数形式を読む。
- const marker=/(?:以降の時刻表です|以降.{0,12}時刻表)/.exec(normalized);
+ const marker=/(?:以降の時刻表です|以降.{0,12}時刻表|(?:平日|土休日|土曜・日曜・祝日|土曜日・日曜日・休日|土日祝|休日)の時刻表です)/.exec(normalized);
  const validPage=!!marker;
  const scheduleText=marker?normalized.slice(marker.index+marker[0].length):'';
  const queryHour=Number(hour),queryMinute=Number(minute);
