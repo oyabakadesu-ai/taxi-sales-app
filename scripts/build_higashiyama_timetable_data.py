@@ -252,8 +252,8 @@ def main() -> None:
     args.output.write_text(compact, encoding="utf-8")
     args.js_output.parent.mkdir(parents=True, exist_ok=True)
     args.js_output.write_text(
-        "/* Generated from Nagoya City official Higashiyama Line XLSX timetable. */\\n"
-        + "window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA=" + compact + ";\\n",
+        "/* Generated from Nagoya City official Higashiyama Line XLSX timetable. */\n"
+        + "window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA=" + compact + ";\n",
         encoding="utf-8",
     )
 
