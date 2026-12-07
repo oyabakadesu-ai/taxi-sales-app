@@ -3803,7 +3803,8 @@ function requestSubwayNextTrains(force){
   if(!identified||!identified.line)return;
   const schedules=api.getSchedules(st)||[];
   schedules.forEach(schedule=>{
-   const directions=Array.isArray(schedule.labels)&&schedule.labels.length?schedule.labels:(schedule.trains||[]).map(t=>t.direction);
+   // 駅の行に実際の時刻がある方面だけ取得し、空欄方面の誤った「時刻未確認」表示を避ける。
+   const directions=(schedule.trains||[]).map(t=>t.direction);
    directions.forEach(direction=>{
     const label=String(direction||'').trim();if(!label)return;
     const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
