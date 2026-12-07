@@ -3018,6 +3018,8 @@ function normalizeNearbyStations(payload,lat,lon){
  return Array.from(unique.values());
 }
 function renderHigashiyamaNextTrain(st){
+ const meta=[st.operator,st.network,st.line].filter(Boolean).join(' ');
+ if(!/東山線|Higashiyama|\\bH\\s*0?\\d{1,2}\\b/i.test(meta))return '';
  const data=window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA;
  const api=window.TSUBAME_HIGASHIYAMA_NEXT_TRAIN;
  if(!data||!data.stations||!api)return '<div class="muted" style="font-size:12px;margin-top:6px">東山線の公式時刻表を取得しています…</div>';
