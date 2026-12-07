@@ -12,10 +12,6 @@ from pathlib import Path
 
 PAGES = {
     "東山線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm",
-    "名城線・名港線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm",
-    "鶴舞線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000190.htm",
-    "桜通線": "https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm",
-    "上飯田線": "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm",
 }
 OUT = Path("android/app/src/main/assets/www/nagoya-subway-end-data.generated.js")
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.150)"
@@ -119,7 +115,7 @@ def main():
         result[line] = data
         print("公式地下鉄終発データ:", line, "tables=", data["tableCount"], "rows=", data["rowCount"])
     payload = {
-        "scope": "名古屋市営地下鉄6路線の公式終発表（営業圏内駅への反映前データ）",
+        "scope": "東山線の公式終発表（営業圏内駅への反映前データ）",
         "sourceNote": "公式表の中間駅の時刻は発車時刻。到着時刻として直接表示しない。",
         "lines": result,
     }
