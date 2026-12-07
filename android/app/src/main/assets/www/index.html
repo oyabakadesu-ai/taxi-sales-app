@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.92 build trigger -->
+<!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.150 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.151 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -60,6 +60,13 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .saved-thumb-file{width:72px;height:88px;display:flex;align-items:center;justify-content:center;border:1px solid #d5dee5;border-radius:6px;background:#f1f5f8;font-weight:700;color:#526879}
 .ship-date-toggle:focus-visible{outline:3px solid #2878a8;outline-offset:-3px}.ship-date-details{background:#fff}.ship-date-chevron{transition:transform .15s ease}
 #savedDocuments table{min-width:760px}
+
+/* 営業アドバイス本文を読みやすく拡大 */
+#currentAdvice,#historicalSpotAdvice{font-size:17px!important;line-height:1.75!important}
+#currentAdvice p,#currentAdvice li,#currentAdvice div,#historicalSpotAdvice p,#historicalSpotAdvice li,#historicalSpotAdvice div{font-size:17px!important;line-height:1.75!important}
+#currentAdvice strong,#historicalSpotAdvice strong{font-size:18px!important}
+/* イベント情報は最初の2会場カードを表示し、残りは展開 */
+#nagoyaVenueEventsList.events-collapsed>:nth-child(n+3){display:none!important}
 </style>
 <!-- CI trigger: final Android 1.9.91 release build -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
@@ -77,16 +84,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <main>
 <section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
-<section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
-  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
-  <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
-  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、開催日が近いイベントを、全会場から直近2日分だけ表示します。</p>
-  <div id="nagoyaVenueEventsList" style="display:grid;gap:9px;margin-top:10px">
-   <div class="muted">IGアリーナ・愛知県武道館・バンテリンドーム ナゴヤ・日本ガイシホール・愛知県芸術劇場</div>
-  </div>
-  <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
- </section>
-
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
  <p class="muted">アプリ起動時に取得した現在地から、つばめタクシー営業圏内の近い駅を3件表示します。終電欄には、各方面からその駅へ到着する最終列車の時刻を表示します。到着時刻を確認できていない路線は、発車時刻で代用せず「未対応」と表示します。</p>
@@ -96,6 +93,16 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。到着時刻は各鉄道会社の公式時刻表で確認できたデータだけを表示します。未対応路線は「未対応」とし、公式時刻表を開いて確認できます。駅位置データ出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
 </section>
+<section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
+  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
+  <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
+  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、開催日が近いイベントを、全会場から直近2日分だけ表示します。</p>
+  <div id="nagoyaVenueEventsList" class="events-collapsed" style="display:grid;gap:9px;margin-top:10px">
+   <div class="muted">IGアリーナ・愛知県武道館・バンテリンドーム ナゴヤ・日本ガイシホール・愛知県芸術劇場</div>
+  </div>
+  <button id="nagoyaEventsMoreButton" class="secondary" type="button" style="display:none;width:100%;margin-top:8px" onclick="toggleNagoyaEventsMore()">残りのイベント情報を表示</button>
+  <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
+ </section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
  <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">世界各国を巡る大型クルーズ客船を対象に、前港が国内・海外を問わず表示します。公式予定と公開航程情報を照合します。</p>
@@ -3500,7 +3507,23 @@ function renderVenueEventPages(payload){
  }
  try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
  list.innerHTML=cards.join('');
+ list.classList.add('events-collapsed');
+ updateNagoyaEventsMoreButton();
  if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+'/'+NAGOYA_VENUE_SOURCES.length+' 会場'+(usingCache?' ／ 前回取得分 '+usingCache+' 会場を表示':'')+'。会場別に日付とイベント名を端末内で照合し、各会場の直近2開催日を表示します。';
+}
+
+function updateNagoyaEventsMoreButton(){
+ const list=document.getElementById('nagoyaVenueEventsList'),button=document.getElementById('nagoyaEventsMoreButton');
+ if(!list||!button)return;
+ const count=list.children.length;
+ button.style.display=count>2?'block':'none';
+ button.textContent=list.classList.contains('events-collapsed')?'残りのイベント情報を表示（全'+count+'件）':'閉じる（2件だけ表示）';
+}
+function toggleNagoyaEventsMore(){
+ const list=document.getElementById('nagoyaVenueEventsList');
+ if(!list)return;
+ list.classList.toggle('events-collapsed');
+ updateNagoyaEventsMoreButton();
 }
 function openVenueEventSource(url){openNearbyExternal(url)}
 
