@@ -326,7 +326,10 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./document-pairing.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
-<script src="./station-data.js"></script>\n<script src="./japan-holidays.generated.js"></script>\n<script src="./higashiyama-next-train.js"></script>
+<script src="./station-data.js"></script>
+<script src="./japan-holidays.generated.js"></script>
+<script src="./higashiyama-timetable.generated.js"></script>
+<script src="./higashiyama-next-train.js"></script>\n<script src="./japan-holidays.generated.js"></script>\n<script src="./higashiyama-next-train.js"></script>
 <script src="./nagoya-subway-end-data.generated.js"></script>
 <script src="./nagoya-subway-arrivals.js"></script>
 <script src="./area-railway-inventory.generated.js"></script>
@@ -3015,6 +3018,23 @@ function normalizeNearbyStations(payload,lat,lon){
  }
  return Array.from(unique.values());
 }
+function renderHigashiyamaNextTrain(st){
+ const data=window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA;
+ const api=window.TSUBAME_HIGASHIYAMA_NEXT_TRAIN;
+ if(!data||!data.stations||!api)return '';
+ const station=String(st.name||'').replace(/駅$/,'').replace(/\s+/g,'').trim();
+ const stationData=data.stations[station];
+ if(!stationData)return '';
+ const now=new Date();
+ const kind=api.getServiceDayType(now);
+ const rows=Object.entries(stationData.directions||{}).map(([destination,direction])=>{
+  const next=api.getNextTrain(direction,now,kind);
+  if(!next)return '<div style="font-size:12px;margin-top:3px"><span class="muted">'+eventEscape(destination)+'方面：</span>本日の運行終了</div>';
+  return '<div style="font-size:13px;margin-top:3px"><span class="muted">'+eventEscape(destination)+'方面：</span><b>'+eventEscape(next.time)+'</b> '+eventEscape(next.destination)+'行き'+(next.isLastTrain?' <b style="color:#b45309">終電</b>':'')+'</div>';
+ });
+ if(!rows.length)return '';
+ return '<div style="margin-top:7px;padding:7px 9px;border-radius:8px;background:var(--panel,#f5f5f5)"><b style="font-size:12px">東山線 次発（'+(kind==='holiday'?'土日祝':'平日')+'ダイヤ）</b>'+rows.join('')+'<div class="muted" style="font-size:10px;margin-top:4px">名古屋市交通局 公式時刻表／改正 '+eventEscape(data.revision||'')+'</div></div>';
+}
 function renderNearbyStationResults(stations,requestId,location,inside,cacheNotice){
  const box=document.getElementById('nearbyStationsList'),status=document.getElementById('nearbyStationsStatus');
  if(!box||!status)return;
@@ -3057,7 +3077,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
    : timetableSource
     ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
     : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+arrivalButtons+'</li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+renderHigashiyamaNextTrain(st)+arrivalButtons+'</li>';
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
