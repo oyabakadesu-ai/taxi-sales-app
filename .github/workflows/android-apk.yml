@@ -44,6 +44,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Inspect official Higashiyama pocket timetable ZIP (no app data generated)
+        run: |
+          python3 -m pip install --disable-pip-version-check pymupdf
+          python3 scripts/inspect_higashiyama_pocket_timetable_zip.py
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
