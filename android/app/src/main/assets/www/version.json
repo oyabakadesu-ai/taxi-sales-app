@@ -1,7 +1,7 @@
 {
-  "version": "1.9.179",
-  "releaseNotes": "売上目標をホーム上部のカードに集約し、実績分析側の重複カードを削除。",
+  "version": "1.9.180",
+  "releaseNotes": "売上目標カードをホーム画面へ移動し、目標金額を大きく独立表示。来航情報欄は維持。",
   "updatedAt": "2026-12-08",
-  "versionCode": 266,
-  "versionName": "1.9.179"
+  "versionCode": 267,
+  "versionName": "1.9.180"
 }
