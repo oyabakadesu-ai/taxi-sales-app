@@ -69,3 +69,27 @@ Checked on 2026-12-07:
 - Added `scripts/inspect_nagoya_subway_voice_form.py` to inspect the live form's action/method/field names without submitting a search or guessing parameter names.
 - No Android bridge or app UI has been changed. Do not implement a request adapter until the inspector confirms the exact request contract and a real response has been validated against an official timetable.
 - If the form is dynamically generated or requires session state that cannot be handled safely, retain the official page as a user-visible fallback rather than guessing. Do not inject a privileged JavaScript bridge into the third-party official page.
+
+## Verified official runtime search path (pilot)
+
+A live, controlled query against the official Nagoya City Transportation Bureau site succeeded on 2026-12-07:
+
+1. GET the official direct-input page and retain its session cookie.
+2. Read the anti-forgery token and official day options (`1` = 平日, `2` = 土曜・休日).
+3. POST `StationName`, `SelectedDayOfWeek`, `SearchTargetTime`, and `__RequestVerificationToken`.
+4. The first response may be an autocomplete candidate list (for example, 名古屋 returns four candidates). Select the exact station candidate by its official candidate link, not by partial-name guessing.
+5. The station then returns a route/direction selection page. Select the exact route direction using the app's known station/line/direction metadata.
+6. Fetch the direction result page, then follow the official all-times link (alldia=true) to obtain the complete day timetable.
+
+Pilot example (test query, not a claim about a train running now):
+- Station: 名古屋
+- Day: 平日
+- Query time: 23:10
+- Direction: 東山線・藤が丘方面
+- Filtered result begins at 23:17.
+- The official all-times page includes the entire day and shows the last listed service at 00:07 (星ヶ丘行き).
+- The page explicitly identifies the timetable day type. The full-day parser uses that marker to distinguish a complete timetable from a filtered after-query-time page.
+
+The initial form POST and follow-up station/direction/all-times GET requests all returned HTTP 200 in CI. Dedicated parser and selector tests cover 23:10 -> 23:17, 23:58 -> 00:07 with 終電, after 00:07 -> 本日の運行終了, and rejection of incomplete filtered pages.
+
+Important: this validates one station/direction/day-type flow only. It does not yet validate all subway stations, all directions, holiday variants, or other railway operators. No Android app bridge or UI has been integrated; native session/cookie handling and route selection remain to be implemented and audited.
