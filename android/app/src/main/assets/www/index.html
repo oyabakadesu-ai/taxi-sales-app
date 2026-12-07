@@ -2,7 +2,7 @@
 <!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.152 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.153 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3794,8 +3794,15 @@ let subwayNextQueue=[];
 let subwayNextActive=null;
 let subwayNextFetchAt=0;
 let subwayNextBusy=false;
+let subwayNextRefreshPending=false;
 window.TSUBAME_SUBWAY_NEXT_DATA=window.TSUBAME_SUBWAY_NEXT_DATA||{};
 window.TSUBAME_SUBWAY_OPENED_AT=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
+// Androidからアプリが前面に戻った通知を受け、次発検索の基準時刻をその瞬間に更新する。
+window.onTsubameAppForeground=function(){
+ window.TSUBAME_SUBWAY_OPENED_AT=new Date();
+ subwayNextFetchAt=0;
+ requestSubwayNextTrains(true);
+};
 function isJapanesePublicHoliday(date){
  const y=date.getFullYear(),key=d=>y+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const holidays=new Set(),add=(m,d)=>holidays.add(y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'));
@@ -3827,11 +3834,12 @@ function isJapanesePublicHoliday(date){
  return holidays.has(key(date));
 }
 function requestSubwayNextTrains(force){
- if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain||subwayNextBusy)return;
+ if(force)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
+ if(subwayNextBusy){if(force)subwayNextRefreshPending=true;return;}
+ if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain)return;
  if(!force&&Date.now()-subwayNextFetchAt<4*60*1000)return;
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
- if(subwayNextFetchAt>0&&Date.now()-subwayNextFetchAt>=4*60*1000)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
  const queryAt=new Date(openedAt.getTime());
  if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
@@ -3865,7 +3873,11 @@ function requestSubwayNextTrains(force){
  sendNextSubwayQuery();
 }
 function sendNextSubwayQuery(){
- if(!subwayNextQueue.length){subwayNextBusy=false;subwayNextActive=null;return;}
+ if(!subwayNextQueue.length){
+  subwayNextBusy=false;subwayNextActive=null;
+  if(subwayNextRefreshPending){subwayNextRefreshPending=false;subwayNextFetchAt=0;requestSubwayNextTrains(false);}
+  return;
+ }
  const item=subwayNextQueue.shift();subwayNextActive=item;
  try{AndroidSubwayOfficialBridge.fetchSubwayNextTrain(item.station,item.direct,item.dayType,item.hour,item.minute);}
  catch(e){subwayNextActive=null;sendNextSubwayQuery();}
