@@ -3660,6 +3660,7 @@ function toggleShipDateDetails(button){
 function openShipInfoSource(url){openNearbyExternal(url)}
 
 function refreshNearbyStations(){
+ window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  requestNagoyaSubwayOfficialPages(true);
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
@@ -3751,6 +3752,7 @@ let subwayNextActive=null;
 let subwayNextFetchAt=0;
 let subwayNextBusy=false;
 window.TSUBAME_SUBWAY_NEXT_DATA=window.TSUBAME_SUBWAY_NEXT_DATA||{};
+window.TSUBAME_SUBWAY_OPENED_AT=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
 function isJapanesePublicHoliday(date){
  const y=date.getFullYear(),key=d=>y+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const holidays=new Set(),add=(m,d)=>holidays.add(y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'));
@@ -3786,8 +3788,13 @@ function requestSubwayNextTrains(force){
  if(!force&&Date.now()-subwayNextFetchAt<4*60*1000)return;
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
- const now=new Date(),dayType=(now.getDay()===0||now.getDay()===6||isJapanesePublicHoliday(now))?'土休日':'平日';
- const hour=String(now.getHours()).padStart(2,'0'),minute=String(now.getMinutes()).padStart(2,'0');
+ if(subwayNextFetchAt>0&&Date.now()-subwayNextFetchAt>=4*60*1000)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
+ const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
+ const queryAt=new Date(openedAt.getTime());
+ if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
+ queryAt.setSeconds(0,0);
+ const dayType=(queryAt.getDay()===0||queryAt.getDay()===6||isJapanesePublicHoliday(queryAt)||(queryAt.getMonth()===11&&queryAt.getDate()>=29)||(queryAt.getMonth()===0&&queryAt.getDate()<=3))?'土休日':'平日';
+ const hour=String(queryAt.getHours()).padStart(2,'0'),minute=String(queryAt.getMinutes()).padStart(2,'0');
  const requests=[],seen=new Set();
  nearbyStationResults.forEach(st=>{
   const identified=api.getLine?api.getLine(st):null;
@@ -3854,7 +3861,7 @@ window.receiveSubwayNextTrain=function(raw){
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
-  const index=nearbyStationResults.findIndex(st=>st.name===item.station);
+  const index=nearbyStationResults.findIndex(st=>String(st.name||'').replace(/駅$/,'')===item.station);
   if(index>=0){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(nearbyStationResults[index]);}
  }
  sendNextSubwayQuery();
