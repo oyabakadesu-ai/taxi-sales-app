@@ -46,8 +46,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Smoke test official subway next-departure endpoint
-        continue-on-error: true
+      - name: Verify official subway next-departure endpoint
         run: |
           python3 - <<'PY'
           import html
@@ -63,6 +62,7 @@ jobs:
               ("今池", "東山線&池下・藤が丘方面"),
               ("今池", "東山線&千種・高畑方面"),
           ]
+          failures = []
           for station, direction in cases:
               query = urllib.parse.urlencode({
                   "dep": station, "direct": direction, "drvdiv": "平日",
@@ -74,16 +74,22 @@ jobs:
                   "Accept": "text/html,application/xhtml+xml"
               })
               try:
-                  with urllib.request.urlopen(request, timeout=20) as response:
+                  with urllib.request.urlopen(request, timeout=15) as response:
                       raw = response.read().decode("utf-8", errors="replace")
                       plain = re.sub(r"<[^>]+>", " ", html.unescape(raw))
-                      plain = re.sub(r"\s+", " ", plain).strip()
+                      plain = re.sub(r"\\s+", " ", plain).strip()
                       marker = "以降の時刻表です" in plain
-                      times = re.findall(r"(?:[0-2]?\d)\s*時\s*[。．.]?\s*\d{1,2}\s*分|[0-2]?\d:\d{2}", plain)
-                      print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}")
+                      times = re.findall(r"(?:[0-2]?\\d)\\s*時\\s*[。．.]?\\s*\\d{1,2}\\s*分|[0-2]?\\d:\\d{2}", plain)
+                      print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}", flush=True)
+                      if not marker or not times:
+                          failures.append(f"{station} / {direction}: official timetable marker or times missing")
               except Exception as exc:
-                  print(f"[{station} / {direction}] REQUEST_ERROR: {type(exc).__name__}: {exc}")
+                  failures.append(f"{station} / {direction}: {type(exc).__name__}: {exc}")
+                  print(f"[{station} / {direction}] REQUEST_ERROR: {type(exc).__name__}: {exc}", flush=True)
               time.sleep(0.4)
+          if failures:
+              raise SystemExit("Official subway endpoint verification failed: " + "; ".join(failures))
+          print("All six official station/direction queries returned timetable text and departure times.")
           PY
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
