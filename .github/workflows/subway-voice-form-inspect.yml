@@ -1,0 +1,18 @@
+name: Inspect official subway voice timetable form
+on:
+  push:
+    branches: [prep/railway-data-ready]
+    paths:
+      - 'scripts/inspect_nagoya_subway_voice_form.py'
+      - '.github/workflows/subway-voice-form-inspect.yml'
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Inspect official form fields (no search submission)
+        run: python scripts/inspect_nagoya_subway_voice_form.py
