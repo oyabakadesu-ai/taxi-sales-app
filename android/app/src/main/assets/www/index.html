@@ -95,15 +95,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .analysis-ride-card .ride-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
 .analysis-ride-card .ride-detail-grid small{display:block;color:#687982;font-size:10px}
 .analysis-ride-card .ride-detail-grid b{display:block;font-size:12px;overflow-wrap:anywhere}
-.analysis-detail-tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.analysis-tile{background:#f0f5f8;color:#173b57;border:1px solid #d4e0e7;text-align:left;min-height:76px;padding:12px;display:flex;flex-direction:column;gap:5px}
-.analysis-tile b{font-size:14px}.analysis-tile span{font-size:11px;font-weight:400;line-height:1.45}
+.analysis-detail-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.analysis-tile{background:#f0f5f8;color:#173b57;border:1px solid #d4e0e7;text-align:center;min-height:48px;padding:10px 4px;display:flex;align-items:center;justify-content:center;border-radius:9px}
+.analysis-tile b{font-size:13px;white-space:nowrap}.analysis-tile span{display:none}
 .analysis-detail-section{margin-top:8px}
 .analysis-detail-section.inline-collapsed{display:none!important}
 .inline-day-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
 .analysis-day-inline{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:#fff}
 #dailyChart svg,#weekdayChart svg{display:block;width:100%;height:auto;min-height:160px;overflow:visible}
-@media(max-width:420px){.analysis-ranking-grid{grid-template-columns:1fr}.analysis-detail-tiles{grid-template-columns:1fr}.analysis-ranking-column{padding:9px}}
+@media(max-width:420px){.analysis-ranking-grid{grid-template-columns:1fr}.analysis-detail-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.analysis-tile{padding:9px 2px}.analysis-tile b{font-size:12px}.analysis-ranking-column{padding:9px}}
 </style>
 <!-- CI trigger: final Android 1.9.91 release build -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
@@ -286,10 +286,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div id="analysisDayInline" class="analysis-day-inline hidden"></div>
  <h2 style="margin-top:20px">詳細分析</h2>
  <div class="analysis-detail-tiles">
-  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('daily')"><b>日別売上</b><span>折れ線グラフで日ごとの推移を見る</span></button>
-  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('weekday')"><b>曜日別売上</b><span>折れ線グラフで曜日ごとに比較する</span></button>
-  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('other')"><b>その他の分析</b><span>配車会社・乗車場所・日勤／夜勤を棒グラフで見る</span></button>
-  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('goal')"><b>目標設定・集計数値</b><span>売上目標と勤務目標を調整する</span></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('daily')"><b>日別売上</b></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('weekday')"><b>曜日別売上</b></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('other')"><b>その他の分析</b></button>
  </div>
 </section>
 </section>
