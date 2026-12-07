@@ -1,0 +1,19 @@
+name: Next train selector tests
+on:
+  push:
+    branches: [prep/railway-data-ready]
+    paths:
+      - 'lib/next-train-selector.js'
+      - 'tests/next-train-selector.test.js'
+      - '.github/workflows/next-train-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run isolated next-train logic tests
+        run: node tests/next-train-selector.test.js
