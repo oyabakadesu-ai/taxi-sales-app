@@ -1217,11 +1217,11 @@ public class MainActivity extends Activity {
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) || "map.kotsu.city.nagoya.jp".equals(host) || "prd.kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
-          "www.kintetsu.co.jp".equals(host) || "www.aikanrailway.co.jp".equals(host) || "www.toyotetsu.com".equals(host);
+          "www.kintetsu.co.jp".equals(host) || "www.aikanrailway.co.jp".equals(host) || "www.toyotetsu.com".equals(host) || "traininfo.jr-central.co.jp".equals(host) || "top.meitetsu.co.jp".equals(host) || "www.kintetsu.jp".equals(host) || "kintetsu.jp".equals(host) || "www.aonamiline.co.jp".equals(host);
         if(!(eventHost||searchHost||railHost)) return;
         String path=uri.getPath();
         if(path==null || (("db.nagoya-info.jp".equals(host)||"www.nagoya-info.jp".equals(host)) && !path.startsWith("/event/")) ||
-          (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.startsWith("/timetable/") && !path.equals("/"))) return;
+          (railHost && !path.startsWith("/rp/") && !path.startsWith("/train/") && !path.startsWith("/time-schedule/") && !path.startsWith("/railway/") && !path.startsWith("/Dia/") && !path.startsWith("/timetable/") && !path.startsWith("/shinkansen/") && !path.startsWith("/zairaisen/") && !path.startsWith("/em/") && !path.startsWith("/unkou/") && !path.equals("/railinfo") && !path.equals("/"))) return;
         Intent intent=new Intent(Intent.ACTION_VIEW,uri);
         startActivity(intent);
       }catch(Exception e){
