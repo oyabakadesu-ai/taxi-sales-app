@@ -3871,24 +3871,23 @@ function getSubwayNextDirectionLabels(schedule,line,station){
 function getSubwayNextQueryDirection(station,line,direction){
  const name=String(station||'').replace(/駅$/,'').trim();
  const route=String(line||'').trim();
- // 音声時刻表APIは終点名だけでなく、乗車駅から見た次駅＋終点の方面名を要求する。
- // 例：池下から藤が丘方面なら「覚王山・藤が丘方面」。
- if(route!=='東山線')return direction;
- const stations=['高畑','八田','岩塚','中村公園','中村日赤','本陣','亀島','名古屋','伏見','栄','新栄町','千種','今池','池下','覚王山','本山','東山公園','星ヶ丘','一社','上社','本郷','藤が丘'];
- const index=stations.indexOf(name);
+ // 公式音声時刻表が要求する「次駅・終点方面」の形式に統一する。
+ const routes={
+  '東山線':{stations:['高畑','八田','岩塚','中村公園','中村日赤','本陣','亀島','名古屋','伏見','栄','新栄町','千種','今池','池下','覚王山','本山','東山公園','星ヶ丘','一社','上社','本郷','藤が丘'],ends:['高畑','藤が丘']},
+  '鶴舞線':{stations:['上小田井','庄内緑地公園','庄内通','浄心','浅間町','丸の内','伏見','大須観音','上前津','鶴舞','荒畑','御器所','川名','いりなか','八事','塩釜口','植田','原','平針','赤池'],ends:['上小田井','赤池']},
+  '桜通線':{stations:['太閤通','名古屋','国際センター','丸の内','久屋大通','高岳','車道','今池','吹上','御器所','桜山','瑞穂区役所','瑞穂運動場西','新瑞橋','桜本町','鶴里','野並','鳴子北','相生山','神沢','徳重'],ends:['太閤通','徳重']}
+ };
+ const routeData=routes[route];
+ if(!routeData)return direction;
+ const index=routeData.stations.indexOf(name);
  if(index<0)return null;
  const label=String(direction||'');
- if(label.includes('藤が丘')){
-  const next=stations[index+1];
-  return next?next+'・藤が丘方面':null;
- }
- if(label.includes('高畑')){
-  const next=stations[index-1];
-  return next?next+'・高畑方面':null;
- }
- return direction;
+ const terminal=routeData.ends.find(end=>label.includes(end));
+ if(!terminal)return direction;
+ const step=routeData.ends[0]===terminal?-1:1;
+ const next=routeData.stations[index+step];
+ return next?next+'・'+terminal+'方面':null;
 }
-
 function requestSubwayNextTrains(force){
  if(force)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  if(subwayNextBusy){if(force)subwayNextRefreshPending=true;return;}
@@ -4018,8 +4017,13 @@ window.receiveSubwayNextTrain=function(raw){
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
-  const index=nearbyStationResults.findIndex(st=>String(st.name||'').replace(/駅$/,'')===item.station);
-  if(index>=0){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(nearbyStationResults[index]);}
+  (nearbyStationResults||[]).forEach((st,index)=>{
+   const stName=String(st.name||'').replace(/駅$/,'');
+   const identified=api&&api.getLine?api.getLine(st):null;
+   if(stName!==item.station||!identified||identified.line!==item.line)return;
+   const el=document.getElementById('stationLastTrain_'+index);
+   if(el)el.innerHTML=renderNagoyaLastTrain(st);
+  });
  }
  sendNextSubwayQuery();
 };
