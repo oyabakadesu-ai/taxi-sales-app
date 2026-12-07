@@ -7,7 +7,7 @@
  ]);
  const LINE_CODES = {H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'桜通線',K:'上飯田線'};
  const SOURCE_URLS = {
-  '東山線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',
+  '東山線':'https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',
   '名城線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',
   '名港線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',
   '鶴舞線':'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000190.htm',
