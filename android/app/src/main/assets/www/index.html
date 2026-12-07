@@ -2,7 +2,7 @@
 <!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.160 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.161 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3922,18 +3922,18 @@ function parseSubwayNextTimes(html,hour,minute){
  const after=normalized.match(/以降の時刻表です[。．.]?([\s\S]*)/);
  const validPage=!!after;
  const scheduleText=after?after[1]:normalized;
+ const queryHour=Number(hour),queryMinute=Number(minute);
  const times=[],hourPattern=/(\d{1,2})時[。．.]([\s\S]*?)(?=\d{1,2}時[。．.]|$)/g;
  let match;
  while((match=hourPattern.exec(scheduleText))!==null){
   const h=Number(match[1]),minutes=match[2].match(/(\d{1,2})分/g)||[];
   minutes.forEach(value=>{
    const m=Number(value.match(/\d+/)[0]);if(h<=23&&m<=59){
-    let total=h*60+m;if(h<4)total+=1440;
+    let total=h*60+m;if(queryHour<4||h<4)total+=1440;
     times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
    }
   });
  }
- const queryHour=Number(hour),queryMinute=Number(minute);
  let queryTotal=queryHour*60+queryMinute;if(queryHour<4)queryTotal+=1440;
  const unique=Array.from(new Map(times.map(t=>[t.total,t])).values()).sort((a,b)=>a.total-b.total);
  const future=unique.filter(t=>t.total>=queryTotal);

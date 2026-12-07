@@ -119,6 +119,10 @@ jobs:
           assert.equal(parsed.next.time,'23:59','subway parser must retain a departure at the requested minute');
           parsed=parseNext('平日 23時59分以降の時刻表です。23時。58分。','23','59');
           assert.equal(parsed.next,null,'subway parser must show end-of-service when no later train exists');
+          parsed=parseNext('平日 03時59分以降の時刻表です。5時。05分。','03','59');
+          assert.equal(parsed.next.time,'05:05','subway parser must roll 5 AM departures forward before the 4 AM service-day boundary');
+          parsed=parseNext('平日 02時00分以降の時刻表です。3時。05分。5時。00分。','02','00');
+          assert.equal(parsed.next.time,'03:05','subway parser must keep a 3 AM departure ahead of a 5 AM departure');
           global.window={};
           require('./android/app/src/main/assets/www/nagoya-subway-end-data.generated.js');
           const official=window.TSUBAME_NAGOYA_SUBWAY_END_DATA;
