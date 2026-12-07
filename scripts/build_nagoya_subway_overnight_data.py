@@ -76,30 +76,40 @@ def extract_pdf(line, direction, filename, target_names):
     page = doc[0]
     width = page.rect.width
     found = {}
-    debug_words = page.get_text("words")
-    if filename.startswith("東山線（高畑"):
-        print("PDF DEBUG PAGE", page.rect, "TARGETS", target_names)
-        print("PDF DEBUG SIDE WORDS", [(round(w[0],1), round(w[1],1), w[4]) for w in debug_words if w[0] < 110 or w[0] > width * 0.86][:80])
-        print("PDF DEBUG ROWS", [(round(y,1), "".join(w[4] for w in sorted(ws,key=lambda w:w[0]) if w[0]<width*.12), "".join(w[4] for w in sorted(ws,key=lambda w:w[0]) if w[0]>width*.88), [w[4] for w in ws if TIME_RE.fullmatch(w[4])][:3]) for y,ws in row_groups(debug_words) if any(w[0]<width*.12 or w[0]>width*.88 for w in ws)][:12])
-    for _, words in row_groups(page.get_text("words")):
-        left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.12))
-        right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.88))
+    words = page.get_text("words")
+    side_words = [w for w in words if w[0] < width * 0.12 or w[0] > width * 0.88]
+    time_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88 and TIME_RE.search(w[4])]
+    station_rows = []
+    for y, group in row_groups(side_words):
+        left = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] < width * 0.12))
+        right = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] > width * 0.88))
         candidates = [name for name in target_names if name and (name in left or name in right)]
-        if not candidates:
+        if candidates:
+            station_rows.append((y, max(candidates, key=len), left, right))
+    time_rows = []
+    for y, group in row_groups(time_words):
+        values = []
+        for word in sorted(group, key=lambda w: w[0]):
+            values.extend(TIME_RE.findall(word[4]))
+        if values:
+            time_rows.append((y, values))
+    terminal_by_direction = {
+        "高畑行き": "高畑", "藤が丘行き": "藤が丘",
+        "金山行き": "金山", "名古屋港行き": "名古屋港",
+        "上小田井行き": "上小田井", "赤池行き": "赤池",
+        "太閤通行き": "太閤通", "徳重行き": "徳重",
+    }
+    for y, station, left, right in station_rows:
+        nearest = min(time_rows, key=lambda item: abs(item[0] - y), default=None)
+        if nearest is None or abs(nearest[0] - y) > 14:
             continue
-        station = max(candidates, key=len)
-        center_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88]
-        center_text = " ".join(w[4] for w in sorted(center_words, key=lambda w: w[0]))
-        times = TIME_RE.findall(center_text)
-        if not times:
-            continue
-        arrival_only = "着" in left or "着" in right
+        times = nearest[1]
         if station in found:
             raise RuntimeError(f"{filename}: duplicate station row for {station}")
         found[station] = {
             "direction": direction,
             "times": times,
-            "arrivalOnly": arrival_only,
+            "arrivalOnly": terminal_by_direction.get(direction) == station,
             "sourceUrl": url,
         }
     missing = sorted(set(target_names) - set(found))
