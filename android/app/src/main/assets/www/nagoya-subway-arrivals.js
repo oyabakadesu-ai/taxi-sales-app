@@ -121,7 +121,7 @@
     return destination<0||destination===target?null:destination>target;
    });
    const targetRow=rows[target];
-   const trains=labels.map((direction,i)=>({direction,time:normalizeOfficialTime(targetRow[i+1])||String(targetRow[i+1]||'').trim()})).filter(x=>x.time);
+   const trains=labels.map((direction,i)=>{const rawTime=String(targetRow[i+1]||'').trim();return {direction,time:normalizeOfficialTime(rawTime)||rawTime,terminalArrival:/着/.test(rawTime)};}).filter(x=>x.time);
    found.push({
     line,url:data.sourceUrl||SOURCE_URLS[line],station,rows,labels,
     forwardColumns,trains,context:String(table.context||''),
