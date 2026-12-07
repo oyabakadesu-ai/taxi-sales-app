@@ -99,7 +99,7 @@
   if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
   let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p><p>'+escapeHtml(p.reason)+'。次の候補を確認してみてください。</p><ol>';
   spots.forEach(n=>{html+='<li><b>'+escapeHtml(n)+'</b>'+(area&&n===area.name?'（現在地に近い候補）':'')+'</li>';});
-  html+=historyHtml+'</ol><p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
+  html+='</ol>'+historyHtml+'<p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
  }
  window.TSUBAME_TIME_LOCATION_ADVISOR={analyze,render ,renderLive};
 })();
