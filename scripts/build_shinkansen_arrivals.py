@@ -84,6 +84,9 @@ def parse_page(page, direction, day_values, departure_values, source_url):
     for station_row in rows:
         if not any(re.search(r"名古屋|Nagoya", re.sub(r"\s+", "", item["text"]), re.I) for item in station_row["spans"]):
             continue
+        station_label = " ".join(item["text"] for item in station_row["spans"])
+        is_departure_row = bool(re.search(r"\bDe\.?\b", station_label, re.I) or "発" in station_label)
+        is_arrival_row = bool(re.search(r"\bAr\.?\b", station_label, re.I) or "着" in station_label)
         header = max(
             (row for row in train_rows if row["y"] < station_row["y"]),
             key=lambda row: row["y"],
@@ -176,7 +179,7 @@ def main():
             "revision": "2026-03-14",
             "status": "unavailable",
             "sourcePage": SOURCE_PAGE,
-            "sourceNote": "公式時刻表から名古屋駅の到着時刻を検証できなかったため、未確認時刻は表示しません。公式時刻表ページを確認してください。",
+            "sourceNote": "公式時刻表から名古屋駅の到着・発車時刻を検証できなかったため、未確認時刻は表示しません。公式時刻表ページを確認してください。",
             "arrivals": {},
             "departures": {"to_osaka": {"weekday": [], "holiday": []}, "to_tokyo": {"weekday": [], "holiday": []}},
         }
@@ -190,7 +193,7 @@ def main():
         encoding="utf-8",
     )
     if payload["status"] == "available":
-        print("JR Central Shinkansen Nagoya-only directional arrival data generated")
+        print("JR Central Shinkansen Nagoya-only directional arrival and next-departure data generated")
 
 
 if __name__ == "__main__":
