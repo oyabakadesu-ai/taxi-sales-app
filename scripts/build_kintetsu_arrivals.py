@@ -12,10 +12,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = "https://eki.kintetsu.co.jp/norikae/T5"
+BASE = "https://eki.kintetsu.co.jp/english/T5"
 REVISION = "2026-03-14"
 OUT = Path("android/app/src/main/assets/www/kintetsu-last-arrivals.generated.js")
-# Official Kintetsu Nagoya Line station codes (413-1 through 413-11).
+# Official Kintetsu English T5 endpoint station codes (413-1 through 413-11).
+# The English timetable page exposes a stable station heading and is also
+# indexed with readable train destination/minute labels.
 STATIONS = [
     ("近鉄名古屋", "413-1"),
     ("米野", "413-2"),
@@ -135,12 +137,22 @@ def main():
             rows = []
             for direction, label in ((1, "近鉄名古屋方面"), (2, "伊勢中川方面")):
                 html, url = fetch_page(code, direction, day_type)
-                # Kintetsu labels its terminal simply as 「名古屋駅」 on
-                # T5 pages; the app's canonical station name is 「近鉄名古屋」.
-                aliases = ("名古屋",) if station == "近鉄名古屋" else ()
-                accepted_names = (station, station + "駅", *aliases)
-                if not any(name in html for name in accepted_names):
-                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} {url}")
+                english_names = {
+                    "近鉄名古屋": "Kintetsu-Nagoya",
+                    "米野": "Komeno",
+                    "黄金": "Kogane",
+                    "烏森": "Karasumori",
+                    "近鉄八田": "Kintetsu-Hatta",
+                    "伏屋": "Fushiya",
+                    "戸田": "Toda",
+                    "近鉄蟹江": "Kintetsu-Kanie",
+                    "富吉": "Tomiyoshi",
+                    "佐古木": "Sakogi",
+                    "近鉄弥富": "Kintetsu-Yatomi",
+                }
+                expected = english_names[station]
+                if expected.lower() not in html.lower():
+                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} ({expected}) {url}")
                 time = parse_last_departure(html, station, label)
                 rows.append({"direction": label, "time": time, "sourceUrl": url, "kind": "official-departure"})
                 print(f"{station} {day_type} {label}: {time}")
