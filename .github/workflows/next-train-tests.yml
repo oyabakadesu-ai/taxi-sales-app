@@ -7,6 +7,7 @@ on:
       - 'tests/next-train-selector.test.js'
       - 'scripts/build_linimo_full_timetable.py'
       - 'tests/test_linimo_full_timetable.py'
+      - 'scripts/inspect_nagoya_subway_voice_form.py'
       - 'scripts/build_station_data.py'
       - 'scripts/build_area_railway_inventory.py'
       - '.github/workflows/next-train-tests.yml'
@@ -24,6 +25,8 @@ jobs:
           python-version: '3.12'
       - name: Install PDF parser
         run: python -m pip install pymupdf
+      - name: Inspect official Nagoya subway voice timetable form
+        run: python scripts/inspect_nagoya_subway_voice_form.py
       - name: Run isolated next-train logic tests
         run: node tests/next-train-selector.test.js
       - name: Run Linimo full-timetable parser fixture tests
