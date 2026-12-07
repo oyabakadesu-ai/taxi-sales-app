@@ -3973,6 +3973,13 @@ function renderNagoyaSubwayLastTrain(st){
 function renderNagoyaLastTrain(st){
  const subway=renderNagoyaSubwayLastTrain(st);
  if(getNagoyaSubwayLastTrain(st).length)return subway;
+ const meitetsuNext=window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures
+  ?window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures(st,window.TSUBAME_SUBWAY_OPENED_AT||new Date()):null;
+ if(meitetsuNext&&meitetsuNext.length){
+  const rows=meitetsuNext.map(item=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(item.direction)+(item.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+(item.next?eventEscape(item.next):(item.hasSchedule?'本日の運行終了':'時刻未確認'))+'</b></div>').join('');
+  const links=meitetsuNext.filter(item=>item.sourceUrl).map(item=>'<button type="button" class="secondary" style="margin:5px 5px 0 0;padding:6px 9px;font-size:11px" onclick="openNearbyExternal(\''+item.sourceUrl+'\')">'+eventEscape(item.direction)+'・公式時刻表</button>').join('');
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>次発（名鉄公式時刻表・アプリを開いた時刻基準）</b>'+rows+'<div style="font-size:11px;margin-top:5px">駅ごとの公式発車時刻を使用。午前4時に運行日を切り替えます。</div>'+links+'</div>';
+ }
  const aonamiNext=window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.getNextDepartures
   ?window.TSUBAME_AONAMI_ARRIVALS.getNextDepartures(st,window.TSUBAME_SUBWAY_OPENED_AT||new Date()):null;
  if(aonamiNext&&aonamiNext.length){
