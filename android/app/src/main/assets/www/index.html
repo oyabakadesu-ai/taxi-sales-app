@@ -3940,7 +3940,7 @@ function parseSubwayNextTimes(html,hour,minute){
  const body=doc.body?(doc.body.innerText||doc.body.textContent||''):'';
  const normalized=String(body)
   .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-  .replace(/[：]/g,':').replace(/\\s+/g,' ').trim();
+  .replace(/[：]/g,':').replace(/\s+/g,' ').trim();
  // 交通局の応答は端末・HTML形式によって「14時。55分。」「14時55分」
  // 「14:55」のいずれでも返るため、時刻表開始位置を確認してから複数形式を読む。
  const marker=/(?:以降の時刻表です|以降.{0,12}時刻表)/.exec(normalized);
@@ -3948,7 +3948,7 @@ function parseSubwayNextTimes(html,hour,minute){
  const scheduleText=marker?normalized.slice(marker.index+marker[0].length):'';
  const queryHour=Number(hour),queryMinute=Number(minute);
  const times=[];
- const timePattern=/(?:(\\d{1,2})\\s*時\\s*[。．.、,：:]?\\s*(\\d{1,2})\\s*分|(\\d{1,2}):(\\d{2}))/g;
+ const timePattern=/(?:(\d{1,2})\s*時\s*[。．.、,：:]?\s*(\d{1,2})\s*分|(\d{1,2}):(\d{2}))/g;
  let match;
  while(validPage&&(match=timePattern.exec(scheduleText))!==null){
   const h=Number(match[1]||match[3]),m=Number(match[2]||match[4]);
