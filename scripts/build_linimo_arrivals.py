@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Build Linimo last-arrival estimates from official station departure PDFs.
+"""Build Linimo next-departure schedules and last-arrival estimates from official PDFs.
 
-Arrival estimates use the previous station's official departure time plus the
-published inter-station running time. The timetable's green/red seasonal rows
-are kept separate; no station departure is mislabeled as an arrival.
+Full station departure rows are retained for next-train lookup. Arrival estimates
+remain a separate derived dataset based on the previous station and segment time.
 """
 import json
 import re
@@ -49,7 +48,7 @@ def color_type(color):
 
 def service_minute(hour, minute):
     value = hour * 60 + minute
-    return value + 1440 if hour == 0 else value
+    return value + 1440 if hour < 4 else value
 
 
 def format_time(value):
@@ -127,6 +126,18 @@ def main():
             print("Linimo official departure PDF parsed:", station, direction, url)
         departures[station] = directions
 
+    next_departures = {}
+    for index, station in enumerate(STATIONS):
+        next_departures[station] = {}
+        for direction, schedules in departures[station].items():
+            next_departures[station][direction] = {
+                "sourceUrl": pdf_url(index, direction),
+                "schedules": {
+                    key: [format_time(value) for value in values]
+                    for key, values in schedules.items()
+                },
+            }
+
     payload = {}
     for index, station in enumerate(STATIONS):
         payload[station] = {}
@@ -170,11 +181,12 @@ def main():
             "revision": REVISION,
             "sourcePage": PAGE,
             "stations": payload,
+            "departures": next_departures,
             "segmentMinutes": SEGMENTS,
         }, ensure_ascii=False, separators=(",", ":")) + ";\n"
     )
     OUT.write_text(js, encoding="utf-8")
-    print("Linimo official timetable based estimates generated:", len(payload), "stations / 3 timetable types")
+    print("Linimo official timetable data generated:", len(payload), "stations / full departure times + 3 arrival-estimate timetable types")
 
 
 if __name__ == "__main__":
