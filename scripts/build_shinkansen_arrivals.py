@@ -70,7 +70,7 @@ def nearest_text(row, x, tolerance=24):
     return " ".join(item["text"] for item in matches)
 
 
-def parse_page(page, direction, day_values):
+def parse_page(page, direction, day_values, departure_values, source_url):
     rows = page_rows(page)
     if not rows:
         return 0
@@ -115,7 +115,12 @@ def parse_page(page, direction, day_values):
                 continue
             weekday_ok = "土休日運休" not in destination
             holiday_ok = "平日運休" not in destination
-            record = {"time": fmt(value), "train": col[1]}
+            record = {"time": fmt(value), "train": col[1], "sourceUrl": source_url}
+            if is_departure_row and not is_arrival_row:
+                if weekday_ok:
+                    departure_values[direction]["weekday"].append(record)
+                if holiday_ok:
+                    departure_values[direction]["holiday"].append(record)
             if weekday_ok and (day_values[direction]["weekday"] is None or value > day_values[direction]["weekday"][0]):
                 day_values[direction]["weekday"] = (value, record)
             if holiday_ok and (day_values[direction]["holiday"] is None or value > day_values[direction]["holiday"][0]):
@@ -126,14 +131,16 @@ def parse_page(page, direction, day_values):
 
 def main():
     results = {}
+    departures = {"to_osaka": {"weekday": [], "holiday": []}, "to_tokyo": {"weekday": [], "holiday": []}}
     diagnostics = {}
     try:
         for direction, url in PDFS.items():
             doc = fitz.open(stream=fetch(url), filetype="pdf")
             day_values = {direction: {"weekday": None, "holiday": None}}
+            departure_values = {direction: {"weekday": [], "holiday": []}}
             parsed_cells = 0
             for page in doc:
-                parsed_cells += parse_page(page, direction, day_values)
+                parsed_cells += parse_page(page, direction, day_values, departure_values, url)
             diagnostics[direction] = {"pages": doc.page_count, "nagoyaCells": parsed_cells}
             if not parsed_cells:
                 raise RuntimeError(f"Nagoya arrival cells not found in official PDF: {direction}")
@@ -143,6 +150,12 @@ def main():
                 if item is None:
                     raise RuntimeError(f"No Nagoya arrival candidates: {direction} {day_type}")
                 results[direction][day_type] = item[1]
+            departure_key = "to_osaka" if direction == "tokyo" else "to_tokyo"
+            for day_type in ("weekday", "holiday"):
+                unique = {(item["time"], item["train"]): item for item in departure_values[direction][day_type]}
+                departures[departure_key][day_type] = sorted(unique.values(), key=lambda item: (parse_time(item["time"]), item["train"]))
+                if not departures[departure_key][day_type]:
+                    raise RuntimeError(f"No verified Nagoya departure rows in official PDF: {direction} {day_type}")
             print(
                 f"JR Central Nagoya arrivals {direction}: "
                 f"weekday {results[direction]['weekday']['time']} "
@@ -165,6 +178,7 @@ def main():
             "sourcePage": SOURCE_PAGE,
             "sourceNote": "公式時刻表から名古屋駅の到着時刻を検証できなかったため、未確認時刻は表示しません。公式時刻表ページを確認してください。",
             "arrivals": {},
+            "departures": {"to_osaka": {"weekday": [], "holiday": []}, "to_tokyo": {"weekday": [], "holiday": []}},
         }
         print("WARNING: JR Central Nagoya Shinkansen times not extracted; safe empty data written:", repr(exc))
         if diagnostics:
