@@ -1,7 +1,7 @@
 {
-  "version": "1.9.173",
-  "releaseNotes": "走行中も前面表示中は15秒間隔・50m移動を目安にGPSを継続取得し、最寄り駅を自動更新。アプリを閉じると位置情報取得を停止。手動更新も維持。",
+  "version": "1.9.174",
+  "releaseNotes": "天神山・浄心周辺の現在地エリア判定を修正",
   "updatedAt": "2026-12-08",
-  "versionCode": 260,
-  "versionName": "1.9.173"
+  "versionCode": 261,
+  "versionName": "1.9.174"
 }
