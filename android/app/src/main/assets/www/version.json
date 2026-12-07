@@ -1,7 +1,7 @@
 {
-  "version": "1.9.165",
-  "releaseNotes": "地下鉄の次発取得で方面を特定できない場合の表示を改善。確認中のまま残らないよう修正。",
+  "version": "1.9.166",
+  "releaseNotes": "地下鉄の名城線・鶴舞線の次発方面検索と、同一駅の複数路線カードへの結果反映を修正。",
   "updatedAt": "2026-12-07",
-  "versionCode": 252,
-  "versionName": "1.9.165"
+  "versionCode": 253,
+  "versionName": "1.9.166"
 }
