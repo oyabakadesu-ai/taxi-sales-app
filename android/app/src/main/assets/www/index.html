@@ -87,11 +87,11 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
   <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
-  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、開催日が近いイベントを、全会場から直近2日分だけ表示します。</p>
+  <p id="nagoyaLocalEventHint" class="muted" role="status">情報を更新すると、開催日が近いイベントを、バンテリンドームとIGアリーナを表示し、その他の会場は詳細から確認できます。</p>
   <div id="nagoyaVenueEventsList" class="events-collapsed" style="display:grid;gap:9px;margin-top:10px">
    <div class="muted">IGアリーナ・愛知県武道館・バンテリンドーム ナゴヤ・日本ガイシホール・愛知県芸術劇場</div>
   </div>
-  <button id="nagoyaEventsMoreButton" class="secondary" type="button" style="display:none;width:100%;margin-top:8px" onclick="toggleNagoyaEventsMore()">残りのイベント情報を表示</button>
+  <button id="nagoyaEventsMoreButton" class="secondary" type="button" style="display:none;width:100%;margin-top:8px" onclick="toggleNagoyaEventsMore()">詳細を見る</button>
   <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
  </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
@@ -3537,7 +3537,7 @@ function updateNagoyaEventsMoreButton(){
  if(!list||!button)return;
  const count=list.children.length;
  button.style.display=count>2?'block':'none';
- button.textContent=list.classList.contains('events-collapsed')?'残りのイベント情報を表示（全'+count+'件）':'閉じる（2件だけ表示）';
+ button.textContent=list.classList.contains('events-collapsed')?'詳細を見る（全'+count+'件）':'閉じる（2件だけ表示）';
 }
 function toggleNagoyaEventsMore(){
  const list=document.getElementById('nagoyaVenueEventsList');
