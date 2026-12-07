@@ -971,7 +971,7 @@ function findTotalRevenueLabelRect(data,width,height){
  }
  for(const g of groups){
   const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
-  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\\s　]/g,'')).join('');
+  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\s　]/g,'')).join('');
   // 先頭の「総」が「絵」と誤認識されるケースも対象にする。
   if(!/(?:総|絵).{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
   const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
@@ -1286,7 +1286,7 @@ async function readReportPhoto(){
    if(!item||!item.text||hasMojibake(item.text))return false;
    const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    if(type==='sales'){
-    const hasDate=/(?:^|[^0-9])\\d{2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
+    const hasDate=/(?:^|[^0-9])\\d{2}\s*[/.-]\s*\\d{1,2}\s*[/.-]\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
     const start=findLabeledTime(item.text,[/始業/,/出庫/,/出発/,/勤務開始/]);
     const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
     return hasEnoughSalesOcrCoverage(hasDate,start,end,item.confidence,hits);
@@ -1748,7 +1748,7 @@ function extractAmountNearLabel(text,label){
    : [label];
  let at=-1,matchedLength=0;
  for(const alias of aliases){
-  const spaced=alias.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+  const spaced=alias.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\s*');
   const re=new RegExp(spaced);
   const m=re.exec(source);
   if(m){at=m.index;matchedLength=m[0].length;break;}
@@ -1768,7 +1768,7 @@ function extractAmountNearLabel(text,label){
  const stopLabels=['給与対象営収','給与対象芝収','総営収','絵営収','総収','現収','未収','現金','立替','手配料金'];
  let stop=-1;
  for(const other of stopLabels){
-  const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'));
+  const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\s*'));
   const m=re.exec(suffix);
   if(m&&(stop<0||m.index<stop))stop=m.index;
  }
@@ -2975,7 +2975,7 @@ function parseNearbyStationResponse(raw,contentType){
   if(!root||!['osm','overpass','xml'].includes(rootName)){
    const title=doc.getElementsByTagName('title')[0];
    const message=doc.getElementsByTagName('message')[0]||doc.getElementsByTagName('error')[0]||doc.getElementsByTagName('faultstring')[0]||doc.getElementsByTagName('body')[0];
-   const detail=String((message&&message.textContent)||(title&&title.textContent)||root&&root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,110);
+   const detail=String((message&&message.textContent)||(title&&title.textContent)||root&&root.textContent||'').replace(/\s+/g,' ').trim().slice(0,110);
    throw new Error('駅データ形式ではないXML（root='+rootName+', type='+(mime||'不明')+'）'+(detail?'：'+detail:''));
   }
   const elements=[];
@@ -3000,7 +3000,7 @@ function parseNearbyStationResponse(raw,contentType){
   }
   return {elements:elements};
  }
- const preview=source.replace(/\\s+/g,' ').slice(0,110);
+ const preview=source.replace(/\s+/g,' ').slice(0,110);
  throw new Error('JSON/XML以外の応答（Content-Type: '+(mime||'不明')+'）：'+preview);
 }
 function normalizeNearbyStations(payload,lat,lon){
@@ -3710,14 +3710,14 @@ window.onSubwayOfficialHtml=function(id,html,error){
   Array.from(doc.querySelectorAll('h1,h2,h3,h4,table')).forEach(node=>{
    const tag=String(node.tagName||'').toLowerCase();
    if(/^h[1-4]$/.test(tag)){
-    headings[tag]=String(node.textContent||'').replace(/\\s+/g,' ').trim();
+    headings[tag]=String(node.textContent||'').replace(/\s+/g,' ').trim();
     const level=Number(tag.slice(1));
     for(let n=level+1;n<=4;n++)headings['h'+n]='';
     return;
    }
    const context=['h1','h2','h3','h4'].map(k=>headings[k]).filter(Boolean).join(' / ');
    const rows=Array.from(node.querySelectorAll('tr')).map(tr=>
-    Array.from(tr.querySelectorAll('th,td')).map(cell=>String(cell.textContent||'').replace(/\\s+/g,' ').trim())
+    Array.from(tr.querySelectorAll('th,td')).map(cell=>String(cell.textContent||'').replace(/\s+/g,' ').trim())
    ).filter(row=>row.length);
    if(/終発/.test(context) && rows.some(row=>/駅名/.test(String(row[0]||'')))){
     tables.push({context,rows});
@@ -3738,7 +3738,7 @@ window.onSubwayOfficialHtml=function(id,html,error){
    nearbyStationResults.forEach((st,index)=>{
     const target=document.getElementById('stationLastTrain_'+index);
     if(target && /名古屋市交通局|名古屋市営地下鉄|名古屋市|Nagoya Municipal Subway|Nagoya City Subway/.test([st.operator,st.network,st.brand,st.line].join(' ')) &&
-       /東山線|\\bH\\s*0?\\d{1,2}\\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
+       /東山線|\bH\s*0?\\d{1,2}\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
       target.innerHTML=renderNagoyaLastTrain(st);
     }
    });
