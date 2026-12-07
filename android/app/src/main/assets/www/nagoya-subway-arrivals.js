@@ -94,13 +94,12 @@
      if(!Array.isArray(row))return;
      const raw=String(row[stationColumn]||'').trim();
      if(!raw)return;
-     const weekday=raw.match(/平日\\s*(\\d{1,2})時(\\d{2})分/);
-     const holiday=raw.match(/(?:土曜日・日曜日・休日|土休日)\\s*(\\d{1,2})時(\\d{2})分/);
-     if(weekday)trains.push({direction:'犬山・小牧方面（平日）',time:String(Number(weekday[1])).padStart(2,'0')+':'+weekday[2]});
-     if(holiday)trains.push({direction:'犬山・小牧方面（土休日）',time:String(Number(holiday[1])).padStart(2,'0')+':'+holiday[2]});
+     const weekday=raw.match(/平日\\s*(\\d{1,2})時(\\d{2})分着?\/\);\n     const holiday=raw.match\(/(?:土曜日・日曜日・休日|土休日)\\s*(\\d{1,2})時(\\d{2})分/);
+     if(weekday)trains.push({direction:'犬山・小牧方面（平日）',time:String(Number(weekday[1])).padStart(2,'0')+':'+weekday[2],terminalArrival:/着/.test(raw)});
+     if(holiday)trains.push({direction:'犬山・小牧方面（土休日）',time:String(Number(holiday[1])).padStart(2,'0')+':'+holiday[2],terminalArrival:/着/.test(raw)});
      if(!weekday&&!holiday){
       const time=normalizeOfficialTime(raw);
-      if(time)trains.push({direction:(raw.match(/（([^）]+行））/)||[])[1]||'犬山・小牧方面',time});
+      if(time)trains.push({direction:(raw.match(/（([^）]+行））/)||[])[1]||'犬山・小牧方面',time,terminalArrival:/着/.test(raw)});
      }
     });
     if(trains.length)found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:[],forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
@@ -142,7 +141,7 @@
      direction:train.direction,
      time:normalizeOfficialTime(train.time)||train.time.replace(/着/g,''),
      kind:'official',
-     terminalArrival:/着/.test(train.time)
+     terminalArrival:train.terminalArrival===true||/着/.test(train.time)
     });
    });
   });
