@@ -224,7 +224,7 @@ jobs:
           assert.equal(area.stationCount,202,'service-area station coverage must match all 202 stations');
           assert(area.operators.every(x => x.lines.length === x.lineCount), 'service-area line count mismatch');
           console.log('営業圏内路線台帳テスト成功:', area.operatorCount, '社 /', area.lineCount, '路線 /', area.stationCount, '駅');
-          if [ -f android/app/src/main/assets/www/aonami-last-arrivals.generated.js ] && [ -f android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js ]; then
+          if (require('fs').existsSync('android/app/src/main/assets/www/aonami-last-arrivals.generated.js') && require('fs').existsSync('android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js')) {
           require('./android/app/src/main/assets/www/aonami-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/aonami-last-arrivals.js');
           const aonami = window.TSUBAME_AONAMI_ARRIVALS;
@@ -286,9 +286,9 @@ jobs:
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-03T12:00:00+09:00')),'holiday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-04T12:00:00+09:00')),'weekday');
           console.log('Official Meitetsu arrival schedule tests passed');
-          else
-            echo "Skipping Aonami/Meitetsu tests until those routes are implemented."
-          fi
+          } else {
+            console.log('Skipping Aonami/Meitetsu tests until those routes are implemented.');
+          }
           NODE
           node --check android/app/src/main/assets/www/station-data.js
           node <<'NODE'
