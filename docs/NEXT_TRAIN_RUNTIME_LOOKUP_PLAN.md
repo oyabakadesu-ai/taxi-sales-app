@@ -89,6 +89,20 @@ The official Nagoya Station timetable page is directly readable as HTML and expo
 
 This is a promising low-complexity HTML adapter candidate. Implementation still needs to fetch and parse every in-scope station page, verify the reverse-direction station and calendar data, check official temporary notices, and test next/final/no-more-service semantics. Do not treat this one page as complete Aonami coverage.
 
+ 
+### Aonami Line — runtime acquisition design narrowed
+
+The official AN01 Nagoya timetable page was inspected as live HTML on 2026-12-07:
+
+- URL: https://www.aonamiline.co.jp/train/an01-nagoya/an01-timetable
+- The page exposes the station code (AN01), station name, direction heading, and a table with four logical columns: hour / weekday minutes / hour / Saturday-holiday minutes.
+- The table includes hours 5 through 23 plus an explicit 00 row; empty minute cells are meaningful and must not be dropped. The currently displayed revision is 2026-03-14.
+- The station navigation links directly to the timetable page for each of the 11 stations and identifies the available directions. Each station page must be checked against the existing offline station asset; do not blindly include all 11 if a station is outside the configured taxi service-area clip.
+
+The Android app already has a native HttpURLConnection HTML-download pattern in MainActivity.java for official venue pages (VenueEventsBridge / downloadVenueHtml), including host allowlisting, redirect handling, connection/read timeouts, response-size limits and charset detection. This is a better integration point than browser fetch() from the local file:// WebView, where cross-origin restrictions may block the request. Aonami implementation should reuse the safe native-download pattern but add a separate strict allowlist for www.aonamiline.co.jp and constrain requests to verified station timetable paths. Do not expose a generic arbitrary-URL fetch bridge.
+
+Next adapter steps: (1) derive allowed Aonami station names from TSUBAME_STATION_DATA / TSUBAME_AREA_RAILWAY_INVENTORY; (2) map only those stations to official timetable URLs; (3) fetch the current official page on demand through the native bridge; (4) parse weekday vs Saturday/holiday rows and verify a complete hour range; (5) select the next departure and label 終電 only when the complete direction/day table proves the selected row is final; (6) verify date-specific notices before displaying a result. Until these steps and tests are implemented, Aonami remains source-verified, not app-supported.
+
 ### Calendar and exception handling
 
 A normal weekday/holiday timetable is not sufficient when the operator publishes temporary exceptions. The runtime lookup must check official notices for date-specific changes (for example, year-end service calendars, event extras, temporary time changes, suspension or added trains). If a relevant notice cannot be resolved, label the result as unverified rather than silently applying the normal timetable.
