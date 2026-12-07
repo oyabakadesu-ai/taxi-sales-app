@@ -3839,8 +3839,8 @@ function parseSubwayNextTimes(html,hour,minute){
  let queryTotal=queryHour*60+queryMinute;if(queryHour<4)queryTotal+=1440;
  const unique=Array.from(new Map(times.map(t=>[t.total,t])).values()).sort((a,b)=>a.total-b.total);
  const future=unique.filter(t=>t.total>=queryTotal);
- if(!future.length)return {times:unique,next:null,isLast:false,validPage:true};
- return {times:unique,next:future[0],isLast:future.length===1,validPage:true};
+ if(!future.length)return {times:unique,next:null,isLast:false,validPage};
+ return {times:unique,next:future[0],isLast:future.length===1,validPage};
 }
 window.receiveSubwayNextTrain=function(raw){
  const item=subwayNextActive;subwayNextActive=null;
