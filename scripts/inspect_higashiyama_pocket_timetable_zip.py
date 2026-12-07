@@ -50,31 +50,48 @@ def main() -> None:
             raise RuntimeError(f"ZIP expands beyond safety limit: {total_size} bytes")
 
         pdfs = [item for item in members if item.filename.lower().endswith(".pdf")]
-        if not pdfs:
-            raise RuntimeError("No station timetable PDFs were found in the official ZIP")
-
         print(f"Official resource: {final_url}")
         print(f"Archive bytes: {len(archive)}")
         print(f"Members: {len(members)} / PDF files: {len(pdfs)}")
         print(f"Uncompressed bytes: {total_size}")
 
-        for item in pdfs:
+        for item in members:
             raw = bundle.read(item)
-            try:
-                with fitz.open(stream=raw, filetype="pdf") as pdf:
-                    text = "\n".join(page.get_text("text") for page in pdf)
-                    compact = " ".join(text.split())
-                    print(
-                        "PDF:",
-                        item.filename,
-                        "| pages:",
-                        len(pdf),
-                        "| text chars:",
-                        len(compact),
-                    )
-                    print("TEXT SAMPLE:", compact[:700] if compact else "[NO EMBEDDED TEXT]")
-            except Exception as exc:
-                raise RuntimeError(f"Could not inspect PDF {item.filename}: {exc}") from exc
+            suffix = item.filename.rsplit(".", 1)[-1].lower() if "." in item.filename else "[no extension]"
+            signature = raw[:16].hex(" ")
+            print(
+                "MEMBER:",
+                item.filename,
+                "| bytes:",
+                item.file_size,
+                "| suffix:",
+                suffix,
+                "| signature:",
+                signature,
+            )
+            if item.filename.lower().endswith(".pdf"):
+                try:
+                    with fitz.open(stream=raw, filetype="pdf") as pdf:
+                        text = "\\n".join(page.get_text("text") for page in pdf)
+                        compact = " ".join(text.split())
+                        print(
+                            "PDF TEXT:",
+                            item.filename,
+                            "| pages:",
+                            len(pdf),
+                            "| text chars:",
+                            len(compact),
+                        )
+                        print("TEXT SAMPLE:", compact[:700] if compact else "[NO EMBEDDED TEXT]")
+                except Exception as exc:
+                    raise RuntimeError(f"Could not inspect PDF {item.filename}: {exc}") from exc
+            elif suffix in {"txt", "csv", "html", "htm", "xml", "json"}:
+                decoded = raw.decode("utf-8-sig", "replace")
+                print("TEXT SAMPLE:", " ".join(decoded.split())[:700])
+
+        if not pdfs:
+            print("No PDF members: archive uses another format; inspect member listing above before choosing the Android parser.")
+
 
 
 if __name__ == "__main__":
