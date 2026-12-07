@@ -82,17 +82,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
-<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><div id="stationColorBanner" role="status" aria-live="polite" style="display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:12px;border-radius:10px;background:#f3f6f8;border:1px solid #dce4e9"><span id="stationColorSwatch" aria-hidden="true" style="width:30px;height:30px;border-radius:7px;background:#d43b45;border:1px solid #0002;flex:none"></span><div><div style="font-size:12px;color:#657780">本日の駅カラー（午前4時切替）</div><strong id="stationColorName" style="font-size:19px">赤</strong></div></div><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
-<section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
- <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
- <p class="muted">アプリ起動時に取得した現在地から、つばめタクシー営業圏内の近い駅を3件表示します。終電欄には、各方面からその駅へ到着する最終列車の時刻を表示します。到着時刻を確認できていない路線は、発車時刻で代用せず「未対応」と表示します。</p>
- <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
-  <b>🚉 近い駅・最大3件</b>
-  <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
- </div>
- <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。到着時刻は各鉄道会社の公式時刻表で確認できたデータだけを表示します。未対応路線は「未対応」とし、公式時刻表を開いて確認できます。駅位置データ出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
-</section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
   <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
@@ -103,6 +94,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button id="nagoyaEventsMoreButton" class="secondary" type="button" style="display:none;width:100%;margin-top:8px" onclick="toggleNagoyaEventsMore()">残りのイベント情報を表示</button>
   <small class="muted" style="display:block;margin-top:9px">各会場の公式サイト掲載情報を優先します。公式ページに当日の情報が見つからない場合も、イベントがないと断定せず「掲載を確認できません」と表示します。</small>
  </section>
+<section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
+ <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・終電情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
+ <p class="muted">アプリ起動時に取得した現在地から、つばめタクシー営業圏内の近い駅を3件表示します。終電欄には、各方面からその駅へ到着する最終列車の時刻を表示します。到着時刻を確認できていない路線は、発車時刻で代用せず「未対応」と表示します。</p>
+ <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
+  <b>🚉 近い駅・最大3件</b>
+  <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
+ </div>
+ <p class="muted" style="margin-top:8px">駅名・位置・営業圏判定は端末内データで検索します（通信不要）。到着時刻は各鉄道会社の公式時刻表で確認できたデータだけを表示します。未対応路線は「未対応」とし、公式時刻表を開いて確認できます。駅位置データ出典：国土交通省 国土数値情報「鉄道データ」・ESRIジャパン。</p>
+</section>
 <section class="panel" id="nagoyaShipArrivalsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋港・船舶入港情報</h2><button class="secondary" type="button" onclick="refreshNagoyaShipArrivals()">情報を更新</button></div>
  <p id="nagoyaShipArrivalsUpdated" class="muted" style="margin:7px 0">世界各国を巡る大型クルーズ客船を対象に、前港が国内・海外を問わず表示します。公式予定と公開航程情報を照合します。</p>
@@ -378,6 +378,26 @@ function saveClosingDay(){
 }
 function yen(n){return '¥'+Number(n||0).toLocaleString('ja-JP')}
 function localDateString(d=new Date()){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+function getTsubameStationColor(now){
+ const current=now instanceof Date?now:new Date();
+ const serviceDate=new Date(current.getFullYear(),current.getMonth(),current.getDate());
+ if(current.getHours()<4)serviceDate.setDate(serviceDate.getDate()-1);
+ const baseUtc=Date.UTC(2026,0,1);
+ const serviceUtc=Date.UTC(serviceDate.getFullYear(),serviceDate.getMonth(),serviceDate.getDate());
+ const dayIndex=Math.round((serviceUtc-baseUtc)/86400000);
+ const colors=[{name:'赤',hex:'#d43b45'},{name:'緑',hex:'#31965a'},{name:'青',hex:'#3159a8'}];
+ return {...colors[((dayIndex%3)+3)%3],serviceDate};
+}
+function updateTsubameStationColor(){
+ const banner=document.getElementById('stationColorBanner');
+ const swatch=document.getElementById('stationColorSwatch');
+ const name=document.getElementById('stationColorName');
+ if(!banner||!swatch||!name)return;
+ const color=getTsubameStationColor(new Date());
+ swatch.style.backgroundColor=color.hex;
+ name.textContent=color.name;
+ banner.setAttribute('aria-label','本日の駅カラーは'+color.name+'。午前4時に切り替わります');
+}
 function updateHeaderDateTime(){const el=document.getElementById('headerDateTime');if(!el)return;const now=new Date();const date=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(now);const time=new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);el.textContent=date+'　'+time;}
 function currentPeriod(){return periodFor(localDateString())}
 function workGoals(){
@@ -3116,8 +3136,8 @@ function requestNearbyEventLocation(silent){
 }
 const NAGOYA_VENUE_SOURCES=[
  {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
- {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
  {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
+ {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
  {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
  {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/event/'},
  {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'}
@@ -4785,6 +4805,8 @@ function exportCsv(){
 }
 updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
+updateTsubameStationColor();
+setInterval(updateTsubameStationColor,60000);
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 setupAppNavigation();
