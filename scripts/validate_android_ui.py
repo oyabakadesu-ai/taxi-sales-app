@@ -35,17 +35,18 @@ for field in ("boardTime", "alightTime", "boardPlace", "alightPlace", "distance"
     if not ride_fn or field not in ride_fn.group(1):
         raise SystemExit(f"Ride ranking is missing inline detail field: {field}")
 
-scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", source, re.I | re.S)
+# Ignore script-like snippets embedded in HTML templates; they are not executable blocks.
+scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script\\s*>", source, re.I | re.S)
 checked = 0
-for index, js in enumerate(scripts):
-    if not js.strip():
+for index, (attrs, js) in enumerate(scripts):
+    if re.search(r"\\bsrc\\s*=", attrs, re.I) or not js.strip() or "<script" in js.lower():
         continue
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
         tmp.write(js)
         tmp.flush()
         result = subprocess.run(["node", "--check", tmp.name], capture_output=True, text=True)
     if result.returncode:
-        raise SystemExit(f"Inline JavaScript block {index + 1} has a syntax error:\n{result.stderr}")
+        raise SystemExit(f"Inline JavaScript block {index + 1} has a syntax error:\\n{result.stderr}")
     checked += 1
 
 print(f"Android UI regression checks passed; {checked} inline JavaScript blocks syntax-checked.")
