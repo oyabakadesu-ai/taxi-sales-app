@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.171
+// Release build marker: Android 1.9.171 (manifest aligned)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
