@@ -1339,6 +1339,11 @@ public class MainActivity extends Activity {
       pendingWebPause=null;
     }
     if(web!=null)web.onResume();
+    // アプリを開いた／前面に戻した瞬間を、駅の次発検索の基準時刻としてWebViewへ通知する。
+    if(webPageReady && web!=null) mainHandler.postDelayed(() -> {
+      if(web!=null && webPageReady) web.evaluateJavascript(
+          "if(window.onTsubameAppForeground)window.onTsubameAppForeground();",null);
+    },500L);
     if(pendingUpdateApk!=null && android.os.Build.VERSION.SDK_INT>=26 && getPackageManager().canRequestPackageInstalls()) {
       File apk=pendingUpdateApk; pendingUpdateApk=null; promptInstallUpdate(apk,"更新版");
     }
