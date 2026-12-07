@@ -180,7 +180,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
-  <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(36px,9vw,48px);font-weight:850;line-height:1.12;letter-spacing:-.03em">¥0</strong>
+  <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(64px,17vw,84px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
  </div>
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 2px 7px;font-size:13px"><b>目標達成状況</b><strong id="homeGoalBarText">目標未設定</strong></div>
@@ -694,9 +694,8 @@ function renderRideRanking(rides,shift){
  return list.map((ride,i)=>{
   const r=ride.row,components=['cash','ticket','card'].map(k=>r[k]===undefined||r[k]===null||r[k]===''?null:Number(r[k]));
   const componentText=components.every(v=>v!==null)?'<div style="margin-top:7px;font-size:11px;color:#687982">現収 '+yen(components[0])+' ／ チケット '+yen(components[1])+' ／ カード等 '+yen(components[2])+'</div>':'';
-  return '<article class="analysis-ride-card"><div class="ride-top"><span class="ride-rank">'+(i+1)+'位</span><span class="ride-fare">'+yen(ride.fare)+'</span></div>'+
-   '<div class="ride-date">'+escapeHtml(ride.date)+'・'+escapeHtml(ride.shift)+'・'+escapeHtml(r.lineNo??r.rowNo??ride.index+1)+'件目</div>'+
-   '<div class="ride-detail-grid">'+
+  return '<article class="analysis-ride-card"><button type="button" class="analysis-rank-row" style="width:100%;margin:0" onclick="toggleRideDetail(this)"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(ride.date)+'・'+escapeHtml(ride.shift)+'・'+escapeHtml(r.lineNo??r.rowNo??ride.index+1)+'件目</span><span class="rank-sales">'+yen(ride.fare)+'</span></button>'+
+   '<div class="ride-detail-grid hidden">'+
     '<div><small>乗車時刻</small><b>'+escapeHtml(r.boardTime||'—')+'</b></div>'+
     '<div><small>降車時刻</small><b>'+escapeHtml(r.alightTime||'—')+'</b></div>'+
     '<div><small>所要時間</small><b>'+escapeHtml(ride.duration===null?'—':formatDuration(ride.duration))+'</b></div>'+
@@ -708,6 +707,7 @@ function renderRideRanking(rides,shift){
    '</div>'+componentText+'</article>';
  }).join('');
 }
+function toggleRideDetail(button){const card=button&&button.closest('.analysis-ride-card');if(!card)return;const detail=card.querySelector('.ride-detail-grid');if(detail)detail.classList.toggle('hidden');}
 function renderAnalysisOverview(rs,p){
  const day=document.getElementById('analysisDayShiftRanking'),night=document.getElementById('analysisNightShiftRanking');
  if(day)day.innerHTML=renderDailyShiftRanking(rs,'日勤');
@@ -744,7 +744,7 @@ function openAnalysisDay(date){
  const rides=docs.flatMap(d=>(Array.isArray(d.rows)?d.rows:[]).map((row,index)=>({row,index,fare:analysisFare(row)})));
  const dateLabel=new Date(date+'T12:00:00').toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
  const el=document.getElementById('analysisDayInline');if(!el)return;
- const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・営業時間 '+escapeHtml(formatDuration(durationMinutes(record.startTime,record.endTime)))+'</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
+ const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・迎車回数 '+Number(record.dispatchCount??record.dispatch??0)+'回</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
  const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map(x=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(analysisDistanceText(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+(x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
  el.innerHTML='<div class="inline-day-heading"><b>'+escapeHtml(dateLabel)+'の詳細</b><button type="button" class="secondary" onclick="closeAnalysisDetail()">閉じる</button></div>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計です。</p>';
  el.classList.remove('hidden');el.scrollIntoView({behavior:'smooth',block:'nearest'});
