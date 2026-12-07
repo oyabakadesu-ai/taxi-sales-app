@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
+    web.addJavascriptInterface(new SubwayOfficialBridge(), "AndroidSubwayOfficialBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -896,7 +897,7 @@ public class MainActivity extends Activity {
   private String downloadVenueHtml(String address) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
-    if(!("www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
+    if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
        "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
@@ -939,6 +940,25 @@ public class MainActivity extends Activity {
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
     }finally{c.disconnect();}
+  }
+
+  // 東山線の終発情報を、アプリ内アッシーが名古屋市交通局の公式サイトから直接取得する。
+  // 取得内容は端末内で解析し、外部AI/APIには送信しない。
+  private class SubwayOfficialBridge {
+    @JavascriptInterface public void fetchHigashiyamaEndPage(){
+      new Thread(() -> {
+        org.json.JSONObject result=new org.json.JSONObject();
+        final String url="https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm";
+        try{
+          String html=downloadVenueHtml(url);
+          result.put("ok",true);result.put("url",url);result.put("retrievedAt",System.currentTimeMillis());result.put("html",html);
+        }catch(Exception e){
+          try{result.put("ok",false);result.put("url",url);result.put("error",e.getMessage()==null?"公式ページを取得できませんでした":e.getMessage());}catch(Exception ignored){}
+        }
+        final String payload=result.toString();
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveHigashiyamaOfficialPage)window.receiveHigashiyamaOfficialPage("+org.json.JSONObject.quote(payload)+");",null);});
+      }).start();
+    }
   }
 
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
