@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect and make one controlled test query to Nagoya City's official subway timetable.
-
-Uses only the official voice-search form. It first obtains the anti-forgery token
-and session cookie, then submits a test station/day/time. No user location or
-personal data is sent.
-"""
+"""Inspect and make a controlled test query to Nagoya City's official subway timetable."""
 from html.parser import HTMLParser
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 from urllib.parse import urljoin, urlencode
@@ -23,31 +18,29 @@ class PageInspector(HTMLParser):
         self.forms = []
         self.current = None
         self.current_select = None
+        self.current_link = None
         self.text = []
+        self.links = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         tag = tag.lower()
         if tag == "form":
-            self.current = {
-                "action": attrs.get("action", ""),
-                "method": attrs.get("method", "get").lower(),
-                "enctype": attrs.get("enctype", ""),
-                "fields": [],
-                "options": {},
-            }
+            self.current = {"action": attrs.get("action", ""), "method": attrs.get("method", "get").lower(),
+                            "enctype": attrs.get("enctype", ""), "fields": [], "options": {}}
             self.forms.append(self.current)
         elif self.current is not None and tag in ("input", "select", "textarea", "button"):
-            field = {"tag": tag, "name": attrs.get("name", ""),
-                     "type": attrs.get("type", ""), "id": attrs.get("id", ""),
-                     "value": attrs.get("value", "")}
+            field = {"tag": tag, "name": attrs.get("name", ""), "type": attrs.get("type", ""),
+                     "id": attrs.get("id", ""), "value": attrs.get("value", "")}
             self.current["fields"].append(field)
             if tag == "select":
                 self.current_select = field["name"]
                 self.current["options"][self.current_select] = []
-        elif self.current is not None and tag == "option" and self.current_select:
+        elif tag == "option" and self.current is not None and self.current_select:
             self._option_value = attrs.get("value", "")
             self._option_text = []
+        elif tag == "a":
+            self.current_link = {"href": attrs.get("href", ""), "text": []}
         elif tag in ("script", "style"):
             self._skip_text = True
 
@@ -57,12 +50,18 @@ class PageInspector(HTMLParser):
         value = data.strip()
         if value:
             self.text.append(value)
+            if self.current_link is not None:
+                self.current_link["text"].append(value)
         if self.current is not None and getattr(self, "_option_text", None) is not None:
             self._option_text.append(value)
 
     def handle_endtag(self, tag):
         tag = tag.lower()
-        if tag == "option" and self.current is not None and self.current_select:
+        if tag == "a" and self.current_link is not None:
+            self.current_link["text"] = " ".join(self.current_link["text"]).strip()
+            self.links.append(self.current_link)
+            self.current_link = None
+        elif tag == "option" and self.current is not None and self.current_select:
             label = " ".join(getattr(self, "_option_text", [])).strip()
             self.current["options"][self.current_select].append(
                 {"value": getattr(self, "_option_value", ""), "label": label})
@@ -85,8 +84,7 @@ def read_response(opener, request):
 
 
 def main():
-    cookies = CookieJar()
-    opener = build_opener(HTTPCookieProcessor(cookies))
+    opener = build_opener(HTTPCookieProcessor(CookieJar()))
     get_request = Request(SOURCE, headers={"User-Agent": UA, "Accept": "text/html"})
     status, page_url, html = read_response(opener, get_request)
     page = PageInspector()
@@ -108,39 +106,41 @@ def main():
 
     values = {field["name"]: field["value"] for field in form["fields"]
               if field["name"] and field["tag"] == "input"}
-    day_options = form["options"].get("SelectedDayOfWeek", [])
-    weekday = next((o for o in day_options if "平日" in o["label"]), None)
+    weekday = next((o for o in form["options"].get("SelectedDayOfWeek", [])
+                    if "平日" in o["label"]), None)
     if not values.get("__RequestVerificationToken") or not weekday:
         raise SystemExit("Anti-forgery token or weekday option missing; refusing to guess")
-    values.update({
-        "StationName": TEST_STATION,
-        "SelectedDayOfWeek": weekday["value"],
-        "SearchTargetTime": TEST_TIME,
-    })
-    post_request = Request(
-        action,
-        data=urlencode(values).encode("utf-8"),
-        headers={
-            "User-Agent": UA,
-            "Accept": "text/html",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Referer": page_url,
-            "Origin": "https://prd.kotsu.city.nagoya.jp",
-        },
-        method="POST",
-    )
+    values.update({"StationName": TEST_STATION, "SelectedDayOfWeek": weekday["value"],
+                   "SearchTargetTime": TEST_TIME})
+    post_request = Request(action, data=urlencode(values).encode("utf-8"), headers={
+        "User-Agent": UA, "Accept": "text/html", "Content-Type": "application/x-www-form-urlencoded",
+        "Referer": page_url, "Origin": "https://prd.kotsu.city.nagoya.jp"}, method="POST")
     post_status, result_url, result_html = read_response(opener, post_request)
     result = PageInspector()
     result.feed(result_html)
     result_text = " ".join(result.text)
     print("POST status:", post_status)
     print("result_url:", result_url)
-    print("result_text_chars:", len(result_text))
-    print("result_text_sample:", result_text[:5000])
+    print("result_text_sample:", result_text[:3000])
+    print("result_links:", repr(result.links))
+
+    candidate = next((link for link in result.links
+                      if link["text"] == "なごや" and link["href"]), None)
+    if candidate:
+        candidate_url = urljoin(result_url, candidate["href"])
+        candidate_request = Request(candidate_url, headers={
+            "User-Agent": UA, "Accept": "text/html", "Referer": result_url})
+        candidate_status, candidate_final_url, candidate_html = read_response(opener, candidate_request)
+        candidate_page = PageInspector()
+        candidate_page.feed(candidate_html)
+        print("candidate_status:", candidate_status)
+        print("candidate_url:", candidate_final_url)
+        print("candidate_text:", " ".join(candidate_page.text)[:4000])
+        print("candidate_links:", repr(candidate_page.links))
+    else:
+        print("EXACT_STATION_CANDIDATE_NOT_FOUND")
     if post_status < 200 or post_status >= 300:
         raise SystemExit("Official timetable search did not return HTTP success")
-    if not re.search(r"\\d+\\s*時", result_text) and "時刻表" not in result_text:
-        print("WARNING: response did not contain recognizable timetable markers")
 
 
 if __name__ == "__main__":
