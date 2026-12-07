@@ -12,6 +12,7 @@ import fitz
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/linimo-full-timetable.generated.js"
+INVENTORY = ROOT / "android/app/src/main/assets/www/area-railway-inventory.generated.js"
 PAGE = "https://www.linimo.jp/language/en/ride/timetable.php"
 BASE = "https://www.linimo.jp/language/en/assets/file/"
 REVISION = "Official timetable page checked 2026-12-07"
@@ -120,9 +121,36 @@ def pdf_url(index, direction):
     return BASE + SLUGS[index] + suffix + ".pdf"
 
 
-def build_payload(fetcher=fetch):
-    schedules = {}
-    for index, station in enumerate(STATIONS):
+def load_service_station_names():
+    source = INVENTORY.read_text(encoding="utf-8")
+    match = re.search(r"window\\.TSUBAME_AREA_RAILWAY_INVENTORY\\s*=\\s*(\\{.*\\})\\s*;", source, re.S)
+    if not match:
+        raise RuntimeError("営業圏内の鉄道駅インベントリを読み取れません")
+    inventory = json.loads(match.group(1))
+    operator = next((item for item in inventory.get("operators", [])
+                     if item.get("name") == "愛知高速交通"), None)
+    if not operator:
+        raise RuntimeError("営業圏内インベントリに愛知高速交通がありません")
+    names = sorted({name for line in operator.get("lines", [])
+                    for name in line.get("stations", [])})
+    if len(names) != 7:
+        raise RuntimeError(f"リニモの営業圏内駅は7駅を想定しています。実際: {len(names)}駅")
+    unknown = sorted(set(names) - set(STATIONS))
+    if unknown:
+        raise RuntimeError("リニモ公式時刻表駅リストに未登録の営業圏内駅: " + ", ".join(unknown))
+    return names
+
+
+def build_payload(fetcher=fetch, station_names=None):
+    selected_stations = list(station_names if station_names is not None else STATIONS)
+    if not selected_stations or len(set(selected_stations)) != len(selected_stations):
+        raise RuntimeError("Linimo station selection is empty or contains duplicates")
+    unknown = sorted(set(selected_stations) - set(STATIONS))
+    if unknown:
+        raise RuntimeError("Unknown Linimo stations requested: " + ", ".join(unknown))
+    schedules = {
+    for station in selected_stations:
+        index = STATIONS.index(station)
         directions = {}
         for direction in ("up", "down"):
             if (direction == "up" and index == 0) or (direction == "down" and index == len(STATIONS) - 1):
@@ -133,7 +161,8 @@ def build_payload(fetcher=fetch):
         schedules[station] = directions
 
     payload = {}
-    for index, station in enumerate(STATIONS):
+    for station in selected_stations:
+        index = STATIONS.index(station)
         payload[station] = {}
         for schedule_key in ("weekday1", "weekday2", "holiday"):
             direction_rows = []
@@ -157,11 +186,13 @@ def build_payload(fetcher=fetch):
 
 def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    payload = build_payload()
+    service_stations = load_service_station_names()
+    payload = build_payload(station_names=service_stations)
     data = {
         "revision": REVISION,
         "sourcePage": PAGE,
-        "scope": "Linimo full official station departures; preparation-only dataset",
+        "scope": "Linimo full official station departures; taxi service-area stations only; preparation-only dataset",
+        "serviceAreaStations": service_stations,
         "stations": payload
     }
     OUT.write_text(
