@@ -29,6 +29,7 @@ assert.strictEqual(result.isLastTrain,false);
 result=api.getNextTrain(direction,new Date(2026,11,8,0,10,0),'weekday');
 assert.strictEqual(result.time,'24:25');
 assert.strictEqual(result.destination,'星ヶ丘');
+assert.strictEqual(result.isLastTrain,false);
 result=api.getNextTrain(direction,new Date(2026,11,8,0,26,0),'weekday');
 assert.strictEqual(result.time,'25:05');
 assert.strictEqual(result.isLastTrain,true);
