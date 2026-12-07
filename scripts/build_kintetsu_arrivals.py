@@ -103,33 +103,33 @@ def parse_last_departure(html, station, direction_label):
     # immediately preceding hour label. Ignore menu controls and explanatory
     # legend values; a valid train entry must contain a destination/type label.
     hour = None
+    pending_train_label = None
     candidates = []
     for kind, value in parser.events:
         if kind == "text":
-            match = re.fullmatch(r"([0-2]?\d)\s*\|?", value)
+            match = re.fullmatch(r"([0-2]?\\d)\\s*\\|?", value)
             if match:
                 possible = int(match.group(1))
                 if 0 <= possible <= 29:
                     hour = possible
+                    pending_train_label = None
             continue
         if kind != "item":
             continue
-        match = re.search(r"(?:^|\s)(\d{1,2})(?:\s*C)?\s*$", value)
-        if not match or hour is None:
+        # Official T5 separates train destination/type and minute into
+        # adjacent image/link labels. Pair these two labels in document order.
+        if re.fullmatch(r"\\d{1,2}", value):
+            if hour is not None and pending_train_label:
+                minute = int(value)
+                if 0 <= minute < 60:
+                    total = hour * 60 + minute
+                    if hour <= 3:
+                        total += 24 * 60
+                    candidates.append(total)
+            pending_train_label = None
             continue
-        minute = int(match.group(1))
-        if minute >= 60:
-            continue
-        # A time label includes a destination or train class, not merely a
-        # number. Exclude legend and accessibility-only labels.
-        if not re.search(r"[ぁ-んァ-ヶ一-龠A-Za-z]", value):
-            continue
-        total = hour * 60 + minute
-        # The official timetable's 0–3 hour rows belong to the following
-        # service day; roll them forward before selecting the last train.
-        if hour <= 3:
-            total += 24 * 60
-        candidates.append(total)
+        if re.search(r"[ぁ-んァ-ヶ一-龠A-Za-z]", value) and not re.fullmatch(r"\\d+", value):
+            pending_train_label = value
     if not candidates:
         raise RuntimeError(f"{station} {direction_label}: official departure entries not parsed; events={parser.events[:100]!r}; html_head={html[:1200]!r}")
     minutes = max(candidates)
