@@ -22,6 +22,14 @@
   if(n<240)n+=1440;
   return n;
  }
+ function normalizeOfficialTime(value){
+  const raw=String(value||'').replace(/着/g,'').trim();
+  const colon=raw.match(/(\\d{1,2}):(\\d{2})/);
+  if(colon)return String(Number(colon[1])).padStart(2,'0')+':'+colon[2];
+  const japanese=raw.match(/(\\d{1,2})時(\\d{1,2})分/);
+  if(japanese)return String(Number(japanese[1])).padStart(2,'0')+':'+String(Number(japanese[2])).padStart(2,'0');
+  return '';
+ }
  function clockText(value){
   const n=((value%1440)+1440)%1440;
   return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
@@ -73,6 +81,29 @@
     if(line==='名港線'&&!/名港線/.test(section))continue;
    }
    const rawRows=Array.isArray(table.rows)?table.rows:[];
+   if(line==='上飯田線'){
+    const stationHeaderIndex=rawRows.findIndex(row=>Array.isArray(row)&&row.filter(cell=>['平安通','上飯田','小牧','犬山'].includes(normalize(cell))).length>=2);
+    if(stationHeaderIndex<0)continue;
+    const headers=rawRows[stationHeaderIndex].map(x=>String(x||'').trim());
+    const stationColumn=headers.findIndex(x=>normalize(x)===station);
+    if(stationColumn<0)continue;
+    const trains=[];
+    rawRows.slice(stationHeaderIndex+1).forEach(row=>{
+     if(!Array.isArray(row))return;
+     const raw=String(row[stationColumn]||'').trim();
+     if(!raw)return;
+     const weekday=raw.match(/平日\\s*(\\d{1,2})時(\\d{2})分/);
+     const holiday=raw.match(/(?:土曜日・日曜日・休日|土休日)\\s*(\\d{1,2})時(\\d{2})分/);
+     if(weekday)trains.push({direction:'犬山・小牧方面（平日）',time:String(Number(weekday[1])).padStart(2,'0')+':'+weekday[2]});
+     if(holiday)trains.push({direction:'犬山・小牧方面（土休日）',time:String(Number(holiday[1])).padStart(2,'0')+':'+holiday[2]});
+     if(!weekday&&!holiday){
+      const time=normalizeOfficialTime(raw);
+      if(time)trains.push({direction:(raw.match(/（([^）]+行））/)||[])[1]||'犬山・小牧方面',time});
+     }
+    });
+    if(trains.length)found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:[],forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
+    continue;
+   }
    const headerIndex=rawRows.findIndex(row=>Array.isArray(row)&&/駅名/.test(String(row[0]||'')));
    if(headerIndex<0)continue;
    const headers=rawRows[headerIndex].map(x=>String(x||'').trim());
@@ -86,7 +117,7 @@
     return destination<0||destination===target?null:destination>target;
    });
    const targetRow=rows[target];
-   const trains=labels.map((direction,i)=>({direction,time:String(targetRow[i+1]||'').trim()})).filter(x=>x.time);
+   const trains=labels.map((direction,i)=>({direction,time:normalizeOfficialTime(targetRow[i+1])||String(targetRow[i+1]||'').trim()})).filter(x=>x.time);
    found.push({
     line,url:data.sourceUrl||SOURCE_URLS[line],station,rows,labels,
     forwardColumns,trains,context:String(table.context||''),
@@ -107,7 +138,7 @@
     // Only rows explicitly marked 着 are terminal arrival times.
     trains.push({
      direction:train.direction,
-     time:train.time.replace(/着/g,''),
+     time:normalizeOfficialTime(train.time)||train.time.replace(/着/g,''),
      kind:'official',
      terminalArrival:/着/.test(train.time)
     });
