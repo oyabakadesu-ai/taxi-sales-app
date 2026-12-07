@@ -3992,15 +3992,33 @@ function renderNagoyaTaxiEntryColor(date=new Date()){
  if(!rotation){value.textContent='色の判定ができません';note.textContent='色判定機能を読み込めませんでした。';return;}
  const result=rotation.getColor(date);
  if(!result){value.textContent='日付を確認してください';note.textContent='有効な日付を指定してください。';return;}
- const year=date.getFullYear(),month=date.getMonth(),day=date.getDate();
+ const [year,month,day]=result.dateKey.split('-').map(Number);
  const palette={赤:{hex:'#c93643',bg:'#fff1f1'},緑:{hex:'#21864b',bg:'#edf8f0'},青:{hex:'#2855a5',bg:'#eef3ff'}};
  const style=palette[result.color];
  value.textContent=result.color+'色';
  value.style.color=style.hex;
  const panel=document.getElementById('nagoyaTaxiEntryColor');
  if(panel)panel.style.background=style.bg;
- note.textContent=year+'年'+(month+1)+'月'+day+'日 の連続3色ローテーション（2026年1月1日を赤として算出）';
+ note.textContent=year+'年'+month+'月'+day+'日の営業日カラー（毎朝4:00切替）';
 }
+
+function scheduleNagoyaTaxiEntryColorRefresh(){
+ if(window.nagoyaTaxiEntryColorTimer)clearTimeout(window.nagoyaTaxiEntryColorTimer);
+ const now=new Date();
+ const next=new Date(now.getFullYear(),now.getMonth(),now.getDate(),4,0,0,0);
+ if(next<=now)next.setDate(next.getDate()+1);
+ window.nagoyaTaxiEntryColorTimer=setTimeout(()=>{
+  renderNagoyaTaxiEntryColor(new Date());
+  scheduleNagoyaTaxiEntryColorRefresh();
+ },Math.max(0,next.getTime()-now.getTime()));
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){
+  renderNagoyaTaxiEntryColor(new Date());
+  scheduleNagoyaTaxiEntryColorRefresh();
+ }
+});
+
 async function assistantRefreshCurrentAdvice(){renderNagoyaTaxiEntryColor(new Date());const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
 async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
 function assistantDateRange(){
@@ -4779,6 +4797,7 @@ function exportCsv(){
 }
 updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
+scheduleNagoyaTaxiEntryColorRefresh();
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 setupAppNavigation();
