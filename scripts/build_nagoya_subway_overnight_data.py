@@ -100,8 +100,16 @@ def extract_pdf(line, direction, filename, target_names):
     # left/right station-label columns in a vertical band around each time row.
     # This keeps destination annotations in the center columns out of matching.
     for y, times in time_rows:
-        band = [w for w in side_words if abs(((w[1] + w[3]) / 2) - y) <= 15]
-        label_text = norm("".join(w[4] for w in sorted(band, key=lambda w: (w[0], w[1]))))
+        band = [w for w in side_words if abs(((w[1] + w[3]) / 2) - y) <= 18]
+        # Read each edge column independently, top-to-bottom. Sorting by x
+        # first interleaves wrapped left/right labels and breaks long names.
+        left_text = norm("".join(w[4] for w in sorted(
+            (w for w in band if w[0] < width * 0.12),
+            key=lambda w: ((w[1] + w[3]) / 2, w[0]))))
+        right_text = norm("".join(w[4] for w in sorted(
+            (w for w in band if w[0] > width * 0.88),
+            key=lambda w: ((w[1] + w[3]) / 2, w[0]))))
+        label_text = left_text + "|" + right_text
         candidates = [name for name in target_names if name and norm(name) in label_text]
         if not candidates:
             continue
