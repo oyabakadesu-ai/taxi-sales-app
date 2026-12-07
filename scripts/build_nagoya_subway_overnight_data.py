@@ -77,17 +77,17 @@ def extract_pdf(line, direction, filename, target_names):
     width = page.rect.width
     found = {}
     words = page.get_text("words")
-    side_words = [w for w in words if w[0] < width * 0.12 or w[0] > width * 0.88]
-    time_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88 and TIME_RE.search(w[4])]
+    # Station labels are printed at different horizontal positions depending
+    # on the line/direction. Search every text word for a known service-area
+    # station name, and independently collect all time tokens by row.
     station_rows = []
-    for y, group in row_groups(side_words):
-        left = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] < width * 0.12))
-        right = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] > width * 0.88))
-        candidates = [name for name in target_names if name and (name in left or name in right)]
+    for y, group in row_groups(words):
+        row_text = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0])))
+        candidates = [name for name in target_names if name and norm(name) in row_text]
         if candidates:
-            station_rows.append((y, max(candidates, key=len), left, right))
+            station_rows.append((y, max(candidates, key=len), row_text, ""))
     time_rows = []
-    for y, group in row_groups(time_words):
+    for y, group in row_groups(words):
         values = []
         for word in sorted(group, key=lambda w: w[0]):
             values.extend(TIME_RE.findall(word[4]))
