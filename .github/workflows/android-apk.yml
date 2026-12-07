@@ -101,8 +101,15 @@ jobs:
                   print("POST_RESULT","STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(body),flush=True)
                   p=FormParser(); p.feed(body); print("RESULT_FORMS",p.forms,flush=True)
                   import re, html as htmlmod
-                  links=[htmlmod.unescape(x) for x in re.findall(r'href=["\\']([^"\\']+)',body,re.I)]
-                  result_links=[urljoin(r.geturl(),x) for x in links if "ResultTxtRd?" in x]
+                  class AnchorParser(HTMLParser):
+                      def __init__(self):
+                          super().__init__(); self.hrefs=[]
+                      def handle_starttag(self,tag,attrs):
+                          if tag=="a":
+                              href=dict(attrs).get("href")
+                              if href: self.hrefs.append(href)
+                  ap=AnchorParser(); ap.feed(body)
+                  result_links=[urljoin(r.geturl(),htmlmod.unescape(x)) for x in ap.hrefs if "ResultTxtRd?" in x]
                   print("RESULT_LINKS",result_links,flush=True)
                   print("RESULT_TEXT",re.sub(r"\\s+"," ",re.sub(r"<[^>]+>"," ",body))[:1800],flush=True)
                   for result_url in result_links:
