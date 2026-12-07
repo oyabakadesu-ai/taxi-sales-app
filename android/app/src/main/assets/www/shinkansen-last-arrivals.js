@@ -21,8 +21,8 @@ function get(st,date){
   sourceType:'公式基本時刻表',
   sourceNote:root.sourceNote||'',
   trains:[
-   {direction:'東京方面から到着',time:data.tokyo.time,train:data.tokyo.train,sourceUrl:'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf'},
-   {direction:'大阪方面から到着',time:data.osaka.time,train:data.osaka.train,sourceUrl:'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf'}
+   {direction:'東京方面から到着',kind:'official-arrival',time:data.tokyo.time,train:data.tokyo.train,sourceUrl:'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf'},
+   {direction:'大阪方面から到着',kind:'official-arrival',time:data.osaka.time,train:data.osaka.train,sourceUrl:'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf'}
   ]
  };
 }
