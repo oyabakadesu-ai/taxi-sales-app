@@ -3800,7 +3800,12 @@ window.TSUBAME_SUBWAY_OPENED_AT=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
 // Androidからアプリが前面に戻った通知を受け、次発検索の基準時刻をその瞬間に更新する。
 window.onTsubameAppForeground=function(){
  window.TSUBAME_SUBWAY_OPENED_AT=new Date();
+ window.TSUBAME_SUBWAY_NEXT_DATA={};
  subwayNextFetchAt=0;
+ if(Array.isArray(nearbyStationResults))nearbyStationResults.forEach((st,i)=>{
+  const el=document.getElementById('stationLastTrain_'+i);
+  if(el)el.innerHTML=renderNagoyaLastTrain(st);
+ });
  requestSubwayNextTrains(true);
 };
 function isJapanesePublicHoliday(date){
@@ -3861,7 +3866,7 @@ function requestSubwayNextTrains(force){
     const direct=lineParam+'&'+label;
     const key=st.name+'|'+direct;
     if(seen.has(key))return;seen.add(key);
-    requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,dayType,hour,minute,index:nearbyStationResults.indexOf(st)});
+    requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,dayType,hour,minute,openedAt:openedAt.getTime(),index:nearbyStationResults.indexOf(st)});
    });
   });
  });
@@ -3910,7 +3915,7 @@ function parseSubwayNextTimes(html,hour,minute){
 window.receiveSubwayNextTrain=function(raw){
  const item=subwayNextActive;subwayNextActive=null;
  let result;try{result=JSON.parse(String(raw||'{}'));}catch(e){result={ok:false,error:'公式時刻表の応答を解析できませんでした'};}
- if(item){
+ if(item && item.openedAt===(window.TSUBAME_SUBWAY_OPENED_AT||new Date()).getTime()){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
