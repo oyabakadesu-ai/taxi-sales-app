@@ -1,0 +1,19 @@
+name: Subway voice-result parser tests
+on:
+  push:
+    branches: [prep/railway-data-ready]
+    paths:
+      - 'lib/nagoya-subway-voice-result.js'
+      - 'tests/nagoya-subway-voice-result.test.js'
+      - '.github/workflows/subway-voice-parser-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test official subway result parsing and last-train logic
+        run: node tests/nagoya-subway-voice-result.test.js
