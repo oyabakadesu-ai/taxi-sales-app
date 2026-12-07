@@ -3020,7 +3020,7 @@ function normalizeNearbyStations(payload,lat,lon){
 function renderHigashiyamaNextTrain(st){
  const data=window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA;
  const api=window.TSUBAME_HIGASHIYAMA_NEXT_TRAIN;
- if(!data||!data.stations||!api)return '';
+ if(!data||!data.stations||!api)return '<div class="muted" style="font-size:12px;margin-top:6px">東山線の公式時刻表を取得しています…</div>';
  const station=String(st.name||'').replace(/駅$/,'').replace(/\s+/g,'').trim();
  const stationData=data.stations[station];
  if(!stationData)return '';
@@ -3076,7 +3076,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
    : timetableSource
     ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
     : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+renderHigashiyamaNextTrain(st)+arrivalButtons+'</li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><div id="stationNextTrain_'+i+'">'+renderHigashiyamaNextTrain(st)+'</div>'+arrivalButtons+'</li>';
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
@@ -3112,6 +3112,7 @@ async function loadNearbyStations(lat,lon){
  writeNearbyStationCache(stations);
  renderNearbyStationResults(stations,requestId,location,inside,'端末内の駅データを使用');
  requestHigashiyamaEndTimes(false);
+ requestHigashiyamaTimetableData(false);
  // 案内文はrenderNearbyStationResultsで一度だけ設定する。
 }
 function onTsubameLocationError(message){
@@ -3679,6 +3680,8 @@ function openShipInfoSource(url){openNearbyExternal(url)}
 
 function refreshNearbyStations(){
  requestHigashiyamaEndTimes(true);
+ requestHigashiyamaTimetableData(true);
+ requestHigashiyamaEndTimes(true);
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
  if(box)box.textContent='駅情報を更新しています…';
@@ -3701,6 +3704,47 @@ function searchNearbyEvents(){
 }
 
 // 東山線の公式始発・終発表は駅カード表示時にオンライン取得し、メモリ上だけで使用する。
+let higashiyamaDataFetchInFlight=false;
+let higashiyamaDataFetchAt=0;
+let higashiyamaDataCallbackId=0;
+function requestHigashiyamaTimetableData(force){
+ const bridge=window.AndroidSubwayTimetableBridge;
+ if(!bridge||typeof bridge.fetchHigashiyamaTimetableData!=='function')return;
+ if(higashiyamaDataFetchInFlight)return;
+ if(!force&&Date.now()-higashiyamaDataFetchAt<5*60*1000)return;
+ higashiyamaDataFetchInFlight=true;
+ const id=String(++higashiyamaDataCallbackId);
+ try{bridge.fetchHigashiyamaTimetableData(id);}
+ catch(e){higashiyamaDataFetchInFlight=false;console.warn('東山線次発データの取得開始に失敗しました',e);}
+}
+window.onHigashiyamaTimetableData=function(id,json,error){
+ higashiyamaDataFetchInFlight=false;
+ higashiyamaDataFetchAt=Date.now();
+ const status=document.getElementById('nearbyStationsStatus');
+ if(error||!json){
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML='<div class="muted" style="font-size:12px;margin-top:6px">東山線の公式時刻表を取得できませんでした</div>';
+  });
+  if(status)status.textContent+=' 東山線の次発時刻データを取得できませんでした。';
+  console.warn('東山線次発データ取得失敗:',error||'空の応答');
+  return;
+ }
+ try{
+  const data=JSON.parse(json);
+  if(data.schemaVersion!==1||data.line!=='東山線'||data.stationCount!==22||data.directionCount!==42||!data.stations)throw new Error('公式時刻表データの形式が不正です');
+  window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA=data;
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML=renderHigashiyamaNextTrain(st);
+  });
+  if(status)status.textContent+=' 東山線の公式次発時刻を更新しました（'+new Date().toLocaleTimeString('ja-JP')+'）。';
+ }catch(e){
+  if(status)status.textContent+=' 東山線の次発時刻データを解析できませんでした。';
+  console.warn('東山線次発データ解析失敗:',e);
+ }
+};
+
 let subwayEndFetchInFlight=false;
 let subwayEndFetchAt=0;
 let subwayEndCallbackId=0;
