@@ -32,6 +32,15 @@ Display rules:
 - If lookup, direction matching, day type, or completeness cannot be verified, show 時刻表未対応.
 - Never infer a time or mark service ended from a filtered-after-time result alone.
 
+## Nearby-station and line display priority
+
+- Show up to three nearby stations, as already specified.
+- When the selected/nearest station is 名古屋駅 and multiple rail lines or services are available there, put **東海道新幹線 first** in the displayed results.
+- Keep the other available lines/services visible after it; priority changes ordering only and must not hide or discard them.
+- Within the Shinkansen entry, keep the established scope: 名古屋駅 only, and show the official final arrival time as previously requested. Do not fabricate a Shinkansen departure/next-train time from the subway lookup.
+- For other stations, retain the normal distance/nearby ordering unless another explicit priority rule is added.
+- The Shinkansen priority applies only when the station is 名古屋駅; do not promote Shinkansen at other stations.
+
 ## Subway scope
 
 The six lines to validate, in this order:
@@ -62,6 +71,7 @@ The six lines to validate, in this order:
 | Weekday vs Saturday/holiday for every station/direction | Not yet verified |
 | Special operating calendars / year-end schedules | Not yet verified |
 | Android runtime integration | Not implemented |
+| 名古屋駅で新幹線を先頭表示し、他路線も残す | Display priority specified; Android implementation not yet done |
 
 ## Important implementation boundary
 
