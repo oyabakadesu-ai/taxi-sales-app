@@ -945,6 +945,55 @@ public class MainActivity extends Activity {
   // 東山線の公式始発・終発ページを必要時に取得する。時刻表データは端末へ永続保存しない。
   private class SubwayTimetableBridge {
     private static final String OFFICIAL_URL = "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm";
+    @JavascriptInterface public void fetchHigashiyamaTimetableData(String callbackId) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,16}")) return;
+      new Thread(() -> {
+        String json="", error="";
+        HttpURLConnection connection=null;
+        try {
+          URL url=new URL("https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/feature/in-app-assistant-live-railway-research/higashiyama-timetable-normalized.json");
+          if(!"raw.githubusercontent.com".equals(url.getHost()) ||
+             !"/oyabakadesu-ai/taxi-sales-app/feature/in-app-assistant-live-railway-research/higashiyama-timetable-normalized.json".equals(url.getPath()))
+            throw new IOException("許可されていない東山線データURLです");
+          connection=(HttpURLConnection)url.openConnection();
+          connection.setInstanceFollowRedirects(false);
+          connection.setConnectTimeout(10000);
+          connection.setReadTimeout(20000);
+          connection.setRequestProperty("User-Agent","TsubameTaxiDailyReport/1.9 (Android)");
+          connection.setRequestProperty("Accept","application/json");
+          int code=connection.getResponseCode();
+          if(code<200 || code>=300) throw new IOException("東山線データ HTTP "+code);
+          int declared=connection.getContentLength();
+          if(declared>3*1024*1024) throw new IOException("東山線データが大きすぎます");
+          ByteArrayOutputStream output=new ByteArrayOutputStream();
+          try(InputStream input=connection.getInputStream()){
+            byte[] buffer=new byte[8192]; int n,total=0;
+            while((n=input.read(buffer))!=-1){
+              total+=n;
+              if(total>3*1024*1024) throw new IOException("東山線データが大きすぎます");
+              output.write(buffer,0,n);
+            }
+          }
+          json=new String(output.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+          org.json.JSONObject root=new org.json.JSONObject(json);
+          if(root.optInt("schemaVersion",-1)!=1 || !"東山線".equals(root.optString("line")) ||
+             root.optInt("stationCount",-1)!=22 || root.optInt("directionCount",-1)!=42 ||
+             !root.optString("sourceUrl").startsWith("https://data.bodik.jp/") ||
+             root.optJSONObject("stations")==null)
+            throw new IOException("東山線の公式時刻表データ形式が不正です");
+        } catch(Exception e) {
+          json="";
+          error=e.getMessage()==null?"東山線の公式時刻表を取得できませんでした":e.getMessage();
+        } finally {
+          if(connection!=null) connection.disconnect();
+        }
+        final String resultJson=json, resultError=error;
+        String script="if(window.onHigashiyamaTimetableData)window.onHigashiyamaTimetableData("+callbackId+","
+          +org.json.JSONObject.quote(resultJson)+","+org.json.JSONObject.quote(resultError)+");";
+        runOnUiThread(() -> { if(web!=null && activityResumed) web.evaluateJavascript(script,null); });
+      }).start();
+    }
+
     @JavascriptInterface public void fetchHigashiyamaEndTimes(String callbackId) {
       if(callbackId==null || !callbackId.matches("[0-9]{1,16}")) return;
       new Thread(() -> {
