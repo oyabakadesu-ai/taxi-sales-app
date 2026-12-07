@@ -107,8 +107,8 @@
     });
     if(trains.length){
      // 音声読み上げ時刻表の検索用方面名は曜日情報を含めない。
-     // 上飯田駅からは平安通方面、平安通駅からは上飯田・犬山・小牧方面を個別に検索する。
-     const queryLabels=station==='上飯田'?['平安通方面']:['上飯田方面','犬山方面','小牧方面'];
+     // 上飯田線は各駅から反対側へ向かう1方向のみを検索する。
+     const queryLabels=station==='上飯田'?['平安通方面']:['上飯田方面'];
      found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:queryLabels,forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
     }
     continue;
