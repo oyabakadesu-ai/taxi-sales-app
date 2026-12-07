@@ -2,7 +2,7 @@
 <!-- Android 1.9.182 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.184 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.185 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -176,7 +176,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
- <div class="card metric" style="display:block;grid-column:1 / -1;width:100%;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
+ <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
   <small>目標金額</small><strong id="homeGoalTarget" style="font-size:clamp(25px,6vw,34px)">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
  </div>
@@ -3957,14 +3957,44 @@ function refreshRailDisruptions(force){
  catch(e){railDisruptionFetchInFlight=false;if(status)status.textContent='運行情報を取得できませんでした。公式ページをご確認ください。';}
 }
 function summarizeRailDisruption(item){
- const raw=String(item.detail||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
- const delay=raw.match(/(?:約\\s*)?(\\d{1,3})\\s*分(?:程度|ほど)?(?:の)?遅れ|遅延(?:が発生)?[^。\\n]{0,18}?(\\d{1,3})\\s*分/);
+ const raw=String(item.detail||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+ const delay=raw.match(/(?:約\s*)?(\d{1,3})\s*分(?:程度|ほど)?(?:の)?遅れ|遅延(?:が発生)?[^。\n]{0,18}?(\d{1,3})\s*分/);
  if(/運転見合わせ|運転を見合わせ/.test(raw))return '運転見合わせ';
  if(/全線運休|全線で運休|運休/.test(raw))return '運休';
  if(delay)return (delay[1]||delay[2])+'分遅延';
  if(/運転再開/.test(raw))return '運転再開';
  if(/遅延/.test(raw))return '遅延あり';
  return '運行に影響あり';
+}
+function getRailServiceAreaImpact(item){
+ const raw=String(item.detail||'').replace(/<[^>]*>/g,' ');
+ const text=String(item.name||'')+' '+raw;
+ const routes=[
+  [/東山線/,'名古屋・伏見・栄・今池・星ヶ丘'],
+  [/名城線|名港線/,'栄・金山・大曽根・名古屋港'],
+  [/鶴舞線/,'伏見・上前津・八事'],
+  [/桜通線/,'名古屋・丸の内・今池・新瑞橋'],
+  [/上飯田線/,'平安通・上飯田'],
+  [/東海道本線|東海道線/,'名古屋・金山・笠寺・大高'],
+  [/中央本線|中央線/,'名古屋・金山・鶴舞・千種・大曽根'],
+  [/関西本線|関西線/,'名古屋・八田・春田'],
+  [/名古屋本線/,'名鉄名古屋・金山・神宮前・鳴海'],
+  [/犬山線/,'名鉄名古屋・栄生・上小田井'],
+  [/常滑線|空港線/,'神宮前・大江・太田川'],
+  [/近鉄名古屋線/,'近鉄名古屋・米野・黄金・烏森・近鉄蟹江'],
+  [/あおなみ線/,'名古屋・ささしまライブ・小本・荒子・中島・稲永・金城ふ頭'],
+  [/東海道新幹線|新幹線/,'名古屋駅']
+ ];
+ for(const [pattern,stations] of routes){if(pattern.test(text))return stations;}
+ if(/名古屋市営地下鉄|地下鉄/.test(item.name||''))return '営業圏内の地下鉄各線（対象駅は公式発表の路線名を確認中）';
+ return '営業圏内の影響駅は、公式発表から路線・区間を特定でき次第表示';
+}
+function compactRailDetail(item){
+ const raw=String(item.detail||'公式発表の詳細はリンク先で確認できます。').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+ const parts=raw.split(/[。.!！?？]/).map(x=>x.trim()).filter(x=>x.length>5);
+ let out=parts.slice(0,2).join('。');
+ if(!out)out=raw;
+ return out.length>105?out.slice(0,105)+'…':out;
 }
 function toggleRailDetail(index){
  const panel=document.getElementById('railDisruptionDetail_'+index);
@@ -3994,14 +4024,16 @@ function renderRailDisruptions(raw){
  if(alerts){
   if(abnormal.length){
    alerts.innerHTML=abnormal.map((item,index)=>{
-    const detail=String(item.detail||'公式発表の詳細はリンク先で確認できます。').replace(/\\s+/g,' ').trim();
-    const shortDetail=detail.length>180?detail.slice(0,180)+'…':detail;
+    const shortDetail=compactRailDetail(item);
+    const impact=getRailServiceAreaImpact(item);
     const summary=summarizeRailDisruption(item);
     return '<article style="border:1px solid #e5c5c2;border-radius:10px;background:#fffafa;overflow:hidden">'+
      '<button type="button" class="secondary" id="railDisruptionToggle_'+index+'" aria-expanded="false" onclick="toggleRailDetail('+index+')" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border-radius:0;padding:11px;background:#fffafa;color:#26343b">'+
      '<span style="min-width:0"><b>'+eventEscape(item.name)+'</b><span style="display:block;color:#a3211b;font-size:13px;font-weight:750;margin-top:3px">'+eventEscape(summary)+'</span></span><span aria-hidden="true" style="font-size:18px">⌄</span></button>'+
      '<div id="railDisruptionDetail_'+index+'" class="hidden" style="padding:0 11px 11px;font-size:13px;line-height:1.55">'+
-     '<div>'+eventEscape(shortDetail)+'</div><div style="margin-top:8px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式情報を確認</a></div></div></article>';
+     '<div style="font-weight:750;margin-bottom:4px">営業圏内で影響する駅</div><div>'+eventEscape(impact)+'</div>'+
+     '<div style="font-weight:750;margin:8px 0 4px">運行状況</div><div>'+eventEscape(shortDetail)+'</div>'+
+     '<div style="margin-top:8px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式情報を確認</a></div></div></article>';
    }).join('');
   }else{
    alerts.innerHTML='<div style="border:1px solid #dce4e9;border-radius:9px;padding:10px;background:#f7fafc"><b>'+(unknown.length?'確認できた範囲では運行異常を確定できていません':'確認した情報源では運行異常の発表は見つかりませんでした')+'</b><div class="muted" style="margin-top:4px">'+(unknown.length?'未確認の情報源が'+unknown.length+'件あります。平常運行とは断定しません。':'各社の掲載情報を確認した結果です。')+'</div></div>';
