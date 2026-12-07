@@ -84,6 +84,7 @@ def cluster_words(words, tolerance=3.5):
 def route_metadata(pdf, filename):
     title = ""
     origin = ""
+    destination = ""
     for page in pdf:
         text = page.get_text("text")[:2500]
         if text.strip():
@@ -93,6 +94,7 @@ def route_metadata(pdf, filename):
                 parts = [p.strip() for p in match.group(1).split("→") if p.strip()]
                 if parts:
                     origin = parts[0]
+                    destination = parts[-1]
             if title or origin:
                 break
     line = re.sub(r"（.*", "", title).strip()
@@ -114,7 +116,7 @@ def route_metadata(pdf, filename):
     if not origin:
         origin = line
     day_type = "weekday" if suffix.group(1) == "W" else "holiday"
-    return line, f"{origin}方面から到着", day_type
+    return line, f"{origin}方面から到着", day_type, f"{destination or line}方面"
 
 
 def station_times(pdf, station_names):
@@ -193,6 +195,63 @@ def station_times(pdf, station_names):
     return found
 
 
+def station_departure_times(pdf, station_names):
+    """Extract only official departure rows (発), or the station's single time row."""
+    targets = [(name, norm(name)) for name in station_names if norm(name)]
+    targets.sort(key=lambda item: len(item[1]), reverse=True)
+    found = defaultdict(set)
+    for page in pdf:
+        words = page.get_text("words")
+        if not words:
+            continue
+        rows = []
+        for row_words in cluster_words(words, tolerance=1.35):
+            row_text = norm("".join(w[4] for w in row_words))
+            y = sum((w[1] + w[3]) / 2 for w in row_words) / len(row_words)
+            values = []
+            for word in row_words:
+                value = parse_time_token(word[4])
+                if value is not None:
+                    if value < 4 * 60:
+                        value += 1440
+                    values.append(value)
+            rows.append({
+                "words": row_words,
+                "text": row_text,
+                "y": y,
+                "values": values,
+                "arrival": any(norm(w[4]) == "着" for w in row_words),
+                "departure": any(norm(w[4]) == "発" for w in row_words),
+            })
+        for label_row in rows:
+            matched = next((name for name, key in targets if key in label_row["text"]), None)
+            if not matched:
+                continue
+            if label_row["values"]:
+                if label_row["arrival"] and not label_row["departure"]:
+                    continue
+                chosen = label_row
+            else:
+                label_words = [
+                    w for w in label_row["words"]
+                    if norm(w[4]) and (norm(w[4]) in norm(matched) or norm(matched) in norm(w[4]))
+                ]
+                label_y = (
+                    sum((w[1] + w[3]) / 2 for w in label_words) / len(label_words)
+                    if label_words else label_row["y"]
+                )
+                nearby = [
+                    row for row in rows
+                    if row["values"] and abs(row["y"] - label_y) <= 9.0
+                ]
+                departures = [row for row in nearby if row["departure"]]
+                if not departures:
+                    continue
+                chosen = min(departures, key=lambda row: abs(row["y"] - label_y))
+            found[matched].update(chosen["values"])
+    return {name: sorted(values) for name, values in found.items() if values}
+
+
 def load_station_names():
     text = STATION_FILE.read_text(encoding="utf-8")
     match = re.search(r"window\.TSUBAME_STATION_DATA\s*=\s*(\{.*\})\s*;", text, re.S)
@@ -223,6 +282,7 @@ def main():
         raise RuntimeError(f"公式時刻表PDFの取得リンクが不足しています: {len(links)}")
 
     schedules = defaultdict(lambda: {"line": "", "weekday": {}, "holiday": {}})
+    departure_schedules = defaultdict(lambda: {"weekday": {}, "holiday": {}})
     downloaded = 0
     def download_pdf(url):
         try:
@@ -246,8 +306,18 @@ def main():
             if not meta:
                 print("SKIP: timetable direction not identified:", filename)
                 continue
-            line, direction, day_type = meta
+            line, direction, day_type, departure_direction = meta
             found = station_times(pdf, names)
+            departure_found = station_departure_times(pdf, names)
+            for station, times in departure_found.items():
+                key = (line, departure_direction)
+                entry = departure_schedules[station][day_type].setdefault(key, {
+                    "line": line,
+                    "direction": departure_direction,
+                    "pdf": filename,
+                    "times": set(),
+                })
+                entry["times"].update(times)
             for station, minutes in found.items():
                 item = schedules[station]
                 item["line"] = item["line"] or line
@@ -281,6 +351,22 @@ def main():
         if entry.get("weekday") or entry.get("holiday"):
             result[station] = entry
 
+    departure_result = {}
+    for station, item in departure_schedules.items():
+        entry = {}
+        for day_type in ("weekday", "holiday"):
+            rows = []
+            for value in sorted(item[day_type].values(), key=lambda v: (v["line"], v["direction"])):
+                rows.append({
+                    "direction": value["direction"],
+                    "times": [fmt_time(minutes) for minutes in sorted(value["times"])],
+                    "sourceUrl": SOURCE_ROOT + value["pdf"],
+                })
+            if rows:
+                entry[day_type] = rows
+        if entry:
+            departure_result[station] = entry
+
     if downloaded < 10 or len(result) < 10:
         raise RuntimeError(f"公式PDF処理または駅時刻表の生成が不足: PDFs={downloaded}, stations={len(result)}")
     missing_area_stations = sorted(set(names) - set(result))
@@ -298,7 +384,7 @@ def main():
 
     OUT.write_text(
         "/* Generated from Meitetsu official 2026-03-14 route timetable PDFs. */\n"
-        "window.TSUBAME_MEITETSU_GENERATED=" + json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        "window.TSUBAME_MEITETSU_GENERATED=" + json.dumps({**result, "_departures": departure_result}, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
     print(f"Generated {len(result)} Meitetsu station schedules from {downloaded} official PDFs ({OUT.stat().st_size} bytes)")
