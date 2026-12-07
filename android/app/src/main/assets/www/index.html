@@ -339,8 +339,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 
 <script src="./aichi-loop-last-arrivals.generated.js"></script>
 <script src="./aichi-loop-last-arrivals.js"></script>
-
-
+<script src="./linimo-last-arrivals.generated.js"></script>
+<script src="./linimo-last-arrivals.js"></script>
 <script src="./shinkansen-last-arrivals.generated.js"></script>
 <script src="./shinkansen-last-arrivals.js"></script>
 <script>
@@ -3734,7 +3734,7 @@ function renderNagoyaSubwayLastTrain(st){
 function renderNagoyaLastTrain(st){
  const subway=renderNagoyaSubwayLastTrain(st);
  if(getNagoyaSubwayLastTrain(st).length)return subway;
- const data=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_KINTETSU_ARRIVALS&&window.TSUBAME_KINTETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
+ const data=(window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.get(st,new Date()))||(window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_KINTETSU_ARRIVALS&&window.TSUBAME_KINTETSU_ARRIVALS.get(st,new Date()))||(window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date()))||(window.TSUBAME_AICHI_LOOP_ARRIVALS_API&&window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get(st));
  if(data&&Array.isArray(data.trains)&&data.trains.length){
   const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='official-arrival'?'（到着）':'（発車）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
   const links=data.trains.filter(t=>t.sourceUrl).map(t=>'<div style="display:block;margin:0 0 7px 0"><button type="button" class="secondary" style="display:inline-flex!important;width:auto!important;max-width:100%;flex:0 0 auto!important;white-space:nowrap;padding:7px 10px;font-size:12px" onclick="openNearbyExternal(\''+t.sourceUrl+'\')">'+eventEscape(t.direction+'・公式時刻表')+'</button></div>').join('');
