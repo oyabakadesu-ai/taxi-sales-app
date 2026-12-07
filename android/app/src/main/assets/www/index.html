@@ -3751,12 +3751,42 @@ let subwayNextActive=null;
 let subwayNextFetchAt=0;
 let subwayNextBusy=false;
 window.TSUBAME_SUBWAY_NEXT_DATA=window.TSUBAME_SUBWAY_NEXT_DATA||{};
+function isJapanesePublicHoliday(date){
+ const y=date.getFullYear(),key=d=>y+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const holidays=new Set(),add=(m,d)=>holidays.add(y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'));
+ const nthMonday=(m,n)=>{const first=new Date(y,m-1,1).getDay();return 1+((8-first)%7)+(n-1)*7;};
+ add(1,1);add(2,11);add(2,23);add(4,29);add(5,3);add(5,4);add(5,5);add(8,11);add(11,3);add(11,23);
+ add(1,nthMonday(1,2));add(7,nthMonday(7,3));add(9,nthMonday(9,3));add(10,nthMonday(10,2));
+ add(3,Math.floor(20.8431+0.242194*(y-1980)-Math.floor((y-1980)/4)));
+ add(9,Math.floor(23.2488+0.242194*(y-1980)-Math.floor((y-1980)/4)));
+ if(y===2019){add(5,1);add(10,22);}
+ if(y===2020){add(7,23);add(7,24);add(8,10);}
+ if(y===2021){add(7,22);add(7,23);add(8,8);}
+ const base=Array.from(holidays);
+ base.forEach(value=>{
+  const p=value.split('-').map(Number),d=new Date(p[0],p[1]-1,p[2]);
+  if(d.getDay()===0){
+   const sub=new Date(d);sub.setDate(sub.getDate()+1);
+   while(holidays.has(key(sub)))sub.setDate(sub.getDate()+1);
+   holidays.add(key(sub));
+  }
+ });
+ for(let day=2;day<=364;day++){
+  const d=new Date(y,0,day),k=key(d);
+  if(!holidays.has(k)){
+   const before=new Date(d);before.setDate(before.getDate()-1);
+   const after=new Date(d);after.setDate(after.getDate()+1);
+   if(holidays.has(key(before))&&holidays.has(key(after)))holidays.add(k);
+  }
+ }
+ return holidays.has(key(date));
+}
 function requestSubwayNextTrains(force){
  if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain||subwayNextBusy)return;
  if(!force&&Date.now()-subwayNextFetchAt<4*60*1000)return;
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
- const now=new Date(),dayType=(now.getDay()===0||now.getDay()===6)?'土休日':'平日';
+ const now=new Date(),dayType=(now.getDay()===0||now.getDay()===6||isJapanesePublicHoliday(now))?'土休日':'平日';
  const hour=String(now.getHours()).padStart(2,'0'),minute=String(now.getMinutes()).padStart(2,'0');
  const requests=[],seen=new Set();
  nearbyStationResults.forEach(st=>{
@@ -3809,8 +3839,8 @@ function parseSubwayNextTimes(html,hour,minute){
  let queryTotal=queryHour*60+queryMinute;if(queryHour<4)queryTotal+=1440;
  const unique=Array.from(new Map(times.map(t=>[t.total,t])).values()).sort((a,b)=>a.total-b.total);
  const future=unique.filter(t=>t.total>=queryTotal);
- if(!future.length)return {times:unique,next:null,isLast:false};
- return {times:unique,next:future[0],isLast:future.length===1};
+ if(!future.length)return {times:unique,next:null,isLast:false,validPage:true};
+ return {times:unique,next:future[0],isLast:future.length===1,validPage:true};
 }
 window.receiveSubwayNextTrain=function(raw){
  const item=subwayNextActive;subwayNextActive=null;
@@ -3819,9 +3849,9 @@ window.receiveSubwayNextTrain=function(raw){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
   }else{
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,error:String(result.error||'取得失敗')};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
   const index=nearbyStationResults.findIndex(st=>st.name===item.station);
   if(index>=0){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(nearbyStationResults[index]);}
@@ -3861,7 +3891,7 @@ function renderNagoyaSubwayLastTrain(st){
  const data=getNagoyaSubwayArrivalEstimate(st);
  const identified=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS&&window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine?window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine(st):null;
  const nextItems=Object.values(window.TSUBAME_SUBWAY_NEXT_DATA||{}).filter(x=>x.station===String(st.name||'').replace(/駅$/,'')&&(!identified||x.line===identified.line));
- const nextRows=nextItems.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(x.direction)+(x.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+(x.next?eventEscape(x.next):'本日の運行終了')+'</b></div>').join('');
+ const nextRows=nextItems.map(x=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(x.direction)+(x.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+(x.next?eventEscape(x.next):(x.hasSchedule?'本日の運行終了':'時刻未確認'))+'</b></div>').join('');
  const nextBlock=nextRows?'<div style="margin-bottom:7px"><b>次発（公式時刻表・開いた時刻基準）</b>'+nextRows+'</div>':'';
  if(!data||!data.trains.length){
   const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\bM\s*0?\d{1,2}\b/i.test([st.line,st.network].join(' '));
