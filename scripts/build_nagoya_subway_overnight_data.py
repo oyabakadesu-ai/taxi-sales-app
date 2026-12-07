@@ -81,41 +81,55 @@ def extract_pdf(line, direction, filename, target_names):
     # The center columns also contain destination annotations (e.g. "大曽根行き"),
     # so searching the whole row creates false duplicate station matches.
     side_words = [w for w in words if w[0] < width * 0.12 or w[0] > width * 0.88]
-    time_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88 and TIME_RE.search(w[4])]
-    time_rows = []
-    for y, group in row_groups(time_words):
-        values = []
-        for word in sorted(group, key=lambda w: w[0]):
-            values.extend(TIME_RE.findall(word[4]))
-        if values:
-            time_rows.append((y, values))
+    # The PDF is laid out as two independent timetable columns. Pair each
+    # column's times only with the station labels on that same outer edge;
+    # grouping both halves together can attach one station's times to another.
+    time_rows_by_side = {}
+    for side, predicate in (
+        ("left", lambda w: width * 0.12 <= w[0] < width * 0.50),
+        ("right", lambda w: width * 0.50 <= w[0] <= width * 0.88),
+    ):
+        side_time_words = [w for w in words if predicate(w) and TIME_RE.search(w[4])]
+        rows = []
+        for y, group in row_groups(side_time_words):
+            values = []
+            for word in sorted(group, key=lambda w: w[0]):
+                values.extend(TIME_RE.findall(word[4]))
+            if values:
+                rows.append((y, values))
+        time_rows_by_side[side] = rows
     terminal_by_direction = {
         "高畑行き": "高畑", "藤が丘行き": "藤が丘",
         "金山行き": "金山", "名古屋港行き": "名古屋港",
         "上小田井行き": "上小田井", "赤池行き": "赤池",
         "太閤通行き": "太閤通", "徳重行き": "徳重",
     }
-    # Station names can wrap onto two PDF text lines inside a single timetable
-    # row (notably ナゴヤドーム前矢田 and 総合リハビリセンター). Match the
-    # left/right station-label columns in a vertical band around each time row.
-    # This keeps destination annotations in the center columns out of matching.
-    for y, times in time_rows:
-        band = [w for w in side_words if abs(((w[1] + w[3]) / 2) - y) <= 18]
-        # Read each edge column independently, top-to-bottom. Sorting by x
-        # first interleaves wrapped left/right labels and breaks long names.
-        left_text = norm("".join(w[4] for w in sorted(
-            (w for w in band if w[0] < width * 0.12),
-            key=lambda w: ((w[1] + w[3]) / 2, w[0]))))
-        right_text = norm("".join(w[4] for w in sorted(
-            (w for w in band if w[0] > width * 0.88),
-            key=lambda w: ((w[1] + w[3]) / 2, w[0]))))
-        label_text = left_text + "|" + right_text
-        candidates = [name for name in target_names if name and norm(name) in label_text]
-        if not candidates:
-            continue
-        station = max(candidates, key=len)
-        if station in found:
-            raise RuntimeError(f"{filename}: duplicate station row for {station}")
+    # Station names can wrap onto two PDF text lines. Match each timetable
+    # half independently and resolve overlapping vertical bands by choosing
+    # the closest time row for each station.
+    candidates_by_station = {}
+    for side, rows in time_rows_by_side.items():
+        edge_words = [w for w in side_words if (w[0] < width * 0.12 if side == "left" else w[0] > width * 0.88)]
+        for y, times in rows:
+            band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 18]
+            label_text = norm("".join(
+                w[4] for w in sorted(band, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
+            ))
+            candidates = [name for name in target_names if name and norm(name) in label_text]
+            if not candidates:
+                continue
+            station = max(candidates, key=len)
+            label_centers = [
+                (w[1] + w[3]) / 2 for w in band
+                if norm(w[4]) and norm(w[4]) in norm(station)
+            ]
+            distance = min((abs(center - y) for center in label_centers), default=abs(y - sum(((w[1] + w[3]) / 2) for w in band) / max(1, len(band))))
+            candidates_by_station.setdefault(station, []).append((distance, y, times, side))
+    for station, candidates in candidates_by_station.items():
+        candidates.sort(key=lambda item: item[0])
+        if len(candidates) > 1 and abs(candidates[0][0] - candidates[1][0]) < 0.5:
+            raise RuntimeError(f"{filename}: ambiguous duplicate station row for {station}")
+        _, _, times, _ = candidates[0]
         found[station] = {
             "direction": direction,
             "times": times,
