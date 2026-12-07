@@ -2,7 +2,7 @@
 <!-- Android 1.9.179 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.179 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.180 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -167,11 +167,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
+ <div class="card metric" style="margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
+  <small>目標金額</small><strong id="homeGoalTarget" style="font-size:clamp(25px,6vw,34px)">¥0</strong>
+  <em id="homeGoalPercent">目標未設定</em>
+ </div>
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 2px 7px;font-size:13px"><b>目標達成状況</b><strong id="homeGoalBarText">目標未設定</strong></div>
  <div style="height:14px;background:#e4edf2;border-radius:99px;overflow:hidden;margin-bottom:12px"><div id="homeGoalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px;transition:width .25s"></div></div>
  <div class="cards">
-  <div class="card metric"><small>給与対象営収</small><strong id="homeGoalCurrent">¥0</strong><em id="homeGoalPercent">目標未設定</em></div>
-  <div class="card metric"><small>目標まで残り</small><strong id="homeGoalRemaining">¥0</strong><em id="homeGoalAmount">目標 ¥0</em></div>
+  <div class="card metric"><small>給与対象営収</small><strong id="homeGoalCurrent">¥0</strong></div>
+  <div class="card metric"><small>目標まで残り</small><strong id="homeGoalRemaining">¥0</strong></div>
   <div class="card metric"><small>残りの日勤</small><strong id="homeDayRemaining">0回</strong><em id="homeDayAverage">必要平均 —</em></div>
   <div class="card metric"><small>残りの夜勤</small><strong id="homeNightRemaining">0回</strong><em id="homeNightAverage">必要平均 —</em></div>
  </div>
@@ -505,10 +509,10 @@ function refresh(){
  if(goalBar)goalBar.style.width=Math.min(100,Math.max(0,percent))+'%';
  const goalBarText=document.getElementById('homeGoalBarText');
  if(goalBarText)goalBarText.textContent=goal>0?percent.toFixed(1)+'% 達成':'目標額を設定してください';
+ document.getElementById('homeGoalTarget').textContent=goal>0?yen(goal):'未設定';
  document.getElementById('homeGoalCurrent').textContent=yen(total);
- document.getElementById('homeGoalPercent').textContent=goal>0?'達成 '+percent.toFixed(1)+'%':'目標未設定';
+ document.getElementById('homeGoalPercent').textContent=goal>0?'達成 '+percent.toFixed(1)+'%':'売上分析の「目標設定」で金額を入力';
  document.getElementById('homeGoalRemaining').textContent=yen(remaining);
- document.getElementById('homeGoalAmount').textContent=goal>0?'目標金額 '+yen(goal):'設定画面で目標を入力';
  document.getElementById('homeDayRemaining').textContent=dayLeft+'回';
  document.getElementById('homeNightRemaining').textContent=nightLeft+'回';
  const average=leftShifts>0?Math.ceil(remaining/leftShifts):0;
@@ -4967,9 +4971,9 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','historicalSpotPanel','nearbyStationsPanel','nagoyaEventsPanel','nagoyaShipArrivalsPanel'],
+  home:['currentAdvicePanel','homeGoalPanel','historicalSpotPanel','nearbyStationsPanel','nagoyaEventsPanel','nagoyaShipArrivalsPanel'],
   performance:['performanceCalendarPanel'],
-  analysis:['homeGoalPanel','assistantPanel','analysisOverviewPanel','analysisDetailPanel'],
+  analysis:['assistantPanel','analysisOverviewPanel','analysisDetailPanel'],
   reports:['entry','records','photo'],
   settings:[]
  };
