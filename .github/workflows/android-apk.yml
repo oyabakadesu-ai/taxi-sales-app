@@ -286,7 +286,7 @@ jobs:
           const meitetsuNextApi=window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures;
           const meitetsuNextWest=meitetsuNextApi({name:'西春',operator:'名古屋鉄道',network:'犬山線'},new Date(2026,11,7,5,0));
           assert(meitetsuNextWest&&meitetsuNextWest.length>0,'Meitetsu next departures must include official direction rows');
-          assert(meitetsuNextWest.every(x=>x.hasSchedule&&x.sourceUrl.includes('meitetsu.co.jp')&&(x.next===null||/^\\d{2}:\\d{2}$/.test(x.next))),'Meitetsu next-departure times/source invalid');
+          assert(meitetsuNextWest.every(x=>x.hasSchedule&&x.sourceUrl.includes('meitetsu.co.jp')&&(x.next===null||/^\d{2}:\d{2}$/.test(x.next))),'Meitetsu next-departure times/source invalid');
           const meitetsuEarly=meitetsuNextApi({name:'西春',operator:'名古屋鉄道',network:'犬山線'},new Date(2026,11,8,2,0));
           const meitetsuAfterFour=meitetsuNextApi({name:'西春',operator:'名古屋鉄道',network:'犬山線'},new Date(2026,11,8,4,0));
           assert(meitetsuEarly&&meitetsuAfterFour,'Meitetsu next departures must support pre/post 04:00 service day');
