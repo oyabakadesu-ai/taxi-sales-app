@@ -92,7 +92,7 @@ jobs:
             for(const type of ['weekday','holiday']){
               assert(Array.isArray(item[type])&&item[type].length>0,name+' '+type+' official timetable missing');
               for(const row of item[type]){
-                assert(/^\\d{2}:\\d{2}$/.test(row.time),name+' invalid time '+row.time);
+                assert(/^\d{2}:\d{2}$/.test(row.time),name+' invalid time '+row.time);
                 assert(row.kind==='official-departure','Kintetsu rows must remain official departures');
                 assert(row.sourceUrl&&row.sourceUrl.startsWith('https://eki.kintetsu.co.jp/'),'Kintetsu official source URL missing');
                 assert(/方面$/.test(row.direction),'Kintetsu direction must come from official heading');
