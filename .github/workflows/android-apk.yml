@@ -68,7 +68,7 @@ jobs:
                   "dep": station, "direct": direction, "drvdiv": "平日",
                   "hour": "14", "minute": "00"
               })
-              url = "https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd?" + query
+              url = "https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd?alldia=true&" + query
               request = urllib.request.Request(url, headers={
                   "User-Agent": "Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
                   "Accept": "text/html,application/xhtml+xml"
@@ -78,7 +78,7 @@ jobs:
                       raw = response.read().decode("utf-8", errors="replace")
                       plain = re.sub(r"<[^>]+>", " ", html.unescape(raw))
                       plain = re.sub(r"\s+", " ", plain).strip()
-                      marker = "以降の時刻表です" in plain
+                      marker = "時刻表です" in plain
                       times = re.findall(r"(?:[0-2]?\d)\s*時\s*[。．.]?\s*\d{1,2}\s*分|[0-2]?\d:\d{2}", plain)
                       print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}", flush=True)
                       if not marker or not times:
