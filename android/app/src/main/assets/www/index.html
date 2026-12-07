@@ -4050,6 +4050,8 @@ function renderNagoyaLastTrain(st){
  const subway=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS&&window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine?window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine(st):null;
  if(subway&&subway.line)return renderNagoyaSubwayLastTrain(st);
  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
+ const shinkansen=window.TSUBAME_SHINKANSEN_ARRIVALS&&window.TSUBAME_SHINKANSEN_ARRIVALS.getNextDepartures?window.TSUBAME_SHINKANSEN_ARRIVALS.getNextDepartures(st,openedAt):null;
+ if(shinkansen&&shinkansen.length)return renderNextDeparturePanel('次発（東海道新幹線・JR東海公式時刻表）',shinkansen);
  const meitetsu=window.TSUBAME_MEITETSU_ARRIVALS&&window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures?window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures(st,openedAt):null;
  if(meitetsu&&meitetsu.length)return renderNextDeparturePanel('次発（名鉄公式時刻表）',meitetsu);
  const aonami=window.TSUBAME_AONAMI_ARRIVALS&&window.TSUBAME_AONAMI_ARRIVALS.getNextDepartures?window.TSUBAME_AONAMI_ARRIVALS.getNextDepartures(st,openedAt):null;
