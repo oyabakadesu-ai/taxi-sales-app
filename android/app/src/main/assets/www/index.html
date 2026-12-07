@@ -99,6 +99,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .analysis-tile{background:#f0f5f8;color:#173b57;border:1px solid #d4e0e7;text-align:left;min-height:76px;padding:12px;display:flex;flex-direction:column;gap:5px}
 .analysis-tile b{font-size:14px}.analysis-tile span{font-size:11px;font-weight:400;line-height:1.45}
 .analysis-detail-section{margin-top:8px}
+.analysis-detail-section.inline-collapsed{display:none!important}
+.inline-day-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px}
+.analysis-day-inline{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:#fff}
 #dailyChart svg,#weekdayChart svg{display:block;width:100%;height:auto;min-height:160px;overflow:visible}
 @media(max-width:420px){.analysis-ranking-grid{grid-template-columns:1fr}.analysis-detail-tiles{grid-template-columns:1fr}.analysis-ranking-column{padding:9px}}
 </style>
@@ -177,7 +180,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
-  <small>目標金額</small><strong id="homeGoalTarget" style="font-size:clamp(25px,6vw,34px)">¥0</strong>
+  <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(36px,9vw,48px);font-weight:850;line-height:1.12;letter-spacing:-.03em">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
  </div>
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 2px 7px;font-size:13px"><b>目標達成状況</b><strong id="homeGoalBarText">目標未設定</strong></div>
@@ -280,6 +283,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div class="analysis-ranking-column"><h3>☀️ 日勤</h3><div id="analysisDayRideRanking" class="empty">営業明細を集計しています。</div></div>
   <div class="analysis-ranking-column"><h3>🌙 夜勤</h3><div id="analysisNightRideRanking" class="empty">営業明細を集計しています。</div></div>
  </div>
+ <div id="analysisDayInline" class="analysis-day-inline hidden"></div>
  <h2 style="margin-top:20px">詳細分析</h2>
  <div class="analysis-detail-tiles">
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('daily')"><b>日別売上</b><span>折れ線グラフで日ごとの推移を見る</span></button>
@@ -714,44 +718,31 @@ function renderAnalysisOverview(rs,p){
  if(nightRides)nightRides.innerHTML=renderRideRanking(rides,'夜勤');
 }
 function openAnalysisDetail(type){
- const overview=document.getElementById('analysisOverviewPanel'),detail=document.getElementById('analysisDetailPanel');
- const title=document.getElementById('analysisDetailTitle'),analytics=document.getElementById('analytics');
- const dayView=document.getElementById('analysisDayDetail'),content=document.getElementById('analysisDetailContent');
- if(!overview||!detail)return;
- const titles={daily:'日別売上',weekday:'曜日別売上',other:'その他の分析',goal:'目標設定',day:'営業日の詳細'};
- overview.classList.add('hidden');detail.classList.remove('hidden');
- if(title)title.textContent=titles[type]||'分析詳細';
- if(dayView)dayView.classList.toggle('hidden',type!=='day');
- if(analytics)analytics.classList.toggle('hidden',type==='day');
- const setVisible=(id,visible)=>{const el=document.getElementById(id);if(el)el.classList.toggle('hidden',!visible)};
- setVisible('analysisGoalSection',type==='goal');
- setVisible('dailyChartSection',type==='daily');
- setVisible('weekdayChartSection',type==='weekday');
- setVisible('otherChartsSection',type==='other');
- setVisible('recentWorkPanel',type==='other');
- setVisible('dispatchAnalysisPanel',type==='other');
- const cards=document.getElementById('analysisKpiCards');if(cards)cards.classList.toggle('hidden',type!=='other');
- if(content)content.scrollTop=0;
- window.scrollTo({top:0,behavior:'smooth'});
+ const map={daily:'dailyChartSection',weekday:'weekdayChartSection',other:'otherChartsSection',goal:'analysisGoalSection'};
+ const id=map[type];if(!id)return;
+ const section=document.getElementById(id);if(!section)return;
+ const wasOpen=section.dataset.inlineOpen==='1';
+ ['dailyChartSection','weekdayChartSection','otherChartsSection','analysisGoalSection'].forEach(key=>{
+  const el=document.getElementById(key);if(el){el.dataset.inlineOpen='0';el.classList.add('inline-collapsed')}
+ });
+ if(!wasOpen){section.dataset.inlineOpen='1';section.classList.remove('inline-collapsed');setTimeout(()=>section.scrollIntoView({behavior:'smooth',block:'nearest'}),40)}
 }
 function closeAnalysisDetail(){
- const overview=document.getElementById('analysisOverviewPanel'),detail=document.getElementById('analysisDetailPanel');
- if(overview)overview.classList.remove('hidden');
- if(detail)detail.classList.add('hidden');
- const analytics=document.getElementById('analytics');if(analytics)analytics.classList.add('hidden');
- ['analysisGoalSection','dailyChartSection','weekdayChartSection','otherChartsSection','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('hidden')});
- const cards=document.getElementById('analysisKpiCards');if(cards)cards.classList.remove('hidden');
+ ['dailyChartSection','weekdayChartSection','otherChartsSection','analysisGoalSection'].forEach(key=>{
+  const el=document.getElementById(key);if(el){el.dataset.inlineOpen='0';el.classList.add('inline-collapsed')}
+ });
+ const day=document.getElementById('analysisDayInline');if(day){day.classList.add('hidden');day.innerHTML=''}
  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openAnalysisDay(date){
  const record=records.find(r=>r.date===date),docs=getSavedDocuments().filter(d=>d.type==='detail'&&d.date===date);
  const rides=docs.flatMap(d=>(Array.isArray(d.rows)?d.rows:[]).map((row,index)=>({row,index,fare:analysisFare(row)})));
  const dateLabel=new Date(date+'T12:00:00').toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
- openAnalysisDetail('day');
- const el=document.getElementById('analysisDayDetail');if(!el)return;
+ const el=document.getElementById('analysisDayInline');if(!el)return;
  const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・営業時間 '+escapeHtml(formatDuration(durationMinutes(record.startTime,record.endTime)))+'</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
- const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map((x)=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(analysisDistanceText(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+ (x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
- el.innerHTML='<h3>'+escapeHtml(dateLabel)+'</h3>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計を表示します。</p>';
+ const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map(x=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(analysisDistanceText(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+(x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
+ el.innerHTML='<div class="inline-day-heading"><b>'+escapeHtml(dateLabel)+'の詳細</b><button type="button" class="secondary" onclick="closeAnalysisDetail()">閉じる</button></div>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計です。</p>';
+ el.classList.remove('hidden');el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function renderAnalytics(rs,p){
 
@@ -4241,7 +4232,7 @@ function getSubwayNextQueryDirection(station,line,direction){
  if(!terminal)return direction;
  const step=routeData.ends[0]===terminal?-1:1;
  const next=routeData.stations[index+step];
- return next?next+'・'+terminal+'方面':null;
+ return next?(next===terminal?terminal+'方面':next+'・'+terminal+'方面'):null;
 }
 function requestSubwayNextTrains(force,resetOpenedAt){
  if(force&&resetOpenedAt!==false)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
