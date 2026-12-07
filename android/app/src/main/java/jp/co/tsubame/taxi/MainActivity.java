@@ -974,6 +974,42 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveNagoyaSubwayOfficialPages)window.receiveNagoyaSubwayOfficialPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
     }
+    @JavascriptInterface public void fetchSubwayNextTrain(String station,String direct,String dayType,String hour,String minute){
+      new Thread(() -> {
+        org.json.JSONObject result=new org.json.JSONObject();
+        try{
+          String dep=station==null?"":station.trim();
+          String direction=direct==null?"":direct.trim();
+          String day=(dayType==null?"":dayType.trim());
+          int h=Integer.parseInt(hour==null?"-1":hour.trim());
+          int m=Integer.parseInt(minute==null?"-1":minute.trim());
+          if(dep.isEmpty()||direction.isEmpty()||dep.length()>40||direction.length()>100||
+             !("平日".equals(day)||"土休日".equals(day))||h<0||h>23||m<0||m>59)
+            throw new IOException("地下鉄時刻表の検索条件が不正です");
+          Uri uri=Uri.parse("https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd")
+            .buildUpon()
+            .appendQueryParameter("dep",dep)
+            .appendQueryParameter("direct",direction)
+            .appendQueryParameter("drvdiv",day)
+            .appendQueryParameter("hour",String.format(java.util.Locale.US,"%02d",h))
+            .appendQueryParameter("minute",String.format(java.util.Locale.US,"%02d",m))
+            .build();
+          String html=downloadVenueHtml(uri.toString());
+          result.put("ok",true);result.put("station",dep);result.put("direct",direction);
+          result.put("dayType",day);result.put("queriedAt",System.currentTimeMillis());
+          result.put("url",uri.toString());result.put("html",html);
+        }catch(Exception e){
+          try{
+            result.put("ok",false);
+            result.put("error",e.getMessage()==null?"地下鉄の次発時刻を取得できませんでした":e.getMessage());
+            result.put("station",station==null?"":station);
+            result.put("direct",direct==null?"":direct);
+          }catch(org.json.JSONException ignored){}
+        }
+        final String payload=result.toString();
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveSubwayNextTrain)window.receiveSubwayNextTrain("+org.json.JSONObject.quote(payload)+");",null);});
+      }).start();
+    }
     @JavascriptInterface public void fetchHigashiyamaEndPage(){fetchNagoyaSubwayEndPages();}
   }
 
