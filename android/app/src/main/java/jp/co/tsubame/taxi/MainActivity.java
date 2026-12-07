@@ -992,7 +992,7 @@ public class MainActivity extends Activity {
             : new String[]{"土休日","土曜・日曜・祝日","土曜日・日曜日・休日","土日祝","休日"};
           String html=null;Uri uri=null;String usedDay=day;String lastError=null;
           for(String candidate:dayCandidates){
-            Uri candidateUri=Uri.parse("https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd")
+            Uri candidateUri=Uri.parse("https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd")
               .buildUpon()
               .appendQueryParameter("dep",dep)
               .appendQueryParameter("direct",direction)
