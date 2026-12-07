@@ -1094,13 +1094,16 @@ public class MainActivity extends Activity {
             String absoluteLink=href.startsWith("http")?href:"https://map.kotsu.city.nagoya.jp"+(href.startsWith("/")?href:"/"+href);
             Uri linkUri=Uri.parse(absoluteLink);
             String officialDirect=linkUri.getQueryParameter("direct");
-            String normalizedOfficial=officialDirect==null?"":officialDirect.replaceAll("\\[[^\\]]*\\]","").trim();
-            String normalizedTarget=targetSuffix.replaceAll("\\[[^\\]]*\\]","").trim();
+            String normalizedOfficial=officialDirect==null?"":officialDirect.replaceAll("\\[[^\\]]*\\]","")
+              .replaceAll("(方面|行き|ゆき)$","").replaceAll("[\\s　]+","").trim();
+            String normalizedTarget=targetSuffix.replaceAll("\\[[^\\]]*\\]","")
+              .replaceAll("(方面|行き|ゆき)$","").replaceAll("[\\s　]+","").trim();
             boolean loopDirection=("右回り".equals(normalizedTarget)||"左回り".equals(normalizedTarget))&&
               officialDirect!=null&&officialDirect.contains("["+normalizedTarget+"]");
-            if(loopDirection||(!normalizedOfficial.isEmpty()&&!normalizedTarget.isEmpty()&&
-               (normalizedOfficial.equals(normalizedTarget)||normalizedOfficial.endsWith("・"+normalizedTarget)||
-                normalizedOfficial.endsWith(normalizedTarget)))){
+            boolean directionMatch=!normalizedOfficial.isEmpty()&&!normalizedTarget.isEmpty()&&
+              (normalizedOfficial.equals(normalizedTarget)||normalizedOfficial.endsWith("・"+normalizedTarget)||
+               normalizedOfficial.endsWith(normalizedTarget)||normalizedTarget.endsWith(normalizedOfficial));
+            if(loopDirection||directionMatch){
               selectedUrl=linkUri.toString();break;
             }
           }
