@@ -3814,7 +3814,7 @@ function requestSubwayNextTrains(force){
    });
   });
  });
- subwayNextQueue=requests.slice(0,8);
+ subwayNextQueue=requests.slice(0,24);
  if(!subwayNextQueue.length)return;
  subwayNextBusy=true;subwayNextFetchAt=Date.now();
  const status=document.getElementById('nearbyStationsStatus');
