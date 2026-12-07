@@ -35,7 +35,7 @@ const midnight=[
   train('00:20','2026-12-07','2026-12-08T00:20:00+09:00')
 ];
 result=select('2026-12-08T00:07:00+09:00',midnight);
-assert.equal(result.time,'24:20');
+assert.equal(result.time,'00:20');
 assert.equal(result.isLastTrain,true,'after-midnight service keeps its originating operating date');
 
 const independent=[
@@ -57,5 +57,6 @@ assert.equal(independentResult[0].isLastTrain,true);
 assert.equal(independentResult[1].time,'23:12');
 assert.equal(independentResult[1].isLastTrain,false);
 
-assert.equal(selectNextTrains({now:'2026-12-07T23:16:00+09:00',directions:[{routeKey:'line-a',direction:'名古屋方面',complete:true}],trains:[],complete:false})[0].status,'ended','direction-level complete coverage may independently prove service ended');\nassert.throws(()=>selectNextTrains({now:'invalid',directions:[],trains:[]}),TypeError);
+assert.equal(selectNextTrains({now:'2026-12-07T23:16:00+09:00',directions:[{routeKey:'line-a',direction:'名古屋方面',complete:true}],trains:[],complete:false})[0].status,'ended','direction-level complete coverage may independently prove service ended');
+assert.throws(()=>selectNextTrains({now:'invalid',directions:[],trains:[]}),TypeError);
 console.log('Next-train selector tests passed: upcoming time, final-train badge, service ended, incomplete timetable, after-midnight service, independent directions');
