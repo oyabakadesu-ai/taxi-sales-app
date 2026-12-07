@@ -59,3 +59,13 @@ Do not load the selector into the Android app, change the nearby-station UI, or 
 3. Overnight, holiday, special-day, destination, and explicit arrival/departure semantics pass tests.
 4. The existing Android CI version metadata mismatch is fixed separately.
 5. The complete app integration test suite and APK build pass.
+
+## Runtime lookup pilot: Nagoya subway voice timetable search
+
+Checked on 2026-12-07:
+- Official entry page: https://prd.kotsu.city.nagoya.jp/yomiage/subwaydia/
+- Direct station-input page: https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect
+- The published page asks for station name, day type, and a four-digit 24-hour search time. This is a promising runtime-query interface, but the page's actual form action, field names, submission method, response structure, and coverage of final services have not yet been verified.
+- Added `scripts/inspect_nagoya_subway_voice_form.py` to inspect the live form's action/method/field names without submitting a search or guessing parameter names.
+- No Android bridge or app UI has been changed. Do not implement a request adapter until the inspector confirms the exact request contract and a real response has been validated against an official timetable.
+- If the form is dynamically generated or requires session state that cannot be handled safely, retain the official page as a user-visible fallback rather than guessing. Do not inject a privileged JavaScript bridge into the third-party official page.
