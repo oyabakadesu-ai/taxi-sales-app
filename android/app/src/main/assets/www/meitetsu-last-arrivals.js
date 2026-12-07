@@ -1,7 +1,6 @@
 /* Official Meitetsu station-time extracts for supported Aichi taxi-area stations.
- * Timetable revision: 2026-03-14. Source PDFs are linked per direction.
- * Times are the official minute values printed on each station row; rows marked
- * through/no-stop are excluded. Do not substitute departure times from another station.
+ * Timetable revision: 2026-03-14. Explicit 着 is arrival; otherwise the
+ * station's printed time is shown as departure. Never estimate arrivals.
  */
 (function(){
  'use strict';
