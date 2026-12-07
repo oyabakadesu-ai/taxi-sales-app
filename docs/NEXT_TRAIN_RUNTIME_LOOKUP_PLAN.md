@@ -148,7 +148,7 @@ In addition to the voice-search pilot, the official station timetable page expos
 
 A new probe script, `scripts/verify_higashiyama_official_pages.py`, was added. It reads only the existing service-area subway inventory, resolves official station codes from the official route page, and checks both direction values (0 and 1) for each in-scope Higashiyama station. It checks for the weekday / holiday and normal timetable markers and records presence of New Year, overnight and extension sections. It does not bundle timetable rows and does not claim next-train parsing is complete.
 
-**Probe status:** script added but not yet executed successfully against every station in this environment. Until its full output is reviewed, station/direction source coverage remains unverified. This is a validation scaffold, not an app-integrated live timetable feature.
+**Probe status (2026-12-07): passed in GitHub Actions run 47754312148.** The workflow rebuilt the existing clipped station asset, derived the subway inventory, resolved all 22 in-scope Higashiyama stations to official H-codes, and fetched both direction=0 and direction=1 pages for all 22 stations: **22 stations / 44 direction pages passed**. Each page contained the expected weekday, Saturday/Sunday/holiday and normal timetable markers; each had 5 timetable tables and 116 table rows. The workflow also confirmed the existing service-area generator currently yields 22 Higashiyama stations (and 99 subway station records across the six lines). This is page-coverage validation only: it does not yet verify voice-search result parsing, every train time, service-calendar exceptions, next/final-service selection, or Android integration.
 
 ## Subway pilot — known limited evidence
 
@@ -173,7 +173,8 @@ Existing parser/selector tests cover the pilot logic for 23:10 -> 23:17, 23:58 -
 | No bundled full timetable / no paid API constraint documented | Done |
 | Nagoya Station Shinkansen-first ordering documented | Done |
 | Subway voice-search request flow | One station/direction/day-type pilot verified |
-| Subway six-line full coverage | Not yet verified |
+| 東山線 official timetable page coverage | 22 in-scope stations / 44 direction pages passed; train extraction and runtime integration remain open |
+| Subway six-line full coverage | Not yet verified; 東山線 is first in sequence |
 | Meitetsu runtime lookup | Official PDF index confirmed; adapter not implemented/verified |
 | Kintetsu runtime lookup | Official selector confirmed; adapter not implemented/verified |
 | JR conventional runtime lookup | Official search entry confirmed; station timetable adapter not verified |
