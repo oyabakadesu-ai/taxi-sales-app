@@ -3793,7 +3793,9 @@ function requestSubwayNextTrains(force){
  const queryAt=new Date(openedAt.getTime());
  if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
  queryAt.setSeconds(0,0);
- const dayType=(queryAt.getDay()===0||queryAt.getDay()===6||isJapanesePublicHoliday(queryAt)||(queryAt.getMonth()===11&&queryAt.getDate()>=29)||(queryAt.getMonth()===0&&queryAt.getDate()<=3))?'土休日':'平日';
+ const serviceDate=new Date(queryAt.getTime());
+ if(serviceDate.getHours()<4)serviceDate.setDate(serviceDate.getDate()-1);
+ const dayType=(serviceDate.getDay()===0||serviceDate.getDay()===6||isJapanesePublicHoliday(serviceDate)||(serviceDate.getMonth()===11&&serviceDate.getDate()>=29)||(serviceDate.getMonth()===0&&serviceDate.getDate()<=3))?'土休日':'平日';
  const hour=String(queryAt.getHours()).padStart(2,'0'),minute=String(queryAt.getMinutes()).padStart(2,'0');
  const requests=[],seen=new Set();
  nearbyStationResults.forEach(st=>{
