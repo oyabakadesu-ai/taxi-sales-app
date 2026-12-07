@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Build Linimo last-arrival estimates from official station departure PDFs.
+"""Build Linimo station departure times from official station timetable PDFs.
 
-Arrival estimates use the previous station's official departure time plus the
-published inter-station running time. The timetable's green/red seasonal rows
-are kept separate; no station departure is mislabeled as an arrival.
+Use each station's own printed final departure in each direction. Never infer
+an arrival by adding segment running time to another station's departure.
 """
 import json
 import re
@@ -132,34 +131,22 @@ def main():
         payload[station] = {}
         for schedule_key in ("weekday1", "weekday2", "holiday"):
             trains = []
-            if index > 0:
-                previous = STATIONS[index - 1]
-                source = pdf_url(index - 1, "down")
-                times = departures[previous]["down"][schedule_key]
-                last = max(times) + SEGMENTS[index - 1]
+            for direction, label in (("up", "藤が丘方面へ発車"), ("down", "八草方面へ発車")):
+                # The terminal has no service continuing beyond it.
+                if (direction == "up" and index == 0) or (direction == "down" and index == len(STATIONS) - 1):
+                    continue
+                times = departures[station][direction][schedule_key]
+                if not times:
+                    continue
                 trains.append({
-                    "direction": "藤が丘方面から到着",
-                    "time": format_time(last),
-                    "previousStation": previous,
-                    "travelMinutes": SEGMENTS[index - 1],
-                    "sourceUrl": source,
-                    "sourceType": "概算",
-                })
-            if index < len(STATIONS) - 1:
-                previous = STATIONS[index + 1]
-                source = pdf_url(index + 1, "up")
-                times = departures[previous]["up"][schedule_key]
-                last = max(times) + SEGMENTS[index]
-                trains.append({
-                    "direction": "八草方面から到着",
-                    "time": format_time(last),
-                    "previousStation": previous,
-                    "travelMinutes": SEGMENTS[index],
-                    "sourceUrl": source,
-                    "sourceType": "概算",
+                    "direction": label,
+                    "time": format_time(max(times)),
+                    "sourceUrl": pdf_url(index, direction),
+                    "sourceType": "公式発車",
+                    "kind": "official-departure",
                 })
             if not trains:
-                raise RuntimeError(f"Linimo arrival directions missing: {station} {schedule_key}")
+                raise RuntimeError(f"Linimo official departures missing: {station} {schedule_key}")
             payload[station][schedule_key] = trains
 
     js = (
@@ -174,7 +161,7 @@ def main():
         }, ensure_ascii=False, separators=(",", ":")) + ";\n"
     )
     OUT.write_text(js, encoding="utf-8")
-    print("Linimo official timetable based estimates generated:", len(payload), "stations / 3 timetable types")
+    print("Linimo official station departures generated:", len(payload), "stations / 3 timetable types")
 
 
 if __name__ == "__main__":
