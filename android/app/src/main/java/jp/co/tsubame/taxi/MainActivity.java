@@ -1001,7 +1001,7 @@ public class MainActivity extends Activity {
               .build();
             try{
               String candidateHtml=downloadVenueHtml(candidateUri.toString());
-              String plain=android.text.Html.fromHtml(candidateHtml,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+              String plain=android.text.Html.fromHtml(candidateHtml).toString();
               html=candidateHtml;uri=candidateUri;usedDay=candidate;
               if(plain.contains("以降の時刻表です"))break;
             }catch(IOException candidateError){lastError=candidateError.getMessage();}
