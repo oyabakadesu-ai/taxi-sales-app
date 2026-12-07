@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import json
+from pathlib import Path
 import urllib.request
 import zipfile
 
@@ -17,6 +19,7 @@ URL = (
 MAX_ARCHIVE_BYTES = 5 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 25 * 1024 * 1024
 MAX_MEMBERS = 100
+REPORT = Path("higashiyama-workbooks-inspection.json")
 
 
 def main() -> None:
@@ -64,19 +67,22 @@ def main() -> None:
                         "| rows:", sheet.max_row,
                         "| columns:", sheet.max_column,
                     )
-                    shown = 0
+                    rows = []
                     for row in sheet.iter_rows(values_only=True):
-                        values = [value for value in row if value is not None]
-                        if values:
-                            print("ROW:", repr(values[:14]))
-                            shown += 1
-                        if shown >= 18:
-                            break
+                        values = list(row)
+                        if any(value is not None for value in values):
+                            rows.append(values)
+                    workbook_data["sheets"].append({"name": sheet.title, "maxRow": sheet.max_row, "maxColumn": sheet.max_column, "rows": rows})
+                    for values in rows[:18]:
+                        print("ROW:", repr([value for value in values if value is not None][:14]))
+                report["workbooks"].append(workbook_data)
                 workbook.close()
             except Exception as exc:
                 raise RuntimeError(
                     f"Could not inspect Excel workbook {item.filename}: {exc}"
                 ) from exc
+        REPORT.write_text(json.dumps(report, ensure_ascii=False, default=str), encoding="utf-8")
+        print(f"Full workbook inspection written to {REPORT}")
 
 
 if __name__ == "__main__":
