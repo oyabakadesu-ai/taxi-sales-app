@@ -168,19 +168,10 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
 </section>
 <div class="period" id="period"></div>
-<section class="cards">
- <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
- <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
- <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
- <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
- <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
- <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
- <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
-</section>
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
-  <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(64px,17vw,84px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
+  <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(46px,13vw,60px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
  </div>
  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 2px 7px;font-size:13px"><b>目標達成状況</b><strong id="homeGoalBarText">目標未設定</strong></div>
@@ -191,6 +182,15 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div class="card metric"><small>残りの日勤</small><strong id="homeDayRemaining">0回</strong><em id="homeDayAverage">必要平均 —</em></div>
   <div class="card metric"><small>残りの夜勤</small><strong id="homeNightRemaining">0回</strong><em id="homeNightAverage">必要平均 —</em></div>
  </div>
+</section>
+<section class="cards">
+ <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
+ <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
+ <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
+ <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
+ <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
+ <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
+ <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
 </section>
 <section class="panel" id="recentWorkPanel">
  <h2>最近の勤務実績</h2>
@@ -3257,7 +3257,7 @@ function renderNearbyStationRouteResults(st,index){
  const routes=Array.isArray(st.routes)&&st.routes.length?st.routes:[st];
  return routes.map((route,routeIndex)=>{
   const label=[route.operator,route.network,route.line,route.brand].map(v=>String(v||'').trim()).filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||'鉄道路線';
-  return '<div style="margin-top:8px;padding-top:7px;border-top:1px solid #e3e9ed"><div class="muted" style="font-size:12px">'+eventEscape(label)+'</div><div id="stationLastTrain_'+index+'_'+routeIndex+'">'+renderNagoyaLastTrain(route)+'</div></div>';
+  return '<div style="margin-top:8px;padding-top:7px;border-top:1px solid #e3e9ed"><div class="muted" style="font-size:15px;line-height:1.45">'+eventEscape(label)+'</div><div id="stationLastTrain_'+index+'_'+routeIndex+'">'+renderNagoyaLastTrain(route)+'</div></div>';
  }).join('');
 }
 function renderNearbyStationRouteButtons(st,index){
@@ -3305,7 +3305,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  }).join('');
  status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
+   return '<li style="margin:8px 0;font-size:16px;line-height:1.5"><b style="font-size:18px">'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
   }).join('')+'</ol>';
  requestSubwayNextTrains(false);
 }
@@ -4422,9 +4422,9 @@ function renderNextDeparturePanel(title,items){
  const directions=(Array.isArray(items)?items:[]).filter(Boolean).slice(0,2);
  const rows=directions.map(item=>{
   const time=item.next?eventEscape(item.next):(item.hasSchedule?'本日の運行終了':(item.error?'取得失敗':'時刻未確認'));
-  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(item.direction||'方面未確認')+(item.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-size:17px;font-variant-numeric:tabular-nums">'+time+'</b></div>';
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(item.direction||'方面未確認')+(item.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-size:20px;font-variant-numeric:tabular-nums">'+time+'</b></div>';
  }).join('');
- return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+'<div style="font-size:11px;margin-top:6px">アプリを開いた時刻（手動更新時は更新した時刻）を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
+ return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+'<div style="font-size:13px;margin-top:6px;line-height:1.45">アプリを開いた時刻（手動更新時は更新した時刻）を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
 }
 function getNagoyaOvernightNextDepartures(station,line,openedAt){
  const root=window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA;
