@@ -314,7 +314,7 @@ def main():
                 entry = departure_schedules[station][day_type].setdefault(key, {
                     "line": line,
                     "direction": departure_direction,
-                    "pdf": filename,
+                    "sourceUrl": url,
                     "times": set(),
                 })
                 entry["times"].update(times)
@@ -360,7 +360,7 @@ def main():
                 rows.append({
                     "direction": value["direction"],
                     "times": [fmt_time(minutes) for minutes in sorted(value["times"])],
-                    "sourceUrl": SOURCE_ROOT + value["pdf"],
+                    "sourceUrl": value["sourceUrl"],
                 })
             if rows:
                 entry[day_type] = rows
