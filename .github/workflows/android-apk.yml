@@ -68,7 +68,7 @@ jobs:
                   "dep": station, "direct": direction, "drvdiv": "平日",
                   "hour": "14", "minute": "00"
               })
-              url = "https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd?alldia=true&" + query
+              url = "https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd?alldia=true&" + query
               request = urllib.request.Request(url, headers={
                   "User-Agent": "Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
                   "Accept": "text/html,application/xhtml+xml"
