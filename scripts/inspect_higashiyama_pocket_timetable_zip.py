@@ -55,12 +55,14 @@ def main() -> None:
         if len(workbooks) != 22:
             raise RuntimeError(f"Expected 22 station workbooks, found {len(workbooks)}")
 
+        report = {"sourceUrl": final_url, "archiveBytes": len(archive), "workbookCount": len(workbooks), "workbooks": []}
         for item in workbooks:
             try:
                 workbook = openpyxl.load_workbook(
                     io.BytesIO(bundle.read(item)), read_only=True, data_only=True
                 )
                 print("\\nWORKBOOK:", item.filename, "| sheets:", workbook.sheetnames)
+                workbook_data = {"file": item.filename, "sheets": []}
                 for sheet in workbook.worksheets:
                     print(
                         "SHEET:", sheet.title,
