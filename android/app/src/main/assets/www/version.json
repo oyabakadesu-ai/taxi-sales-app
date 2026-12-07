@@ -1,7 +1,7 @@
 {
-  "version": "1.9.170",
-  "releaseNotes": "手動更新時の次発判定基準を更新ボタンを押した時刻に統一。画面説明を実際の動作に合わせて修正。",
+  "version": "1.9.171",
+  "releaseNotes": "JR東海・春田駅と蟹江駅の公式時刻表リンクを改善。公式次発時刻を取得できない場合の案内を明確化。",
   "updatedAt": "2026-12-08",
-  "versionCode": 257,
-  "versionName": "1.9.170"
+  "versionCode": 258,
+  "versionName": "1.9.171"
 }
