@@ -3838,9 +3838,10 @@ function isJapanesePublicHoliday(date){
  }
  return holidays.has(key(date));
 }
-function getSubwayNextDirectionLabels(schedule,line){
+function getSubwayNextDirectionLabels(schedule,line,station){
  const labels=Array.from(new Set((Array.isArray(schedule.labels)?schedule.labels:[]).map(x=>String(x||'').trim()).filter(Boolean)));
  const name=String(schedule.line||line||'');
+ const stationName=String(station||schedule.station||'').replace(/駅$/,'');
  const endpoints={
   '東山線':['高畑','藤が丘'],
   '鶴舞線':['上小田井','赤池'],
@@ -3848,11 +3849,15 @@ function getSubwayNextDirectionLabels(schedule,line){
   '名港線':['金山','名古屋港']
  };
  if(name==='名城線'){
-  return labels.filter(x=>/右回り|左回り/.test(x)).slice(0,2);
+  // 環状線は終点名ではなく公式の右回り・左回り区分で1本ずつ検索する。
+  return ['右回り','左回り'].map(key=>labels.find(x=>x.includes(key))).filter(Boolean);
  }
  if(name==='上飯田線'){
-  const candidates=labels.filter(x=>/(平安通|上飯田|小牧|犬山)/.test(x)&&/(行き|方面)$/.test(x)&&!/発/.test(x));
-  return candidates.slice(0,2);
+  // 2駅だけの路線。各駅から出る列車は反対側の1方向のみ。
+  const wanted=stationName==='平安通'?'上飯田方面':stationName==='上飯田'?'平安通方面':'';
+  if(!wanted)return [];
+  const match=labels.find(x=>x===wanted||x.includes(wanted));
+  return match?[match]:[];
  }
  const ends=endpoints[name];
  if(ends){
@@ -3882,7 +3887,7 @@ function requestSubwayNextTrains(force){
   if(!identified||!identified.line)return;
   const schedules=api.getSchedules(st)||[];
   schedules.forEach(schedule=>{
-   const directions=getSubwayNextDirectionLabels(schedule,identified.line);
+   const directions=getSubwayNextDirectionLabels(schedule,identified.line,st.name);
    directions.forEach(direction=>{
     const label=String(direction||'').trim();if(!label)return;
     const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
