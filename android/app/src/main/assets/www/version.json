@@ -1,7 +1,7 @@
 {
-  "version": "1.9.183",
-  "releaseNotes": "売上目標カードをホームから実績分析ページの最上部へ移動。",
+  "version": "1.9.184",
+  "releaseNotes": "売上目標を実績分析ページ最上部に配置。東海道新幹線の次発時刻解析を修正。",
   "updatedAt": "2026-12-08",
-  "versionCode": 270,
-  "versionName": "1.9.183"
+  "versionCode": 271,
+  "versionName": "1.9.184"
 }
