@@ -3850,8 +3850,13 @@ function getSubwayNextDirectionLabels(schedule,line,station){
   '名港線':['金山','名古屋港']
  };
  if(name==='名城線'){
-  // 環状線は終点名ではなく公式の右回り・左回り区分で1本ずつ検索する。
-  return ['右回り','左回り'].map(key=>labels.find(x=>x.includes(key))).filter(Boolean);
+  // 終発表の見出しにある回り方向を優先。表の列見出しだけでは取れない場合も
+  // 公式音声時刻表の右回り・左回りを両方照会する。
+  const context=String(schedule.context||'');
+  if(context.includes('右回り'))return ['右回り'];
+  if(context.includes('左回り'))return ['左回り'];
+  const found=['右回り','左回り'].map(key=>labels.find(x=>x.includes(key))).filter(Boolean);
+  return found.length?found:['右回り','左回り'];
  }
  if(name==='上飯田線'){
   // 2駅だけの路線。各駅から出る列車は反対側の1方向のみ。
@@ -3871,6 +3876,7 @@ function getSubwayNextDirectionLabels(schedule,line,station){
 function getSubwayNextQueryDirection(station,line,direction){
  const name=String(station||'').replace(/駅$/,'').trim();
  const route=String(line||'').trim();
+ if(route==='名城線')return String(direction||'').includes('右回り')?'右回り':(String(direction||'').includes('左回り')?'左回り':null);
  // 公式音声時刻表が要求する「次駅・終点方面」の形式に統一する。
  const routes={
   '東山線':{stations:['高畑','八田','岩塚','中村公園','中村日赤','本陣','亀島','名古屋','伏見','栄','新栄町','千種','今池','池下','覚王山','本山','東山公園','星ヶ丘','一社','上社','本郷','藤が丘'],ends:['高畑','藤が丘']},
