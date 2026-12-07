@@ -2,7 +2,7 @@
 <!-- Android 1.9.92 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.150 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.151 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -75,7 +75,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
-<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
+<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><div id="nagoyaTaxiEntryColor" role="status" aria-live="polite" style="padding:11px 12px;margin-bottom:12px;border:2px solid #dce4e9;border-radius:10px;background:#f7fafc"><div style="font-size:12px;color:#52636d;font-weight:700">名古屋駅・本日の入構色</div><div id="nagoyaTaxiEntryColorValue" style="font-size:23px;font-weight:800;margin-top:3px">確認中…</div><div id="nagoyaTaxiEntryColorNote" class="muted" style="margin-top:3px">令和8年（2026年）の掲示表を参照</div></div><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
@@ -341,6 +341,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./linimo-last-arrivals.js"></script>
 <script src="./shinkansen-last-arrivals.generated.js"></script>
 <script src="./shinkansen-last-arrivals.js"></script>
+<script src="./taxi-entry-color-rotation.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3802,23 +3803,22 @@ function requestSubwayNextTrains(force){
   const identified=api.getLine?api.getLine(st):null;
   if(!identified||!identified.line)return;
   const schedules=api.getSchedules(st)||[];
-  schedules.forEach(schedule=>{
-   const directions=Array.isArray(schedule.labels)&&schedule.labels.length?schedule.labels:(schedule.trains||[]).map(t=>t.direction);
-   directions.forEach(direction=>{
+  const directions=api.getNextTrainDirections?api.getNextTrainDirections(st):schedules.flatMap(schedule=>(schedule.trains||[]).map(t=>t.direction));
+  directions.forEach(direction=>{
     const label=String(direction||'').trim();if(!label)return;
-    const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
+    const lineParam=(identified.line==='名城線'||identified.line==='名港線')?'名城線・名港線':identified.line;
     const direct=lineParam+'&'+label;
     const key=st.name+'|'+direct;
     if(seen.has(key))return;seen.add(key);
     requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,dayType,hour,minute,index:nearbyStationResults.indexOf(st)});
-   });
   });
  });
- subwayNextQueue=requests.slice(0,24);
+ // 近隣駅に含まれる地下鉄の全路線・全方面を省略せず確認する。
+ subwayNextQueue=requests;
  if(!subwayNextQueue.length)return;
  subwayNextBusy=true;subwayNextFetchAt=Date.now();
  const status=document.getElementById('nearbyStationsStatus');
- if(status)status.textContent='アッシーが公式時刻表に接続し、開いた時刻以降の地下鉄の次発を確認しています…';
+ if(status)status.textContent='アッシーが公式時刻表に接続し、開いた時刻以降の地下鉄の次発を確認しています…（全'+subwayNextQueue.length+'方面）';
  sendNextSubwayQuery();
 }
 function sendNextSubwayQuery(){
@@ -3839,9 +3839,9 @@ function parseSubwayNextTimes(html,hour,minute){
  while((match=hourPattern.exec(scheduleText))!==null){
   const h=Number(match[1]),minutes=match[2].match(/(\d{1,2})分/g)||[];
   minutes.forEach(value=>{
-   const m=Number(value.match(/\d+/)[0]);if(h<=23&&m<=59){
+   const m=Number(value.match(/\d+/)[0]);if(h<=24&&m<=59){
     let total=h*60+m;if(h<4)total+=1440;
-    times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
+    times.push({time:String(h%24).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
    }
   });
  }
@@ -3859,7 +3859,7 @@ window.receiveSubwayNextTrain=function(raw){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage&&parsed.times.length>0,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
@@ -3984,7 +3984,42 @@ function checkTsubameTaxiArea(location){
  const inRings=(lon,lat,rings)=>rings.reduce((count,ring)=>count+(Array.isArray(ring)&&ring.length>=4&&inRing(lon,lat,ring)?1:0),0)%2===1;
  return dataset.areas.some(area=>Array.isArray(area.rings)&&inRings(location.lon,location.lat,area.rings));
 }
-async function assistantRefreshCurrentAdvice(){const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
+function renderNagoyaTaxiEntryColor(date=new Date()){
+ const value=document.getElementById('nagoyaTaxiEntryColorValue');
+ const note=document.getElementById('nagoyaTaxiEntryColorNote');
+ if(!value||!note)return;
+ const rotation=window.TSUBAME_TAXI_ENTRY_COLOR_ROTATION;
+ if(!rotation){value.textContent='色の判定ができません';note.textContent='色判定機能を読み込めませんでした。';return;}
+ const result=rotation.getColor(date);
+ if(!result){value.textContent='日付を確認してください';note.textContent='有効な日付を指定してください。';return;}
+ const [year,month,day]=result.dateKey.split('-').map(Number);
+ const palette={赤:{hex:'#c93643',bg:'#fff1f1'},緑:{hex:'#21864b',bg:'#edf8f0'},青:{hex:'#2855a5',bg:'#eef3ff'}};
+ const style=palette[result.color];
+ value.textContent=result.color+'色';
+ value.style.color=style.hex;
+ const panel=document.getElementById('nagoyaTaxiEntryColor');
+ if(panel)panel.style.background=style.bg;
+ note.textContent=year+'年'+month+'月'+day+'日の営業日カラー（毎朝4:00切替）';
+}
+
+function scheduleNagoyaTaxiEntryColorRefresh(){
+ if(window.nagoyaTaxiEntryColorTimer)clearTimeout(window.nagoyaTaxiEntryColorTimer);
+ const now=new Date();
+ const next=new Date(now.getFullYear(),now.getMonth(),now.getDate(),4,0,0,0);
+ if(next<=now)next.setDate(next.getDate()+1);
+ window.nagoyaTaxiEntryColorTimer=setTimeout(()=>{
+  renderNagoyaTaxiEntryColor(new Date());
+  scheduleNagoyaTaxiEntryColorRefresh();
+ },Math.max(0,next.getTime()-now.getTime()));
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){
+  renderNagoyaTaxiEntryColor(new Date());
+  scheduleNagoyaTaxiEntryColorRefresh();
+ }
+});
+
+async function assistantRefreshCurrentAdvice(){renderNagoyaTaxiEntryColor(new Date());const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
 async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
@@ -4762,6 +4797,7 @@ function exportCsv(){
 }
 updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
+scheduleNagoyaTaxiEntryColorRefresh();
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 setupAppNavigation();

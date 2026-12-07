@@ -24,6 +24,8 @@ on:
       - 'scripts/build_nagoya_subway_end_data.py'
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
+      - 'scripts/test_taxi_entry_color_rotation.js'
+      - 'android/app/src/main/assets/www/version.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -71,6 +73,8 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/taxi-entry-color-rotation.js
+          node scripts/test_taxi_entry_color_rotation.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
@@ -103,6 +107,12 @@ jobs:
             const schedules=api.getSchedules({name:station,operator:'名古屋市交通局',network:line});
             assert(schedules.length>0,line+' official end table did not resolve '+station);
           }
+          const kamiiidaUp={name:'上飯田',operator:'名古屋市交通局',network:'上飯田線'};
+          const kamiiidaDown={name:'平安通',operator:'名古屋市交通局',network:'上飯田線'};
+          assert.deepEqual(api.getNextTrainDirections(kamiiidaUp),['平安通方面行き'],'Kamiiida station must request the official Heian-dori direction');
+          assert.deepEqual(api.getNextTrainDirections(kamiiidaDown),['犬山・小牧方面行き'],'Heian-dori station must request the official Komaki/Inuyama direction');
+          assert.equal(api.get(kamiiidaUp),null,'Do not fabricate an arrival time from the Kamiiida end timetable');
+          assert.equal(api.get(kamiiidaDown),null,'Do not fabricate an arrival time from the Kamiiida end timetable');
           window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{
             '名城線・名港線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',endTables:[
               {context:'名城線・名港線 始発・終発時刻 / 名城線左回り方面 / 終発',rows:[['駅名','瑞穂運動場東行'],['金山','0:10']]},
@@ -506,7 +516,7 @@ jobs:
               subprocess.run(["node", f.name], check=True)
           PY
       - name: Configure stable release signing
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
@@ -524,11 +534,12 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-arrivals.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-end-data.generated.js'
+          unzip -l "$APK" | grep -F 'assets/www/taxi-entry-color-rotation.js'
       - name: Build signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
       - name: Publish APK for in-app updates
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
