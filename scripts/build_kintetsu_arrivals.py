@@ -132,9 +132,13 @@ def parse_last_departure(html, station, direction_label):
             pending_train_label = value
     if not candidates:
         raise RuntimeError(f"{station} {direction_label}: official departure entries not parsed; events={parser.events[:100]!r}; html_head={html[:1200]!r}")
+    official_heading = next((value for kind, value in parser.events if kind == "heading" and "方面" in value), None)
+    if not official_heading:
+        raise RuntimeError(f"{station} {direction_label}: official direction heading not found; events={parser.events[:60]!r}")
+    official_direction = official_heading.split("方面")[0] + "方面"
     minutes = max(candidates)
     minutes %= 1440
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return f"{minutes // 60:02d}:{minutes % 60:02d}", official_direction
 
 
 def main():
@@ -143,11 +147,17 @@ def main():
         entry = {"line": "近鉄名古屋線"}
         for day_type in ("weekday", "holiday"):
             rows = []
-            for direction, label in ((1, "近鉄名古屋方面"), (2, "伊勢中川方面")):
+            for direction in (1, 2):
                 html, url = fetch_page(code, direction, day_type)
                 if station not in html:
-                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} {url}")
-                time = parse_last_departure(html, station, label)
+                    # Kintetsu Nagoya is the terminal of this local corridor;
+                    # its reverse-direction T5 selector is not a station timetable.
+                    # Do not fabricate an arrival from a departure page.
+                    if station == "近鉄名古屋" and direction == 2:
+                        print(f"{station} {day_type}: reverse T5 selector unavailable; arrival requires explicit official arrival source")
+                        continue
+                    raise RuntimeError(f"公式ページの駅名照合に失敗: {station} direction={direction} {url}")
+                time, label = parse_last_departure(html, station, f"selector-{direction}")
                 rows.append({"direction": label, "time": time, "sourceUrl": url, "kind": "official-departure"})
                 print(f"{station} {day_type} {label}: {time}")
             entry[day_type] = rows
