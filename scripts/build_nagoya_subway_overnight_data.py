@@ -143,12 +143,19 @@ def extract_pdf(line, direction, filename, target_names):
                         break
                     matched_centers = char_centers[position:position + len(normalized_station)]
                     if matched_centers:
-                        # Circular Meijo timetables print the same station
-                        # once as a departure and again as the terminal
-                        # arrival row, explicitly suffixed with "着".
-                        # Exclude that arrival row from departure candidates.
                         suffix = label_text[position + len(normalized_station):]
-                        if suffix.startswith("着"):
+                        # Do not count a short station name embedded at the
+                        # start of a longer inventory name (e.g. 八事 inside
+                        # 八事日赤). The longer station is matched separately.
+                        is_prefix_of_another_station = any(
+                            other != normalized_station and
+                            other.startswith(normalized_station) and
+                            suffix.startswith(other[len(normalized_station):])
+                            for other in map(norm, target_names)
+                        )
+                        # Circular Meijo timetables also print a terminal
+                        # arrival row marked 着. It is not a departure row.
+                        if suffix.startswith("着") or is_prefix_of_another_station:
                             search_from = position + 1
                             continue
                         label_center = sum(matched_centers) / len(matched_centers)
