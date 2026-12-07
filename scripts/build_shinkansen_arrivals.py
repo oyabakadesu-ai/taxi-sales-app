@@ -54,7 +54,7 @@ def page_rows(page):
     spans.sort(key=lambda item: (item["y"], item["x"]))
     rows = []
     for span in spans:
-        row = next((item for item in reversed(rows) if abs(item["y"] - span["y"]) <= 2.8), None)
+        row = next((item for item in reversed(rows) if abs(item["y"] - span["y"]) <= 8.0), None)
         if row is None:
             row = {"y": span["y"], "spans": []}
             rows.append(row)
@@ -80,7 +80,7 @@ def parse_page(page, direction, day_values):
     count = 0
     for station_row in rows:
         if not any(
-            re.search(r"名古屋|Nagoya", re.sub(r"\\s+", "", item["text"]), re.I)
+            re.search(r"名古屋|Nagoya", re.sub(r"\s+", "", item["text"]), re.I)
             for item in station_row["spans"]
         ):
             continue
