@@ -103,29 +103,15 @@
    const target=schedule.rows.findIndex(row=>normalize(row[0])===schedule.station);
    if(target<0)return;
    (schedule.trains||[]).forEach(train=>{
-    const col=schedule.labels.indexOf(train.direction);
-    if(col<0)return;
-    if(/着/.test(train.time)){
-     trains.push({direction:train.direction,time:train.time.replace(/着/g,''),kind:'official'});
-     return;
-    }
-    if(!schedule.allowEstimate||typeof schedule.forwardColumns[col]!=='boolean')return;
-    const previousIndex=schedule.forwardColumns[col]?target-1:target+1;
-    const previous=schedule.rows[previousIndex];
-    if(!previous)return;
-    const departure=clockMinutes(previous[col+1]);
-    const current=clockMinutes(train.time);
-    if(departure===null||current===null)return;
-    let gap=current-departure;
-    if(gap<=0)gap+=1440;
-    if(gap<2||gap>8)return;
-    const travel=Math.max(1,gap-1);
+    // Intermediate stations must show the official departure time as-is.
+    // Only rows explicitly marked 着 are terminal arrival times.
     trains.push({
-     direction:train.direction,time:clockText(departure+travel),kind:'estimate',
-     previousStation:previous[0],previousDeparture:previous[col+1]
+     direction:train.direction,
+     time:train.time.replace(/着/g,''),
+     kind:'official',
+     terminalArrival:/着/.test(train.time)
     });
    });
-  });
   return trains.length?{line:schedules[0].line,url:schedules[0].url,trains}:null;
  }
  global.TSUBAME_NAGOYA_SUBWAY_ARRIVALS={getSchedules,get,getLine,clockMinutes};
