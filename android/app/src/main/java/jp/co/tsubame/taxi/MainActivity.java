@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
   private boolean locationFeatureEnabled=false;
   private LocationManager locationManager;
   private LocationListener activeLocationListener;
+  private Runnable locationTimeoutRunnable;
   private static final int PICK_FILE = 42;
   private static final int CREATE_BACKUP_FILE = 43;
   private static final int PICK_CLOUD_FOLDER = 44;
@@ -1129,7 +1130,7 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void fetchHigashiyamaEndPage(){fetchNagoyaSubwayEndPages();}
   }
 
-  // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
+  // 位置情報はアプリが前面にある間だけ継続取得する。バックグラウンド取得・履歴保存は行わない。
   private class LocationBridge {
     @JavascriptInterface public void openExternalUrl(String rawUrl){
       try{
@@ -1181,10 +1182,16 @@ public class MainActivity extends Activity {
     try{
       if(locationManager==null)locationManager=(LocationManager)getSystemService(LOCATION_SERVICE);
       if(locationManager==null)return;
-      // Always request a fresh fix. Reusing a last-known location can keep the
-      // nearest-station list pinned to a previous neighborhood after the user moves.
+      // Keep receiving fresh fixes while the app is foregrounded so the nearest-station
+      // list follows a taxi that is moving. Never reuse a stale last-known location.
+      final boolean[] receivedFirstFix={false};
       activeLocationListener=new LocationListener(){
-        @Override public void onLocationChanged(Location location){deliverLocation(location);stopOneShotLocation();}
+        @Override public void onLocationChanged(Location location){
+          if(location==null)return;
+          receivedFirstFix[0]=true;
+          if(locationTimeoutRunnable!=null){mainHandler.removeCallbacks(locationTimeoutRunnable);locationTimeoutRunnable=null;}
+          deliverLocation(location);
+        }
         @Override public void onProviderEnabled(String provider){}
         @Override public void onProviderDisabled(String provider){}
         @SuppressWarnings("deprecation") @Override public void onStatusChanged(String provider,int status,android.os.Bundle extras){}
@@ -1192,27 +1199,29 @@ public class MainActivity extends Activity {
       boolean requested=false;
       if(android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
         if(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)){
-          locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,0L,0f,activeLocationListener,Looper.getMainLooper());
+          locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,15000L,50f,activeLocationListener,Looper.getMainLooper());
           requested=true;
         }
       }
       if(!requested && (android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED)){
         if(locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)){
-          locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,0L,0f,activeLocationListener,Looper.getMainLooper());
+          locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,15000L,50f,activeLocationListener,Looper.getMainLooper());
           requested=true;
         }
       }
       if(!requested)deliverLocationUnavailable("位置情報サービスがオフです。端末の位置情報をオンにしてください。");
-      mainHandler.postDelayed(() -> {
-        if(activeLocationListener!=null){
+      locationTimeoutRunnable=() -> {
+        if(activeLocationListener!=null && !receivedFirstFix[0]){
           stopOneShotLocation();
           deliverLocationUnavailable("現在地を取得できませんでした。GPSの受信状態を確認してください。");
         }
-      },20000L);
+      };
+      mainHandler.postDelayed(locationTimeoutRunnable,20000L);
     }catch(SecurityException e){deliverLocationUnavailable("位置情報の許可が必要です。");}
     catch(Exception e){deliverLocationUnavailable("位置情報を取得できませんでした。");}
   }
   private void stopOneShotLocation(){
+    if(locationTimeoutRunnable!=null){mainHandler.removeCallbacks(locationTimeoutRunnable);locationTimeoutRunnable=null;}
     if(locationManager!=null && activeLocationListener!=null){
       try{locationManager.removeUpdates(activeLocationListener);}catch(Exception ignored){}
     }
