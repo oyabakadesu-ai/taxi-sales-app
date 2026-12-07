@@ -965,8 +965,10 @@ public class MainActivity extends Activity {
           }
           result.put("ok",true);result.put("retrievedAt",System.currentTimeMillis());result.put("pages",pages);
         }catch(Exception e){
-          result.put("ok",false);
-          try{result.put("error",e.getMessage()==null?"地下鉄公式ページを取得できませんでした":e.getMessage());}catch(Exception ignored){}
+          try{
+            result.put("ok",false);
+            result.put("error",e.getMessage()==null?"地下鉄公式ページを取得できませんでした":e.getMessage());
+          }catch(org.json.JSONException ignored){}
         }
         final String payload=result.toString();
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveNagoyaSubwayOfficialPages)window.receiveNagoyaSubwayOfficialPages("+org.json.JSONObject.quote(payload)+");",null);});
