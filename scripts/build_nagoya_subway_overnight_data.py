@@ -43,7 +43,7 @@ def assignment(path, name):
 
 
 def norm(value):
-    return re.sub(r"[\\s　駅()（）]", "", str(value or ""))
+    return re.sub(r"[\s　駅()（）]", "", str(value or ""))
 
 
 def download(url):
@@ -77,13 +77,13 @@ def extract_pdf(line, direction, filename, target_names):
     width = page.rect.width
     found = {}
     for _, words in row_groups(page.get_text("words")):
-        left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.14))
-        right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.86))
+        left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.12))
+        right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.88))
         candidates = [name for name in target_names if name and (name in left or name in right)]
         if not candidates:
             continue
         station = max(candidates, key=len)
-        center_words = [w for w in words if width * 0.14 <= w[0] <= width * 0.86]
+        center_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88]
         center_text = " ".join(w[4] for w in sorted(center_words, key=lambda w: w[0]))
         times = TIME_RE.findall(center_text)
         if not times:
