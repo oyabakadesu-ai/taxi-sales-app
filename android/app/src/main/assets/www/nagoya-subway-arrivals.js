@@ -88,7 +88,9 @@
     const stationColumn=headers.findIndex(x=>normalize(x)===station);
     if(stationColumn<0)continue;
     const trains=[];
-    rawRows.slice(stationHeaderIndex+1).forEach(row=>{
+    const simpleEndRow=rawRows.find(row=>Array.isArray(row)&&/終発/.test(String(row[0]||'')));
+    const kamiiidaRows=simpleEndRow?[simpleEndRow]:rawRows.slice(stationHeaderIndex+1);
+    kamiiidaRows.forEach(row=>{
      if(!Array.isArray(row))return;
      const raw=String(row[stationColumn]||'').trim();
      if(!raw)return;
