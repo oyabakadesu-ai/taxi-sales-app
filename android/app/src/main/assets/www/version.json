@@ -1,7 +1,7 @@
 {
-  "version": "1.9.169",
-  "releaseNotes": "地下鉄の次発時刻はアプリを開いた時刻を基準に判定。名古屋市交通局の公式時刻表12方向取得検証に合格。",
-  "updatedAt": "2026-12-07",
-  "versionCode": 256,
-  "versionName": "1.9.169"
+  "version": "1.9.170",
+  "releaseNotes": "手動更新時の次発判定基準を更新ボタンを押した時刻に統一。画面説明を実際の動作に合わせて修正。",
+  "updatedAt": "2026-12-08",
+  "versionCode": 257,
+  "versionName": "1.9.170"
 }
