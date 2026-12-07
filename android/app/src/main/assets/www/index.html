@@ -635,9 +635,9 @@ function analysisFare(row){
 function analysisCompanyLabel(row){
  const raw=String(row.dispatchMark||row.dispatch||row.company||'').trim();
  if(/uber/i.test(raw))return 'Uber';
- if(/s\\.?ride/i.test(raw))return 'S.RIDE';
+ if(/s\.?ride/i.test(raw))return 'S.RIDE';
  if(/didi/i.test(raw))return 'DiDi';
- if(/\\bgo\\b/i.test(raw)||raw==='GO')return 'GO';
+ if(/\bgo\b/i.test(raw)||raw==='GO')return 'GO';
  if(/迎/.test(raw))return '迎';
  return 'つばめ';
 }
