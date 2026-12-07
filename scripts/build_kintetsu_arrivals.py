@@ -79,7 +79,7 @@ def fetch_page(station_code, direction, day_type):
         raw = response.read()
         charset = response.headers.get_content_charset()
         if not charset:
-            meta = re.search(br"<meta[^>]+charset=[\\x22\\x27]?([A-Za-z0-9._-]+)", raw, re.I)
+            meta = re.search(br"<meta[^>]+charset=[\"\x27]?([A-Za-z0-9._-]+)", raw, re.I)
             charset = meta.group(1).decode("ascii") if meta else "utf-8"
         candidates = [charset, "utf-8", "cp932", "euc_jp"]
         html = ""
@@ -107,7 +107,7 @@ def parse_last_departure(html, station, direction_label):
     candidates = []
     for kind, value in parser.events:
         if kind == "text":
-            match = re.fullmatch(r"([0-2]?\\d)\\s*\\|?", value)
+            match = re.fullmatch(r"([0-2]?\d)\s*\|?", value)
             if match:
                 possible = int(match.group(1))
                 if 0 <= possible <= 29:
@@ -118,7 +118,7 @@ def parse_last_departure(html, station, direction_label):
             continue
         # Official T5 separates train destination/type and minute into
         # adjacent image/link labels. Pair these two labels in document order.
-        if re.fullmatch(r"\\d{1,2}", value):
+        if re.fullmatch(r"\d{1,2}", value):
             if hour is not None and pending_train_label:
                 minute = int(value)
                 if 0 <= minute < 60:
@@ -128,7 +128,7 @@ def parse_last_departure(html, station, direction_label):
                     candidates.append(total)
             pending_train_label = None
             continue
-        if re.search(r"[ぁ-んァ-ヶ一-龠A-Za-z]", value) and not re.fullmatch(r"\\d+", value):
+        if re.search(r"[ぁ-んァ-ヶ一-龠A-Za-z]", value) and not re.fullmatch(r"\d+", value):
             pending_train_label = value
     if not candidates:
         raise RuntimeError(f"{station} {direction_label}: official departure entries not parsed; events={parser.events[:100]!r}; html_head={html[:1200]!r}")
