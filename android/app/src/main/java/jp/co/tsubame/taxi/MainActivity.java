@@ -986,17 +986,29 @@ public class MainActivity extends Activity {
           if(dep.isEmpty()||direction.isEmpty()||dep.length()>40||direction.length()>100||
              !("平日".equals(day)||"土休日".equals(day))||h<0||h>23||m<0||m>59)
             throw new IOException("地下鉄時刻表の検索条件が不正です");
-          Uri uri=Uri.parse("https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd")
-            .buildUpon()
-            .appendQueryParameter("dep",dep)
-            .appendQueryParameter("direct",direction)
-            .appendQueryParameter("drvdiv",day)
-            .appendQueryParameter("hour",String.format(java.util.Locale.US,"%02d",h))
-            .appendQueryParameter("minute",String.format(java.util.Locale.US,"%02d",m))
-            .build();
-          String html=downloadVenueHtml(uri.toString());
+          String[] dayCandidates="平日".equals(day)
+            ? new String[]{"平日"}
+            : new String[]{"土休日","土曜・日曜・祝日","土曜日・日曜日・休日","土日祝","休日"};
+          String html=null;Uri uri=null;String usedDay=day;String lastError=null;
+          for(String candidate:dayCandidates){
+            Uri candidateUri=Uri.parse("https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd")
+              .buildUpon()
+              .appendQueryParameter("dep",dep)
+              .appendQueryParameter("direct",direction)
+              .appendQueryParameter("drvdiv",candidate)
+              .appendQueryParameter("hour",String.format(java.util.Locale.US,"%02d",h))
+              .appendQueryParameter("minute",String.format(java.util.Locale.US,"%02d",m))
+              .build();
+            try{
+              String candidateHtml=downloadVenueHtml(candidateUri.toString());
+              String plain=android.text.Html.fromHtml(candidateHtml,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+              html=candidateHtml;uri=candidateUri;usedDay=candidate;
+              if(plain.contains("以降の時刻表です"))break;
+            }catch(IOException candidateError){lastError=candidateError.getMessage();}
+          }
+          if(html==null)throw new IOException(lastError==null?"地下鉄公式時刻表を取得できませんでした":lastError);
           result.put("ok",true);result.put("station",dep);result.put("direct",direction);
-          result.put("dayType",day);result.put("queriedAt",System.currentTimeMillis());
+          result.put("dayType",usedDay);result.put("queriedAt",System.currentTimeMillis());
           result.put("url",uri.toString());result.put("html",html);
         }catch(Exception e){
           try{
