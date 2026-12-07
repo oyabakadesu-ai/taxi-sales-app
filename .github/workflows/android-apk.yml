@@ -46,6 +46,45 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Smoke test official subway next-departure endpoint
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import html
+          import re
+          import time
+          import urllib.parse
+          import urllib.request
+          cases = [
+              ("池下", "東山線&覚王山・藤が丘方面"),
+              ("池下", "東山線&今池・高畑方面"),
+              ("覚王山", "東山線&本山・藤が丘方面"),
+              ("覚王山", "東山線&池下・高畑方面"),
+              ("今池", "東山線&池下・藤が丘方面"),
+              ("今池", "東山線&千種・高畑方面"),
+          ]
+          for station, direction in cases:
+              query = urllib.parse.urlencode({
+                  "dep": station, "direct": direction, "drvdiv": "平日",
+                  "hour": "14", "minute": "00"
+              })
+              url = "https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd?" + query
+              request = urllib.request.Request(url, headers={
+                  "User-Agent": "Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
+                  "Accept": "text/html,application/xhtml+xml"
+              })
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      raw = response.read().decode("utf-8", errors="replace")
+                      plain = re.sub(r"<[^>]+>", " ", html.unescape(raw))
+                      plain = re.sub(r"\\s+", " ", plain).strip()
+                      marker = "以降の時刻表です" in plain
+                      times = re.findall(r"(?:[0-2]?\\d)\\s*時\\s*[。．.]?\\s*\\d{1,2}\\s*分|[0-2]?\\d:\\d{2}", plain)
+                      print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}")
+              except Exception as exc:
+                  print(f"[{station} / {direction}] REQUEST_ERROR: {type(exc).__name__}: {exc}")
+              time.sleep(0.4)
+          PY
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
