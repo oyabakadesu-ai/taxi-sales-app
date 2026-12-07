@@ -3991,20 +3991,22 @@ function renderNagoyaTaxiEntryColor(date=new Date()){
  if(year!==2026){
   value.textContent='色の予定表を確認してください';
   value.style.color='#52636d';
-  note.textContent='現在登録されているのは令和8年（2026年）の掲示表です。新年度の表が必要です。';
+  note.textContent='現在登録されている基準表は令和8年（2026年）です。新年度の掲示表を確認してください。';
   return;
  }
- const firstColors=['赤','緑','青','赤','赤','緑','緑','青','赤','赤','緑','緑'];
- const palette={赤:{hex:'#c93643',bg:'#fff1f1'},緑:{hex:'#21864b',bg:'#edf8f0'},青:{hex:'#2855a5',bg:'#eef3ff'}};
+ // 令和8年掲示表：2026年1月1日＝赤。以後、赤→緑→青を毎日連続で繰り返す。
+ const base=Date.UTC(2026,0,1);
+ const target=Date.UTC(year,month,day);
+ const dayIndex=Math.floor((target-base)/86400000);
  const cycle=['赤','緑','青'];
- const first=cycle.indexOf(firstColors[month]);
- const color=cycle[(first+day-1)%3];
+ const color=cycle[((dayIndex%3)+3)%3];
+ const palette={赤:{hex:'#c93643',bg:'#fff1f1'},緑:{hex:'#21864b',bg:'#edf8f0'},青:{hex:'#2855a5',bg:'#eef3ff'}};
  const style=palette[color];
  value.textContent=color+'色';
  value.style.color=style.hex;
  const panel=document.getElementById('nagoyaTaxiEntryColor');
  if(panel)panel.style.background=style.bg;
- note.textContent=year+'年'+(month+1)+'月'+day+'日 の掲示表より';
+ note.textContent=year+'年'+(month+1)+'月'+day+'日 の連続3色ローテーション';
 }
 async function assistantRefreshCurrentAdvice(){renderNagoyaTaxiEntryColor(new Date());const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside);}
 async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
