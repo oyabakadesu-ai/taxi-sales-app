@@ -3874,7 +3874,7 @@ function requestSubwayNextTrains(force){
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
- const specialDate=openedAt.getFullYear()===2026&&((openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6));
+ const specialDate=(openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6);
  window.TSUBAME_SUBWAY_SPECIAL_SERVICE={};
  if(specialDate){
   (nearbyStationResults||[]).forEach(st=>{
