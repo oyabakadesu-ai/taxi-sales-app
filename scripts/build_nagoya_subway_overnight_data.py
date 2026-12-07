@@ -112,9 +112,15 @@ def extract_pdf(line, direction, filename, target_names):
             "arrivalOnly": terminal_by_direction.get(direction) == station,
             "sourceUrl": url,
         }
-    missing = sorted(set(target_names) - set(found))
+    missing = set(target_names) - set(found)
+    # The terminal row is explicitly an arrival (着), not a departure. It is
+    # supplied as a departure by the opposite-direction PDF, so do not demand
+    # an arrival-only row from this direction.
+    terminal = terminal_by_direction.get(direction)
+    if terminal in missing:
+        missing.remove(terminal)
     if missing:
-        raise RuntimeError(f"{filename}: official PDF rows missing service-area stations: " + "、".join(missing))
+        raise RuntimeError(f"{filename}: official PDF rows missing service-area stations: " + "、".join(sorted(missing)))
     return found
 
 
