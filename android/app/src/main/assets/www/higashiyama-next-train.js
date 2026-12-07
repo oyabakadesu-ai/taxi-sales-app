@@ -24,8 +24,8 @@
   }).filter(item=>item&&item.serviceMinutes>current).sort((a,b)=>a.serviceMinutes-b.serviceMinutes);
   if(!trains.length)return null;
   const next=trains[0];
-  const laterSameDestination=trains.slice(1).some(item=>item.destination===next.destination);
-  const result={time:next.time,destination:next.destination||'',nextDay:!!next.nextDay,isLastTrain:!laterSameDestination,shortTurnMarker:next.shortTurnMarker||null};
+  const hasLaterTrain=trains.length>1;
+  const result={time:next.time,destination:next.destination||'',nextDay:!!next.nextDay,isLastTrain:!hasLaterTrain,shortTurnMarker:next.shortTurnMarker||null};
   return result;
  }
  function serviceDayDate(now){
