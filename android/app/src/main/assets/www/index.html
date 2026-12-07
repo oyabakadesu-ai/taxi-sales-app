@@ -2,7 +2,7 @@
 <!-- Android 1.9.179 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.180 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.181 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -243,7 +243,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="analysisOverviewPanel">
 <div class="analysis-assistant-card" id="assistantPanel">
  <h2>アシスタント</h2>
- <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真や日報データは外部AIへ送信しません。来航情報は公開サイトから直接取得します。</p>
+ <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真や日報データは外部AIへ送信しません。</p>
  <div class="formgrid">
   <div><label for="assistantFrom">集計開始日</label><input id="assistantFrom" type="date"></div>
   <div><label for="assistantTo">集計終了日</label><input id="assistantTo" type="date"></div>
@@ -256,8 +256,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <label for="assistantQuestion">質問する</label>
  <input id="assistantQuestion" type="text" placeholder="例：11月の売上は？ 写真のある日報は？">
  <div class="row" style="margin-top:8px"><button onclick="assistantAsk()">質問する</button></div>
- <div class="row" style="margin-top:7px"><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
- <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
+  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
 </div>
 
