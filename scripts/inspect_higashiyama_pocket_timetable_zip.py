@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""Inspect the official Higashiyama pocket-timetable ZIP without committing timetable data.
-
-This is a build-time research/validation helper only. It downloads the public
-Nagoya City open-data resource into memory, lists its PDF members, and samples
-embedded text so the Android on-demand parser can be designed against the real
-file structure. It does not write the timetable into app assets.
-"""
+"""Inspect the official Higashiyama timetable Excel workbooks in memory."""
 from __future__ import annotations
 
 import io
 import urllib.request
 import zipfile
 
-import fitz
+import openpyxl
 
 URL = (
     "https://data.bodik.jp/dataset/"
@@ -49,49 +43,40 @@ def main() -> None:
         if total_size > MAX_UNCOMPRESSED_BYTES:
             raise RuntimeError(f"ZIP expands beyond safety limit: {total_size} bytes")
 
-        pdfs = [item for item in members if item.filename.lower().endswith(".pdf")]
+        workbooks = [item for item in members if item.filename.lower().endswith(".xlsx")]
         print(f"Official resource: {final_url}")
         print(f"Archive bytes: {len(archive)}")
-        print(f"Members: {len(members)} / PDF files: {len(pdfs)}")
+        print(f"Members: {len(members)} / Excel workbooks: {len(workbooks)}")
         print(f"Uncompressed bytes: {total_size}")
 
-        for item in members:
-            raw = bundle.read(item)
-            suffix = item.filename.rsplit(".", 1)[-1].lower() if "." in item.filename else "[no extension]"
-            signature = raw[:16].hex(" ")
-            print(
-                "MEMBER:",
-                item.filename,
-                "| bytes:",
-                item.file_size,
-                "| suffix:",
-                suffix,
-                "| signature:",
-                signature,
-            )
-            if item.filename.lower().endswith(".pdf"):
-                try:
-                    with fitz.open(stream=raw, filetype="pdf") as pdf:
-                        text = "\\n".join(page.get_text("text") for page in pdf)
-                        compact = " ".join(text.split())
-                        print(
-                            "PDF TEXT:",
-                            item.filename,
-                            "| pages:",
-                            len(pdf),
-                            "| text chars:",
-                            len(compact),
-                        )
-                        print("TEXT SAMPLE:", compact[:700] if compact else "[NO EMBEDDED TEXT]")
-                except Exception as exc:
-                    raise RuntimeError(f"Could not inspect PDF {item.filename}: {exc}") from exc
-            elif suffix in {"txt", "csv", "html", "htm", "xml", "json"}:
-                decoded = raw.decode("utf-8-sig", "replace")
-                print("TEXT SAMPLE:", " ".join(decoded.split())[:700])
+        if len(workbooks) != 22:
+            raise RuntimeError(f"Expected 22 station workbooks, found {len(workbooks)}")
 
-        if not pdfs:
-            print("No PDF members: archive uses another format; inspect member listing above before choosing the Android parser.")
-
+        for item in workbooks:
+            try:
+                workbook = openpyxl.load_workbook(
+                    io.BytesIO(bundle.read(item)), read_only=True, data_only=True
+                )
+                print("\\nWORKBOOK:", item.filename, "| sheets:", workbook.sheetnames)
+                for sheet in workbook.worksheets:
+                    print(
+                        "SHEET:", sheet.title,
+                        "| rows:", sheet.max_row,
+                        "| columns:", sheet.max_column,
+                    )
+                    shown = 0
+                    for row in sheet.iter_rows(values_only=True):
+                        values = [value for value in row if value is not None]
+                        if values:
+                            print("ROW:", repr(values[:14]))
+                            shown += 1
+                        if shown >= 18:
+                            break
+                workbook.close()
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Could not inspect Excel workbook {item.filename}: {exc}"
+                ) from exc
 
 
 if __name__ == "__main__":
