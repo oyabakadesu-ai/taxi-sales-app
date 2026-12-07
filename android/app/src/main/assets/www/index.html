@@ -5129,6 +5129,17 @@ function setupAppNavigation(){
  if(goalPanel&&periodEl)goalPanel.appendChild(periodEl);
  const detailContent=document.getElementById('analysisDetailContent');
  ['analytics','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el&&detailContent)detailContent.appendChild(el)});
+ // 分析の各セクションを一覧ページ内へ移し、タップ時だけその場で展開する。
+ const overview=document.getElementById('analysisOverviewPanel');
+ const tiles=overview&&overview.querySelector('.analysis-detail-tiles');
+ if(overview&&tiles&&!document.getElementById('analysisInlineSections')){
+  const inline=document.createElement('div');inline.id='analysisInlineSections';
+  const move=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
+  move('analysisGoalSection');move('dailyChartSection');move('weekdayChartSection');move('otherChartsSection');
+  const other=document.getElementById('otherChartsSection');
+  ['analysisKpiCards','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>move(id,other||inline));
+  tiles.insertAdjacentElement('afterend',inline);
+ }
  const cards=main.querySelector(':scope > .cards');
  if(cards&&detailContent){cards.id='analysisKpiCards';detailContent.insertBefore(cards,detailContent.firstChild);cards.classList.add('hidden')}
  const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
