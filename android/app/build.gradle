@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.178 (analysis goal layout and OCR row-time boundary fix)
+// Release build marker: Android 1.9.180 (move sales goal card to home and show target amount clearly)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 266
-        versionName '1.9.179'
+        versionCode 267
+        versionName '1.9.180'
     }
 
     signingConfigs {
