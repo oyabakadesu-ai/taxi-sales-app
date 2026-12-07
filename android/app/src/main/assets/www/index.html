@@ -334,7 +334,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
 <script src="./station-data.js"></script>
-<script src="./nagoya-subway-end-data.generated.js"></script>
+<script src="./nagoya-subway-end-data.generated.js">
+<script src="./nagoya-subway-overnight.generated.js"></script>
 <script src="./nagoya-subway-arrivals.js"></script>
 <script src="./area-railway-inventory.generated.js"></script>
 <script src="./meitetsu-last-arrivals.generated.js"></script>
@@ -3869,12 +3870,11 @@ function getSubwayNextDirectionLabels(schedule,line,station){
 function requestSubwayNextTrains(force){
  if(force)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  if(subwayNextBusy){if(force)subwayNextRefreshPending=true;return;}
- if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain)return;
  if(!force&&Date.now()-subwayNextFetchAt<4*60*1000)return;
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
- const specialDate=(openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6);
+ const specialDate=(openedAt.getFullYear()===2026&&openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getFullYear()===2027&&openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6);
  window.TSUBAME_SUBWAY_SPECIAL_SERVICE={};
  if(specialDate){
   (nearbyStationResults||[]).forEach(st=>{
@@ -3889,10 +3889,11 @@ function requestSubwayNextTrains(force){
    if(api.getLine&&api.getLine(st)){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(st);}
   });
   const specialStatus=document.getElementById('nearbyStationsStatus');
-  if(specialStatus)specialStatus.textContent='年末年始の特別運行時間帯です。地下鉄は上飯田線を除き終夜運転（約30分間隔）。正確な発車時刻は公式臨時時刻表を確認してください。';
+  if(specialStatus)specialStatus.textContent='年末年始の特別運行時間帯です。営業圏内駅の次発は交通局の駅別公式臨時PDFから表示します。';
   subwayNextBusy=false;subwayNextQueue=[];subwayNextActive=null;subwayNextFetchAt=Date.now();
   return;
  }
+ if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain)return;
  const queryAt=new Date(openedAt.getTime());
  if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
  queryAt.setSeconds(0,0);
@@ -4012,14 +4013,35 @@ function renderNextDeparturePanel(title,items){
  }).join('');
  return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+'<div style="font-size:11px;margin-top:6px">アプリを開いた時刻を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
 }
+function getNagoyaOvernightNextDepartures(station,line,openedAt){
+ const root=window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA;
+ const lineData=root&&root.lines&&root.lines[line];
+ const records=lineData&&lineData.stations&&lineData.stations[station];
+ if(!Array.isArray(records))return [];
+ const jan1=openedAt.getFullYear()===2027&&openedAt.getMonth()===0&&openedAt.getDate()===1;
+ const base=jan1?1440:0;
+ const query=base+openedAt.getHours()*60+openedAt.getMinutes();
+ return records.filter(record=>!record.arrivalOnly).map(record=>{
+  const future=(record.times||[]).map(value=>{
+   const m=String(value).match(/^(\\d{1,2}):(\\d{2})$/);if(!m)return null;
+   const hour=Number(m[1]),minute=Number(m[2]);
+   return {time:String(hour).padStart(2,'0')+':'+m[2],total:(hour<6?1440:0)+hour*60+minute};
+  }).filter(value=>value&&value.total>=query).sort((a,b)=>a.total-b.total);
+  return {direction:record.direction,next:future.length?future[0].time:null,isLast:future.length===1,hasSchedule:true};
+ }).filter(item=>item.next);
+}
 function renderNagoyaSubwayLastTrain(st){
  const identified=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS&&window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine?window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine(st):null;
  if(!identified||!identified.line)return '';
  const station=String(st.name||'').replace(/駅$/,'');
  const special=(window.TSUBAME_SUBWAY_SPECIAL_SERVICE||{})[station+'|'+identified.line];
  if(special){
-  const message=special.noService?'この時間帯は終夜運転を実施しません。':'終夜運転の対象路線です（運行間隔は約30分）。正確な次発は臨時時刻表で確認してください。';
-  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f6f8"><b>'+message+'</b><div style="margin-top:5px"><a href="https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm" target="_blank" rel="noopener">名古屋市交通局・年末年始／終夜運転の公式時刻表</a></div></div>';
+  const officialUrl='https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm';
+  if(special.noService)return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f6f8"><b>この時間帯は上飯田線の終夜運転を実施しません。</b><div style="margin-top:5px"><a href="'+officialUrl+'" target="_blank" rel="noopener">名古屋市交通局・公式案内</a></div></div>';
+  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
+  const items=getNagoyaOvernightNextDepartures(station,identified.line,openedAt);
+  if(items.length)return renderNextDeparturePanel('次発（終夜運転・公式臨時時刻表）',items);
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f6f8">この駅・方向の次発時刻を公式PDFから確認できませんでした。時刻を推測せず、公式時刻表を確認してください。<div style="margin-top:5px"><a href="'+officialUrl+'" target="_blank" rel="noopener">名古屋市交通局・終夜運転時刻表</a></div></div>';
  }
  const items=Object.values(window.TSUBAME_SUBWAY_NEXT_DATA||{}).filter(x=>x.station===station&&x.line===identified.line);
  return renderNextDeparturePanel('次発（地下鉄公式時刻表）',items);
