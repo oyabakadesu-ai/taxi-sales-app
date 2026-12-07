@@ -30,6 +30,7 @@ on:
       - 'scripts/build_higashiyama_timetable_data.py'
       - 'scripts/build_japan_holidays.py'
       - 'scripts/check_inline_js.py'
+      - 'scripts/test_higashiyama_timetable_data.js'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -66,6 +67,8 @@ jobs:
           retention-days: 7
       - name: Parse official Higashiyama weekday and holiday timetables
         run: python3 scripts/build_higashiyama_timetable_data.py
+      - name: Test next-train selection against all 42 official directions
+        run: node scripts/test_higashiyama_timetable_data.js
       - name: Publish normalized official Higashiyama timetable for on-demand app retrieval
         run: |
           git config user.name "github-actions[bot]"
