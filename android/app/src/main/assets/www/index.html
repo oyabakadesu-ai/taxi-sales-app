@@ -3867,6 +3867,28 @@ function getSubwayNextDirectionLabels(schedule,line,station){
  const candidates=labels.filter(x=>/(行き|方面)$/.test(x)&&!/発/.test(x));
  return candidates.length===2?candidates:[];
 }
+
+function getSubwayNextQueryDirection(station,line,direction){
+ const name=String(station||'').replace(/駅$/,'').trim();
+ const route=String(line||'').trim();
+ // 音声時刻表APIは終点名だけでなく、乗車駅から見た次駅＋終点の方面名を要求する。
+ // 例：池下から藤が丘方面なら「覚王山・藤が丘方面」。
+ if(route!=='東山線')return direction;
+ const stations=['高畑','八田','岩塚','中村公園','中村日赤','本陣','亀島','名古屋','伏見','栄','新栄町','千種','今池','池下','覚王山','本山','東山公園','星ヶ丘','一社','上社','本郷','藤が丘'];
+ const index=stations.indexOf(name);
+ if(index<0)return null;
+ const label=String(direction||'');
+ if(label.includes('藤が丘')){
+  const next=stations[index+1];
+  return next?next+'・藤が丘方面':null;
+ }
+ if(label.includes('高畑')){
+  const next=stations[index-1];
+  return next?next+'・高畑方面':null;
+ }
+ return direction;
+}
+
 function requestSubwayNextTrains(force){
  if(force)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  if(subwayNextBusy){if(force)subwayNextRefreshPending=true;return;}
@@ -3911,10 +3933,12 @@ function requestSubwayNextTrains(force){
    directions.forEach(direction=>{
     const label=String(direction||'').trim();if(!label)return;
     const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
-    const direct=lineParam+'&'+label;
+    const queryDirection=getSubwayNextQueryDirection(st.name,identified.line,label);
+    if(!queryDirection)return;
+    const direct=lineParam+'&'+queryDirection;
     const key=st.name+'|'+direct;
     if(seen.has(key))return;seen.add(key);
-    requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,dayType,hour,minute,openedAt:openedAt.getTime(),index:nearbyStationResults.indexOf(st)});
+    requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,displayDirection:label,dayType,hour,minute,openedAt:openedAt.getTime(),index:nearbyStationResults.indexOf(st)});
    });
   });
  });
@@ -3971,7 +3995,7 @@ window.receiveSubwayNextTrain=function(raw){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:!parsed.validPage?'公式時刻表の応答形式を認識できません':(!parsed.next?'次発候補が見つかりません':'')};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.displayDirection||item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:!parsed.validPage?'公式時刻表の応答形式を認識できません':(!parsed.next?'次発候補が見つかりません':'')};
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
