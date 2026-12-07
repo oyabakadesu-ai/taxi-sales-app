@@ -3938,23 +3938,27 @@ function sendNextSubwayQuery(){
 function parseSubwayNextTimes(html,hour,minute){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const body=doc.body?(doc.body.innerText||doc.body.textContent||''):'';
- const normalized=String(body).replace(/\s+/g,' ').trim();
- const after=normalized.match(/以降の時刻表です[。．.]?([\s\S]*)/);
- const validPage=!!after;
- const scheduleText=after?after[1]:normalized;
+ const normalized=String(body)
+  .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+  .replace(/[：]/g,':').replace(/\\s+/g,' ').trim();
+ // 交通局の応答は端末・HTML形式によって「14時。55分。」「14時55分」
+ // 「14:55」のいずれでも返るため、時刻表開始位置を確認してから複数形式を読む。
+ const marker=/(?:以降の時刻表です|以降.{0,12}時刻表)/.exec(normalized);
+ const validPage=!!marker;
+ const scheduleText=marker?normalized.slice(marker.index+marker[0].length):'';
  const queryHour=Number(hour),queryMinute=Number(minute);
- const times=[],hourPattern=/(\d{1,2})時[。．.]([\s\S]*?)(?=\d{1,2}時[。．.]|$)/g;
+ const times=[];
+ const timePattern=/(?:(\\d{1,2})\\s*時\\s*[。．.、,：:]?\\s*(\\d{1,2})\\s*分|(\\d{1,2}):(\\d{2}))/g;
  let match;
- while((match=hourPattern.exec(scheduleText))!==null){
-  const h=Number(match[1]),minutes=match[2].match(/(\d{1,2})分/g)||[];
-  minutes.forEach(value=>{
-   const m=Number(value.match(/\d+/)[0]);if(h<=23&&m<=59){
-    let total=h*60+m;if(queryHour<4||h<4)total+=1440;
-    times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
-   }
-  });
+ while(validPage&&(match=timePattern.exec(scheduleText))!==null){
+  const h=Number(match[1]||match[3]),m=Number(match[2]||match[4]);
+  if(h>23||m>59)continue;
+  let total=h*60+m;
+  if(queryHour<4||h<4)total+=1440;
+  times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
  }
- let queryTotal=queryHour*60+queryMinute;if(queryHour<4)queryTotal+=1440;
+ let queryTotal=queryHour*60+queryMinute;
+ if(queryHour<4)queryTotal+=1440;
  const unique=Array.from(new Map(times.map(t=>[t.total,t])).values()).sort((a,b)=>a.total-b.total);
  const future=unique.filter(t=>t.total>=queryTotal);
  if(!future.length)return {times:unique,next:null,isLast:false,validPage};
@@ -3967,7 +3971,7 @@ window.receiveSubwayNextTrain=function(raw){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:!parsed.validPage?'公式時刻表の応答形式を認識できません':(!parsed.next?'次発候補が見つかりません':'')};
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
@@ -4008,7 +4012,7 @@ function getNagoyaSubwayArrivalEstimate(st){
 function renderNextDeparturePanel(title,items){
  const directions=(Array.isArray(items)?items:[]).filter(Boolean).slice(0,2);
  const rows=directions.map(item=>{
-  const time=item.next?eventEscape(item.next):(item.hasSchedule?'本日の運行終了':'時刻未確認');
+  const time=item.next?eventEscape(item.next):(item.hasSchedule?'本日の運行終了':(item.error?'取得失敗':'時刻未確認'));
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(item.direction||'方面未確認')+(item.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-size:17px;font-variant-numeric:tabular-nums">'+time+'</b></div>';
  }).join('');
  return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+'<div style="font-size:11px;margin-top:6px">アプリを開いた時刻を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
