@@ -14,6 +14,20 @@ The project is switching **all supported railway groups**, not only Nagoya subwa
 
 This policy covers **railway stations inside the Nagoya Transport Area (名古屋交通圏) only**. The existing railway scope is retained: Nagoya subway (six lines), Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station only, Aonami Line, Aichi Loop Line, Linimo and Johoku Line, where official sources can be verified. Do not include stations outside the Nagoya Transport Area, bus stops, or bus services. In particular, Guideway Bus / ゆとりーとライン is excluded. This is not an expansion to every railway in Japan.
 
+
+## Existing offline station asset — reuse, do not rebuild for timetable work
+
+The independent Android project already has an offline station-data pipeline:
+
+- `scripts/build_station_data.py` generates `android/app/src/main/assets/www/station-data.js` from public railway-station GIS points clipped to the configured taxi-service-area polygons.
+- The Android HTML loads `./station-data.js`; the Android APK workflow runs the station-data generator before building the app.
+- `scripts/build_area_railway_inventory.py` derives a railway operator/line/station inventory from that same clipped asset, and `scripts/build_area_subway_inventory.py` derives the subway-only view.
+- The station data includes station name, operator, network/line and coordinates, so it is the source of truth for nearby-station matching and for mapping a nearby result to a supported operator timetable adapter.
+
+Therefore, timetable work must **consume the existing generated station asset and its service-area clipping**. Do not create a second station list, add bus stops, expand to out-of-area stations, or re-download station GIS data just to implement next-train lookup. If the generated asset is missing in a source checkout, use the existing build workflow to generate it; its absence from version control does not mean it is absent from the built APK.
+
+The existing GIS builder's configured municipal boundary list and polygon clipping should be treated as the current app scope, not silently replaced by a newly inferred geography. Any future correction to those boundaries requires a separate explicit scope review.
+
 ## Runtime lookup flow
 
 For each of up to three nearby stations:
