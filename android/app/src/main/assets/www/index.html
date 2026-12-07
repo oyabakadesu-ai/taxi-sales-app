@@ -3889,7 +3889,6 @@ function getSubwayNextQueryDirection(station,line,direction){
  if(!routeData)return direction;
  const index=routeData.stations.indexOf(name);
  if(index<0)return null;
- const label=String(direction||'');
  const terminal=routeData.ends.find(end=>label.includes(end));
  if(!terminal)return direction;
  const step=routeData.ends[0]===terminal?-1:1;
