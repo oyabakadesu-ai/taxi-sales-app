@@ -3915,7 +3915,16 @@ function requestSubwayNextTrains(force){
   subwayNextBusy=false;subwayNextQueue=[];subwayNextActive=null;subwayNextFetchAt=Date.now();
   return;
  }
- if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain)return;
+ if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain){
+  (nearbyStationResults||[]).forEach((st,index)=>{
+   const identified=api.getLine?api.getLine(st):null;
+   if(!identified||!identified.line)return;
+   const el=document.getElementById('stationLastTrain_'+index);
+   if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">この端末では地下鉄公式の次発時刻を取得できません。Androidアプリを最新版に更新してください。</div>';
+  });
+  subwayNextFetchAt=Date.now();
+  return;
+ }
  const queryAt=new Date(openedAt.getTime());
  if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
  queryAt.setSeconds(0,0);
@@ -3943,7 +3952,17 @@ function requestSubwayNextTrains(force){
   });
  });
  subwayNextQueue=requests.slice(0,24);
- if(!subwayNextQueue.length)return;
+ if(!subwayNextQueue.length){
+  // 方面ラベルや駅別終発表が未対応の場合に「確認しています…」を残さない。
+  subwayNextFetchAt=Date.now();
+  (nearbyStationResults||[]).forEach((st,index)=>{
+   const identified=api.getLine?api.getLine(st):null;
+   if(!identified||!identified.line)return;
+   const el=document.getElementById('stationLastTrain_'+index);
+   if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">公式時刻表には接続しましたが、この駅・路線の次発方面を特定できませんでした。時刻は推測せず、公式時刻表からご確認ください。</div>';
+  });
+  return;
+ }
  subwayNextBusy=true;subwayNextFetchAt=Date.now();
  const status=document.getElementById('nearbyStationsStatus');
  if(status)status.textContent='アッシーが公式時刻表に接続し、開いた時刻以降の地下鉄の次発を確認しています…';
