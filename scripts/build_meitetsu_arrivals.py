@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Build verified offline Meitetsu last-arrival schedules from official route PDFs.
+"""Build verified offline Meitetsu station times from official route PDFs.
 
-The timetable matrix is read by station row and train-time cells. Only times
-printed on the station's own row are considered; explicit departure-only cells
-marked 発 are excluded. No third-party timetable or departure-time substitution.
+Use explicit 着 values as arrivals. When the official station row has no 着
+marker, keep its printed time as a departure. Never estimate arrival times.
 """
 import html.parser
 import json
@@ -47,11 +46,10 @@ def norm(value):
 
 def parse_time_token(token):
     token = str(token).strip()
-    if "発" in token:
-        return None
-    match = re.fullmatch(r"(\d{3,4})(?:着)?", token)
+    marker = "着" if "着" in token else "発" if "発" in token else ""
+    match = re.fullmatch(r"(\d{3,4})(?:着|発)?", token)
     if not match:
-        match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:着)?", token)
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:着|発)?", token)
         if not match:
             return None
         hour, minute = int(match.group(1)), int(match.group(2))
@@ -61,7 +59,7 @@ def parse_time_token(token):
         minute = int(digits[-2:])
     if minute >= 60 or hour > 29:
         return None
-    return hour * 60 + minute
+    return (hour * 60 + minute, "official-arrival" if marker == "着" else "official-departure")
 
 
 def fmt_time(minutes):
@@ -136,9 +134,10 @@ def station_times(pdf, station_names):
             for word in row_words:
                 value = parse_time_token(word[4])
                 if value is not None:
-                    if value < 4 * 60:
-                        value += 1440
-                    values.append(value)
+                    minutes, kind = value
+                    if minutes < 4 * 60:
+                        minutes += 1440
+                    values.append((minutes, kind))
             rows.append({
                 "words": row_words,
                 "text": row_text,
@@ -185,11 +184,15 @@ def station_times(pdf, station_names):
                 elif lower["arrival"]:
                     chosen = lower
                 else:
-                    chosen = upper
+                    # No explicit 着 marker: use the lower row as the station's
+                    # departure time rather than inventing an arrival.
+                    chosen = lower
             values = chosen["values"]
             if values:
-                last = max(values)
-                found[matched] = max(found.get(matched, -1), last)
+                last, kind = max(values, key=lambda value: value[0])
+                current = found.get(matched)
+                if current is None or last > current["minutes"]:
+                    found[matched] = {"minutes": last, "kind": kind}
     return found
 
 
@@ -248,14 +251,15 @@ def main():
                 continue
             line, direction, day_type = meta
             found = station_times(pdf, names)
-            for station, minutes in found.items():
+            for station, station_time in found.items():
                 item = schedules[station]
                 item["line"] = item["line"] or line
                 key = (line, direction)
                 current = item[day_type].get(key)
-                if current is None or minutes > current["minutes"]:
+                if current is None or station_time["minutes"] > current["minutes"]:
                     item[day_type][key] = {
-                        "minutes": minutes,
+                        "minutes": station_time["minutes"],
+                        "kind": station_time["kind"],
                         "pdf": filename,
                         "line": line,
                         "direction": direction,
@@ -274,6 +278,7 @@ def main():
                 rows.append({
                     "direction": value["direction"],
                     "time": fmt_time(value["minutes"]),
+                    "kind": value["kind"],
                     "pdf": value["pdf"],
                 })
             if rows:
