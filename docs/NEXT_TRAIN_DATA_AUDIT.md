@@ -1,95 +1,116 @@
-# Next-train timetable data audit
+# Next-train lookup architecture and legacy-data audit
 
-Status: preparation only. This audit does not change the Android app UI or enable next-train display.
+Updated: 2026-12-07
 
-## Display contract
+Status: architecture decision recorded; runtime lookup is to be used for **all supported railway groups**, not only Nagoya subway. This document does not claim Android integration or full route coverage is complete.
 
-- On app open or manual refresh, use the device's current local date/time.
-- For each nearby station (maximum three) and each supported direction, show the earliest official service strictly after the current instant.
-- If that service is the final service for its direction and operating date, keep its time visible and add the 終電 badge.
+## Project-wide architecture decision
+
+- Query each operator's official timetable source on demand for the current station, direction, local date/time and service calendar.
+- Do not bundle a full timetable database in the Android app.
+- Returned rows are transient; short-lived caching is allowed only to reduce repeated requests and must not become a bulk timetable store.
+- No paid API or metered AI endpoint.
+- The old end-of-day datasets are legacy data and must not be treated as next-train results.
+- Existing supported scope is retained: Nagoya subway six lines, Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station, Aonami, Aichi Loop, Linimo, Johoku Line and Guideway Bus where official sources can be verified. This is not an expansion to all railways nationwide.
+
+The full implementation policy and operator work register are in [NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md](NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md).
+
+## Unified display contract
+
+- On app open or manual refresh, use device local date/time and current location.
+- Show up to three nearby stations.
+- For each supported station/direction, show the earliest official service strictly after now.
+- If that service is the final service for its direction and operating date, keep the time visible and add 終電.
 - If the complete official timetable proves there is no later service, show 本日の運行終了.
-- If the timetable is incomplete or unverified, show 時刻表未対応; never infer a time or claim service has ended.
-- Keep intermediate-station official times as departures unless the source explicitly marks an arrival. Do not estimate arrival times.
-- Keep after-midnight services attached to the operating date shown by the source.
+- If the source, day type, direction or completeness cannot be verified, show 時刻表未対応; never infer a time or claim service ended.
+- Intermediate stations use official departure times unless the source explicitly provides an arrival time. Do not estimate arrivals.
+- Preserve the operator's operating-date rules for after-midnight services.
+- When the nearest/selected station is 名古屋駅, show 東海道新幹線 first, followed by all other supported services at that station. Do not hide other lines. Shinkansen remains Nagoya Station only and retains its agreed official-arrival semantics.
 
-## Current code audit
+## Legacy code/data audit — not a runtime lookup implementation
 
-The existing railway adapters are end-of-day extractors, not next-train datasets. They must not be reused as if they contain all services.
+The following existing scripts/data are legacy end-of-day extractors. They are not suitable as the next-train lookup source and should not be used to answer a current-time query.
 
-| Operator / line group | Existing source/extractor | Current retained data | Work needed for next-train |
+| Operator / line group | Existing source/extractor | Legacy retained output | Migration needed |
 |---|---|---|---|
-| Nagoya subway (6 lines) | Official Nagoya City Transportation Bureau pages; `build_nagoya_subway_end_data.py` | Start/end tables only | Find/parse full station-direction timetables for weekday and holiday calendars; preserve all services and through trains |
-| Meitetsu (9 lines) | Official route timetable PDFs; `build_meitetsu_arrivals.py` | Parser sees station rows but output collapses each station/day/direction to the maximum time | Preserve every official station time, destinations/train types and weekday/holiday variants; validate 72 service-area stations |
-| Aonami | Official station timetable PDFs; `build_aonami_arrivals.py` | One last stop-time per station/direction/day type | Preserve every station-row time and distinguish station departure from explicitly printed arrival |
-| Aichi Loop | Official full timetable PDF; `build_aichi_loop_arrivals.py` | One maximum time per station/direction | Preserve all station-row times; validate four service-area stations and both directions |
-| Linimo | Official station-specific departure PDFs; `build_linimo_arrivals.py` | Parser extracts all times, but generator writes only `max(times)` | Pilot candidate: retain all times by direction and timetable bucket; test overnight rollover and seasonal weekday variants |
-| Kintetsu Nagoya Line | Official T5 station timetable endpoint; `build_kintetsu_arrivals.py` | One last departure per station/direction/day type | Parse all departure rows; investigate official reverse-direction/terminal arrival source where selector is unavailable |
-| Tokaido Shinkansen | JR Central official directional PDFs; `build_shinkansen_arrivals.py` | Last arrival at Nagoya only | Retain every official Nagoya stop time, with explicit arrival semantics; Nagoya only remains the scope |
-| JR Central conventional rail | Official JR Central station timetable/search pages | No complete offline extractor in current pipeline | Identify a stable official source and data format; extract only service-area stations |
-| Johoku Line / Guideway Bus | Operator official timetable pages | No complete offline extractor in current pipeline | Identify official downloadable/structured schedules and station/stop coverage |
+| Nagoya subway (6 lines) | Official Nagoya City Transportation Bureau pages; `build_nagoya_subway_end_data.py` | Start/end tables | Runtime official lookup for station/direction/day type |
+| Meitetsu | Official route timetable PDFs; `build_meitetsu_arrivals.py` | One maximum time per station/day/direction | Runtime official lookup; retain official departure/arrival meaning and destination |
+| Aonami | Official station timetable PDFs; `build_aonami_arrivals.py` | One last stop-time per station/direction/day type | Runtime official lookup |
+| Aichi Loop | Official full timetable PDF; `build_aichi_loop_arrivals.py` | One maximum time per station/direction | Runtime official lookup |
+| Linimo | Official station-specific departure PDFs; `build_linimo_arrivals.py` | Parser sees all times; generator writes only maximum | Runtime official lookup |
+| Kintetsu Nagoya Line | Official T5 station timetable endpoint; `build_kintetsu_arrivals.py` | One last departure per station/direction/day type | Runtime official lookup |
+| Tokaido Shinkansen | JR Central official directional PDFs; `build_shinkansen_arrivals.py` | Last arrival at Nagoya only | Runtime official lookup at Nagoya Station; preserve official arrival semantics |
+| JR Central conventional rail | Official JR Central station timetable/search pages | No complete offline extractor in current pipeline | Identify/verify official runtime query path |
+| Johoku Line / Guideway Bus | Operator official timetable pages | No complete offline extractor in current pipeline | Identify/verify official runtime query path |
 
-## Confirmed official source entry points (checked 2026-12-07)
+These legacy outputs may remain temporarily for unrelated compatibility, but must not be presented as live next-train information. Remove or disable any old UI path that would confuse a last-train-only record with the next departure.
 
-- Meitetsu route timetable page: https://www.meitetsu.co.jp/train/timetable/ (2026-03-14 timetable PDFs, weekday and Saturday/holiday pages).
-- Nagoya City Transportation Bureau station timetable selector: https://www.kotsu.city.nagoya.jp/rp/subway/timetable.html
-- Aichi Loop timetable page: https://www.aikanrailway.co.jp/timetable/ (station departure times and printable full timetable).
-- Aonami station/timetable index: https://www.aonamiline.co.jp/ (station-specific timetable links).
+## Official source candidates
 
-These entry points confirm source discovery only; they do not yet prove complete extraction, day-type coverage, or station-level correctness.
+These are source entry points, not proof of complete runtime coverage:
 
-## Required data record
+- Nagoya subway voice timetable: https://prd.kotsu.city.nagoya.jp/yomiage/subwaydia/
+- Nagoya subway direct station input: https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect
+- Meitetsu route timetable: https://www.meitetsu.co.jp/train/timetable/
+- Aichi Loop timetable: https://www.aikanrailway.co.jp/timetable/
+- Aonami Line: https://www.aonamiline.co.jp/
+- Kintetsu, JR Central, Linimo, Johoku Line and Guideway Bus: use the operator official endpoints/pages already identified by the project; verify each URL and retrieval contract before implementation.
 
-Every extracted service should carry at least:
+## Required transient result record
+
+Every runtime result should carry:
 - operator, line, station, route key and direction;
-- official displayed time and a timezone-aware departure/arrival instant for a specific operating date;
+- official displayed time and timezone-aware instant for a specific operating date;
 - operating date / service-day identifier;
-- explicit `kind` (`official-departure` or `official-arrival`);
-- weekday/holiday/seasonal timetable type;
+- explicit kind: official-departure or official-arrival;
+- weekday/holiday/seasonal/special timetable type;
 - destination/train type when shown by the source;
-- exact official source URL and timetable revision;
-- completeness status for the station + direction + service date.
+- exact official source URL and timetable revision/date;
+- completeness status for the station + direction + operating date.
 
-A last-train badge is permitted only when the station/direction/service-date dataset is explicitly marked complete and the selected row is the last row in that complete set.
+A 終電 badge is permitted only when the source provides a complete timetable for that station/direction/service date and the selected row is the final service.
 
-## Release gate
+## Runtime lookup pilot — Nagoya subway only
 
-Do not load the selector into the Android app, change the nearby-station UI, or publish an APK until:
-1. Full official timetable extraction is implemented for the intended service-area coverage.
-2. Every station/direction/day-type has a coverage report and source URL.
-3. Overnight, holiday, special-day, destination, and explicit arrival/departure semantics pass tests.
-4. The existing Android CI version metadata mismatch is fixed separately.
-5. The complete app integration test suite and APK build pass.
+A controlled official-source pilot previously verified one case:
 
-## Runtime lookup pilot: Nagoya subway voice timetable search
-
-Checked on 2026-12-07:
-- Official entry page: https://prd.kotsu.city.nagoya.jp/yomiage/subwaydia/
-- Direct station-input page: https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect
-- The published page asks for station name, day type, and a four-digit 24-hour search time. This is a promising runtime-query interface, but the page's actual form action, field names, submission method, response structure, and coverage of final services have not yet been verified.
-- Added `scripts/inspect_nagoya_subway_voice_form.py` to inspect the live form's action/method/field names without submitting a search or guessing parameter names.
-- No Android bridge or app UI has been changed. Do not implement a request adapter until the inspector confirms the exact request contract and a real response has been validated against an official timetable.
-- If the form is dynamically generated or requires session state that cannot be handled safely, retain the official page as a user-visible fallback rather than guessing. Do not inject a privileged JavaScript bridge into the third-party official page.
-
-## Verified official runtime search path (pilot)
-
-A live, controlled query against the official Nagoya City Transportation Bureau site succeeded on 2026-12-07:
-
-1. GET the official direct-input page and retain its session cookie.
-2. Read the anti-forgery token and official day options (`1` = 平日, `2` = 土曜・休日).
-3. POST `StationName`, `SelectedDayOfWeek`, `SearchTargetTime`, and `__RequestVerificationToken`.
-4. The first response may be an autocomplete candidate list (for example, 名古屋 returns four candidates). Select the exact station candidate by its official candidate link, not by partial-name guessing.
-5. The station then returns a route/direction selection page. Select the exact route direction using the app's known station/line/direction metadata.
-6. Fetch the direction result page, then follow the official all-times link (alldia=true) to obtain the complete day timetable.
-
-Pilot example (test query, not a claim about a train running now):
 - Station: 名古屋
-- Day: 平日
+- Day type: 平日
 - Query time: 23:10
 - Direction: 東山線・藤が丘方面
 - Filtered result begins at 23:17.
-- The official all-times page includes the entire day and shows the last listed service at 00:07 (星ヶ丘行き).
-- The page explicitly identifies the timetable day type. The full-day parser uses that marker to distinguish a complete timetable from a filtered after-query-time page.
+- The official all-times page showed the final listed service at 00:07 (星ヶ丘行き).
 
-The initial form POST and follow-up station/direction/all-times GET requests all returned HTTP 200 in CI. Dedicated parser and selector tests cover 23:10 -> 23:17, 23:58 -> 00:07 with 終電, after 00:07 -> 本日の運行終了, and rejection of incomplete filtered pages.
+The verified flow used GET with session cookie, read the anti-forgery token and day options, POSTed the exact fields read from the form, followed the exact station candidate and direction link, then followed the official all-times link. CI tests cover selector/parser logic for 23:10 -> 23:17, 23:58 -> 00:07 with 終電, after 00:07 -> 本日の運行終了, and rejection of incomplete filtered pages.
 
-Important: this validates one station/direction/day-type flow only. It does not yet validate all subway stations, all directions, holiday variants, or other railway operators. No Android app bridge or UI has been integrated; native session/cookie handling and route selection remain to be implemented and audited.
+This is one station/direction/day-type pilot only. It does not establish full subway coverage, any other operator's coverage, or Android integration.
+
+## Current status
+
+| Work item | Status |
+|---|---|
+| Project-wide on-demand architecture for all supported railway groups | Documented |
+| No bundled timetable database / no paid API | Documented |
+| Nagoya Station Shinkansen-first ordering | Documented; not implemented in Android UI |
+| Nagoya subway official runtime request flow | One pilot verified |
+| Full subway station/direction/calendar coverage | Not verified |
+| Meitetsu runtime lookup | Not implemented/verified |
+| Kintetsu runtime lookup | Not implemented/verified |
+| JR Central conventional runtime lookup | Not implemented/verified |
+| Shinkansen runtime lookup | Not implemented/verified |
+| Aonami runtime lookup | Not implemented/verified |
+| Aichi Loop runtime lookup | Not implemented/verified |
+| Linimo runtime lookup | Not implemented/verified |
+| Johoku / Guideway Bus runtime lookup | Not implemented/verified |
+| Unified Android runtime integration | Not implemented |
+
+## Implementation gates
+
+1. For each operator, verify an official runtime query path, including authentication/session requirements and allowed access pattern.
+2. Verify exact station and direction selection, day-type selection and complete timetable retrieval.
+3. Test next service, final service, after-midnight service, no-more-service and incomplete-source behavior.
+4. Record a station/direction/calendar coverage report with official source references.
+5. Integrate only verified adapters into Android; never expose guessed times.
+6. Build and test the independent Android app before publishing an APK.
+
+Important: ChatGPT's private assistant runtime cannot be invoked from a standalone Android app for free through an undocumented interface. Assistant-mediated lookup in this conversation and app-automated requests to public official sources are different mechanisms. Do not claim the app is running ChatGPT internally unless a supported free handoff is actually established.
