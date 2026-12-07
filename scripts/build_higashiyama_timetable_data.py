@@ -239,7 +239,6 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--inspection-json", type=Path)
     parser.add_argument("--output", type=Path, default=Path("higashiyama-timetable-normalized.json"))
-    parser.add_argument("--js-output", type=Path, default=Path("android/app/src/main/assets/www/higashiyama-timetable.generated.js"))
     args = parser.parse_args()
 
     if args.inspection_json:
@@ -250,12 +249,7 @@ def main() -> None:
     result = parse_worksheets(worksheets, source_url, archive_bytes)
     compact = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     args.output.write_text(compact, encoding="utf-8")
-    args.js_output.parent.mkdir(parents=True, exist_ok=True)
-    args.js_output.write_text(
-        "/* Generated from Nagoya City official Higashiyama Line XLSX timetable. */\n"
-        + "window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA=" + compact + ";\n",
-        encoding="utf-8",
-    )
+
 
     weekday_total = sum(
         len(direction["schedules"]["weekday"])
@@ -293,7 +287,7 @@ def main() -> None:
         f"after-midnight={next_day_total}, short-turn={short_turn_total}"
     )
     print(f"Normalized timetable written to {args.output}")
-    print(f"App timetable asset written to {args.js_output}")
+
 
 
 if __name__ == "__main__":
