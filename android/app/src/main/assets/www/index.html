@@ -3074,13 +3074,13 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
   const covered=names.filter(name=>arrivalCoverage[op.name]&&arrivalCoverage[op.name].has(name)).length;
   return '<div style="margin:7px 0"><b>'+eventEscape(op.name)+'</b> <span class="muted">到着時刻 '+covered+'/'+names.length+'駅</span>'+lines+'</div>';
  }).join('');
- status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。'
+ status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
   const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
   const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
   const timetableSource=getOfficialStationTimetable(st);
   const arrivalButtons=shinkansen
-   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'東京方面から到着\')">東京方面から到着・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationArrivalSearch('+i+',\'新大阪方面から到着\')">新大阪方面から到着・公式時刻表</button></div>'
+   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+i+',\'東京方面\')">東京方面行き・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+i+',\'新大阪方面\')">新大阪方面行き・公式時刻表</button></div>'
    : timetableSource
     ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
     : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
@@ -4030,6 +4030,15 @@ function getOfficialStationTimetable(st){
  if(/名古屋ガイドウェイバス|ガイドウェイバス|ゆとりーと|Guideway/i.test(operator))return {label:'ゆとりーとライン・公式時刻表',url:'http://www.guideway.co.jp/'};
  if(/愛知高速交通|リニモ|Linimo|東部丘陵線/i.test(operator))return {label:'リニモ・公式時刻表（平日季節別・土休日）',url:'https://www.linimo.jp/language/en/ride/timetable.php'};
  return null;
+}
+function openStationDepartureSearch(index,direction){
+ const st=nearbyStationResults[index];if(!st)return;
+ const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
+ if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
+  const url=/東京方面/.test(String(direction||''))?'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf':'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf';
+  openNearbyExternal(url);return;
+ }
+ openStationLastTrainSearch(index);
 }
 function openStationArrivalSearch(index,direction){
  const st=nearbyStationResults[index];if(!st)return;
