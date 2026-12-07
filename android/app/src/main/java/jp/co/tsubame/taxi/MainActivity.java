@@ -1091,7 +1091,11 @@ public class MainActivity extends Activity {
             String absoluteLink=href.startsWith("http")?href:"https://map.kotsu.city.nagoya.jp"+(href.startsWith("/")?href:"/"+href);
             Uri linkUri=Uri.parse(absoluteLink);
             String officialDirect=linkUri.getQueryParameter("direct");
-            if(officialDirect!=null&&!targetSuffix.isEmpty()&&officialDirect.endsWith(targetSuffix)){
+            String normalizedOfficial=officialDirect==null?"":officialDirect.replaceAll("\\[[^\\]]*\\]","").trim();
+            String normalizedTarget=targetSuffix.replaceAll("\\[[^\\]]*\\]","").trim();
+            if(!normalizedOfficial.isEmpty()&&!normalizedTarget.isEmpty()&&
+               (normalizedOfficial.equals(normalizedTarget)||normalizedOfficial.endsWith("・"+normalizedTarget)||
+                normalizedOfficial.endsWith(normalizedTarget))){
               selectedUrl=linkUri.toString();break;
             }
           }
