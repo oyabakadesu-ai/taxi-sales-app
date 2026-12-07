@@ -123,7 +123,7 @@ def pdf_url(index, direction):
 
 def load_service_station_names():
     source = INVENTORY.read_text(encoding="utf-8")
-    match = re.search(r"window\\.TSUBAME_AREA_RAILWAY_INVENTORY\\s*=\\s*(\\{.*\\})\\s*;", source, re.S)
+    match = re.search(r"window\.TSUBAME_AREA_RAILWAY_INVENTORY\s*=\s*(\{.*\})\s*;", source, re.S)
     if not match:
         raise RuntimeError("営業圏内の鉄道駅インベントリを読み取れません")
     inventory = json.loads(match.group(1))
@@ -148,7 +148,7 @@ def build_payload(fetcher=fetch, station_names=None):
     unknown = sorted(set(selected_stations) - set(STATIONS))
     if unknown:
         raise RuntimeError("Unknown Linimo stations requested: " + ", ".join(unknown))
-    schedules = {
+    schedules = {}
     for station in selected_stations:
         index = STATIONS.index(station)
         directions = {}
