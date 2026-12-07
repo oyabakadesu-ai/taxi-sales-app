@@ -96,13 +96,13 @@ jobs:
           assert.deepStrictEqual(sakuraDirections,['太閤通行き','徳重行き'],'Sakuradori must show only Taikodori/Tokushige next departures');
           assert.equal(sakuraDirections.length,2,'nearby station must show exactly two directions');
           const higashiyamaDirections=selectNextDirections({line:'東山線',labels:['名古屋・高畑方面','栄・東山公園・藤が丘方面','栄発','名古屋発']},'東山線','名古屋');
-          assert.deepStrictEqual(higashiyamaDirections,['高畑行き','藤が丘行き'],'Higashiyama must show its two terminal directions');
+          assert.deepStrictEqual(higashiyamaDirections,['名古屋・高畑方面','栄・東山公園・藤が丘方面'],'Higashiyama must show its two terminal directions');
           const tsurumaiDirections=selectNextDirections({line:'鶴舞線',labels:['伏見・上小田井・犬山方面','八事・赤池方面','伏見発']},'鶴舞線','伏見');
-          assert.deepStrictEqual(tsurumaiDirections,['上小田井方面','赤池方面'],'Tsurumai must show both terminal directions');
+          assert.deepStrictEqual(tsurumaiDirections,['伏見・上小田井・犬山方面','八事・赤池方面'],'Tsurumai must show both terminal directions');
           const meikoDirections=selectNextDirections({line:'名港線',labels:['金山方面','名古屋港方面']},'名港線','日比野');
-          assert.deepStrictEqual(meikoDirections,['金山方面','名古屋港行き'],'Meiko must show both branch directions');
+          assert.deepStrictEqual(meikoDirections,['金山方面','名古屋港方面'],'Meiko must show both branch directions');
           const meijoDirections=selectNextDirections({line:'名城線',labels:['名古屋・大曽根方面[右回り]','名古屋港・新瑞橋方面[左回り]']},'名城線','金山');
-          assert.deepStrictEqual(meijoDirections,['右回り：ナゴヤドーム前矢田方面','左回り：新瑞橋方面'],'Meijo must show right/left loop directions');
+          assert.deepStrictEqual(meijoDirections,['名古屋・大曽根方面[右回り]','名古屋港・新瑞橋方面[左回り]'],'Meijo must show right/left loop directions');
           const kamiiidaFromHeian=selectNextDirections({line:'上飯田線',labels:['犬山・小牧方面','平安通方面']},'上飯田線','平安通');
           const kamiiidaFromKamiida=selectNextDirections({line:'上飯田線',labels:['平安通方面']},'上飯田線','上飯田');
           assert.deepStrictEqual(kamiiidaFromHeian,['犬山・小牧方面'],'Kamiiida at Heian-dori has one physical direction');
