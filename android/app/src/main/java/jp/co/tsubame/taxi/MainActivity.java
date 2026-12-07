@@ -1153,7 +1153,9 @@ public class MainActivity extends Activity {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html=downloadVenueHtml(sources[index][1]);
-              String plain=android.text.Html.fromHtml(html).toString().replace('\u00a0',' ')
+              String accessibleHtml=html.replaceAll("(?is)<img[^>]*alt=\"([^\"]*)\"[^>]*>"," $1 ")
+                .replaceAll("(?is)<img[^>]*alt='([^']*)'[^>]*>"," $1 ");
+              String plain=android.text.Html.fromHtml(accessibleHtml).toString().replace('\u00a0',' ')
                 .replaceAll("[\\r\\t]+"," ").replaceAll("\\s+"," ").trim();
               String status="unknown";
               String detail="";
