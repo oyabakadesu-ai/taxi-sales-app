@@ -136,7 +136,7 @@ jobs:
             for(const type of ['weekday1','weekday2','holiday']){
               assert(Array.isArray(item[type])&&item[type].length>0,name+' '+type+' official timetable missing');
               for(const row of item[type]){
-                assert(/^\\d{2}:\\d{2}$/.test(row.time),name+' invalid time '+row.time);
+                assert(/^\d{2}:\d{2}$/.test(row.time),name+' invalid time '+row.time);
                 assert.equal(row.kind,'official-departure','Linimo must show official departures only');
                 assert(row.sourceUrl&&row.sourceUrl.startsWith('https://www.linimo.jp/'),'Linimo official source URL missing');
               }
