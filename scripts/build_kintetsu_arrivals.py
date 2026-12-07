@@ -40,32 +40,38 @@ class TimetableParser(html.parser.HTMLParser):
         self.events = []
         self.heading = []
         self._in_heading = False
+        self._in_anchor = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag.lower() in ("h1", "h2", "h3", "h4"):
             self._in_heading = True
-        # Kintetsu T5 timetable entries are rendered as linked image labels.
+        if tag.lower() == "a":
+            self._in_anchor = True
+        # Some official page variants expose timetable labels as image text.
         for key in ("alt", "title", "aria-label"):
             value = attrs.get(key, "").strip()
             if value:
                 self.events.append(("item", value))
 
     def handle_endtag(self, tag):
+        if tag.lower() == "a":
+            self._in_anchor = False
         if tag.lower() in ("h1", "h2", "h3", "h4"):
             self._in_heading = False
 
     def handle_data(self, data):
         value = " ".join(data.split())
         if value:
-            self.events.append(("heading" if self._in_heading else "text", value))
+            kind = "item" if self._in_anchor else ("heading" if self._in_heading else "text")
+            self.events.append((kind, value))
 
 
 def fetch_page(station_code, direction, day_type):
     params = {
-        "USR": "PC", "d": str(direction), "dmode": "simple",
+        "USR": "PC", "d": str(direction),
         "dw": "0" if day_type == "weekday" else "1",
-        "pattern": "A", "slCode": station_code, "uid": "8206",
+        "slCode": station_code,
     }
     url = BASE + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -119,7 +125,9 @@ def parse_last_departure(html, station, direction_label):
         if not re.search(r"[ぁ-んァ-ヶ一-龠A-Za-z]", value):
             continue
         total = hour * 60 + minute
-        if total < 4 * 60:
+        # The official timetable's 0–3 hour rows belong to the following
+        # service day; roll them forward before selecting the last train.
+        if hour <= 3:
             total += 24 * 60
         candidates.append(total)
     if not candidates:
