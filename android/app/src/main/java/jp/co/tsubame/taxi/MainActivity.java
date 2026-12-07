@@ -942,23 +942,37 @@ public class MainActivity extends Activity {
     }finally{c.disconnect();}
   }
 
-  // 東山線の終発情報を、アプリ内アッシーが名古屋市交通局の公式サイトから直接取得する。
+  // 地下鉄全線の終発情報を、アプリ内アッシーが名古屋市交通局の公式サイトから直接取得する。
   // 取得内容は端末内で解析し、外部AI/APIには送信しない。
   private class SubwayOfficialBridge {
-    @JavascriptInterface public void fetchHigashiyamaEndPage(){
+    @JavascriptInterface public void fetchNagoyaSubwayEndPages(){
       new Thread(() -> {
         org.json.JSONObject result=new org.json.JSONObject();
-        final String url="https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm";
+        org.json.JSONArray pages=new org.json.JSONArray();
+        final String[][] sources={
+          {"東山線","https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm"},
+          {"名城線・名港線","https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm"},
+          {"鶴舞線","https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000190.htm"},
+          {"桜通線","https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000191.htm"},
+          {"上飯田線","https://map.kotsu.city.nagoya.jp/rp/subway/TRP0000192.htm"}
+        };
         try{
-          String html=downloadVenueHtml(url);
-          result.put("ok",true);result.put("url",url);result.put("retrievedAt",System.currentTimeMillis());result.put("html",html);
+          for(String[] source:sources){
+            org.json.JSONObject page=new org.json.JSONObject();
+            String html=downloadVenueHtml(source[1]);
+            page.put("line",source[0]);page.put("url",source[1]);page.put("html",html);
+            pages.put(page);
+          }
+          result.put("ok",true);result.put("retrievedAt",System.currentTimeMillis());result.put("pages",pages);
         }catch(Exception e){
-          try{result.put("ok",false);result.put("url",url);result.put("error",e.getMessage()==null?"公式ページを取得できませんでした":e.getMessage());}catch(Exception ignored){}
+          result.put("ok",false);
+          try{result.put("error",e.getMessage()==null?"地下鉄公式ページを取得できませんでした":e.getMessage());}catch(Exception ignored){}
         }
         final String payload=result.toString();
-        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveHigashiyamaOfficialPage)window.receiveHigashiyamaOfficialPage("+org.json.JSONObject.quote(payload)+");",null);});
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveNagoyaSubwayOfficialPages)window.receiveNagoyaSubwayOfficialPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
     }
+    @JavascriptInterface public void fetchHigashiyamaEndPage(){fetchNagoyaSubwayEndPages();}
   }
 
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
