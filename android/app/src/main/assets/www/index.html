@@ -3716,10 +3716,12 @@ function renderNagoyaSubwayLastTrain(st){
  const data=getNagoyaSubwayArrivalEstimate(st);
  if(!data||!data.trains.length){
   const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\bM\s*0?\d{1,2}\b/i.test([st.line,st.network].join(' '));
-  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の到着時刻はまだ確認中です。発車時刻を到着時刻として表示しません。<div style="margin-top:3px">'+(isMeijo?'名城線は環状運転・折返し列車の方向別確認を続けています。':'公式時刻表をご確認ください。')+'</div></div>';
+  return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の公式時刻はまだ確認できていません。発車時刻から到着時刻を推測することはしません。<div style="margin-top:3px">'+(isMeijo?'名城線は方面別の公式終発表を確認中です。':'公式時刻表をご確認ください。')+'</div></div>';
  }
- const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='estimate'?'（概算）':'（公式表記）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
- return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>地下鉄・最終到着時刻</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+'</div>'+rows+'<div style="font-size:11px;margin-top:6px">「概算」は隣駅の公式終発表にある発車時刻差から算出した目安です。終点の「着」は公式表記です。時刻表は平日ダイヤです。'+'<a href="'+data.url+'" target="_blank" rel="noopener">名古屋市交通局・公式終発表</a></div></div>';
+ const hasDepartures=data.trains.some(t=>t.kind==='departure');
+ const heading=hasDepartures?'地下鉄・最終発車時刻':'地下鉄・最終到着時刻';
+ const rows=data.trains.map(t=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(t.direction)+(t.kind==='departure'?'（公式発車）':'（公式着）')+'</span><b style="white-space:nowrap;font-variant-numeric:tabular-nums">'+eventEscape(t.time)+'</b></div>').join('');
+ return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+heading+'</b><div style="font-size:11px;margin:3px 0 5px">'+eventEscape(data.line)+'</div>'+rows+'<div style="font-size:11px;margin-top:6px">途中駅は公式終発表に記載された発車時刻を表示し、到着時刻は推測しません。終点の「着」は公式到着時刻です。'+'<a href="'+data.url+'" target="_blank" rel="noopener">名古屋市交通局・公式始発／終発表</a></div></div>';
 }
 function renderNagoyaLastTrain(st){
  const subway=renderNagoyaSubwayLastTrain(st);

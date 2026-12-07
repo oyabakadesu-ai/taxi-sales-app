@@ -105,25 +105,17 @@
    (schedule.trains||[]).forEach(train=>{
     const col=schedule.labels.indexOf(train.direction);
     if(col<0)return;
-    if(/着/.test(train.time)){
-     trains.push({direction:train.direction,time:train.time.replace(/着/g,''),kind:'official'});
+    const raw=String(train.time||'').trim();
+    if(!raw)return;
+    if(/着/.test(raw)){
+     const parsed=clockMinutes(raw);
+     trains.push({direction:train.direction,time:parsed===null?raw.replace(/着/g,''):clockText(parsed),kind:'official'});
      return;
     }
-    if(!schedule.allowEstimate||typeof schedule.forwardColumns[col]!=='boolean')return;
-    const previousIndex=schedule.forwardColumns[col]?target-1:target+1;
-    const previous=schedule.rows[previousIndex];
-    if(!previous)return;
-    const departure=clockMinutes(previous[col+1]);
-    const current=clockMinutes(train.time);
-    if(departure===null||current===null)return;
-    let gap=current-departure;
-    if(gap<=0)gap+=1440;
-    if(gap<2||gap>8)return;
-    const travel=Math.max(1,gap-1);
-    trains.push({
-     direction:train.direction,time:clockText(departure+travel),kind:'estimate',
-     previousStation:previous[0],previousDeparture:previous[col+1]
-    });
+    // Intermediate stations display the official departure listed in the
+    // terminal timetable. Never estimate an arrival from adjacent stations.
+    const parsed=clockMinutes(raw);
+    trains.push({direction:train.direction,time:parsed===null?raw:clockText(parsed),kind:'departure'});
    });
   });
   return trains.length?{line:schedules[0].line,url:schedules[0].url,trains}:null;
