@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.176 (analytics ranking and charts)
+// Release build marker: Android 1.9.177 (analysis goal layout and OCR row-time boundary fix)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 263
-        versionName '1.9.176'
+        versionCode 264
+        versionName '1.9.177'
     }
 
     signingConfigs {
