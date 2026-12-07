@@ -132,13 +132,27 @@ def extract_pdf(line, direction, filename, target_names):
             distance = min((abs(center - y) for center in label_centers), default=999.0)
             candidates_by_station.setdefault(station, []).append((distance, y, times, side))
     for station, candidates in candidates_by_station.items():
-        candidates.sort(key=lambda item: item[0])
-        if candidates[0][0] >= 999:
+        if any(item[0] >= 999 for item in candidates):
             raise RuntimeError(f"{filename}: station label position could not be resolved for {station}")
-        if len(candidates) > 1 and abs(candidates[0][0] - candidates[1][0]) < 0.5:
-            raise RuntimeError(f"{filename}: ambiguous duplicate station row for {station}; candidates=" +
-                               repr([(round(x[0], 1), round(x[1], 1), x[3]) for x in candidates[:4]]))
-        _, _, times, _ = candidates[0]
+        # The official page prints the same station labels at both outer
+        # edges. Those are the labels for the left and right timetable panels,
+        # not competing detections. Keep the closest row in each panel and
+        # combine its times; duplicates are removed and sorted chronologically.
+        selected = []
+        for side in ("left", "right"):
+            side_candidates = sorted((x for x in candidates if x[3] == side), key=lambda x: x[0])
+            if not side_candidates:
+                continue
+            if len(side_candidates) > 1 and abs(side_candidates[0][0] - side_candidates[1][0]) < 0.5:
+                raise RuntimeError(f"{filename}: ambiguous {side} station row for {station}; candidates=" +
+                                   repr([(round(x[0], 1), round(x[1], 1)) for x in side_candidates[:4]]))
+            selected.append(side_candidates[0])
+        if not selected:
+            raise RuntimeError(f"{filename}: no timetable row selected for {station}")
+        times = sorted(
+            {value for item in selected for value in item[2]},
+            key=lambda value: int(value.split(":")[0]) * 60 + int(value.split(":")[1])
+        )
         found[station] = {
             "direction": direction,
             "times": times,
