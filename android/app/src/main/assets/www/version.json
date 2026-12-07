@@ -1,7 +1,7 @@
 {
-  "version": "1.9.178",
-  "releaseNotes": "売上目標カードの重複表示を修正し、目標金額を明示。",
+  "version": "1.9.179",
+  "releaseNotes": "売上目標をホーム上部のカードに集約し、実績分析側の重複カードを削除。",
   "updatedAt": "2026-12-08",
-  "versionCode": 265,
-  "versionName": "1.9.178"
+  "versionCode": 266,
+  "versionName": "1.9.179"
 }
