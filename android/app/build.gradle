@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.180 (move sales goal card to home and show target amount clearly)
+// Release build marker: Android 1.9.181 (keep cruise arrival information on home only)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 267
-        versionName '1.9.180'
+        versionCode 268
+        versionName '1.9.181'
     }
 
     signingConfigs {
