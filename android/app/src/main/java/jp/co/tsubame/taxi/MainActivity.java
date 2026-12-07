@@ -992,19 +992,20 @@ public class MainActivity extends Activity {
             : new String[]{"土休日","土曜・日曜・祝日","土曜日・日曜日・休日","土日祝","休日"};
           String html=null;Uri uri=null;String usedDay=day;String lastError=null;
           for(String candidate:dayCandidates){
-            Uri candidateUri=Uri.parse("https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd")
+            Uri candidateUri=Uri.parse("https://kotsu.city.nagoya.jp/Yomiage/SubwayDia/ResultTxtRd")
               .buildUpon()
               .appendQueryParameter("dep",dep)
               .appendQueryParameter("direct",direction)
               .appendQueryParameter("drvdiv",candidate)
               .appendQueryParameter("hour",String.format(java.util.Locale.US,"%02d",h))
               .appendQueryParameter("minute",String.format(java.util.Locale.US,"%02d",m))
+              .appendQueryParameter("alldia","true")
               .build();
             try{
               String candidateHtml=downloadVenueHtml(candidateUri.toString());
               String plain=android.text.Html.fromHtml(candidateHtml).toString();
               html=candidateHtml;uri=candidateUri;usedDay=candidate;
-              if(plain.contains("以降の時刻表です"))break;
+              if(plain.contains("時刻表です"))break;
             }catch(IOException candidateError){lastError=candidateError.getMessage();}
           }
           if(html==null)throw new IOException(lastError==null?"地下鉄公式時刻表を取得できませんでした":lastError);
