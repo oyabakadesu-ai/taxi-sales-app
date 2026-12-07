@@ -1094,9 +1094,11 @@ public class MainActivity extends Activity {
             String officialDirect=linkUri.getQueryParameter("direct");
             String normalizedOfficial=officialDirect==null?"":officialDirect.replaceAll("\\[[^\\]]*\\]","").trim();
             String normalizedTarget=targetSuffix.replaceAll("\\[[^\\]]*\\]","").trim();
-            if(!normalizedOfficial.isEmpty()&&!normalizedTarget.isEmpty()&&
+            boolean loopDirection=("右回り".equals(normalizedTarget)||"左回り".equals(normalizedTarget))&&
+              officialDirect!=null&&officialDirect.contains("["+normalizedTarget+"]");
+            if(loopDirection||(!normalizedOfficial.isEmpty()&&!normalizedTarget.isEmpty()&&
                (normalizedOfficial.equals(normalizedTarget)||normalizedOfficial.endsWith("・"+normalizedTarget)||
-                normalizedOfficial.endsWith(normalizedTarget))){
+                normalizedOfficial.endsWith(normalizedTarget)))){
               selectedUrl=linkUri.toString();break;
             }
           }
