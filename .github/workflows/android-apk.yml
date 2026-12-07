@@ -164,7 +164,7 @@ jobs:
           assert(linimo && linimo.trains.length===2,'Linimo station must have arrivals from both directions');
           assert(linimo.trains.every(t=>t.sourceType==='概算' && /^\d{2}:\d{2}$/.test(t.time) && t.sourceUrl.includes('linimo.jp')),'Linimo estimated arrival/source invalid');
           assert.equal(window.TSUBAME_LINIMO_ARRIVALS.get({name:'名古屋',operator:'愛知高速交通',network:'東海道本線'},new Date('2026-12-07T12:00:00+09:00')),null);
-          const linimoYearEnd=window.TSUBAME_LINIMO_ARRIVALS.get({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date('2026-12-29T12:00:00+09:00'));
+          const linimoYearEnd=window.TSUBAME_LINIMO_ARRIVALS.get({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date(2026,11,29,12,0));
           assert.equal(linimoYearEnd.timetableType,'土休日','Linimo year-end special holiday timetable must be applied');
           const linimoNext=window.TSUBAME_LINIMO_ARRIVALS.getNextDepartures({name:'はなみずき通',operator:'愛知高速交通',network:'東部丘陵線'},new Date(2026,11,7,5,0));
           assert(linimoNext&&linimoNext.length===2,'Linimo next-departure data must cover both directions');
