@@ -78,16 +78,28 @@
   html+='<p class="muted">対象：'+a.dateCount+'日分・'+a.rows.length+'乗車。効率の目安は実際の乗車回数・平均売上・実績日数です。待機時間・空車走行距離は使っていません。料金未確認の行は平均売上から除外しています。</p>';
   container.innerHTML=html;
  }
- function renderLive(container,now,location,insideTaxiArea){
+ function renderLive(container,now,location,insideTaxiArea,documents){
   if(!container)return;
   if(insideTaxiArea!==true){container.innerHTML=insideTaxiArea===false?'<b>現在地は営業圏外です。</b><p>つばめタクシーの営業圏内に戻ると、周辺の営業アドバイスを再開します。</p>':'<b>営業圏を確認しています。</b><p>営業圏の確認が完了するまで地域別の提案は表示しません。</p>';return;}
   const d=now instanceof Date?now:new Date(),hour=d.getHours(),minute=String(d.getMinutes()).padStart(2,'0'),weekday=WEEKDAYS[d.getDay()],area=areaFromLocation(location);
   const periods=[{from:5,to:9,spots:['名古屋駅・名駅','金山・熱田','千種・今池'],reason:'通勤・通学、出張、朝の通院などの移動が重なる時間帯'},{from:9,to:12,spots:['名古屋市美術館・白川公園','トヨタ産業技術記念館・ノリタケの森','名古屋城・本丸御殿'],reason:'美術館・記念館・観光施設の開館後。来館者や観光客の移動が考えられる午前の時間帯'},{from:12,to:16,spots:['徳川美術館・徳川園','名古屋市美術館・白川公園','トヨタ産業技術記念館・ノリタケの森'],reason:'昼食後の観光・文化施設への移動や、鑑賞後の駅・飲食店方面への移動が考えられる時間帯'},{from:16,to:19,spots:['名古屋駅・名駅','栄・伏見','金山・熱田'],reason:'文化施設の閉館前後から夕方の買い物・退勤・帰宅へ移る時間帯'},{from:19,to:23,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店・繁華街から駅や住宅地方面への移動が考えられる時間帯'},{from:23,to:5,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店の閉店・終電前後の移動が考えられる時間帯'}];
   const p=periods.find(x=>x.from<x.to?hour>=x.from&&hour<x.to:hour>=x.from||hour<x.to)||periods[1],spots=p.spots.slice();
+  const history=analyze(documents,d,location);
+  let historyHtml='';
+  if(history.enough){
+   const topPickup=history.ranked[0];
+   const destinations=new Map();
+   history.rows.forEach(x=>{if(x.alightPlace)destinations.set(x.alightPlace,(destinations.get(x.alightPlace)||0)+1)});
+   const topDest=[...destinations.entries()].sort((a,b)=>b[1]-a[1])[0];
+   historyHtml='<section style="margin:9px 0;padding:10px;border:1px solid #c9dfd1;border-radius:9px;background:#f4faf6"><b>📊 過去の同条件の実績</b><div style="margin-top:5px">同じ'+WEEKDAYS[history.weekday]+'曜日・'+String(history.slotStart).padStart(2,'0')+':00〜'+String(history.slotEnd).padStart(2,'0')+':00の実乗車 '+history.rows.length+'回（'+history.dateCount+'日分）</div>';
+   if(topPickup)historyHtml+='<div>乗車実績が多い場所：<b>'+escapeHtml(topPickup.place)+'</b>（'+topPickup.count+'回）'+(topPickup.avgFare!==null?'・平均 '+Math.round(topPickup.avgFare).toLocaleString('ja-JP')+'円':'')+'</div>';
+   if(topDest)historyHtml+='<div>主な降車先：<b>'+escapeHtml(topDest[0])+'</b>（'+topDest[1]+'回）</div>';
+   historyHtml+='<div class="muted" style="margin-top:4px">実績データをもとにした候補です。乗車が保証されるものではありません。</div></section>';
+  }
   if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
   let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p><p>'+escapeHtml(p.reason)+'。次の候補を確認してみてください。</p><ol>';
   spots.forEach(n=>{html+='<li><b>'+escapeHtml(n)+'</b>'+(area&&n===area.name?'（現在地に近い候補）':'')+'</li>';});
-  html+='</ol><p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
+  html+=historyHtml+'</ol><p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
  }
  window.TSUBAME_TIME_LOCATION_ADVISOR={analyze,render ,renderLive};
 })();
