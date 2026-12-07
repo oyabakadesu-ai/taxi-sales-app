@@ -94,7 +94,8 @@
      if(!Array.isArray(row))return;
      const raw=String(row[stationColumn]||'').trim();
      if(!raw)return;
-     const weekday=raw.match(/平日\\s*(\\d{1,2})時(\\d{2})分着?\/\);\n     const holiday=raw.match\(/(?:土曜日・日曜日・休日|土休日)\\s*(\\d{1,2})時(\\d{2})分/);
+     const weekday=raw.match(/平日\s*(\d{1,2})時(\d{2})分着?/);
+     const holiday=raw.match(/(?:土曜日・日曜日・休日|土休日)\s*(\d{1,2})時(\d{2})分着?/);
      if(weekday)trains.push({direction:'犬山・小牧方面（平日）',time:String(Number(weekday[1])).padStart(2,'0')+':'+weekday[2],terminalArrival:/着/.test(raw)});
      if(holiday)trains.push({direction:'犬山・小牧方面（土休日）',time:String(Number(holiday[1])).padStart(2,'0')+':'+holiday[2],terminalArrival:/着/.test(raw)});
      if(!weekday&&!holiday){
