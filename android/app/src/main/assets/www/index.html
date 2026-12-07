@@ -718,19 +718,24 @@ function renderAnalysisOverview(rs,p){
  if(nightRides)nightRides.innerHTML=renderRideRanking(rides,'夜勤');
 }
 function openAnalysisDetail(type){
- const map={daily:'dailyChartSection',weekday:'weekdayChartSection',other:'otherChartsSection',goal:'analysisGoalSection'};
- const id=map[type];if(!id)return;
- const section=document.getElementById(id);if(!section)return;
- const wasOpen=section.dataset.inlineOpen==='1';
- ['dailyChartSection','weekdayChartSection','otherChartsSection','analysisGoalSection'].forEach(key=>{
-  const el=document.getElementById(key);if(el){el.dataset.inlineOpen='0';el.classList.add('inline-collapsed')}
- });
- if(!wasOpen){section.dataset.inlineOpen='1';section.classList.remove('inline-collapsed');setTimeout(()=>section.scrollIntoView({behavior:'smooth',block:'nearest'}),40)}
+ const map={daily:['dailyChartSection','日別売上'],weekday:['weekdayChartSection','曜日別売上'],other:['otherChartsSection','その他の分析'],goal:['analysisGoalSection','目標設定・集計数値']};
+ const config=map[type];if(!config)return;
+ const overview=document.getElementById('analysisOverviewPanel'),tiles=overview&&overview.querySelector('.analysis-detail-tiles');
+ const section=document.getElementById(config[0]);if(!overview||!tiles||!section)return;
+ let panel=document.getElementById('analysisInline_'+type);
+ if(!panel){
+  panel=document.createElement('details');panel.id='analysisInline_'+type;panel.className='analysis-inline-detail';
+  const summary=document.createElement('summary');summary.textContent=config[1];panel.appendChild(summary);
+  panel.appendChild(section);tiles.insertAdjacentElement('afterend',panel);
+ }
+ const wasOpen=panel.open;
+ overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{el.open=false});
+ panel.open=!wasOpen;
+ if(panel.open)setTimeout(()=>panel.scrollIntoView({behavior:'smooth',block:'nearest'}),40);
 }
 function closeAnalysisDetail(){
- ['dailyChartSection','weekdayChartSection','otherChartsSection','analysisGoalSection'].forEach(key=>{
-  const el=document.getElementById(key);if(el){el.dataset.inlineOpen='0';el.classList.add('inline-collapsed')}
- });
+ const overview=document.getElementById('analysisOverviewPanel');
+ if(overview)overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{el.open=false});
  const day=document.getElementById('analysisDayInline');if(day){day.classList.add('hidden');day.innerHTML=''}
  window.scrollTo({top:0,behavior:'smooth'});
 }
