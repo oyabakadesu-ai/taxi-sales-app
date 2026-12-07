@@ -131,7 +131,7 @@ def parse_last_departure(html, station, direction_label):
             total += 24 * 60
         candidates.append(total)
     if not candidates:
-        raise RuntimeError(f"{station} {direction_label}: official departure entries not parsed")
+        raise RuntimeError(f"{station} {direction_label}: official departure entries not parsed; events={parser.events[:100]!r}; html_head={html[:1200]!r}")
     minutes = max(candidates)
     minutes %= 1440
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
