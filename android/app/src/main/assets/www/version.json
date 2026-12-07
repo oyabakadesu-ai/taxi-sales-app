@@ -1,7 +1,7 @@
 {
-  "version": "1.9.184",
-  "releaseNotes": "売上目標を実績分析ページ最上部に配置。東海道新幹線の次発時刻解析を修正。",
+  "version": "1.9.185",
+  "releaseNotes": "運休・遅延情報を簡潔に表示し、詳細に営業圏内の影響駅を追加。売上目標金額欄を横幅いっぱいに調整。",
   "updatedAt": "2026-12-08",
-  "versionCode": 271,
-  "versionName": "1.9.184"
+  "versionCode": 272,
+  "versionName": "1.9.185"
 }
