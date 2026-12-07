@@ -111,25 +111,32 @@ def extract_pdf(line, direction, filename, target_names):
     for side, rows in time_rows_by_side.items():
         edge_words = [w for w in side_words if (w[0] < width * 0.12 if side == "left" else w[0] > width * 0.88)]
         for y, times in rows:
-            band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 10]
+            # Some long Japanese station labels sit slightly farther from the
+            # timetable row baseline in the PDF text layer. Use a wider search
+            # band, then rank candidates by the actual label-to-row distance
+            # instead of preferring the longest string in an overlapping band.
+            band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 20]
             label_text = norm("".join(
                 w[4] for w in sorted(band, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
             ))
             candidates = [name for name in target_names if name and norm(name) in label_text]
-            if not candidates:
+            ranked = []
+            for station_name in candidates:
+                normalized_station = norm(station_name)
+                exact_centers = [
+                    (w[1] + w[3]) / 2 for w in band
+                    if norm(w[4]) == normalized_station
+                ]
+                fragment_centers = [
+                    (w[1] + w[3]) / 2 for w in band
+                    if len(norm(w[4])) >= 2 and norm(w[4]) in normalized_station
+                ]
+                label_centers = exact_centers or fragment_centers
+                distance = min((abs(center - y) for center in label_centers), default=999.0)
+                ranked.append((distance, station_name))
+            if not ranked:
                 continue
-            station = max(candidates, key=len)
-            normalized_station = norm(station)
-            exact_centers = [
-                (w[1] + w[3]) / 2 for w in band
-                if norm(w[4]) == normalized_station
-            ]
-            fragment_centers = [
-                (w[1] + w[3]) / 2 for w in band
-                if len(norm(w[4])) >= 2 and norm(w[4]) in normalized_station
-            ]
-            label_centers = exact_centers or fragment_centers
-            distance = min((abs(center - y) for center in label_centers), default=999.0)
+            distance, station = min(ranked, key=lambda item: item[0])
             candidates_by_station.setdefault(station, []).append((distance, y, times, side))
     for station, candidates in candidates_by_station.items():
         if any(item[0] >= 999 for item in candidates):
