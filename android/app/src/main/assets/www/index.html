@@ -2,7 +2,7 @@
 <!-- Android 1.9.182 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.187 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.188 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,7 +10,7 @@
 <link rel="manifest" href="data:text/plain,">
 <link rel="icon" href="./icon-192.webp" type="image/webp">
 <link rel="apple-touch-icon" href="./icon-192.webp">
-<title>つばめタクシー日報</title>
+<title>つばめタクシー・営業ナビ</title>
 <style>
 :root{--navy:#173b57;--blue:#2878a8;--bg:#f3f6f8;--line:#dce4e9;--text:#1f2d36}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
@@ -109,7 +109,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <!-- CI trigger: compact/offset detail row geometry validation -->
 </head>
 <body>
-<header><img class="app-icon" src="./icon-192.webp" alt=""><div><h1>つばめタクシー日報</h1><p>日報を記録して、売上と勤務実績を確認</p></div></header>
+<header><img class="app-icon" src="./icon-192.webp" alt=""><div><h1>つばめタクシー・営業ナビ</h1><p>日報・売上分析と、駅・運行情報を活用した営業支援</p></div></header>
 <div id="headerDateTime" aria-live="off"></div>
 <nav id="appNav" aria-label="メインメニュー">
  <button type="button" data-page="home" aria-current="page">ホーム</button>
@@ -389,7 +389,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <div id="documentPreview"></div>
  </div>
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
- <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー日報」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
+ <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー・営業ナビ」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
  <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
  <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button><button type="button" class="secondary" onclick="clearAssistantImportData()">入力・取り込み内容をまとめてクリア</button></div>
  <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
@@ -5167,7 +5167,7 @@ async function exportFullBackup(){
   status.textContent='日報・設定・原本写真をまとめています…';
   const local={};BACKUP_LOCAL_KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)local[k]=v});
   const photos=await readAllStoredPhotos(),backup={app:'tsubame-taxi-sales',formatVersion:1,createdAt:new Date().toISOString(),localStorage:local,photos};
-  const json=JSON.stringify(backup),filename='つばめタクシー日報_全データバックアップ_'+localDateString()+'.json';
+  const json=JSON.stringify(backup),filename='つばめタクシー・営業ナビ_全データバックアップ_'+localDateString()+'.json';
   if(window.AndroidBackupBridge&&typeof AndroidBackupBridge.saveBackup==='function'){
    AndroidBackupBridge.saveBackup(json,filename);
    status.textContent='保存先を選択してください。写真 '+photos.length+' 枚を含むバックアップを作成します。';
@@ -5310,7 +5310,7 @@ function syncCloudBackupNow(){
  try{
   if(!AndroidCloudBackupBridge.hasFolder()){cloudBackupStatus(false,'先に「Googleドライブの保存先を選ぶ」を押してください');return}
   cloudBackupStatus(false,'Googleドライブへ同期しています…');
-  AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');
+  AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー・営業ナビ_ChatGPT用データ.json');
  }catch(e){cloudBackupStatus(false,'同期を開始できませんでした: '+(e&&e.message?e.message:'不明なエラー'));}
 }
 function disconnectCloudBackup(){
