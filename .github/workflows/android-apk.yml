@@ -264,7 +264,10 @@ jobs:
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2026-12-29T12:00:00+09:00')),'holiday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-03T12:00:00+09:00')),'holiday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-04T12:00:00+09:00')),'weekday');
-          console.log('Official Meitetsu arrival schedule tests passed');
+          const meitetsuNext=window.TSUBAME_MEITETSU_ARRIVALS.getNextDepartures({name:'徳重・名古屋芸大',operator:'名古屋鉄道',network:'犬山線'},new Date(2026,11,7,5,0));
+          assert(meitetsuNext&&meitetsuNext.length>0,'Meitetsu official departure rows must resolve a service-area station');
+          assert(meitetsuNext.every(x=>x.hasSchedule&&x.sourceUrl.includes('meitetsu.co.jp')&&(x.next===null||/^\d{2}:\d{2}$/.test(x.next))),'Meitetsu next-departure times/source invalid');
+          console.log('Official Meitetsu next-departure and arrival schedule tests passed');
           NODE
           node --check android/app/src/main/assets/www/station-data.js
           node <<'NODE'
