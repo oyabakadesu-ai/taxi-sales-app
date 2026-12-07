@@ -26,3 +26,11 @@ jobs:
         run: node tests/next-train-selector.test.js
       - name: Run Linimo full-timetable parser fixture tests
         run: python tests/test_linimo_full_timetable.py
+      - name: Extract full Linimo timetable from official PDFs (preparation only)
+        run: python scripts/build_linimo_full_timetable.py
+      - name: Upload preparation-only Linimo timetable data
+        uses: actions/upload-artifact@v4
+        with:
+          name: linimo-full-timetable-preparation
+          path: data/linimo-full-timetable.generated.js
+          if-no-files-found: error
