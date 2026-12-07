@@ -131,7 +131,7 @@
   if(d.getSeconds()>0||d.getMilliseconds()>0)queryTotal++;
   return rows.map(row=>{
    const times=(row.times||[]).map(time=>{
-    const match=String(time).match(/^(\\d{1,2}):(\\d{2})$/);
+    const match=String(time).match(/^(\d{1,2}):(\d{2})$/);
     if(!match)return null;
     const hour=Number(match[1]),minute=Number(match[2]);
     if(hour>23||minute>59)return null;
