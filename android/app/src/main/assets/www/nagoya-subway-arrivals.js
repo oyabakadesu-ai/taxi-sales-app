@@ -24,9 +24,9 @@
  }
  function normalizeOfficialTime(value){
   const raw=String(value||'').replace(/着/g,'').trim();
-  const colon=raw.match(/(\\d{1,2}):(\\d{2})/);
+  const colon=raw.match(/(\d{1,2}):(\d{2})/);
   if(colon)return String(Number(colon[1])).padStart(2,'0')+':'+colon[2];
-  const japanese=raw.match(/(\\d{1,2})時(\\d{1,2})分/);
+  const japanese=raw.match(/(\d{1,2})時(\d{1,2})分/);
   if(japanese)return String(Number(japanese[1])).padStart(2,'0')+':'+String(Number(japanese[2])).padStart(2,'0');
   return '';
  }
@@ -133,8 +133,6 @@
   if(!schedules.length)return null;
   const trains=[];
   schedules.forEach(schedule=>{
-   const target=schedule.rows.findIndex(row=>normalize(row[0])===schedule.station);
-   if(target<0)return;
    (schedule.trains||[]).forEach(train=>{
     // Intermediate stations must show the official departure time as-is.
     // Only rows explicitly marked 着 are terminal arrival times.
