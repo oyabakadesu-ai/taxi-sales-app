@@ -1,4 +1,4 @@
-/* Linimo last-arrival estimates from official station timetables. */
+/* Linimo official station departure times; no inferred arrivals. */
 (function(){
 'use strict';
 function get(st,date){
@@ -25,7 +25,7 @@ function get(st,date){
   line:'リニモ（東部丘陵線）',
   timetableType:key==='holiday'?'土休日':key==='weekday2'?'平日（8・9・2・3月）':'平日（4〜7・10〜1月）',
   revision:root.revision||'',
-  sourceType:'概算',
+  sourceType:'公式発車',
   trains
  };
 }
