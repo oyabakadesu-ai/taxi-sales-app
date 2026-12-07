@@ -1,7 +1,7 @@
 {
-  "version": "1.9.171",
-  "releaseNotes": "JR東海・春田駅と蟹江駅の公式時刻表リンクを改善。公式次発時刻を取得できない場合の案内を明確化。",
+  "version": "1.9.172",
+  "releaseNotes": "駅カードの手動更新時に現在地を必ず再取得。古いGPS位置を再利用して最寄り駅がずれる問題を修正。",
   "updatedAt": "2026-12-08",
-  "versionCode": 258,
-  "versionName": "1.9.171"
+  "versionCode": 259,
+  "versionName": "1.9.172"
 }
