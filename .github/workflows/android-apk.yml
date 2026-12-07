@@ -49,6 +49,14 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check openpyxl
           python3 scripts/inspect_higashiyama_pocket_timetable_zip.py
+      - name: Upload official Higashiyama workbook inspection
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: higashiyama-workbook-inspection
+          path: higashiyama-workbooks-inspection.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
