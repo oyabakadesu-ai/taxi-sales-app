@@ -15,6 +15,17 @@ Status: architecture decision recorded; runtime lookup is to be used for **all s
 
 The full implementation policy and operator work register are in [NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md](NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md).
 
+
+## Existing station data is already part of the Android build
+
+The project already generates and bundles an offline station asset through the established build pipeline:
+
+- `scripts/build_station_data.py` generates `android/app/src/main/assets/www/station-data.js` by clipping public railway-station GIS points to the configured service-area polygons.
+- `index.html` loads that asset, and `.github/workflows/android-apk.yml` runs the generator before the Android build.
+- `scripts/build_area_railway_inventory.py` and `scripts/build_area_subway_inventory.py` derive inventories from the same generated station asset.
+
+The generated asset is intentionally build-generated and may not be committed as a source file. Its absence when browsing the repository does not mean the installed APK lacks the station data. The next-train implementation must reuse this station metadata (name/operator/line/coordinates) and existing nearby-station search; it must not create a parallel station database or broaden the geography. Bus stops/services remain excluded.
+
 ## Unified display contract
 
 - On app open or manual refresh, use device local date/time and current location.
