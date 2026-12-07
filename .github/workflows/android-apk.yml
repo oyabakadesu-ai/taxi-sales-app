@@ -135,7 +135,10 @@ jobs:
                      "Accept":"text/html,application/xhtml+xml"}
           CASES = [("池下","藤が丘方面"),("池下","高畑方面"),
                    ("覚王山","藤が丘方面"),("覚王山","高畑方面"),
-                   ("今池","藤が丘方面"),("今池","高畑方面")]
+                   ("今池","藤が丘方面"),("今池","高畑方面"),
+                   ("上前津","赤池方面"),("上前津","上小田井方面"),
+                   ("金山","右回り"),("金山","左回り"),
+                   ("東別院","右回り"),("東別院","左回り")]
 
           class Parser(HTMLParser):
               def __init__(self):
@@ -209,7 +212,7 @@ jobs:
                   print(f"[{station}/{terminal}] ERROR {type(exc).__name__}: {exc}",flush=True)
               time.sleep(0.35)
           if failures: raise SystemExit("Official subway next-departure verification failed: "+"; ".join(failures))
-          print("All six official station/direction queries returned departure times.")
+          print("All official station/direction queries returned departure times.")
           PY
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
