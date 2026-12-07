@@ -118,7 +118,11 @@ def main():
             rows = []
             for direction, label in ((1, "近鉄名古屋方面"), (2, "伊勢中川方面")):
                 html, url = fetch_page(code, direction, day_type)
-                if station not in html and station + "駅" not in html:
+                # Kintetsu labels its terminal simply as 「名古屋駅」 on
+                # T5 pages; the app's canonical station name is 「近鉄名古屋」.
+                aliases = ("名古屋",) if station == "近鉄名古屋" else ()
+                accepted_names = (station, station + "駅", *aliases)
+                if not any(name in html for name in accepted_names):
                     raise RuntimeError(f"公式ページの駅名照合に失敗: {station} {url}")
                 time = parse_last_departure(html, station, label)
                 rows.append({"direction": label, "time": time, "sourceUrl": url, "kind": "official-departure"})
