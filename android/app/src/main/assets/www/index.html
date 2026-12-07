@@ -2,7 +2,7 @@
 <!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.171 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.172 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3160,7 +3160,7 @@ function onTsubameLocationError(message){
 function requestNearbyEventLocation(silent){
  const status=document.getElementById('nearbyStationsStatus');if(status)status.textContent='駅情報用に現在地を取得しています…';
  if(window.AndroidLocationBridge){if(silent&&!AndroidLocationBridge.hasPermission())return;AndroidLocationBridge.requestLocation();return}
- if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:15000,maximumAge:300000});
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
  else onTsubameLocationError('この端末では位置情報を利用できません');
 }
 const NAGOYA_VENUE_SOURCES=[
@@ -3738,12 +3738,8 @@ function refreshNearbyStations(){
  const status=document.getElementById('nearbyStationsStatus');
  if(box)box.textContent='駅情報を更新しています…';
  if(status)status.textContent='現在地と駅データを更新中…';
- if(nagoyaLastLocation){
-  loadNearbyStations(nagoyaLastLocation.lat,nagoyaLastLocation.lon);
- }else{
-  if(box)box.textContent='現在地を取得しています…';
-  requestNearbyEventLocation(false);
- }
+ if(box)box.textContent='現在地を取り直しています…';
+ requestNearbyEventLocation(false);
 }
 function openNearbyExternal(url){
  if(window.AndroidLocationBridge&&AndroidLocationBridge.openExternalUrl){AndroidLocationBridge.openExternalUrl(url);return}
