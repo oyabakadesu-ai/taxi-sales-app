@@ -63,7 +63,7 @@ def fetch_page(station_code, direction, day_type):
     params = {
         "USR": "PC", "d": str(direction), "dmode": "simple",
         "dw": "0" if day_type == "weekday" else "1",
-        "pattern": "A", "slCode": station_code,
+        "pattern": "A", "slCode": station_code, "uid": "8206",
     }
     url = BASE + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"User-Agent": UA})
