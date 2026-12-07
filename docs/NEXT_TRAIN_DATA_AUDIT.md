@@ -11,7 +11,7 @@ Status: architecture decision recorded; runtime lookup is to be used for **all s
 - Returned rows are transient; short-lived caching is allowed only to reduce repeated requests and must not become a bulk timetable store.
 - No paid API or metered AI endpoint.
 - The old end-of-day datasets are legacy data and must not be treated as next-train results.
-- Existing supported scope is retained: Nagoya subway six lines, Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station, Aonami, Aichi Loop, Linimo, Johoku Line and Guideway Bus where official sources can be verified. This is not an expansion to all railways nationwide.
+- Scope is **railway stations inside the Nagoya Transport Area (名古屋交通圏) only**. Retain the existing railway groups: Nagoya subway six lines, Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station only, Aonami, Aichi Loop, Linimo and Johoku Line where official sources can be verified. Stations outside the Nagoya Transport Area, bus stops and bus services are excluded. Guideway Bus / ゆとりーとライン is explicitly out of scope. This is not an expansion to all railways nationwide.
 
 The full implementation policy and operator work register are in [NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md](NEXT_TRAIN_RUNTIME_LOOKUP_PLAN.md).
 
@@ -41,7 +41,7 @@ The following existing scripts/data are legacy end-of-day extractors. They are n
 | Kintetsu Nagoya Line | Official T5 station timetable endpoint; `build_kintetsu_arrivals.py` | One last departure per station/direction/day type | Runtime official lookup |
 | Tokaido Shinkansen | JR Central official directional PDFs; `build_shinkansen_arrivals.py` | Last arrival at Nagoya only | Runtime official lookup at Nagoya Station; preserve official arrival semantics |
 | JR Central conventional rail | Official JR Central station timetable/search pages | No complete offline extractor in current pipeline | Identify/verify official runtime query path |
-| Johoku Line / Guideway Bus | Operator official timetable pages | No complete offline extractor in current pipeline | Identify/verify official runtime query path |
+| Johoku Line | Operator official timetable page | No complete offline extractor in current pipeline | Identify/verify official runtime query path |
 
 These legacy outputs may remain temporarily for unrelated compatibility, but must not be presented as live next-train information. Remove or disable any old UI path that would confuse a last-train-only record with the next departure.
 
@@ -54,7 +54,7 @@ These are source entry points, not proof of complete runtime coverage:
 - Meitetsu route timetable: https://www.meitetsu.co.jp/train/timetable/
 - Aichi Loop timetable: https://www.aikanrailway.co.jp/timetable/
 - Aonami Line: https://www.aonamiline.co.jp/
-- Kintetsu, JR Central, Linimo, Johoku Line and Guideway Bus: use the operator official endpoints/pages already identified by the project; verify each URL and retrieval contract before implementation.
+- Kintetsu, JR Central, Linimo and Johoku Line: use the operator official endpoints/pages already identified by the project; verify each URL and retrieval contract before implementation.
 
 ## Required transient result record
 
@@ -101,7 +101,7 @@ This is one station/direction/day-type pilot only. It does not establish full su
 | Aonami runtime lookup | Not implemented/verified |
 | Aichi Loop runtime lookup | Not implemented/verified |
 | Linimo runtime lookup | Not implemented/verified |
-| Johoku / Guideway Bus runtime lookup | Not implemented/verified |
+| Johoku Line runtime lookup | Not implemented/verified |
 | Unified Android runtime integration | Not implemented |
 
 ## Implementation gates
