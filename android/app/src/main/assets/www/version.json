@@ -1,7 +1,7 @@
 {
-  "version": "1.9.172",
-  "releaseNotes": "駅カードの手動更新時に現在地を必ず再取得。古いGPS位置を再利用して最寄り駅がずれる問題を修正。",
+  "version": "1.9.173",
+  "releaseNotes": "走行中も前面表示中は15秒間隔・50m移動を目安にGPSを継続取得し、最寄り駅を自動更新。アプリを閉じると位置情報取得を停止。手動更新も維持。",
   "updatedAt": "2026-12-08",
-  "versionCode": 259,
-  "versionName": "1.9.172"
+  "versionCode": 260,
+  "versionName": "1.9.173"
 }
