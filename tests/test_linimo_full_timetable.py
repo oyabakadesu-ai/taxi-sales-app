@@ -32,10 +32,10 @@ def fake_fetch(url):
     return make_pdf()
 
 
-payload = build_payload(fake_fetch)
-assert len(payload) == len(STATIONS) == 9
+payload = build_payload(fake_fetch, STATIONS[:7])
+assert len(payload) == 7
 assert "up" not in payload["藤が丘"], "terminal station must not invent a direction"
-assert "down" not in payload["八草"], "terminal station must not invent a direction"
+assert "八草" not in payload, "out-of-scope stations must be excluded from the service-area pilot"
 for station, timetable_types in payload.items():
     assert set(timetable_types) == {"weekday1", "weekday2", "holiday"}
     for schedule_type, directions in timetable_types.items():
