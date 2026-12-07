@@ -27,6 +27,8 @@ result=parse(official,'00','10');
 assert.equal(result.next.time,'00:20');
 assert.equal(result.next.total,1460);
 result=parse(official,'00','25');
+assert.equal(result.next.time,'00:25','the final departure remains eligible in its exact minute');
+result=parse(official,'00','26');
 assert.equal(result.next,null);
 assert.equal(result.times.length,5);
 assert.equal(result.validPage,true);
