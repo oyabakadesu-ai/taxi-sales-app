@@ -113,6 +113,29 @@ Examples confirmed from official source pages during this work:
 - Linimo has a dated 2026 year-end notice that changes the service calendar to Saturday/holiday operation for specified dates.
 - Johoku Line's official timetable page exposes weekday and Saturday/holiday schedules for both directions.
 
+## Implementation sequence — one subway line at a time
+
+The user has explicitly chosen a strict sequential workflow. Do not start another railway operator or the next subway line while the current line is unfinished.
+
+1. 東山線 — first implementation target; complete and verify all in-scope service-area stations and both directions.
+2. 名城線
+3. 名港線
+4. 鶴舞線
+5. 桜通線
+6. 上飯田線
+
+Only after all six subway lines meet the completion gates should work resume on Meitetsu, Kintetsu, JR, Shinkansen, Aonami, Aichi Loop, Linimo and Johoku. Other-operator research already recorded above is reference material only; it is not permission to implement those adapters now. In particular, do not continue Aonami implementation during the subway phase.
+
+For each line, the completion gate is: derive the station set from the existing clipped app asset; retrieve official full-day timetables for every in-scope station and direction; validate weekday/holiday and date-specific exceptions; implement next-service, final-service and no-service states; test after-midnight handling and incomplete-source rejection; then integrate and verify the Android display. Move to the next line only after this gate passes.
+
+## 東山線 pilot — additional live official-source evidence (2026-12-07)
+
+The official Nagoya City voice timetable source was rechecked. Its station search result can return a filtered timetable, and the result page exposes a separate 「すべての時刻を表示する」 link. Following that link produced the complete day's timetable for 伏見駅・東山線・高畑方面・平日, including hour sections from 5時 through 0時. This confirms that the source offers a full-day view suitable for checking whether the next train is the final train, rather than relying only on the filtered next-train fragment.
+
+The same official result displayed a temporary service notice: the usual Friday / pre-holiday 東山線終電延長 is not being operated for the time being. Therefore a generic weekday/holiday selector alone is insufficient; the notice must be considered before final-service classification.
+
+This is live source verification for one station, one direction and one day type only. It does not establish coverage of all 東山線 stations or the app's service-area subset. The official 22-station route list is not a substitute for the existing clipped station asset.
+
 ## Subway pilot — known limited evidence
 
 A controlled official-source pilot previously verified this one case only:
