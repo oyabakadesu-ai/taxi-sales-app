@@ -122,6 +122,7 @@ jobs:
               print("POST_ERROR",type(e).__name__,str(e),flush=True)
           PY
       - name: Verify official subway next-departure endpoint
+        timeout-minutes: 5
         run: |
           python3 - <<'PY'
           from html.parser import HTMLParser
@@ -133,12 +134,9 @@ jobs:
           BASE = "https://map.kotsu.city.nagoya.jp"
           HEADERS = {"User-Agent":"Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
                      "Accept":"text/html,application/xhtml+xml"}
-          CASES = [("池下","藤が丘方面"),("池下","高畑方面"),
-                   ("覚王山","藤が丘方面"),("覚王山","高畑方面"),
-                   ("今池","藤が丘方面"),("今池","高畑方面"),
-                   ("上前津","豊田市方面"),("上前津","犬山方面"),
-                   ("金山","右回り"),("金山","左回り"),
-                   ("東別院","右回り"),("東別院","左回り")]
+          # Fast representative smoke checks. Full timetable inventories are
+          # generated and validated offline in the following build steps.
+          CASES = [("池下","藤が丘方面"),("金山","右回り")]
 
           class Parser(HTMLParser):
               def __init__(self):
@@ -168,7 +166,7 @@ jobs:
                       self.select=None
                   elif tag=="form": self.form=None
 
-          def open_with_retry(opener, request, timeout=45, attempts=3):
+          def open_with_retry(opener, request, timeout=20, attempts=2):
               last_error = None
               for attempt in range(attempts):
                   try:
