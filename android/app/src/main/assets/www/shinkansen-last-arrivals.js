@@ -22,7 +22,7 @@ function getNextDepartures(st,date){
  ].map(route=>{
   const rows=root.departures[route.key]&&root.departures[route.key][type]||[];
   const future=rows.map(item=>{
-   const m=String(item.time||'').match(/^(\\d{1,2}):(\\d{2})$/);
+   const m=String(item.time||'').match(/^(\d{1,2}):(\d{2})$/);
    if(!m)return null;
    const hour=Number(m[1]),minute=Number(m[2]);
    return {time:item.time,total:hour*60+minute+(hour<4?1440:0),train:item.train,sourceUrl:item.sourceUrl};
