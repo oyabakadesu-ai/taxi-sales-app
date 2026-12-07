@@ -143,7 +143,7 @@ def station_times(pdf, station_names):
                 "text": row_text,
                 "y": y,
                 "values": values,
-                "arrival": any(norm(w[4]) == "着" for w in row_words),
+                "arrival": any("着" in str(w[4]) for w in row_words),
                 "departure": any(norm(w[4]) == "発" for w in row_words),
             })
 
