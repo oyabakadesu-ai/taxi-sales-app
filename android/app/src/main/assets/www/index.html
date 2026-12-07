@@ -3933,16 +3933,18 @@ function requestSubwayNextTrains(force){
  const specialDate=(openedAt.getFullYear()===2026&&openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getFullYear()===2027&&openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6);
  window.TSUBAME_SUBWAY_SPECIAL_SERVICE={};
  if(specialDate){
-  (nearbyStationResults||[]).forEach(st=>{
-   const identified=api.getLine?api.getLine(st):null;
-   if(!identified||!identified.line)return;
-   window.TSUBAME_SUBWAY_SPECIAL_SERVICE[String(st.name||'').replace(/駅$/,'')+'|'+identified.line]={
-    noService:identified.line==='上飯田線',
-    officialUrl:'https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm'
-   };
-  });
-  (nearbyStationResults||[]).forEach((st,index)=>{
-   if(api.getLine&&api.getLine(st)){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(st);}
+  (nearbyStationResults||[]).forEach((group,index)=>{
+   const routes=Array.isArray(group.routes)&&group.routes.length?group.routes:[group];
+   routes.forEach((st,routeIndex)=>{
+    const identified=api.getLine?api.getLine(st):null;
+    if(!identified||!identified.line)return;
+    window.TSUBAME_SUBWAY_SPECIAL_SERVICE[String(st.name||'').replace(/駅$/,'')+'|'+identified.line]={
+     noService:identified.line==='上飯田線',
+     officialUrl:'https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm'
+    };
+    const el=document.getElementById('stationLastTrain_'+index+'_'+routeIndex);
+    if(el)el.innerHTML=renderNagoyaLastTrain(st);
+   });
   });
   const specialStatus=document.getElementById('nearbyStationsStatus');
   if(specialStatus)specialStatus.textContent='年末年始の特別運行時間帯です。営業圏内駅の次発は交通局の駅別公式臨時PDFから表示します。';
@@ -3950,11 +3952,14 @@ function requestSubwayNextTrains(force){
   return;
  }
  if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchSubwayNextTrain){
-  (nearbyStationResults||[]).forEach((st,index)=>{
-   const identified=api.getLine?api.getLine(st):null;
-   if(!identified||!identified.line)return;
-   const el=document.getElementById('stationLastTrain_'+index);
-   if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">この端末では地下鉄公式の次発時刻を取得できません。Androidアプリを最新版に更新してください。</div>';
+  (nearbyStationResults||[]).forEach((group,index)=>{
+   const routes=Array.isArray(group.routes)&&group.routes.length?group.routes:[group];
+   routes.forEach((st,routeIndex)=>{
+    const identified=api.getLine?api.getLine(st):null;
+    if(!identified||!identified.line)return;
+    const el=document.getElementById('stationLastTrain_'+index+'_'+routeIndex);
+    if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">この端末では地下鉄公式の次発時刻を取得できません。Androidアプリを最新版に更新してください。</div>';
+   });
   });
   subwayNextFetchAt=Date.now();
   return;
@@ -3967,21 +3972,24 @@ function requestSubwayNextTrains(force){
  const dayType=(serviceDate.getDay()===0||serviceDate.getDay()===6||isJapanesePublicHoliday(serviceDate)||(serviceDate.getMonth()===11&&serviceDate.getDate()>=29)||(serviceDate.getMonth()===0&&serviceDate.getDate()<=3))?'土休日':'平日';
  const hour=String(queryAt.getHours()).padStart(2,'0'),minute=String(queryAt.getMinutes()).padStart(2,'0');
  const requests=[],seen=new Set();
- nearbyStationResults.forEach(st=>{
-  const identified=api.getLine?api.getLine(st):null;
-  if(!identified||!identified.line)return;
-  const schedules=api.getSchedules(st)||[];
-  schedules.forEach(schedule=>{
-   const directions=getSubwayNextDirectionLabels(schedule,identified.line,st.name);
-   directions.forEach(direction=>{
-    const label=String(direction||'').trim();if(!label)return;
-    const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
-    const queryDirection=getSubwayNextQueryDirection(st.name,identified.line,label);
-    if(!queryDirection)return;
-    const direct=lineParam+'&'+queryDirection;
-    const key=st.name+'|'+direct;
-    if(seen.has(key))return;seen.add(key);
-    requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,displayDirection:label,dayType,hour,minute,openedAt:openedAt.getTime(),index:nearbyStationResults.indexOf(st)});
+ nearbyStationResults.forEach((group,stationIndex)=>{
+  const routes=Array.isArray(group.routes)&&group.routes.length?group.routes:[group];
+  routes.forEach((st,routeIndex)=>{
+   const identified=api.getLine?api.getLine(st):null;
+   if(!identified||!identified.line)return;
+   const schedules=api.getSchedules(st)||[];
+   schedules.forEach(schedule=>{
+    const directions=getSubwayNextDirectionLabels(schedule,identified.line,st.name);
+    directions.forEach(direction=>{
+     const label=String(direction||'').trim();if(!label)return;
+     const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
+     const queryDirection=getSubwayNextQueryDirection(st.name,identified.line,label);
+     if(!queryDirection)return;
+     const direct=lineParam+'&'+queryDirection;
+     const key=st.name+'|'+direct;
+     if(seen.has(key))return;seen.add(key);
+     requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,displayDirection:label,dayType,hour,minute,openedAt:openedAt.getTime(),index:stationIndex,routeIndex});
+    });
    });
   });
  });
@@ -3989,11 +3997,14 @@ function requestSubwayNextTrains(force){
  if(!subwayNextQueue.length){
   // 方面ラベルや駅別終発表が未対応の場合に「確認しています…」を残さない。
   subwayNextFetchAt=Date.now();
-  (nearbyStationResults||[]).forEach((st,index)=>{
-   const identified=api.getLine?api.getLine(st):null;
-   if(!identified||!identified.line)return;
-   const el=document.getElementById('stationLastTrain_'+index);
-   if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">公式時刻表には接続しましたが、この駅・路線の次発方面を特定できませんでした。時刻は推測せず、公式時刻表からご確認ください。</div>';
+  (nearbyStationResults||[]).forEach((group,index)=>{
+   const routes=Array.isArray(group.routes)&&group.routes.length?group.routes:[group];
+   routes.forEach((st,routeIndex)=>{
+    const identified=api.getLine?api.getLine(st):null;
+    if(!identified||!identified.line)return;
+    const el=document.getElementById('stationLastTrain_'+index+'_'+routeIndex);
+    if(el)el.innerHTML='<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#fff7ed">公式時刻表には接続しましたが、この駅・路線の次発方面を特定できませんでした。時刻は推測せず、公式時刻表からご確認ください。</div>';
+   });
   });
   return;
  }
@@ -4052,14 +4063,14 @@ window.receiveSubwayNextTrain=function(raw){
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
-  (nearbyStationResults||[]).forEach((st,index)=>{
-   const stName=String(st.name||'').replace(/駅$/,'');
-   const lineApi=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
-   const identified=lineApi&&lineApi.getLine?lineApi.getLine(st):null;
-   if(stName!==item.station||!identified||identified.line!==item.line)return;
-   const el=document.getElementById('stationLastTrain_'+index);
-   if(el)el.innerHTML=renderNagoyaLastTrain(st);
-  });
+  const group=nearbyStationResults[item.index];
+  const route=group&&Array.isArray(group.routes)?group.routes[item.routeIndex]:group;
+  const lineApi=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
+  const identified=route&&lineApi&&lineApi.getLine?lineApi.getLine(route):null;
+  if(route&&String(route.name||'').replace(/駅$/,'')===item.station&&identified&&identified.line===item.line){
+   const el=document.getElementById('stationLastTrain_'+item.index+'_'+item.routeIndex);
+   if(el)el.innerHTML=renderNagoyaLastTrain(route);
+  }
  }
  sendNextSubwayQuery();
 };
