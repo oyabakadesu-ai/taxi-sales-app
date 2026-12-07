@@ -1,7 +1,7 @@
 {
-  "version": "1.9.182",
-  "releaseNotes": "ホームに鉄道運行情報カードを追加。地下鉄・JR在来線・東海道新幹線・名鉄・近鉄・あおなみ線の公式情報を確認し、運行異常と未確認を区別。",
+  "version": "1.9.183",
+  "releaseNotes": "売上目標カードをホームから実績分析ページの最上部へ移動。",
   "updatedAt": "2026-12-08",
-  "versionCode": 269,
-  "versionName": "1.9.182"
+  "versionCode": 270,
+  "versionName": "1.9.183"
 }
