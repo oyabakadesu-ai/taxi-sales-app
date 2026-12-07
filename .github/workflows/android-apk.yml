@@ -29,6 +29,7 @@ on:
       - 'scripts/test_higashiyama_next_train.js'
       - 'scripts/build_higashiyama_timetable_data.py'
       - 'scripts/build_japan_holidays.py'
+      - 'scripts/check_inline_js.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -121,6 +122,7 @@ jobs:
           node --check android/app/src/main/assets/www/higashiyama-next-train.js
           node --check android/app/src/main/assets/www/japan-holidays.generated.js
           node scripts/test_higashiyama_next_train.js
+          python3 scripts/check_inline_js.py
           # Route-specific assets are optional until each route is implemented.
           for file in android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js android/app/src/main/assets/www/meitetsu-last-arrivals.js android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js android/app/src/main/assets/www/shinkansen-last-arrivals.js android/app/src/main/assets/www/aonami-last-arrivals.generated.js android/app/src/main/assets/www/aonami-last-arrivals.js android/app/src/main/assets/www/rail-arrival-estimator.js android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js android/app/src/main/assets/www/aichi-loop-last-arrivals.js android/app/src/main/assets/www/linimo-last-arrivals.generated.js android/app/src/main/assets/www/linimo-last-arrivals.js; do
             if [ -f "$file" ]; then node --check "$file"; fi
