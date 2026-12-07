@@ -111,7 +111,7 @@ def extract_pdf(line, direction, filename, target_names):
     for side, rows in time_rows_by_side.items():
         edge_words = [w for w in side_words if (w[0] < width * 0.12 if side == "left" else w[0] > width * 0.88)]
         for y, times in rows:
-            band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 18]
+            band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 10]
             label_text = norm("".join(
                 w[4] for w in sorted(band, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
             ))
@@ -119,16 +119,25 @@ def extract_pdf(line, direction, filename, target_names):
             if not candidates:
                 continue
             station = max(candidates, key=len)
-            label_centers = [
+            normalized_station = norm(station)
+            exact_centers = [
                 (w[1] + w[3]) / 2 for w in band
-                if norm(w[4]) and norm(w[4]) in norm(station)
+                if norm(w[4]) == normalized_station
             ]
-            distance = min((abs(center - y) for center in label_centers), default=abs(y - sum(((w[1] + w[3]) / 2) for w in band) / max(1, len(band))))
+            fragment_centers = [
+                (w[1] + w[3]) / 2 for w in band
+                if len(norm(w[4])) >= 2 and norm(w[4]) in normalized_station
+            ]
+            label_centers = exact_centers or fragment_centers
+            distance = min((abs(center - y) for center in label_centers), default=999.0)
             candidates_by_station.setdefault(station, []).append((distance, y, times, side))
     for station, candidates in candidates_by_station.items():
         candidates.sort(key=lambda item: item[0])
+        if candidates[0][0] >= 999:
+            raise RuntimeError(f"{filename}: station label position could not be resolved for {station}")
         if len(candidates) > 1 and abs(candidates[0][0] - candidates[1][0]) < 0.5:
-            raise RuntimeError(f"{filename}: ambiguous duplicate station row for {station}")
+            raise RuntimeError(f"{filename}: ambiguous duplicate station row for {station}; candidates=" +
+                               repr([(round(x[0], 1), round(x[1], 1), x[3]) for x in candidates[:4]]))
         _, _, times, _ = candidates[0]
         found[station] = {
             "direction": direction,
