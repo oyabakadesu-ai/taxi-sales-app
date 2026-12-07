@@ -220,6 +220,12 @@ jobs:
           require('./android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/aichi-loop-last-arrivals.js');
           const api=window.TSUBAME_AICHI_LOOP_ARRIVALS_API;
+          require('./android/app/src/main/assets/www/area-railway-inventory.generated.js');
+          const areaOperator=window.TSUBAME_AREA_RAILWAY_INVENTORY.operators.find(x=>x.name==='愛知環状鉄道');
+          const expectedAreaStations=areaOperator.lines.flatMap(x=>x.stations).sort();
+          const actualStations=Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS).sort();
+          assert.equal(expectedAreaStations.length,4,'Aichi Loop service-area inventory must contain exactly 4 stations');
+          assert.deepStrictEqual(actualStations,expectedAreaStations,'Aichi Loop data must include only service-area stations');
           const row=api.get({name:'愛環梅坪',operator:'愛知環状鉄道',network:'愛知環状鉄道線'});
           if (Object.keys(window.TSUBAME_AICHI_LOOP_ARRIVALS).length) {
             assert(row && row.trains.length===2,'Aikan-Umetsubo must have arrivals from both directions');
