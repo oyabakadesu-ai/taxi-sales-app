@@ -13,7 +13,7 @@ import re
 
 SOURCE = "https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect"
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.150)"
-TEST_STATION = "栄"
+TEST_STATION = "名古屋"
 TEST_TIME = "2310"
 
 
