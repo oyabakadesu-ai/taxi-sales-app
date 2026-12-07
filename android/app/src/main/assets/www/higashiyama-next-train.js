@@ -34,7 +34,13 @@
   date.setHours(12,0,0,0);
   return date;
  }
- const api={clockToServiceMinutes,localServiceMinutes,serviceDayDate,getNextTrain};
+ function getServiceDayType(now,holidayDates){
+  const date=serviceDayDate(now);
+  const iso=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  const holidays=Array.isArray(holidayDates)?holidayDates:[];
+  return date.getDay()===0||date.getDay()===6||holidays.includes(iso)?'holiday':'weekday';
+ }
+ const api={clockToServiceMinutes,localServiceMinutes,serviceDayDate,getServiceDayType,getNextTrain};
  root.TSUBAME_HIGASHIYAMA_NEXT_TRAIN=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
