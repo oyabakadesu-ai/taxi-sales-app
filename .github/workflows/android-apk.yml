@@ -124,47 +124,92 @@ jobs:
       - name: Verify official subway next-departure endpoint
         run: |
           python3 - <<'PY'
-          import html
-          import re
-          import time
-          import urllib.parse
-          import urllib.request
-          cases = [
-              ("池下", "東山線&覚王山・藤が丘方面"),
-              ("池下", "東山線&今池・高畑方面"),
-              ("覚王山", "東山線&本山・藤が丘方面"),
-              ("覚王山", "東山線&池下・高畑方面"),
-              ("今池", "東山線&池下・藤が丘方面"),
-              ("今池", "東山線&千種・高畑方面"),
-          ]
-          failures = []
-          for station, direction in cases:
-              query = urllib.parse.urlencode({
-                  "dep": station, "direct": direction, "drvdiv": "平日",
-                  "hour": "14", "minute": "00"
-              })
-              url = "https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd?alldia=true&" + query
-              request = urllib.request.Request(url, headers={
-                  "User-Agent": "Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
-                  "Accept": "text/html,application/xhtml+xml"
-              })
+          from html.parser import HTMLParser
+          from urllib.request import Request, build_opener, HTTPCookieProcessor
+          from http.cookiejar import CookieJar
+          from urllib.parse import urljoin, urlencode, urlparse, parse_qs
+          import html, re, time
+
+          BASE = "https://map.kotsu.city.nagoya.jp"
+          HEADERS = {"User-Agent":"Mozilla/5.0 (compatible; TsubameTaxiApp/1.0)",
+                     "Accept":"text/html,application/xhtml+xml"}
+          CASES = [("池下","藤が丘方面"),("池下","高畑方面"),
+                   ("覚王山","藤が丘方面"),("覚王山","高畑方面"),
+                   ("今池","藤が丘方面"),("今池","高畑方面")]
+
+          class Parser(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.forms=[]; self.form=None; self.select=None
+                  self.option=None; self.links=[]; self.text=[]
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag=="form":
+                      self.form={"action":a.get("action"),"method":a.get("method","get"),"fields":{}}
+                      self.forms.append(self.form)
+                  elif self.form and tag=="input" and a.get("name"):
+                      self.form["fields"][a["name"]]=a.get("value","")
+                  elif self.form and tag=="select":
+                      self.select={"name":a.get("name"),"options":[]}
+                  elif self.select and tag=="option":
+                      self.option={"value":a.get("value",""),"text":""}
+                  elif tag=="a" and a.get("href"):
+                      self.links.append(a["href"])
+              def handle_data(self, data):
+                  self.text.append(data)
+                  if self.option is not None: self.option["text"] += data
+              def handle_endtag(self, tag):
+                  if tag=="option" and self.option is not None:
+                      self.select["options"].append(self.option); self.option=None
+                  elif tag=="select" and self.select is not None:
+                      if self.form: self.form["fields"][self.select["name"]]=self.select["options"]
+                      self.select=None
+                  elif tag=="form": self.form=None
+
+          failures=[]
+          for station, terminal in CASES:
+              opener=build_opener(HTTPCookieProcessor(CookieJar()))
               try:
-                  with urllib.request.urlopen(request, timeout=15) as response:
-                      raw = response.read().decode("utf-8", errors="replace")
-                      plain = re.sub(r"<[^>]+>", " ", html.unescape(raw))
-                      plain = re.sub(r"\s+", " ", plain).strip()
-                      marker = "時刻表です" in plain
-                      times = re.findall(r"(?:[0-2]?\d)\s*時\s*[。．.]?\s*\d{1,2}\s*分|[0-2]?\d:\d{2}", plain)
-                      print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}", flush=True)
-                      if not marker or not times:
-                          failures.append(f"{station} / {direction}: official timetable marker or times missing")
+                  home=Request(BASE+"/Yomiage/SubWayDia/EkiInputTxtRdDirect",headers=HEADERS)
+                  with opener.open(home,timeout=20) as response:
+                      p=Parser(); p.feed(response.read().decode("utf-8","replace"))
+                  if not p.forms: raise RuntimeError("official search form missing")
+                  form=p.forms[0]; fields={}
+                  for name,value in form["fields"].items():
+                      if name=="SelectedDayOfWeek":
+                          fields[name]=next((o["value"] for o in value if "平日" in o["text"]),value[0]["value"])
+                      else: fields[name]=value
+                  fields["StationName"]=station
+                  fields["SearchTargetTime"]="1400"
+                  post=Request(urljoin(BASE,form["action"]),data=urlencode(fields).encode(),
+                      headers={**HEADERS,"Referer":BASE+"/Yomiage/SubWayDia/EkiInputTxtRdDirect",
+                               "Content-Type":"application/x-www-form-urlencoded"})
+                  with opener.open(post,timeout=20) as response:
+                      line_url=response.geturl()
+                      body=response.read().decode("utf-8","replace")
+                  lp=Parser(); lp.feed(body)
+                  links=[urljoin(line_url,html.unescape(href)) for href in lp.links if "ResultTxtRd?" in href]
+                  chosen=None
+                  for link in links:
+                      direct=parse_qs(urlparse(link).query).get("direct",[""])[0]
+                      if direct.endswith(terminal): chosen=link; break
+                  if not chosen: raise RuntimeError("official direction link missing: "+terminal+"; links="+str(links))
+                  get=Request(chosen,headers={**HEADERS,"Referer":line_url})
+                  with opener.open(get,timeout=20) as response:
+                      result_html=response.read().decode("utf-8","replace")
+                      status=response.status
+                  rp=Parser(); rp.feed(result_html)
+                  plain=re.sub(r"\s+"," "," ".join(rp.text)).strip()
+                  times=re.findall(r"(?:[0-2]?\d)\s*時\s*[。．.]?\s*\d{1,2}\s*分|[0-2]?\d:\d{2}",plain)
+                  print(f"[{station}/{terminal}] HTTP {status}; bytes={len(result_html)}; times={times[:10]}; text={plain[:900]}",flush=True)
+                  if status!=200 or not times:
+                      print("RAW_HTML",result_html[:3500],flush=True)
+                      failures.append(station+"/"+terminal+": no departure times parsed")
               except Exception as exc:
-                  failures.append(f"{station} / {direction}: {type(exc).__name__}: {exc}")
-                  print(f"[{station} / {direction}] REQUEST_ERROR: {type(exc).__name__}: {exc}", flush=True)
-              time.sleep(0.4)
-          if failures:
-              raise SystemExit("Official subway endpoint verification failed: " + "; ".join(failures))
-          print("All six official station/direction queries returned timetable text and departure times.")
+                  failures.append(station+"/"+terminal+": "+type(exc).__name__+": "+str(exc))
+                  print(f"[{station}/{terminal}] ERROR {type(exc).__name__}: {exc}",flush=True)
+              time.sleep(0.35)
+          if failures: raise SystemExit("Official subway next-departure verification failed: "+"; ".join(failures))
+          print("All six official station/direction queries returned departure times.")
           PY
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
