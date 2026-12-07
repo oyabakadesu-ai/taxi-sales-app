@@ -4723,6 +4723,15 @@ assistantRefreshHistoricalSpots();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
 refreshNagoyaShipArrivals();
+if(!window.__tsubameHigashiyamaClockTimer){
+ window.__tsubameHigashiyamaClockTimer=setInterval(()=>{
+  if(document.hidden||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML=renderHigashiyamaNextTrain(st);
+  });
+ },30000);
+}
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
