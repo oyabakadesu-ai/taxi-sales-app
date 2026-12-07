@@ -105,7 +105,12 @@
       if(time)trains.push({direction:(raw.match(/（([^）]+行)）/)||[])[1]||'犬山・小牧方面',time,terminalArrival:/着/.test(raw)});
      }
     });
-    if(trains.length)found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:[],forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
+    if(trains.length){
+     // 音声読み上げ時刻表の検索用方面名は曜日情報を含めない。
+     // 上飯田駅からは平安通方面、平安通駅からは上飯田・犬山・小牧方面を個別に検索する。
+     const queryLabels=station==='上飯田'?['平安通方面']:['上飯田方面','犬山方面','小牧方面'];
+     found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:queryLabels,forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
+    }
     continue;
    }
    const headerIndex=rawRows.findIndex(row=>Array.isArray(row)&&/駅名/.test(String(row[0]||'')));
