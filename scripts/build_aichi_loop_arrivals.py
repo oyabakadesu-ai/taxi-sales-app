@@ -94,6 +94,20 @@ def main():
  if len(data)<20:
   print(f'WARNING: only {len(data)} Aichi Loop stations extracted; writing an empty safe dataset so the Android app can still be built without displaying unverified arrival times')
   data={}
+ # Keep only the stations that the generated taxi-service-area inventory
+ # explicitly assigns to Aichi Loop Railway. Never ship all-line data by accident.
+ inventory_path=ROOT/'android/app/src/main/assets/www/area-railway-inventory.generated.js'
+ inventory_text=inventory_path.read_text(encoding='utf-8')
+ inventory_match=re.search(r'window\\.TSUBAME_AREA_RAILWAY_INVENTORY\\s*=\\s*(\\{.*\\})\\s*;',inventory_text,re.S)
+ if not inventory_match: raise RuntimeError('Service-area railway inventory could not be read for Aichi Loop filtering')
+ inventory=json.loads(inventory_match.group(1))
+ operator=next((x for x in inventory.get('operators',[]) if x.get('name')=='愛知環状鉄道'),None)
+ if not operator: raise RuntimeError('Aichi Loop Railway is missing from the service-area inventory')
+ service_stations=sorted({station for line in operator.get('lines',[]) for station in line.get('stations',[])})
+ if len(service_stations)!=4: raise RuntimeError(f'Expected exactly 4 Aichi Loop service-area stations, found {len(service_stations)}: {service_stations}')
+ missing=[name for name in service_stations if name not in data]
+ if missing: raise RuntimeError(f'Aichi Loop service-area stations lack verified official arrival data: {missing}')
+ data={name:data[name] for name in service_stations}
  for name,item in data.items():
   if not item['trains'] or any(not re.fullmatch(r'\d{2}:\d{2}',t['time']) for t in item['trains']): raise RuntimeError(f'Invalid arrival data: {name}')
  js='window.TSUBAME_AICHI_LOOP_ARRIVALS='+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n'
