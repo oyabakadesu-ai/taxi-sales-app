@@ -4184,7 +4184,7 @@ function getOfficialStationTimetable(st){
 }
 function openStationDepartureSearch(index,direction,routeIndex){
  const group=nearbyStationResults[index];if(!group)return;
- const st=(group.routes&&group.routes[routeIndex])||group;
+ const st=(group.routes&&group.routes[routeIndex==null?0:routeIndex])||group;
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
  if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
   const url=/東京方面/.test(String(direction||''))?'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf':'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf';
@@ -4192,8 +4192,9 @@ function openStationDepartureSearch(index,direction,routeIndex){
  }
  openStationLastTrainSearch(index);
 }
-function openStationArrivalSearch(index,direction){
- const st=nearbyStationResults[index];if(!st)return;
+function openStationArrivalSearch(index,direction,routeIndex){
+ const group=nearbyStationResults[index];if(!group)return;
+ const st=(group.routes&&group.routes[routeIndex==null?0:routeIndex])||group;
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
  if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
   // 名古屋駅へ到着する方向に合わせて、JR東海公式の方向別時刻表を開く。
