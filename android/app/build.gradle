@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.182 (add official rail disruption monitor)
+// Release build marker: Android 1.9.183 (sales goal panel at top of analysis page)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 269
-        versionName '1.9.182'
+        versionCode 270
+        versionName '1.9.183'
     }
 
     signingConfigs {
