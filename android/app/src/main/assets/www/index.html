@@ -2,7 +2,7 @@
 <!-- Android 1.9.190 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.190 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.191 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3305,7 +3305,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  }).join('');
  status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-   return '<li style="margin:8px 0;font-size:16px;line-height:1.5"><b style="font-size:18px">'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
+   return '<li style="margin:8px 0;font-size:17px;line-height:1.55"><b style="font-size:21px">'+eventEscape(st.name)+'</b> <span class="muted" style="font-size:16px">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
   }).join('')+'</ol>';
  requestSubwayNextTrains(false);
 }
@@ -5140,7 +5140,7 @@ function setupAppNavigation(){
   tiles.insertAdjacentElement('afterend',inline);
  }
  const cards=main.querySelector(':scope > .cards');
- if(cards&&detailContent){cards.id='analysisKpiCards';const other=document.getElementById('otherChartsSection');if(other){other.insertBefore(cards,other.firstChild);cards.classList.remove('hidden')}else detailContent.insertBefore(cards,detailContent.firstChild)}
+ if(cards&&goalPanel){cards.id='workPerformanceCards';cards.classList.remove('hidden');goalPanel.insertAdjacentElement('afterend',cards)}
  const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
  // recentWorkPanel / dispatchAnalysisPanel は「その他の分析」展開内で表示する。
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
