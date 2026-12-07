@@ -2,7 +2,7 @@
 <!-- Android 1.9.182 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.185 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.186 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3967,27 +3967,32 @@ function summarizeRailDisruption(item){
  return '運行に影響あり';
 }
 function getRailServiceAreaImpact(item){
- const raw=String(item.detail||'').replace(/<[^>]*>/g,' ');
+ const raw=String(item.detail||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
  const text=String(item.name||'')+' '+raw;
  const routes=[
-  [/東山線/,'名古屋・伏見・栄・今池・星ヶ丘'],
-  [/名城線|名港線/,'栄・金山・大曽根・名古屋港'],
-  [/鶴舞線/,'伏見・上前津・八事'],
-  [/桜通線/,'名古屋・丸の内・今池・新瑞橋'],
-  [/上飯田線/,'平安通・上飯田'],
-  [/東海道本線|東海道線/,'名古屋・金山・笠寺・大高'],
-  [/中央本線|中央線/,'名古屋・金山・鶴舞・千種・大曽根'],
-  [/関西本線|関西線/,'名古屋・八田・春田'],
-  [/名古屋本線/,'名鉄名古屋・金山・神宮前・鳴海'],
-  [/犬山線/,'名鉄名古屋・栄生・上小田井'],
-  [/常滑線|空港線/,'神宮前・大江・太田川'],
-  [/近鉄名古屋線/,'近鉄名古屋・米野・黄金・烏森・近鉄蟹江'],
-  [/あおなみ線/,'名古屋・ささしまライブ・小本・荒子・中島・稲永・金城ふ頭'],
-  [/東海道新幹線|新幹線/,'名古屋駅']
+  [/東山線/,['高畑','八田','岩塚','中村公園','名古屋','伏見','栄','新栄町','千種','今池','池下','覚王山','本山','星ヶ丘','藤が丘']],
+  [/名城線|名港線/,['金山','東別院','上前津','矢場町','栄','久屋大通','市役所','大曽根','八事','新瑞橋','名古屋港']],
+  [/鶴舞線/,['上小田井','庄内緑地公園','浄心','丸の内','伏見','大須観音','上前津','鶴舞','御器所','八事','赤池']],
+  [/桜通線/,['太閤通','名古屋','国際センター','丸の内','久屋大通','高岳','車道','今池','御器所','新瑞橋','徳重']],
+  [/上飯田線/,['平安通','上飯田']],
+  [/東海道本線|東海道線/,['名古屋','尾頭橋','金山','熱田','笠寺','大高','共和','大府']],
+  [/中央本線|中央線/,['名古屋','金山','鶴舞','千種','大曽根','新守山','勝川']],
+  [/関西本線|関西線/,['名古屋','八田','春田','蟹江','永和']],
+  [/名古屋本線/,['名鉄名古屋','山王','金山','神宮前','堀田','鳴海','前後']],
+  [/犬山線/,['名鉄名古屋','栄生','上小田井','西春','岩倉']],
+  [/常滑線|空港線/,['神宮前','豊田本町','道徳','大江','大同町','太田川','常滑','中部国際空港']],
+  [/近鉄名古屋線/,['近鉄名古屋','米野','黄金','烏森','近鉄八田','伏屋','近鉄蟹江']],
+  [/あおなみ線/,['名古屋','ささしまライブ','小本','荒子','南荒子','中島','港北','荒子川公園','稲永','野跡','金城ふ頭']],
+  [/東海道新幹線|新幹線/,['名古屋']]
  ];
- for(const [pattern,stations] of routes){if(pattern.test(text))return stations;}
- if(/名古屋市営地下鉄|地下鉄/.test(item.name||''))return '営業圏内の地下鉄各線（対象駅は公式発表の路線名を確認中）';
- return '営業圏内の影響駅は、公式発表から路線・区間を特定でき次第表示';
+ for(const [pattern,stations] of routes){
+  if(!pattern.test(text))continue;
+  const found=stations.filter(name=>raw.includes(name));
+  if(found.length)return found.join('・')+(found.length===1?'駅':'駅');
+  return '公式発表に駅名の記載なし（路線単位の情報）';
+ }
+ if(/名古屋市営地下鉄|地下鉄/.test(item.name||''))return '公式発表に駅名の記載なし（地下鉄の路線単位の情報）';
+ return '公式発表から営業圏内の対象駅を特定できません。駅名・区間の発表待ちです。';
 }
 function compactRailDetail(item){
  const raw=String(item.detail||'公式発表の詳細はリンク先で確認できます。').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
@@ -4031,7 +4036,7 @@ function renderRailDisruptions(raw){
      '<button type="button" class="secondary" id="railDisruptionToggle_'+index+'" aria-expanded="false" onclick="toggleRailDetail('+index+')" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border-radius:0;padding:11px;background:#fffafa;color:#26343b">'+
      '<span style="min-width:0"><b>'+eventEscape(item.name)+'</b><span style="display:block;color:#a3211b;font-size:13px;font-weight:750;margin-top:3px">'+eventEscape(summary)+'</span></span><span aria-hidden="true" style="font-size:18px">⌄</span></button>'+
      '<div id="railDisruptionDetail_'+index+'" class="hidden" style="padding:0 11px 11px;font-size:13px;line-height:1.55">'+
-     '<div style="font-weight:750;margin-bottom:4px">営業圏内で影響する駅</div><div>'+eventEscape(impact)+'</div>'+
+     '<div style="font-weight:750;margin-bottom:4px">営業圏内で影響が確認できる駅</div><div>'+eventEscape(impact)+'</div>'+
      '<div style="font-weight:750;margin:8px 0 4px">運行状況</div><div>'+eventEscape(shortDetail)+'</div>'+
      '<div style="margin-top:8px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式情報を確認</a></div></div></article>';
    }).join('');
