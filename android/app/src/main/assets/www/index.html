@@ -3807,7 +3807,8 @@ window.receiveNagoyaSubwayOfficialPages=function(raw){
   const rowCount=Object.values(lines).reduce((n,line)=>n+line.rowCount,0);
   window.TSUBAME_SUBWAY_LIVE_STATUS='地下鉄全線の公式サイト確認済み（5ページ・'+rowCount+'行 / '+new Date(window.TSUBAME_NAGOYA_SUBWAY_END_DATA.retrievedAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）';
   if(Array.isArray(nearbyStationResults))nearbyStationResults.forEach((st,i)=>{const box=document.getElementById('stationLastTrain_'+i+'_0');if(box){const routes=st.routes||[st];routes.forEach((route,ri)=>{const el=document.getElementById('stationLastTrain_'+i+'_'+ri);if(el)el.innerHTML=renderNagoyaLastTrain(route);});}});
-  requestSubwayNextTrains(true);
+  // 公式ページの取得完了時刻ではなく、アプリを開いた時刻を次発判定の基準として維持する。
+  requestSubwayNextTrains(true,false);
   if(status)status.textContent=window.TSUBAME_SUBWAY_LIVE_STATUS;
  }catch(e){
   window.TSUBAME_SUBWAY_LIVE_STATUS='地下鉄公式サイトには接続できましたが、時刻表の解析に失敗：'+(e.message||'形式不明');
@@ -3923,8 +3924,8 @@ function getSubwayNextQueryDirection(station,line,direction){
  const next=routeData.stations[index+step];
  return next?next+'・'+terminal+'方面':null;
 }
-function requestSubwayNextTrains(force){
- if(force)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
+function requestSubwayNextTrains(force,resetOpenedAt){
+ if(force&&resetOpenedAt!==false)window.TSUBAME_SUBWAY_OPENED_AT=new Date();
  if(subwayNextBusy){if(force)subwayNextRefreshPending=true;return;}
  if(!force&&Date.now()-subwayNextFetchAt<4*60*1000)return;
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
