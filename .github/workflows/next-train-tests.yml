@@ -7,6 +7,8 @@ on:
       - 'tests/next-train-selector.test.js'
       - 'scripts/build_linimo_full_timetable.py'
       - 'tests/test_linimo_full_timetable.py'
+      - 'scripts/build_station_data.py'
+      - 'scripts/build_area_railway_inventory.py'
       - '.github/workflows/next-train-tests.yml'
   workflow_dispatch:
 jobs:
@@ -26,6 +28,10 @@ jobs:
         run: node tests/next-train-selector.test.js
       - name: Run Linimo full-timetable parser fixture tests
         run: python tests/test_linimo_full_timetable.py
+      - name: Build offline station data and taxi service-area inventory
+        run: |
+          python scripts/build_station_data.py
+          python scripts/build_area_railway_inventory.py
       - name: Extract full Linimo timetable from official PDFs (preparation only)
         run: python scripts/build_linimo_full_timetable.py
       - name: Upload preparation-only Linimo timetable data
