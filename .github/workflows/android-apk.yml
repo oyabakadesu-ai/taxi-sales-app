@@ -22,7 +22,9 @@ on:
       - 'scripts/build_station_data.py'
       - 'scripts/inspect_nagoya_subway_end_pages.py'
       - 'scripts/build_nagoya_subway_end_data.py'
+      - 'scripts/build_nagoya_subway_overnight_data.py'
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
+      - 'android/app/src/main/assets/www/nagoya-subway-overnight.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
@@ -54,6 +56,10 @@ jobs:
         run: python3 scripts/inspect_nagoya_subway_end_pages.py
       - name: Extract all official Nagoya subway end timetable rows
         run: python3 scripts/build_nagoya_subway_end_data.py
+      - name: Extract exact station rows from official subway overnight PDFs
+        run: |
+          python3 -m pip install --disable-pip-version-check pymupdf
+          python3 scripts/build_nagoya_subway_overnight_data.py
       - name: Generate official Meitetsu arrival timetable data
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
@@ -83,6 +89,7 @@ jobs:
           node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/linimo-last-arrivals.js
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
+          node --check android/app/src/main/assets/www/nagoya-subway-overnight.generated.js
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
           node <<'NODE'
           const assert=require('assert');
@@ -586,6 +593,7 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-arrivals.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-end-data.generated.js'
+          unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-overnight.generated.js'
       - name: Build signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
