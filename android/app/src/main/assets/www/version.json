@@ -1,7 +1,7 @@
 {
-  "version": "1.9.164",
-  "releaseNotes": "地下鉄の公式次発時刻取得処理を修正。アプリ本体の更新版を配布。",
+  "version": "1.9.165",
+  "releaseNotes": "地下鉄の次発取得で方面を特定できない場合の表示を改善。確認中のまま残らないよう修正。",
   "updatedAt": "2026-12-07",
-  "versionCode": 251,
-  "versionName": "1.9.164"
+  "versionCode": 252,
+  "versionName": "1.9.165"
 }
