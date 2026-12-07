@@ -37,7 +37,7 @@
  function getServiceDayType(now,holidayDates){
   const date=serviceDayDate(now);
   const iso=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const holidays=Array.isArray(holidayDates)?holidayDates:[];
+  const bundled=root.TSUBAME_JAPAN_HOLIDAY_DATES;\n  const holidays=Array.isArray(holidayDates)?holidayDates:(Array.isArray(bundled)?bundled:[]);
   return date.getDay()===0||date.getDay()===6||holidays.includes(iso)?'holiday':'weekday';
  }
  const api={clockToServiceMinutes,localServiceMinutes,serviceDayDate,getServiceDayType,getNextTrain};
