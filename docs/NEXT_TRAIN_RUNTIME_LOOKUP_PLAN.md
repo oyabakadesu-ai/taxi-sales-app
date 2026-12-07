@@ -12,7 +12,7 @@ The project is switching **all supported railway groups**, not only Nagoya subwa
 - Older offline/end-of-day datasets may help identify station/line metadata, but their stored last-train values are not next-train results.
 - No paid API, paid scraping service or metered AI endpoint may be introduced.
 
-This policy covers the existing project scope: Nagoya subway (six lines), Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station, Aonami Line, Aichi Loop Line, Linimo, Johoku Line and Guideway Bus where official sources can be verified. It does not silently expand the project to every railway in Japan.
+This policy covers **railway stations inside the Nagoya Transport Area (名古屋交通圏) only**. The existing railway scope is retained: Nagoya subway (six lines), Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station only, Aonami Line, Aichi Loop Line, Linimo and Johoku Line, where official sources can be verified. Do not include stations outside the Nagoya Transport Area, bus stops, or bus services. In particular, Guideway Bus / ゆとりーとライン is excluded. This is not an expansion to every railway in Japan.
 
 ## Runtime lookup flow
 
@@ -61,7 +61,7 @@ These are official source candidates or existing project source references, not 
 | Aichi Loop Line | Official station timetable index: https://www.aikanrailway.co.jp/timetable/index.html ; station selection exposes departure times | All in-scope stations/directions, calendar and service-change notices |
 | Linimo | Official station timetable pages/PDFs; official year-end notice is a separate calendar overlay | All in-scope stations/directions, seasonal calendar, special days and overnight handling |
 | Johoku Line | Official timetable: https://tkj-i.co.jp/johoku-line/timetable/ ; weekday and Saturday/holiday sections, both directions | Verify image/PDF timetable extraction and all supported stops/directions |
-| Guideway Bus | Nagoya City official transport information links to operator timetable resources | Verify operator's current official timetable URL, stop/direction coverage and service calendar |
+
 
 ### Calendar and exception handling
 
@@ -105,7 +105,7 @@ Existing parser/selector tests cover the pilot logic for 23:10 -> 23:17, 23:58 -
 | Aichi Loop runtime lookup | Official station timetable index confirmed; adapter not implemented/verified |
 | Linimo runtime lookup | Special-calendar notice confirmed; adapter not implemented/verified |
 | Johoku runtime lookup | Official weekday/holiday timetable page confirmed; adapter not implemented/verified |
-| Guideway Bus runtime lookup | Official entry point still needs verification |
+
 | Unified Android integration | Not implemented |
 
 ## Critical implementation boundary: ChatGPT assistant vs app-side lookup
