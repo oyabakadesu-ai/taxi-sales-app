@@ -143,6 +143,14 @@ def extract_pdf(line, direction, filename, target_names):
                         break
                     matched_centers = char_centers[position:position + len(normalized_station)]
                     if matched_centers:
+                        # Circular Meijo timetables print the same station
+                        # once as a departure and again as the terminal
+                        # arrival row, explicitly suffixed with "着".
+                        # Exclude that arrival row from departure candidates.
+                        suffix = label_text[position + len(normalized_station):]
+                        if suffix.startswith("着"):
+                            search_from = position + 1
+                            continue
                         label_center = sum(matched_centers) / len(matched_centers)
                         ranked.append((abs(label_center - y), station_name))
                     search_from = position + 1
