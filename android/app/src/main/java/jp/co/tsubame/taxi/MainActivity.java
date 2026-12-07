@@ -1088,8 +1088,8 @@ public class MainActivity extends Activity {
           String selectedUrl=null;
           while(linkMatcher.find()){
             String href=android.text.Html.fromHtml(linkMatcher.group(1)).toString().replace("&amp;","&");
-            Uri linkUri=Uri.parse(href.startsWith("http")?href:Uri.parse(lineResponse.url).buildUpon().encodedPath(
-              href.startsWith("/")?href.substring(1):href).build().toString());
+            String absoluteLink=href.startsWith("http")?href:"https://map.kotsu.city.nagoya.jp"+(href.startsWith("/")?href:"/"+href);
+            Uri linkUri=Uri.parse(absoluteLink);
             String officialDirect=linkUri.getQueryParameter("direct");
             if(officialDirect!=null&&!targetSuffix.isEmpty()&&officialDirect.endsWith(targetSuffix)){
               selectedUrl=linkUri.toString();break;
