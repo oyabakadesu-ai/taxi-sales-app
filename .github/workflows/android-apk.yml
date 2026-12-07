@@ -136,7 +136,7 @@ jobs:
           CASES = [("池下","藤が丘方面"),("池下","高畑方面"),
                    ("覚王山","藤が丘方面"),("覚王山","高畑方面"),
                    ("今池","藤が丘方面"),("今池","高畑方面"),
-                   ("上前津","赤池方面"),("上前津","上小田井方面"),
+                   ("上前津","豊田市方面"),("上前津","犬山方面"),
                    ("金山","右回り"),("金山","左回り"),
                    ("東別院","右回り"),("東別院","左回り")]
 
@@ -194,7 +194,7 @@ jobs:
                   chosen=None
                   for link in links:
                       direct=parse_qs(urlparse(link).query).get("direct",[""])[0]
-                      if direct.endswith(terminal): chosen=link; break
+                      if direct.endswith(terminal) or (terminal in ("右回り","左回り") and "["+terminal+"]" in direct): chosen=link; break
                   if not chosen: raise RuntimeError("official direction link missing: "+terminal+"; links="+str(links))
                   get=Request(chosen,headers={**HEADERS,"Referer":line_url})
                   with opener.open(get,timeout=20) as response:
