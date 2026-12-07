@@ -24,6 +24,7 @@ on:
       - 'scripts/build_nagoya_subway_end_data.py'
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
+      - 'scripts/test_taxi_entry_color_rotation.js'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
