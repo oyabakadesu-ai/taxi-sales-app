@@ -136,6 +136,20 @@ The same official result displayed a temporary service notice: the usual Friday 
 
 This is live source verification for one station, one direction and one day type only. It does not establish coverage of all 東山線 stations or the app's service-area subset. The official 22-station route list is not a substitute for the existing clipped station asset.
 
+## 東山線 official station-page source route — discovery update (2026-12-07)
+
+In addition to the voice-search pilot, the official station timetable page exposes a direct station-code URL pattern:
+
+- Route/station index: `https://www.kotsu.city.nagoya.jp/rp/SUBWAY/`
+- Timetable detail: `https://www.kotsu.city.nagoya.jp/rp/SUBWAY/timetable_dtl.html?code=H01&direction=0`
+- The official route index lists Higashiyama station codes H01–H22 and station names. The app-side station set must still come exclusively from `area-subway-stations.generated.js`; resolve codes by exact station-name matching against the official route index, rather than adding a parallel hard-coded station list.
+- Official timetable pages expose normal, New Year and year-end overnight schedule sections, weekday and Saturday/Sunday/holiday timetable groups, and an end-of-train-extension tab. The page also publishes a notice that the Higashiyama Friday / pre-holiday extension is currently suspended.
+- Search-index evidence confirms the H01 direction=0 timetable page and the H08 station page content; direction parameter coverage for all stations still requires live validation.
+
+A new probe script, `scripts/verify_higashiyama_official_pages.py`, was added. It reads only the existing service-area subway inventory, resolves official station codes from the official route page, and checks both direction values (0 and 1) for each in-scope Higashiyama station. It checks for the weekday / holiday and normal timetable markers and records presence of New Year, overnight and extension sections. It does not bundle timetable rows and does not claim next-train parsing is complete.
+
+**Probe status:** script added but not yet executed successfully against every station in this environment. Until its full output is reviewed, station/direction source coverage remains unverified. This is a validation scaffold, not an app-integrated live timetable feature.
+
 ## Subway pilot — known limited evidence
 
 A controlled official-source pilot previously verified this one case only:
