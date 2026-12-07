@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Extract the official 2026-12-31 Nagoya subway overnight PDFs for service-area stations.
+
+The PDFs are the authoritative source. PyMuPDF word coordinates are used to pair
+station labels with the times on the same printed table row. Any missing station,
+missing time row, or ambiguous match fails the build rather than guessing.
+"""
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+import fitz
+
+INVENTORY = Path("android/app/src/main/assets/www/area-subway-stations.generated.js")
+OUT = Path("android/app/src/main/assets/www/nagoya-subway-overnight.generated.js")
+PAGE_URL = "https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm"
+BASE = "https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665/"
+UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.163)"
+FILES = [
+    ("東山線", "高畑行き", "東山線（高畑行き）.pdf"),
+    ("東山線", "藤が丘行き", "東山線（藤が丘行き）.pdf"),
+    ("名城線", "右回り", "名城線（右回り）.pdf"),
+    ("名城線", "左回り", "名城線（左回り）.pdf"),
+    ("名港線", "金山行き", "名港線（金山行き）.pdf"),
+    ("名港線", "名古屋港行き", "名港線（名古屋港行き）.pdf"),
+    ("鶴舞線", "上小田井行き", "鶴舞線（上小田井行き）.pdf"),
+    ("鶴舞線", "赤池行き", "鶴舞線（赤池行き）.pdf"),
+    ("桜通線", "太閤通行き", "桜通線（太閤通行き）.pdf"),
+    ("桜通線", "徳重行き", "桜通線（徳重行き）.pdf"),
+]
+TIME_RE = re.compile(r"(?<![0-9])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9])")
+
+
+def assignment(path, name):
+    source = path.read_text(encoding="utf-8")
+    prefix = "window." + name + "="
+    start = source.find(prefix)
+    if start < 0:
+        raise RuntimeError(f"{path}: {name} not found")
+    raw = source[start + len(prefix):].split(";", 1)[0]
+    return json.loads(raw)
+
+
+def norm(value):
+    return re.sub(r"[\\s　駅()（）]", "", str(value or ""))
+
+
+def download(url):
+    request = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = response.read()
+    if not data.startswith(b"%PDF"):
+        raise RuntimeError("official timetable URL did not return a PDF: " + url)
+    return data
+
+
+def row_groups(words):
+    words = sorted(words, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
+    groups = []
+    for word in words:
+        cy = (word[1] + word[3]) / 2
+        if not groups or abs(cy - groups[-1][0]) > 3.5:
+            groups.append([cy, [word]])
+        else:
+            groups[-1][1].append(word)
+            groups[-1][0] = sum((w[1] + w[3]) / 2 for w in groups[-1][1]) / len(groups[-1][1])
+    return groups
+
+
+def extract_pdf(line, direction, filename, target_names):
+    url = BASE + urllib.parse.quote(filename)
+    doc = fitz.open(stream=download(url), filetype="pdf")
+    if doc.page_count != 1:
+        raise RuntimeError(filename + ": expected one official timetable page")
+    page = doc[0]
+    width = page.rect.width
+    found = {}
+    for _, words in row_groups(page.get_text("words")):
+        left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.14))
+        right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.86))
+        candidates = [name for name in target_names if name and (name in left or name in right)]
+        if not candidates:
+            continue
+        station = max(candidates, key=len)
+        center_words = [w for w in words if width * 0.14 <= w[0] <= width * 0.86]
+        center_text = " ".join(w[4] for w in sorted(center_words, key=lambda w: w[0]))
+        times = TIME_RE.findall(center_text)
+        if not times:
+            continue
+        arrival_only = "着" in left or "着" in right
+        if station in found:
+            raise RuntimeError(f"{filename}: duplicate station row for {station}")
+        found[station] = {
+            "direction": direction,
+            "times": times,
+            "arrivalOnly": arrival_only,
+            "sourceUrl": url,
+        }
+    missing = sorted(set(target_names) - set(found))
+    if missing:
+        raise RuntimeError(f"{filename}: official PDF rows missing service-area stations: " + "、".join(missing))
+    return found
+
+
+def main():
+    inventory = assignment(INVENTORY, "TSUBAME_AREA_SUBWAY_STATIONS")
+    result = {line: {"stations": {}} for line in ("東山線", "名城線", "名港線", "鶴舞線", "桜通線")}
+    for line, direction, filename in FILES:
+        target_names = [str(x.get("name") or "").strip() for x in inventory.get("lines", {}).get(line, [])]
+        if not target_names:
+            raise RuntimeError(line + ": service-area station inventory is empty")
+        rows = extract_pdf(line, direction, filename, target_names)
+        for station, record in rows.items():
+            result[line]["stations"].setdefault(station, []).append(record)
+        print(f"公式終夜時刻表: {line} {direction} {len(rows)}駅")
+    for line in ("東山線", "名城線", "名港線", "鶴舞線", "桜通線"):
+        expected = {str(x.get("name") or "").strip() for x in inventory.get("lines", {}).get(line, [])}
+        actual = set(result[line]["stations"])
+        if expected != actual:
+            raise RuntimeError(line + ": generated station inventory does not match the service-area inventory")
+    payload = {
+        "serviceDateStart": "2026-12-31",
+        "serviceDateEnd": "2027-01-01",
+        "sourceUrl": PAGE_URL,
+        "sourceNote": "名古屋市交通局が公開した令和8年大みそか終夜運転PDF。駅別・方向別の公式発車時刻。着表示の駅は到着専用で次発候補から除外。",
+        "scope": "つばめタクシー営業圏内の地下鉄駅のみ",
+        "lines": result,
+        "stationCountByLine": {line: len(value["stations"]) for line, value in result.items()},
+    }
+    OUT.write_text("/* Generated from official Nagoya City subway overnight PDFs. */\nwindow.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA=" +
+                   json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    print("営業圏内の終夜運転駅別データ:", sum(len(v["stations"]) for v in result.values()), "駅")
+
+
+if __name__ == "__main__":
+    import urllib.parse
+    main()
