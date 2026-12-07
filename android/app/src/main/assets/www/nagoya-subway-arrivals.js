@@ -70,6 +70,20 @@
   if(!station)return [];
   const tables=data.endTables||data.tables||[];
   const found=[];
+  if(line==='上飯田線'){
+   if(station==='上飯田'||station==='平安通'){
+    // 公式ページは駅名を行見出しにせず、始発・終発の2駅間情報を別レイアウトで掲載。
+    // 到着推定用の時刻行には変換せず、次発照会の対象駅としてのみ登録する。
+    found.push({
+     line,url:data.sourceUrl||SOURCE_URLS[line],station,
+     rows:[['駅名','公式終発表（方向別別表）'],[station,'']],
+     labels:[],forwardColumns:[],trains:[],
+     context:'上飯田線 / '+(station==='上飯田'?'平安通方面行き':'犬山・小牧方面行き')+' / 終発',
+     allowEstimate:false
+    });
+   }
+   return found;
+  }
   for(const table of tables){
    const context=String(table.context||'');
    if(!/終発/.test(context))continue;
