@@ -1,7 +1,7 @@
 {
-  "version": "1.9.174",
-  "releaseNotes": "天神山・浄心周辺の現在地エリア判定を修正",
+  "version": "1.9.175",
+  "releaseNotes": "昼間の営業アドバイスに美術館・記念館・観光施設を追加",
   "updatedAt": "2026-12-08",
-  "versionCode": 261,
-  "versionName": "1.9.174"
+  "versionCode": 262,
+  "versionName": "1.9.175"
 }
