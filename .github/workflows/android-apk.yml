@@ -65,6 +65,15 @@ jobs:
           retention-days: 7
       - name: Parse official Higashiyama weekday and holiday timetables
         run: python3 scripts/build_higashiyama_timetable_data.py
+      - name: Publish normalized official Higashiyama timetable for on-demand app retrieval
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add higashiyama-timetable-normalized.json
+          if ! git diff --cached --quiet; then
+            git commit -m "data: refresh normalized official Higashiyama timetable"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Upload normalized Higashiyama timetable for verification
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
