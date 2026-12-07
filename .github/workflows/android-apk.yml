@@ -27,7 +27,8 @@ on:
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
       - 'android/app/src/main/assets/www/higashiyama-next-train.js'
       - 'scripts/test_higashiyama_next_train.js'
-      - 'scripts/build_higashiyama_timetable_data.py'\n      - 'scripts/build_japan_holidays.py'
+      - 'scripts/build_higashiyama_timetable_data.py'
+      - 'scripts/build_japan_holidays.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
