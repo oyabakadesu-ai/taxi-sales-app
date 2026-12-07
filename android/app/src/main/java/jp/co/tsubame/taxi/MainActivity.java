@@ -1074,13 +1074,14 @@ public class MainActivity extends Activity {
           SubwayHttpResponse lineResponse=subwayRequest(postUrl,postBody.getBytes("UTF-8"),cookies,formUrl);
 
           // 方面名はアプリ内の隣駅表記と公式サイトの表示が異なるため、終点側で照合する。
+          // 先に路線名と検索方面を分離する。名城線・名港線のように
+          // 路線名自体に「・」が含まれる場合、先に全体を分割すると誤判定する。
+          int amp=direction.lastIndexOf('&');
+          String queryDirection=amp>=0?direction.substring(amp+1):direction;
           String targetSuffix="";
-          int separator=direction.lastIndexOf('・');
-          if(separator>=0)targetSuffix=direction.substring(separator+1);
-          else{
-            int amp=direction.lastIndexOf('&');
-            targetSuffix=amp>=0?direction.substring(amp+1):direction;
-          }
+          int separator=queryDirection.lastIndexOf('・');
+          if(separator>=0)targetSuffix=queryDirection.substring(separator+1);
+          else targetSuffix=queryDirection;
           int bracket=targetSuffix.indexOf('[');
           if(bracket>=0)targetSuffix=targetSuffix.substring(0,bracket);
           java.util.regex.Matcher linkMatcher=java.util.regex.Pattern.compile(
