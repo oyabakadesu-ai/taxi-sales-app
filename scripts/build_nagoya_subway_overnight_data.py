@@ -82,13 +82,6 @@ def extract_pdf(line, direction, filename, target_names):
     # so searching the whole row creates false duplicate station matches.
     side_words = [w for w in words if w[0] < width * 0.12 or w[0] > width * 0.88]
     time_words = [w for w in words if width * 0.12 <= w[0] <= width * 0.88 and TIME_RE.search(w[4])]
-    station_rows = []
-    for y, group in row_groups(side_words):
-        left = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] < width * 0.12))
-        right = norm("".join(w[4] for w in sorted(group, key=lambda w: w[0]) if w[0] > width * 0.88))
-        candidates = [name for name in target_names if name and (norm(name) in left or norm(name) in right)]
-        if candidates:
-            station_rows.append((y, max(candidates, key=len), left, right))
     time_rows = []
     for y, group in row_groups(time_words):
         values = []
@@ -102,11 +95,17 @@ def extract_pdf(line, direction, filename, target_names):
         "上小田井行き": "上小田井", "赤池行き": "赤池",
         "太閤通行き": "太閤通", "徳重行き": "徳重",
     }
-    for y, station, left, right in station_rows:
-        nearest = min(time_rows, key=lambda item: abs(item[0] - y), default=None)
-        if nearest is None or abs(nearest[0] - y) > 14:
+    # Station names can wrap onto two PDF text lines inside a single timetable
+    # row (notably ナゴヤドーム前矢田 and 総合リハビリセンター). Match the
+    # left/right station-label columns in a vertical band around each time row.
+    # This keeps destination annotations in the center columns out of matching.
+    for y, times in time_rows:
+        band = [w for w in side_words if abs(((w[1] + w[3]) / 2) - y) <= 15]
+        label_text = norm("".join(w[4] for w in sorted(band, key=lambda w: (w[0], w[1]))))
+        candidates = [name for name in target_names if name and norm(name) in label_text]
+        if not candidates:
             continue
-        times = nearest[1]
+        station = max(candidates, key=len)
         if station in found:
             raise RuntimeError(f"{filename}: duplicate station row for {station}")
         found[station] = {
