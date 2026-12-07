@@ -50,36 +50,61 @@ jobs:
         run: |
           python3 - <<'PY'
           from html.parser import HTMLParser
-          import urllib.request
-          class Forms(HTMLParser):
+          from urllib.request import Request, build_opener, HTTPCookieProcessor
+          from http.cookiejar import CookieJar
+          from urllib.parse import urljoin, urlencode
+          class FormParser(HTMLParser):
               def __init__(self):
-                  super().__init__(); self.in_form=False; self.form={}; self.controls=[]
-              def handle_starttag(self, tag, attrs):
+                  super().__init__(); self.forms=[]; self.form=None; self.select=None; self.option=None
+              def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
-                  if tag.lower()=="form":
-                      self.in_form=True; self.form={"action":a.get("action"),"method":a.get("method","get"),"id":a.get("id"),"name":a.get("name")}; self.controls=[]
-                  elif self.in_form and tag.lower() in ("input","select","button","textarea"):
-                      self.controls.append({"tag":tag,"name":a.get("name"),"type":a.get("type"),"value":a.get("value"),"id":a.get("id")})
-              def handle_endtag(self, tag):
-                  if tag.lower()=="form" and self.in_form:
-                      print("FORM",self.form,"CONTROLS",self.controls,flush=True); self.in_form=False
-          urls=[
-              "https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect",
-              "https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect",
-              "https://kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect"
-          ]
-          for url in urls:
-              try:
-                  req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0"})
-                  with urllib.request.urlopen(req,timeout=20) as r:
-                      raw=r.read().decode("utf-8","replace")
-                      print("PAGE",url,"STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(raw),"CONTENT_TYPE",r.headers.get("Content-Type"),flush=True)
-                      parser=Forms(); parser.feed(raw)
-                      import re
-                      print("SCRIPT_REFS",re.findall(r'<script[^>]+src=["\']([^"\']+)',raw,re.I)[:20],flush=True)
-                      print("FORM_TAGS",len(re.findall(r'<form\b',raw,re.I)),"INPUT_NAMES",re.findall(r'<input[^>]+name=["\']([^"\']+)',raw,re.I)[:20],flush=True)
-              except Exception as e:
-                  print("PAGE_ERROR",url,type(e).__name__,str(e),flush=True)
+                  if tag=="form":
+                      self.form={"action":a.get("action"),"method":a.get("method","get"),"controls":[]}; self.forms.append(self.form)
+                  elif self.form and tag=="input":
+                      self.form["controls"].append({"tag":tag,"name":a.get("name"),"type":a.get("type"),"value":a.get("value")})
+                  elif self.form and tag=="select":
+                      self.select={"tag":tag,"name":a.get("name"),"options":[]}; self.form["controls"].append(self.select)
+                  elif self.select and tag=="option":
+                      self.option={"value":a.get("value"),"text":""}
+                  elif self.form and tag=="button":
+                      self.form["controls"].append({"tag":tag,"name":a.get("name"),"type":a.get("type"),"value":a.get("value")})
+              def handle_data(self,data):
+                  if self.option is not None: self.option["text"]+=data.strip()
+              def handle_endtag(self,tag):
+                  if tag=="option" and self.option is not None:
+                      self.select["options"].append(self.option); self.option=None
+                  elif tag=="select": self.select=None
+                  elif tag=="form": self.form=None
+          base="https://map.kotsu.city.nagoya.jp"
+          opener=build_opener(HTTPCookieProcessor(CookieJar()))
+          headers={"User-Agent":"Mozilla/5.0","Accept":"text/html,application/xhtml+xml","Referer":base+"/Yomiage/SubWayDia/EkiInputTxtRdDirect"}
+          req=Request(base+"/Yomiage/SubWayDia/EkiInputTxtRdDirect",headers=headers)
+          with opener.open(req,timeout=20) as r: raw=r.read().decode("utf-8","replace")
+          parser=FormParser(); parser.feed(raw)
+          print("INITIAL_FORMS",parser.forms,flush=True)
+          if not parser.forms: raise SystemExit("No official form found")
+          form=parser.forms[0]; fields={}
+          for c in form["controls"]:
+              if c.get("name") and c["tag"]=="input" and c.get("type")=="hidden": fields[c["name"]]=c.get("value","")
+              if c.get("name")=="SelectedDayOfWeek":
+                  print("DAY_OPTIONS",c.get("options"),flush=True)
+                  opts=c.get("options",[])
+                  fields["SelectedDayOfWeek"]=next((o["value"] for o in opts if "平日" in o["text"]),opts[0]["value"] if opts else "")
+          fields["StationName"]="池下"
+          fields["SearchTargetTime"]="1400"
+          target=urljoin(base,form["action"])
+          data=urlencode(fields).encode()
+          try:
+              post=Request(target,data=data,headers={**headers,"Content-Type":"application/x-www-form-urlencoded"})
+              with opener.open(post,timeout=20) as r:
+                  body=r.read().decode("utf-8","replace")
+                  print("POST_RESULT","STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(body),flush=True)
+                  p=FormParser(); p.feed(body); print("RESULT_FORMS",p.forms,flush=True)
+                  import re
+                  print("RESULT_LINKS",re.findall(r'href=["\']([^"\']+)',body,re.I)[:30],flush=True)
+                  print("RESULT_TEXT",re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",body))[:1800],flush=True)
+          except Exception as e:
+              print("POST_ERROR",type(e).__name__,str(e),flush=True)
           PY
       - name: Verify official subway next-departure endpoint
         run: |
