@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
+    web.addJavascriptInterface(new SubwayTimetableBridge(), "AndroidSubwayTimetableBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
     s.setAllowFileAccess(true);
@@ -939,6 +940,55 @@ public class MainActivity extends Activity {
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
     }finally{c.disconnect();}
+  }
+
+  // 東山線の公式始発・終発ページを必要時に取得する。時刻表データは端末へ永続保存しない。
+  private class SubwayTimetableBridge {
+    private static final String OFFICIAL_URL = "https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm";
+    @JavascriptInterface public void fetchHigashiyamaEndTimes(String callbackId) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,16}")) return;
+      new Thread(() -> {
+        String html="", error="";
+        HttpURLConnection connection=null;
+        try {
+          URL url=new URL(OFFICIAL_URL);
+          if(!"www.kotsu.city.nagoya.jp".equals(url.getHost()) || !"/rp/subway/TRP0000188.htm".equals(url.getPath()))
+            throw new IOException("許可されていない公式時刻表URLです");
+          connection=(HttpURLConnection)url.openConnection();
+          connection.setInstanceFollowRedirects(true);
+          connection.setConnectTimeout(10000);
+          connection.setReadTimeout(15000);
+          connection.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+          connection.setRequestProperty("Accept","text/html,application/xhtml+xml");
+          int code=connection.getResponseCode();
+          URL finalUrl=connection.getURL();
+          if(!"www.kotsu.city.nagoya.jp".equals(finalUrl.getHost()) && !"kotsu.city.nagoya.jp".equals(finalUrl.getHost()))
+            throw new IOException("公式時刻表以外へ転送されたため中止しました");
+          if(code<200 || code>=300) throw new IOException("公式時刻表 HTTP "+code);
+          int declared=connection.getContentLength();
+          if(declared>1000000) throw new IOException("公式時刻表ページが大きすぎます");
+          ByteArrayOutputStream output=new ByteArrayOutputStream();
+          try(InputStream input=connection.getInputStream()){
+            byte[] buffer=new byte[8192]; int n,total=0;
+            while((n=input.read(buffer))!=-1){
+              total+=n;
+              if(total>1000000) throw new IOException("公式時刻表ページが大きすぎます");
+              output.write(buffer,0,n);
+            }
+          }
+          html=new String(output.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+          if(!html.contains("東山線") || !html.contains("終発")) throw new IOException("東山線の公式終発表を確認できませんでした");
+        } catch(Exception e) {
+          error=e.getMessage()==null?"公式時刻表を取得できませんでした":e.getMessage();
+        } finally {
+          if(connection!=null) connection.disconnect();
+        }
+        final String resultHtml=html, resultError=error;
+        String script="if(window.onSubwayOfficialHtml)window.onSubwayOfficialHtml("+callbackId+","
+          +org.json.JSONObject.quote(resultHtml)+","+org.json.JSONObject.quote(resultError)+");";
+        runOnUiThread(() -> { if(web!=null && activityResumed) web.evaluateJavascript(script,null); });
+      }).start();
+    }
   }
 
   // 位置情報はアプリが前面にある間だけ単発取得する。バックグラウンド取得・履歴保存は行わない。
