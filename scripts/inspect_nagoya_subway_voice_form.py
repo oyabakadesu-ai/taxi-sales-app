@@ -125,7 +125,7 @@ def main():
     print("result_links:", repr(result.links))
 
     candidate = next((link for link in result.links
-                      if link["text"] == "なごや" and link["href"]), None)
+                      if link["text"].rstrip("。．.") == "なごや" and link["href"]), None)
     if candidate:
         candidate_url = urljoin(result_url, candidate["href"])
         candidate_request = Request(candidate_url, headers={
