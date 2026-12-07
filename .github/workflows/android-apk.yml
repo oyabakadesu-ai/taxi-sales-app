@@ -71,6 +71,8 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/taxi-entry-color-rotation.js
+          node scripts/test_taxi_entry_color_rotation.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
@@ -530,6 +532,7 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-arrivals.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-end-data.generated.js'
+          unzip -l "$APK" | grep -F 'assets/www/taxi-entry-color-rotation.js'
       - name: Build signed release APK
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
