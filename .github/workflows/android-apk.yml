@@ -99,6 +99,11 @@ jobs:
           const directionEnd=appHtml.indexOf('function requestSubwayNextTrains',directionStart);
           assert(directionStart>=0&&directionEnd>directionStart,'subway next-direction selector missing');
           const selectNextDirections=new Function(appHtml.slice(directionStart,directionEnd)+';return getSubwayNextDirectionLabels;')();
+          const selectSubwayQueryDirection=new Function(appHtml.slice(directionStart,directionEnd)+';return getSubwayNextQueryDirection;')();
+          assert.equal(selectSubwayQueryDirection('池下','東山線','藤が丘行き'),'覚王山・藤が丘方面','Ikeshita to Fujigaoka must use the station-specific official query direction');
+          assert.equal(selectSubwayQueryDirection('池下','東山線','高畑行き'),'今池・高畑方面','Ikeshita to Takabata must use the station-specific official query direction');
+          assert.equal(selectSubwayQueryDirection('覚王山','東山線','藤が丘行き'),'本山・藤が丘方面','Kakuozan to Fujigaoka must use the next station in the official query');
+          assert.equal(selectSubwayQueryDirection('今池','東山線','高畑行き'),'千種・高畑方面','Imaike to Takabata must use the next station in the official query');
           const sakuraDirections=selectNextDirections({line:'桜通線',labels:['今池発','太閤通発','徳重行き','野並行き','今池行き','野並発','徳重発','太閤通行き']},'桜通線','太閤通');
           assert.deepStrictEqual(sakuraDirections,['太閤通行き','徳重行き'],'Sakuradori must show only Taikodori/Tokushige next departures');
           assert.equal(sakuraDirections.length,2,'nearby station must show exactly two directions');
