@@ -235,11 +235,11 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <h3 style="margin-top:18px">乗車場所ランキング（回数）</h3><div id="pickupLocationChart" class="empty">営業明細を保存すると乗車場所別の回数を表示します。</div>
   <h3 style="margin-top:18px">日勤・夜勤の売上比較</h3><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
  </div>
-</section>
 
 <section class="panel" id="analysisOverviewPanel">
  <div class="analysis-goal-card" id="analysisGoalSummary">
   <h2>今月度 売上目標</h2>
+  <div class="muted" id="analysisGoalTarget">目標金額：未設定</div>
   <div class="analysis-goal-current" id="analysisGoalCurrent">¥0</div>
   <div class="muted" id="analysisGoalText">目標額を設定すると達成率を表示します。</div>
   <div class="analysis-goal-track"><div id="analysisGoalBar"></div></div>
@@ -287,6 +287,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('other')"><b>その他の分析</b><span>配車会社・乗車場所・日勤／夜勤を棒グラフで見る</span></button>
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('goal')"><b>目標設定・集計数値</b><span>売上目標と勤務目標を調整する</span></button>
  </div>
+</section>
 </section>
 <section class="panel hidden" id="analysisDetailPanel">
  <button class="secondary" type="button" onclick="closeAnalysisDetail()">‹ 実績分析に戻る</button>
@@ -766,6 +767,7 @@ function renderAnalytics(rs,p){
   const g0=workGoals(),doneDay=rs.filter(r=>r.shift==='日勤').length,doneNight=rs.filter(r=>r.shift==='夜勤').length;
   const dayLeft=Math.max(0,g0.day-doneDay),nightLeft=Math.max(0,g0.night-doneNight),remaining=Math.max(0,goal-total),left=dayLeft+nightLeft,required=left?Math.ceil(remaining/left):0;
   document.getElementById('analysisGoalCurrent').textContent=yen(total);
+  const targetEl=document.getElementById('analysisGoalTarget');if(targetEl)targetEl.textContent='目標金額：'+(goal>0?yen(goal):'未設定');
   document.getElementById('analysisGoalText').textContent=goal>0?'目標 '+yen(goal)+' ／ '+(total/goal*100).toFixed(1)+'% 達成':'月間売上目標を設定してください';
   document.getElementById('analysisGoalBar').style.width=Math.min(100,Math.max(0,pct))+'%';
   document.getElementById('analysisGoalRemaining').textContent=yen(remaining);
