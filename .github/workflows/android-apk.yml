@@ -57,6 +57,16 @@ jobs:
           path: higashiyama-workbooks-inspection.json
           if-no-files-found: error
           retention-days: 7
+      - name: Parse official Higashiyama weekday and holiday timetables
+        run: python3 scripts/build_higashiyama_timetable_data.py
+      - name: Upload normalized Higashiyama timetable for verification
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: higashiyama-timetable-normalized
+          path: higashiyama-timetable-normalized.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
