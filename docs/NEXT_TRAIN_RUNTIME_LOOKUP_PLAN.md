@@ -9,7 +9,7 @@ The project is switching **all supported railway groups**, not only Nagoya subwa
 - Do not bundle or maintain a full timetable database in the Android app.
 - At lookup time, request only the current station, line, direction, local date/time and applicable service calendar from the operator's official source.
 - Keep returned timetable rows transient. A short-lived cache may prevent duplicate requests, but must not become a bulk timetable store.
-- Do not mix this policy with the older offline/end-of-day datasets. Those datasets may help identify station/line metadata, but their stored last-train values are not next-train results.
+- Older offline/end-of-day datasets may help identify station/line metadata, but their stored last-train values are not next-train results.
 - No paid API, paid scraping service or metered AI endpoint may be introduced.
 
 This policy covers the existing project scope: Nagoya subway (six lines), Meitetsu service-area routes, Kintetsu Nagoya Line service-area stations, JR Central services already in scope, Tokaido Shinkansen at Nagoya Station, Aonami Line, Aichi Loop Line, Linimo, Johoku Line and Guideway Bus where official sources can be verified. It does not silently expand the project to every railway in Japan.
@@ -32,7 +32,7 @@ If a source does not expose a complete schedule or the query path cannot be veri
 
 - Show the earliest official service strictly after now.
 - Keep the official displayed time and destination/train type when supplied.
-- Keep explicit departure/arrival semantics. At intermediate stations, use the official departure time unless the source explicitly provides an arrival time. Never estimate an arrival time.
+- At intermediate stations, use the official departure time unless the source explicitly provides an arrival time. Never estimate arrivals.
 - Preserve the operating date for after-midnight services exactly as the operator defines it.
 - If the next service is the final service in a complete timetable for that direction and operating date, show its time **and** 終電.
 - If a complete official timetable proves no later service exists, show 本日の運行終了.
@@ -43,25 +43,35 @@ If a source does not expose a complete schedule or the query path cannot be veri
 
 - Display up to three nearby stations.
 - When the nearest/selected station is 名古屋駅 and multiple services are available, put **東海道新幹線 first**, then show the other supported lines/services.
-- The Shinkansen scope remains 名古屋駅 only, as previously defined. Use the official arrival time semantics already agreed for the Shinkansen display; do not mislabel an arrival as a departure or invent a next-departure time.
-- At other stations, retain the normal nearby-station ordering unless a separate priority rule is agreed.
+- The Shinkansen scope remains 名古屋駅 only. Preserve the agreed official-arrival semantics; do not mislabel an arrival as a departure or invent a next-departure time.
+- At other stations, retain normal nearby-station ordering unless another explicit priority rule is agreed.
 
 ## Operator/source work register
 
-The following are the existing project groups to migrate to runtime lookup. A source being listed means it is a candidate/known official entry point, not that every station/direction has been validated.
+These are official source candidates or existing project source references, not proof of complete runtime coverage.
 
-| Group | Official source candidate / existing source knowledge | Runtime validation still required |
+| Group | Official source candidate / findings | Runtime validation still required |
 |---|---|---|
 | Nagoya subway: 東山・名城・名港・鶴舞・桜通・上飯田 | City of Nagoya Transportation Bureau voice timetable: https://prd.kotsu.city.nagoya.jp/yomiage/subwaydia/ ; direct input: https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect | All in-scope stations, directions, weekday/holiday, overnight and completeness |
-| Meitetsu | https://www.meitetsu.co.jp/train/timetable/ | All existing in-scope lines/stations, route/direction, destinations, weekday/holiday and source revision |
-| Kintetsu Nagoya Line | Existing official T5 station timetable endpoint used by the project | All in-scope stations/directions, timetable calendar and completeness |
-| JR Central conventional rail | JR Central official station timetable/search pages | Confirm stable official query path and all existing in-scope stations/directions |
-| Tokaido Shinkansen | JR Central official timetable PDFs/pages | Nagoya Station only; preserve official arrival semantics and relevant train categories |
-| Aonami Line | https://www.aonamiline.co.jp/ | All in-scope stations/directions, calendar and official time semantics |
-| Aichi Loop Line | https://www.aikanrailway.co.jp/timetable/ | All in-scope service-area stations/directions and calendar |
-| Linimo | Official station-specific timetable pages/PDFs previously identified | All in-scope stations/directions, seasonal calendar and overnight handling |
-| Johoku Line | Operator official timetable pages | Confirm source format, supported stops/directions and service calendar |
-| Guideway Bus | Operator official timetable pages | Confirm source format, supported stops/directions and service calendar |
+| Meitetsu | Official route timetable page: https://www.meitetsu.co.jp/train/timetable/ ; currently publishes 2026-03-14 timetable PDFs with weekday and Saturday/holiday sections across multiple lines | Identify exact PDF/page per station/direction, parse all station times, service calendars, train types and revision |
+| Kintetsu Nagoya Line | Official timetable selector: https://www.kintetsu.co.jp/tetsudo/zenekijikoku.html ; supports route-map, line-name and station-name selection | Confirm runtime station/direction selection, timetable retrieval, calendar and completeness |
+| JR Central conventional rail | Official JR Central access search: https://traininfo.jr-central.co.jp/ ; accepts departure/arrival station and time search | Confirm station timetable query path and all existing in-scope stations/directions; distinguish timetable from live operations |
+| Tokaido Shinkansen | JR Central official timetable pages/PDFs and official timetable search | Nagoya Station only; preserve official arrival semantics and train categories |
+| Aonami Line | Official station-specific timetables: https://www.aonamiline.co.jp/train ; PDF timetable index: https://www.aonamiline.co.jp/aonamitimetable | Parse each station/direction and weekday/holiday table. Check temporary timetable notices before trusting the base timetable |
+| Aichi Loop Line | Official station timetable index: https://www.aikanrailway.co.jp/timetable/index.html ; station selection exposes departure times | All in-scope stations/directions, calendar and service-change notices |
+| Linimo | Official station timetable pages/PDFs; official year-end notice is a separate calendar overlay | All in-scope stations/directions, seasonal calendar, special days and overnight handling |
+| Johoku Line | Official timetable: https://tkj-i.co.jp/johoku-line/timetable/ ; weekday and Saturday/holiday sections, both directions | Verify image/PDF timetable extraction and all supported stops/directions |
+| Guideway Bus | Nagoya City official transport information links to operator timetable resources | Verify operator's current official timetable URL, stop/direction coverage and service calendar |
+
+### Calendar and exception handling
+
+A normal weekday/holiday timetable is not sufficient when the operator publishes temporary exceptions. The runtime lookup must check official notices for date-specific changes (for example, year-end service calendars, event extras, temporary time changes, suspension or added trains). If a relevant notice cannot be resolved, label the result as unverified rather than silently applying the normal timetable.
+
+Examples confirmed from official source pages during this work:
+- Meitetsu's route timetable page distinguishes weekday and Saturday/holiday schedules and publishes a dated timetable revision.
+- Aonami's official site exposes station-specific weekday/holiday timetables and separately posts temporary service-change notices.
+- Linimo has a dated 2026 year-end notice that changes the service calendar to Saturday/holiday operation for specified dates.
+- Johoku Line's official timetable page exposes weekday and Saturday/holiday schedules for both directions.
 
 ## Subway pilot — known limited evidence
 
@@ -87,14 +97,15 @@ Existing parser/selector tests cover the pilot logic for 23:10 -> 23:17, 23:58 -
 | Nagoya Station Shinkansen-first ordering documented | Done |
 | Subway voice-search request flow | One station/direction/day-type pilot verified |
 | Subway six-line full coverage | Not yet verified |
-| Meitetsu runtime lookup | Not yet implemented/verified |
-| Kintetsu runtime lookup | Not yet implemented/verified |
-| JR conventional runtime lookup | Not yet implemented/verified |
-| Shinkansen runtime lookup | Not yet implemented/verified |
-| Aonami runtime lookup | Not yet implemented/verified |
-| Aichi Loop runtime lookup | Not yet implemented/verified |
-| Linimo runtime lookup | Not yet implemented/verified |
-| Johoku / Guideway Bus runtime lookup | Not yet implemented/verified |
+| Meitetsu runtime lookup | Official PDF index confirmed; adapter not implemented/verified |
+| Kintetsu runtime lookup | Official selector confirmed; adapter not implemented/verified |
+| JR conventional runtime lookup | Official search entry confirmed; station timetable adapter not verified |
+| Shinkansen runtime lookup | Official source candidates identified; runtime adapter not verified |
+| Aonami runtime lookup | Station-specific pages and weekday/holiday schedules confirmed; adapter not implemented/verified |
+| Aichi Loop runtime lookup | Official station timetable index confirmed; adapter not implemented/verified |
+| Linimo runtime lookup | Special-calendar notice confirmed; adapter not implemented/verified |
+| Johoku runtime lookup | Official weekday/holiday timetable page confirmed; adapter not implemented/verified |
+| Guideway Bus runtime lookup | Official entry point still needs verification |
 | Unified Android integration | Not implemented |
 
 ## Critical implementation boundary: ChatGPT assistant vs app-side lookup
@@ -111,7 +122,7 @@ App-automated lookup can satisfy the no-bundled-timetable requirement, but it is
 
 Before a route can display a time or 終電:
 - exact station, line and direction match the official result;
-- service calendar/day type is confirmed;
+- service calendar/day type and any date-specific exception are confirmed;
 - complete timetable for that direction and operating date is available;
 - time is interpreted using the operator's service-day rules;
 - destination/train type and arrival/departure meaning are retained when supplied;
