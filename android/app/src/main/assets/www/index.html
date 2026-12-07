@@ -341,6 +341,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./linimo-last-arrivals.js"></script>
 <script src="./shinkansen-last-arrivals.generated.js"></script>
 <script src="./shinkansen-last-arrivals.js"></script>
+<script src="./taxi-entry-color-rotation.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -3987,16 +3988,14 @@ function renderNagoyaTaxiEntryColor(date=new Date()){
  const value=document.getElementById('nagoyaTaxiEntryColorValue');
  const note=document.getElementById('nagoyaTaxiEntryColorNote');
  if(!value||!note)return;
+ const rotation=window.TSUBAME_TAXI_ENTRY_COLOR_ROTATION;
+ if(!rotation){value.textContent='色の判定ができません';note.textContent='色判定機能を読み込めませんでした。';return;}
+ const result=rotation.getColor(date);
+ if(!result){value.textContent='日付を確認してください';note.textContent='有効な日付を指定してください。';return;}
  const year=date.getFullYear(),month=date.getMonth(),day=date.getDate();
- // 令和8年掲示表：2026年1月1日＝赤。以後、赤→緑→青を毎日連続で繰り返す。
- const base=Date.UTC(2026,0,1);
- const target=Date.UTC(year,month,day);
- const dayIndex=Math.floor((target-base)/86400000);
- const cycle=['赤','緑','青'];
- const color=cycle[((dayIndex%3)+3)%3];
  const palette={赤:{hex:'#c93643',bg:'#fff1f1'},緑:{hex:'#21864b',bg:'#edf8f0'},青:{hex:'#2855a5',bg:'#eef3ff'}};
- const style=palette[color];
- value.textContent=color+'色';
+ const style=palette[result.color];
+ value.textContent=result.color+'色';
  value.style.color=style.hex;
  const panel=document.getElementById('nagoyaTaxiEntryColor');
  if(panel)panel.style.background=style.bg;
