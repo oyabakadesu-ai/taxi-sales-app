@@ -71,11 +71,19 @@ def fetch_page(station_code, direction, day_type):
         raw = response.read()
         charset = response.headers.get_content_charset()
         if not charset:
-            meta = re.search(br'<meta[^>]+charset=["\\']?([A-Za-z0-9._-]+)', raw, re.I)
+            meta = re.search(br"<meta[^>]+charset=['\\"]?([A-Za-z0-9._-]+)", raw, re.I)
             charset = meta.group(1).decode("ascii") if meta else "utf-8"
-        try:
-            html = raw.decode(charset, "replace")
-        except LookupError:
+        candidates = [charset, "utf-8", "cp932", "euc_jp"]
+        html = ""
+        for candidate in dict.fromkeys(candidates):
+            try:
+                decoded = raw.decode(candidate, "replace")
+            except LookupError:
+                continue
+            if "時刻表" in decoded or "名古屋線" in decoded or "駅" in decoded:
+                html = decoded
+                break
+        if not html:
             html = raw.decode("utf-8", "replace")
         return html, url
 
