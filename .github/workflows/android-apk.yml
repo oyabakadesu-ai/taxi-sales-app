@@ -100,9 +100,17 @@ jobs:
                   body=r.read().decode("utf-8","replace")
                   print("POST_RESULT","STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(body),flush=True)
                   p=FormParser(); p.feed(body); print("RESULT_FORMS",p.forms,flush=True)
-                  import re
-                  print("RESULT_LINKS",re.findall(r'href=["\']([^"\']+)',body,re.I)[:30],flush=True)
-                  print("RESULT_TEXT",re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",body))[:1800],flush=True)
+                  import re, html as htmlmod
+                  links=[htmlmod.unescape(x) for x in re.findall(r'href=["\\']([^"\\']+)',body,re.I)]
+                  result_links=[urljoin(r.geturl(),x) for x in links if "ResultTxtRd?" in x]
+                  print("RESULT_LINKS",result_links,flush=True)
+                  print("RESULT_TEXT",re.sub(r"\\s+"," ",re.sub(r"<[^>]+>"," ",body))[:1800],flush=True)
+                  for result_url in result_links:
+                      get=Request(result_url,headers={**headers,"Referer":r.geturl()})
+                      with opener.open(get,timeout=20) as rr:
+                          result_html=rr.read().decode("utf-8","replace")
+                          result_text=re.sub(r"\\s+"," ",re.sub(r"<[^>]+>"," ",htmlmod.unescape(result_html)))
+                          print("TIMETABLE_RESULT","STATUS",rr.status,"URL",rr.geturl(),"BYTES",len(result_html),"TEXT",result_text[:1400],flush=True)
           except Exception as e:
               print("POST_ERROR",type(e).__name__,str(e),flush=True)
           PY
