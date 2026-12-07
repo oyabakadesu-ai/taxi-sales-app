@@ -18,6 +18,8 @@ assert.equal(result.validPage,true);
 assert.equal(result.next.time,'23:15');
 assert.equal(result.isLast,false);
 result=parse(official,'23','20');
+assert.equal(result.next.time,'23:20','the current minute remains eligible when opened exactly on the minute');
+result=parse(official,'23','21');
 assert.equal(result.next.time,'00:05');
 assert.equal(result.next.total,1445);
 assert.equal(result.isLast,false);
