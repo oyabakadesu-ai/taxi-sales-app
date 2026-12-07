@@ -9,6 +9,7 @@ on:
     paths:
       - 'android/**'
       - 'scripts/build_meitetsu_arrivals.py'
+      - 'scripts/build_kintetsu_arrivals.py'
       - 'scripts/build_shinkansen_arrivals.py'
       - 'android/app/src/main/assets/www/shinkansen-last-arrivals.js'
       - 'scripts/build_aonami_arrivals.py'
@@ -58,6 +59,8 @@ jobs:
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
           python3 scripts/build_meitetsu_arrivals.py
+      - name: Generate official Kintetsu Nagoya Line timetable data
+        run: python3 scripts/build_kintetsu_arrivals.py
       - name: Generate official Shinkansen arrival data
         run: python3 scripts/build_shinkansen_arrivals.py
       - name: Generate official Aonami arrival timetable data
@@ -71,6 +74,7 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node --check android/app/src/main/assets/www/kintetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
