@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.181 (keep cruise arrival information on home only)
+// Release build marker: Android 1.9.182 (add official rail disruption monitor)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 268
-        versionName '1.9.181'
+        versionCode 269
+        versionName '1.9.182'
     }
 
     signingConfigs {
