@@ -76,6 +76,42 @@ jobs:
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node --check android/app/src/main/assets/www/kintetsu-last-arrivals.generated.js
+          node --check android/app/src/main/assets/www/kintetsu-last-arrivals.js
+          node <<'NODE'
+          const assert=require('assert');
+          global.window={};
+          require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
+          require('./android/app/src/main/assets/www/kintetsu-last-arrivals.generated.js');
+          require('./android/app/src/main/assets/www/kintetsu-last-arrivals.js');
+          const generated=window.TSUBAME_KINTETSU_GENERATED;
+          assert(generated&&generated.stations,'Kintetsu official data missing');
+          const expected=['近鉄名古屋','米野','黄金','烏森','近鉄八田','伏屋','戸田','近鉄蟹江','富吉','佐古木','近鉄弥富'];
+          assert.deepStrictEqual(Object.keys(generated.stations).sort(),expected.slice().sort(),'Kintetsu service-area station coverage mismatch');
+          for(const name of expected){
+            const item=generated.stations[name];
+            for(const type of ['weekday','holiday']){
+              assert(Array.isArray(item[type])&&item[type].length>0,name+' '+type+' official timetable missing');
+              for(const row of item[type]){
+                assert(/^\\d{2}:\\d{2}$/.test(row.time),name+' invalid time '+row.time);
+                assert(row.kind==='official-departure','Kintetsu rows must remain official departures');
+                assert(row.sourceUrl&&row.sourceUrl.startsWith('https://eki.kintetsu.co.jp/'),'Kintetsu official source URL missing');
+                assert(/方面$/.test(row.direction),'Kintetsu direction must come from official heading');
+              }
+            }
+          }
+          const weekday=window.TSUBAME_KINTETSU_ARRIVALS.get({name:'近鉄名古屋',operator:'近畿日本鉄道',network:'近鉄名古屋線'},new Date('2026-12-07T12:00:00+09:00'));
+          const holiday=window.TSUBAME_KINTETSU_ARRIVALS.get({name:'近鉄名古屋',operator:'近畿日本鉄道',network:'近鉄名古屋線'},new Date('2026-12-06T12:00:00+09:00'));
+          assert(weekday&&holiday,'Kintetsu adapter must return weekday and holiday data');
+          assert(weekday.displayTitle.includes('最終発車時刻')&&!weekday.displayTitle.includes('最終到着時刻'),'Kintetsu departures must not be labelled arrivals');
+          assert.equal(weekday.trains[0].kind,'official-departure');
+          assert.equal(holiday.timetableType,'土休日');
+          assert.equal(window.TSUBAME_KINTETSU_ARRIVALS.get({name:'近鉄名古屋',operator:'名古屋鉄道'},new Date()),null,'Kintetsu adapter must reject other operators');
+          const html=require('fs').readFileSync('android/app/src/main/assets/www/index.html','utf8');
+          assert(html.includes('./kintetsu-last-arrivals.generated.js')&&html.includes('./kintetsu-last-arrivals.js'),'Kintetsu assets must be loaded by the app');
+          assert(html.includes('window.TSUBAME_KINTETSU_ARRIVALS&&window.TSUBAME_KINTETSU_ARRIVALS.get(st,new Date())'),'Nearby station display must call the Kintetsu adapter');
+          assert(html.includes("'近畿日本鉄道':new Set(Object.keys((window.TSUBAME_KINTETSU_GENERATED||{}).stations||{}))"),'Kintetsu station coverage must appear in the app');
+          console.log('Official Kintetsu app integration tests passed: 11 stations, weekday/holiday, official departure labels and source links');
+          NODE
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
           node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
