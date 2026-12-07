@@ -2,7 +2,7 @@
 <!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.175 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.176 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -67,6 +67,29 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 #currentAdvice strong,#historicalSpotAdvice strong{font-size:18px!important}
 /* イベント情報は最初の2会場カードを表示し、残りは展開 */
 #nagoyaVenueEventsList.events-collapsed>:nth-child(n+3){display:none!important}
+
+/* 実績分析ランキング・詳細画面 */
+.analysis-ranking-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.analysis-ranking-column{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px;background:#fbfcfd}
+.analysis-ranking-column h3{font-size:14px;margin:0 0 9px}
+.analysis-rank-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:7px;text-align:left;background:#f2f6f8;color:var(--text);border:1px solid #dce4e9;margin:6px 0;padding:10px;border-radius:9px}
+.analysis-rank-row .rank-place{font-weight:800;color:#9a741d;white-space:nowrap}
+.analysis-rank-row .rank-date{font-size:12px;flex:1;min-width:0}
+.analysis-rank-row .rank-sales{font-size:14px;font-weight:800;white-space:nowrap}
+.analysis-ride-card{border:1px solid var(--line);border-radius:10px;padding:10px;margin:7px 0;background:#fff;min-width:0}
+.analysis-ride-card .ride-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.analysis-ride-card .ride-rank{font-weight:800;color:#9a741d}
+.analysis-ride-card .ride-fare{font-size:18px;font-weight:800;white-space:nowrap}
+.analysis-ride-card .ride-date{font-size:11px;color:#687982;margin-top:3px}
+.analysis-ride-card .ride-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.analysis-ride-card .ride-detail-grid small{display:block;color:#687982;font-size:10px}
+.analysis-ride-card .ride-detail-grid b{display:block;font-size:12px;overflow-wrap:anywhere}
+.analysis-detail-tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.analysis-tile{background:#f0f5f8;color:#173b57;border:1px solid #d4e0e7;text-align:left;min-height:76px;padding:12px;display:flex;flex-direction:column;gap:5px}
+.analysis-tile b{font-size:14px}.analysis-tile span{font-size:11px;font-weight:400;line-height:1.45}
+.analysis-detail-section{margin-top:8px}
+#dailyChart svg,#weekdayChart svg{display:block;width:100%;height:auto;min-height:160px;overflow:visible}
+@media(max-width:420px){.analysis-ranking-grid{grid-template-columns:1fr}.analysis-detail-tiles{grid-template-columns:1fr}.analysis-ranking-column{padding:9px}}
 </style>
 <!-- CI trigger: final Android 1.9.91 release build -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
@@ -158,20 +181,27 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importFullBackup(this.files&&this.files[0])">
  </div>
 </section>
-<section class="panel" id="analytics">
+<section class="panel hidden" id="analytics">
  <h2>売上分析</h2>
- <div class="formgrid">
-  <div><label for="salesGoal">月間売上目標（円）</label><input id="salesGoal" type="number" min="0" step="1000" inputmode="numeric" placeholder="例：600000"></div>
-  <div><label for="workGoal">月間勤務目標（回）</label><input id="workGoal" type="number" min="0" step="1" inputmode="numeric" value="22"></div>
-  <div><label for="dayGoal">日勤目標（回）</label><input id="dayGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
-  <div><label for="nightGoal">夜勤目標（回）</label><input id="nightGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+ <div id="analysisGoalSection" class="analysis-detail-section">
+  <h3>目標設定</h3>
+  <div class="formgrid">
+   <div><label for="salesGoal">月間売上目標（円）</label><input id="salesGoal" type="number" min="0" step="1000" inputmode="numeric" placeholder="例：600000"></div>
+   <div><label for="workGoal">月間勤務目標（回）</label><input id="workGoal" type="number" min="0" step="1" inputmode="numeric" value="22"></div>
+   <div><label for="dayGoal">日勤目標（回）</label><input id="dayGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+   <div><label for="nightGoal">夜勤目標（回）</label><input id="nightGoal" type="number" min="0" step="1" inputmode="numeric" value="11"></div>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="secondary" onclick="saveGoal()">目標を保存</button></div>
+  <p class="muted">初期設定は月22回（日勤11回・夜勤11回）。勤務回数は自由に変更できます。</p>
+  <div style="margin:12px 0 6px;font-size:13px;font-weight:650">売上目標の達成状況</div>
+  <div style="height:13px;background:#e8eef2;border-radius:99px;overflow:hidden"><div id="goalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px"></div></div>
+  <p class="muted" id="goalText">目標額を設定すると達成率を表示します。</p>
  </div>
- <div class="row" style="margin-top:10px"><button class="secondary" onclick="saveGoal()">目標を保存</button></div>
- <p class="muted">初期設定は月22回（日勤11回・夜勤11回）。勤務回数は自由に変更できます。</p>
- <div style="margin:12px 0 6px;font-size:13px;font-weight:650">売上目標の達成状況</div>
- <div style="height:13px;background:#e8eef2;border-radius:99px;overflow:hidden"><div id="goalBar" style="height:100%;width:0;background:#2878a8;border-radius:99px"></div></div>
- <p class="muted" id="goalText">目標額を設定すると達成率を表示します。</p>
- <h2 style="margin-top:18px">日別売上</h2><div id="dailyChart" class="empty">日報を登録するとグラフが表示されます。</div>
+ <div id="dailyChartSection" class="analysis-detail-section">
+  <h3>日別売上・折れ線グラフ</h3>
+  <p class="muted">日付順の売上推移。グラフの点を押すと、その日の営業詳細を開きます。</p>
+  <div id="dailyChart" class="empty">日報を登録するとグラフが表示されます。</div>
+ </div>
  <h2 style="margin-top:18px">実績一覧（月間カレンダー）</h2>
  <div class="row" style="align-items:center;justify-content:space-between;margin:8px 0">
   <button class="secondary" onclick="changePerformancePeriod(-1)">‹ 前の月度</button>
@@ -184,10 +214,16 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  </div>
  <div id="performanceList" class="empty">日報を登録すると実績一覧を表示します。</div>
  <div id="performanceDetail" style="margin-top:12px"></div>
- <h2 style="margin-top:18px">曜日別の売上</h2><div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
- <h2 style="margin-top:18px">配車会社別・営業回数</h2><div id="dispatchChart" class="empty">営業明細を保存すると配車会社別の回数を表示します。</div>
- <h2 style="margin-top:18px">乗車場所ランキング（回数）</h2><div id="pickupLocationChart" class="empty">営業明細を保存すると乗車場所別の回数を表示します。</div>
- <h2 style="margin-top:18px">日勤・夜勤の売上比較</h2><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
+ <div id="weekdayChartSection" class="analysis-detail-section">
+  <h3>曜日別売上・折れ線グラフ</h3>
+  <p class="muted">月曜日から日曜日までの売上合計を比較します。</p>
+  <div id="weekdayChart" class="empty">日報を登録すると曜日別に集計します。</div>
+ </div>
+ <div id="otherChartsSection" class="analysis-detail-section">
+  <h3>配車会社別・営業回数</h3><div id="dispatchChart" class="empty">営業明細を保存すると配車会社別の回数を表示します。</div>
+  <h3 style="margin-top:18px">乗車場所ランキング（回数）</h3><div id="pickupLocationChart" class="empty">営業明細を保存すると乗車場所別の回数を表示します。</div>
+  <h3 style="margin-top:18px">日勤・夜勤の売上比較</h3><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
+ </div>
 </section>
 <section class="panel" id="assistantPanel">
  <h2>アシスタント</h2>
@@ -207,6 +243,32 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="row" style="margin-top:7px"><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
+</section>
+<section class="panel" id="analysisOverviewPanel">
+ <h2>勤務売上ランキング TOP3</h2>
+ <div class="analysis-ranking-grid">
+  <div class="analysis-ranking-column"><h3>☀️ 日勤</h3><div id="analysisDayShiftRanking" class="empty">日報を集計しています。</div></div>
+  <div class="analysis-ranking-column"><h3>🌙 夜勤</h3><div id="analysisNightShiftRanking" class="empty">日報を集計しています。</div></div>
+ </div>
+ <h2 style="margin-top:20px">1乗車あたりの売上 TOP3</h2>
+ <p class="muted">現収＋チケット＋カード／プリペイドの合計。乗車の詳細をランキング内に表示します。</p>
+ <div class="analysis-ranking-grid">
+  <div class="analysis-ranking-column"><h3>☀️ 日勤</h3><div id="analysisDayRideRanking" class="empty">営業明細を集計しています。</div></div>
+  <div class="analysis-ranking-column"><h3>🌙 夜勤</h3><div id="analysisNightRideRanking" class="empty">営業明細を集計しています。</div></div>
+ </div>
+ <h2 style="margin-top:20px">詳細分析</h2>
+ <div class="analysis-detail-tiles">
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('daily')"><b>日別売上</b><span>折れ線グラフで日ごとの推移を見る</span></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('weekday')"><b>曜日別売上</b><span>折れ線グラフで曜日ごとに比較する</span></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('other')"><b>その他の分析</b><span>配車会社・乗車場所・日勤／夜勤を棒グラフで見る</span></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('goal')"><b>目標設定・集計数値</b><span>売上目標と勤務目標を調整する</span></button>
+ </div>
+</section>
+<section class="panel hidden" id="analysisDetailPanel">
+ <button class="secondary" type="button" onclick="closeAnalysisDetail()">‹ 実績分析に戻る</button>
+ <h2 id="analysisDetailTitle" style="margin-top:14px">分析詳細</h2>
+ <div id="analysisDayDetail" class="hidden"></div>
+ <div id="analysisDetailContent"></div>
 </section>
 <section class="panel" id="dispatchAnalysisPanel">
  <h2>配車会社別・詳細集計</h2>
@@ -560,6 +622,111 @@ function saveGoal(){
  const note=document.getElementById('goalText');
  note.textContent='目標を保存しました。売上と勤務目標に反映されています。';
 }
+function analysisFare(row){
+ if(row.fare!==undefined&&row.fare!==null&&row.fare!==''){
+  const n=Number(row.fare);return Number.isFinite(n)?n:null;
+ }
+ const keys=['cash','ticket','card'];
+ if(keys.every(k=>row[k]!==undefined&&row[k]!==null&&row[k]!=='')){
+  const n=keys.reduce((sum,k)=>sum+Number(row[k]||0),0);return Number.isFinite(n)?n:null;
+ }
+ return null;
+}
+function analysisCompanyLabel(row){
+ const raw=String(row.dispatchMark||row.dispatch||row.company||'').trim();
+ if(/uber/i.test(raw))return 'Uber';
+ if(/s\\.?ride/i.test(raw))return 'S.RIDE';
+ if(/didi/i.test(raw))return 'DiDi';
+ if(/\\bgo\\b/i.test(raw)||raw==='GO')return 'GO';
+ if(/迎/.test(raw))return '迎';
+ return 'つばめ';
+}
+function analysisRideRows(rs,p){
+ const byDate=new Map(rs.map(r=>[r.date,r]));
+ const docs=getSavedDocuments().filter(d=>d.type==='detail'&&byDate.has(d.date)&&Array.isArray(d.rows));
+ const rides=[];
+ docs.forEach(doc=>doc.rows.forEach((row,index)=>{
+  const fare=analysisFare(row),record=byDate.get(doc.date);
+  if(fare===null||!record||!['日勤','夜勤'].includes(record.shift))return;
+  const duration=durationMinutes(row.boardTime||'',row.alightTime||'');
+  rides.push({date:doc.date,shift:record.shift,row,index,fare,duration,company:analysisCompanyLabel(row)});
+ }));
+ return rides;
+}
+function renderDailyShiftRanking(rs,shift){
+ const list=rs.filter(r=>r.shift===shift&&Number.isFinite(Number(r.sales))).sort((a,b)=>Number(b.sales||0)-Number(a.sales||0)).slice(0,3);
+ if(!list.length)return '<div class="empty">この期間の'+shift+'日報はありません。</div>';
+ return list.map((r,i)=>'<button type="button" class="analysis-rank-row" onclick="openAnalysisDay(\''+escapeHtml(r.date)+'\')"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(r.date.slice(5).replace('-','/'))+'</span><span class="rank-sales">'+yen(r.sales)+'</span></button>').join('');
+}
+function renderRideRanking(rides,shift){
+ const list=rides.filter(r=>r.shift===shift).sort((a,b)=>b.fare-a.fare).slice(0,3);
+ if(!list.length)return '<div class="empty">金額を確認できる'+shift+'の営業明細がありません。</div>';
+ return list.map((ride,i)=>{
+  const r=ride.row,components=['cash','ticket','card'].map(k=>r[k]===undefined||r[k]===null||r[k]===''?null:Number(r[k]));
+  const componentText=components.every(v=>v!==null)?'<div style="margin-top:7px;font-size:11px;color:#687982">現収 '+yen(components[0])+' ／ チケット '+yen(components[1])+' ／ カード等 '+yen(components[2])+'</div>':'';
+  return '<article class="analysis-ride-card"><div class="ride-top"><span class="ride-rank">'+(i+1)+'位</span><span class="ride-fare">'+yen(ride.fare)+'</span></div>'+
+   '<div class="ride-date">'+escapeHtml(ride.date)+'・'+escapeHtml(ride.shift)+'・'+escapeHtml(r.lineNo??r.rowNo??ride.index+1)+'件目</div>'+
+   '<div class="ride-detail-grid">'+
+    '<div><small>乗車時刻</small><b>'+escapeHtml(r.boardTime||'—')+'</b></div>'+
+    '<div><small>降車時刻</small><b>'+escapeHtml(r.alightTime||'—')+'</b></div>'+
+    '<div><small>所要時間</small><b>'+escapeHtml(ride.duration===null?'—':formatDuration(ride.duration))+'</b></div>'+
+    '<div><small>営業Km</small><b>'+escapeHtml(r.distance===undefined||r.distance===null?'—':String(r.distance)+'km')+'</b></div>'+
+    '<div><small>乗車場所</small><b>'+escapeHtml(r.boardPlace||'—')+'</b></div>'+
+    '<div><small>降車場所</small><b>'+escapeHtml(r.alightPlace||'—')+'</b></div>'+
+    '<div><small>配車会社</small><b>'+escapeHtml(ride.company)+'</b></div>'+
+    '<div><small>乗車売上</small><b>'+yen(ride.fare)+'</b></div>'+
+   '</div>'+componentText+'</article>';
+ }).join('');
+}
+function renderAnalysisOverview(rs,p){
+ const day=document.getElementById('analysisDayShiftRanking'),night=document.getElementById('analysisNightShiftRanking');
+ if(day)day.innerHTML=renderDailyShiftRanking(rs,'日勤');
+ if(night)night.innerHTML=renderDailyShiftRanking(rs,'夜勤');
+ const rides=analysisRideRows(rs,p);
+ const dayRides=document.getElementById('analysisDayRideRanking'),nightRides=document.getElementById('analysisNightRideRanking');
+ if(dayRides)dayRides.innerHTML=renderRideRanking(rides,'日勤');
+ if(nightRides)nightRides.innerHTML=renderRideRanking(rides,'夜勤');
+}
+function openAnalysisDetail(type){
+ const overview=document.getElementById('analysisOverviewPanel'),detail=document.getElementById('analysisDetailPanel');
+ const title=document.getElementById('analysisDetailTitle'),analytics=document.getElementById('analytics');
+ const dayView=document.getElementById('analysisDayDetail'),content=document.getElementById('analysisDetailContent');
+ if(!overview||!detail)return;
+ const titles={daily:'日別売上',weekday:'曜日別売上',other:'その他の分析',goal:'目標設定',day:'営業日の詳細'};
+ overview.classList.add('hidden');detail.classList.remove('hidden');
+ if(title)title.textContent=titles[type]||'分析詳細';
+ if(dayView)dayView.classList.toggle('hidden',type!=='day');
+ if(analytics)analytics.classList.toggle('hidden',type==='day');
+ const setVisible=(id,visible)=>{const el=document.getElementById(id);if(el)el.classList.toggle('hidden',!visible)};
+ setVisible('analysisGoalSection',type==='goal');
+ setVisible('dailyChartSection',type==='daily');
+ setVisible('weekdayChartSection',type==='weekday');
+ setVisible('otherChartsSection',type==='other');
+ setVisible('recentWorkPanel',type==='other');
+ setVisible('dispatchAnalysisPanel',type==='other');
+ const cards=document.getElementById('analysisKpiCards');if(cards)cards.classList.toggle('hidden',type!=='other');
+ if(content)content.scrollTop=0;
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function closeAnalysisDetail(){
+ const overview=document.getElementById('analysisOverviewPanel'),detail=document.getElementById('analysisDetailPanel');
+ if(overview)overview.classList.remove('hidden');
+ if(detail)detail.classList.add('hidden');
+ const analytics=document.getElementById('analytics');if(analytics)analytics.classList.add('hidden');
+ ['analysisGoalSection','dailyChartSection','weekdayChartSection','otherChartsSection','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('hidden')});
+ const cards=document.getElementById('analysisKpiCards');if(cards)cards.classList.remove('hidden');
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function openAnalysisDay(date){
+ const record=records.find(r=>r.date===date),docs=getSavedDocuments().filter(d=>d.type==='detail'&&d.date===date);
+ const rides=docs.flatMap(d=>(Array.isArray(d.rows)?d.rows:[]).map((row,index)=>({row,index,fare:analysisFare(row)})));
+ const dateLabel=new Date(date+'T12:00:00').toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+ openAnalysisDetail('day');
+ const el=document.getElementById('analysisDayDetail');if(!el)return;
+ const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・営業時間 '+escapeHtml(formatDuration(durationMinutes(record.startTime,record.endTime)))+'</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
+ const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map((x)=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(x.row.distance===undefined?'—':String(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+ (x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
+ el.innerHTML='<h3>'+escapeHtml(dateLabel)+'</h3>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計を表示します。</p>';
+}
 function renderAnalytics(rs,p){
  const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
  document.getElementById('salesGoal').value=goal||'';
@@ -569,53 +736,54 @@ function renderAnalytics(rs,p){
  const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
  const pct=goal>0?Math.min(100,total/goal*100):0;
  document.getElementById('goalBar').style.width=pct+'%';
- document.getElementById('goalText').textContent=goal>0?`売上 ${yen(total)} / 目標 ${yen(goal)}（${(total/goal*100).toFixed(1)}%）`:'目標額を設定すると達成率を表示します。';
+ document.getElementById('goalText').textContent=goal>0?'売上 '+yen(total)+' / 目標 '+yen(goal)+'（'+(total/goal*100).toFixed(1)+'%）':'目標額を設定すると達成率を表示します。';
  const daily=rs.slice().sort((a,b)=>a.date.localeCompare(b.date));
  const lineEl=document.getElementById('dailyChart');
  if(daily.length){
-  const W=340,H=158,L=36,R=9,T=12,B=29,plotW=W-L-R,plotH=H-T-B,max=Math.max(1,...daily.map(r=>Number(r.sales||0)));
+  const W=360,H=184,L=43,R=10,T=14,B=34,plotW=W-L-R,plotH=H-T-B,max=Math.max(1,...daily.map(r=>Number(r.sales||0)));
   const pts=daily.map((r,i)=>({x:L+(daily.length===1?plotW/2:i*plotW/(daily.length-1)),y:T+plotH-(Number(r.sales||0)/max)*plotH,r}));
-  const poly=pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
-  const grid=[0,.5,1].map(v=>{const y=T+plotH-v*plotH;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#dce4e9" stroke-dasharray="3 3"/><text x="2" y="'+(y+3)+'" font-size="9" fill="#687982">'+Math.round(max*v/10000*10)/10+'万</text>'}).join('');
-  const step=Math.max(1,Math.ceil(pts.length/5));
-  const labels=pts.map((p,i)=>i%step===0||i===pts.length-1?'<text x="'+p.x+'" y="'+(H-7)+'" text-anchor="middle" font-size="9" fill="#687982">'+escapeHtml(p.r.date.slice(5))+'</text>':'').join('');
-  const dots=pts.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="3" fill="#2878a8"><title>'+escapeHtml(p.r.date)+' '+yen(p.r.sales)+'</title></circle>').join('');
-  lineEl.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="日別売上の折れ線グラフ">'+grid+'<polyline points="'+poly+'" fill="none" stroke="#2878a8" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>'+dots+labels+'</svg>';
+  const poly=pts.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+  const grid=[0,.5,1].map(v=>{const y=T+plotH-v*plotH;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#dce4e9" stroke-dasharray="3 3"/><text x="2" y="'+(y+3)+'" font-size="10" fill="#687982">'+Math.round(max*v/10000*10)/10+'万</text>'}).join('');
+  const step=Math.max(1,Math.ceil(pts.length/6));
+  const labels=pts.map((q,i)=>i%step===0||i===pts.length-1?'<text x="'+q.x+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#687982">'+escapeHtml(q.r.date.slice(5).replace('-','/'))+'</text>':'').join('');
+  const dots=pts.map(q=>'<circle cx="'+q.x+'" cy="'+q.y+'" r="4" fill="#2878a8" stroke="#fff" stroke-width="1.5" style="cursor:pointer" onclick="openAnalysisDay(\''+escapeHtml(q.r.date)+'\')"><title>'+escapeHtml(q.r.date)+' '+yen(q.r.sales)+'（タップで詳細）</title></circle>').join('');
+  lineEl.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="日別売上の折れ線グラフ">'+grid+'<polyline points="'+poly+'" fill="none" stroke="#2878a8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'+dots+labels+'</svg>';
  }else lineEl.innerHTML='<div class="empty">この月度の日報はまだありません。</div>';
- const names=['日','月','火','水','木','金','土'];
- const sums=names.map((n,i)=>{const a=rs.filter(r=>new Date(r.date+'T12:00:00').getDay()===i);return {n,total:a.reduce((s,r)=>s+Number(r.sales||0),0),count:a.length}});
- const renderBars=(items,valueKey,labelKey,emptyText)=>{
-  if(!items.length)return '<div class="empty">'+emptyText+'</div>';
-  const maxValue=Math.max(1,...items.map(x=>Number(x[valueKey]||0)));
-  return '<div style="display:flex;align-items:flex-end;gap:8px;height:142px;padding:8px 2px 0;border-bottom:1px solid #dce4e9;overflow-x:auto">'+items.map(x=>{
-   const v=Number(x[valueKey]||0),height=Math.max(v?4:0,v/maxValue*100);
-   return '<div style="flex:1;min-width:34px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px"><b style="font-size:10px">'+v.toLocaleString('ja-JP')+'</b><div style="width:65%;height:'+height+'%;min-height:'+(v?3:0)+'px;background:#6b9a75;border-radius:5px 5px 0 0"></div><span style="font-size:10px;color:#687982;white-space:nowrap">'+escapeHtml(x[labelKey])+'</span></div>';
-  }).join('')+'</div>';
- };
- document.getElementById('weekdayChart').innerHTML=renderBars(sums,'total','n','この月度の日報はまだありません。');
- const docs=typeof getSavedDocuments==='function'?getSavedDocuments().filter(x=>x.type==='detail'):[],rows=docs.flatMap(d=>Array.isArray(d.rows)?d.rows:[]);
+ const weekdayNames=['月','火','水','木','金','土','日'];
+ const weekdayData=weekdayNames.map((n,i)=>{const a=rs.filter(r=>((new Date(r.date+'T12:00:00').getDay()+6)%7)===i);return {label:n,total:a.reduce((sum,r)=>sum+Number(r.sales||0),0),count:a.length}});
+ const weekdayEl=document.getElementById('weekdayChart');
+ if(weekdayData.some(x=>x.count)){
+  const W=360,H=184,L=43,R=10,T=14,B=34,plotW=W-L-R,plotH=H-T-B,max=Math.max(1,...weekdayData.map(x=>x.total));
+  const pts=weekdayData.map((x,i)=>({x:L+i*plotW/6,y:T+plotH-(x.total/max)*plotH,item:x}));
+  const poly=pts.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+  const grid=[0,.5,1].map(v=>{const y=T+plotH-v*plotH;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="#dce4e9" stroke-dasharray="3 3"/><text x="2" y="'+(y+3)+'" font-size="10" fill="#687982">'+Math.round(max*v/10000*10)/10+'万</text>'}).join('');
+  const dots=pts.map(q=>'<circle cx="'+q.x+'" cy="'+q.y+'" r="4" fill="#6b9a75" stroke="#fff" stroke-width="1.5"><title>'+q.item.label+'曜日 '+yen(q.item.total)+'・'+q.item.count+'勤務</title></circle>').join('');
+  const labels=pts.map(q=>'<text x="'+q.x+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" fill="#687982">'+q.item.label+'</text>').join('');
+  weekdayEl.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="曜日別売上の折れ線グラフ">'+grid+'<polyline points="'+poly+'" fill="none" stroke="#6b9a75" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'+dots+labels+'</svg><p class="muted">勤務回数：'+weekdayData.map(x=>x.label+' '+x.count+'回').join(' ／ ')+'</p>';
+ }else weekdayEl.innerHTML='<div class="empty">この月度の日報はまだありません。</div>';
+ const docs=getSavedDocuments().filter(x=>x.type==='detail'&&rs.some(r=>r.date===x.date)),rows=docs.flatMap(d=>Array.isArray(d.rows)?d.rows:[]);
  const dispatchCounts=new Map(),pickupCounts=new Map();
  rows.forEach(row=>{
-  const raw=String(row.dispatchMark||row.dispatch||row.company||'').trim();
-  let label='つばめ';
-  if(/uber/i.test(raw))label='Uber';
-  else if(/s\.?ride/i.test(raw))label='S.RIDE';
-  else if(/didi/i.test(raw))label='DiDi';
-  else if(/\bgo\b/i.test(raw)||raw==='GO')label='GO';
-  else if(/迎/.test(raw))label='迎';
-  else if(/つばめ|[ツス本]/.test(raw))label='つばめ';
-  dispatchCounts.set(label,(dispatchCounts.get(label)||0)+1);
+  const label=analysisCompanyLabel(row);dispatchCounts.set(label,(dispatchCounts.get(label)||0)+1);
   const place=String(row.boardPlace||row.pickupLocation||'').trim();
   if(place&&place!=='不明'&&place!=='—')pickupCounts.set(place,(pickupCounts.get(place)||0)+1);
  });
+ const renderBars=(items,valueKey,labelKey,emptyText)=>{
+  if(!items.length)return '<div class="empty">'+emptyText+'</div>';
+  const maxValue=Math.max(1,...items.map(x=>Number(x[valueKey]||0)));
+  return '<div style="display:flex;align-items:flex-end;gap:8px;height:150px;padding:8px 2px 0;border-bottom:1px solid #dce4e9;overflow-x:auto">'+items.map(x=>{
+   const v=Number(x[valueKey]||0),height=Math.max(v?4:0,v/maxValue*100);
+   return '<div style="flex:1;min-width:36px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px"><b style="font-size:10px">'+v.toLocaleString('ja-JP')+'</b><div style="width:68%;height:'+height+'%;min-height:'+(v?3:0)+'px;background:#6b9a75;border-radius:5px 5px 0 0"></div><span style="font-size:10px;color:#687982;white-space:nowrap">'+escapeHtml(x[labelKey])+'</span></div>';
+  }).join('')+'</div>';
+ };
  const dispatchOrder=['つばめ','Uber','GO','DiDi','S.RIDE','迎'];
  const dispatchItems=dispatchOrder.filter(k=>dispatchCounts.has(k)).map(k=>({label:k,count:dispatchCounts.get(k)}));
  document.getElementById('dispatchChart').innerHTML=renderBars(dispatchItems,'count','label','営業明細を保存すると配車会社別の回数を表示します。');
  const pickupItems=[...pickupCounts.entries()].map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count).slice(0,5);
  document.getElementById('pickupLocationChart').innerHTML=renderBars(pickupItems,'count','label','営業明細を保存すると乗車場所別の回数を表示します。');
- const shifts=['日勤','夜勤'],shiftTotals=shifts.map(s=>{const a=rs.filter(r=>r.shift===s);return {label:s,total:a.reduce((v,r)=>v+Number(r.sales||0),0),count:a.length,average:a.length?Math.round(a.reduce((v,r)=>v+Number(r.sales||0),0)/a.length):0}});
- const shiftMax=Math.max(1,...shiftTotals.map(x=>x.total));
- document.getElementById('shiftAnalysis').innerHTML=shiftTotals.map(x=>'<div style="padding:10px 0;border-bottom:1px solid #dce4e9"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+x.label+'</b><b>'+yen(x.total)+'</b></div><div style="height:12px;background:#edf1f4;border-radius:8px;overflow:hidden;margin:7px 0"><div style="height:100%;width:'+(x.total/shiftMax*100)+'%;background:#2878a8;border-radius:8px"></div></div><div class="muted">勤務 '+x.count+'回 ・ 1回平均 '+yen(x.average)+'</div></div>').join('');
+ const shifts=['日勤','夜勤'],shiftTotals=shifts.map(label=>{const a=rs.filter(r=>r.shift===label);return {label,total:a.reduce((v,r)=>v+Number(r.sales||0),0),count:a.length,average:a.length?Math.round(a.reduce((v,r)=>v+Number(r.sales||0),0)/a.length):0}});
+ document.getElementById('shiftAnalysis').innerHTML=renderBars(shiftTotals,'total','label','日報を登録すると比較を表示します。')+'<div class="muted" style="margin-top:9px">'+shiftTotals.map(x=>x.label+'：'+x.count+'勤務・1回平均 '+yen(x.average)).join(' ／ ')+'</div>';
+ renderAnalysisOverview(rs,p);
 }
 
 const DOCUMENT_KEY='taxiSalesDocumentsV1';
@@ -639,6 +807,7 @@ let currentOcrDetailRowStepRatio=.03155;
 function getSavedDocuments(){try{return JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]')}catch(e){return []}}
 function setSavedDocuments(a){
  localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
+ if(typeof refresh==='function'&&document.getElementById('analysisOverviewPanel'))refresh();
  // 帳票の保存・修正直後にアシスタント側の履歴集計も更新する。
  if(typeof assistantRefreshHistoricalSpots==='function'&&document.getElementById('historicalSpotAdvice'))assistantRefreshHistoricalSpots();
 }
@@ -4755,6 +4924,7 @@ function setAppPage(page,addHistory=true){
  const allowed=['home','performance','analysis','reports','settings'];
  if(!allowed.includes(page))page='home';
  activeAppPage=page;
+ if(page==='analysis'&&typeof closeAnalysisDetail==='function')closeAnalysisDetail();
  // 「日報・写真」タブを開いたら、必ず写真取込画面を初期表示する。
  // 手入力画面(entry)は初期状態で表示されるため、全要素がhiddenかどうかの
  // 判定では写真画面に切り替わらず、共有ボタンが見えない問題があった。
@@ -4783,7 +4953,7 @@ function setupAppNavigation(){
  const groups={
   home:['currentAdvicePanel','historicalSpotPanel','nearbyStationsPanel','nagoyaEventsPanel','nagoyaShipArrivalsPanel'],
   performance:['performanceCalendarPanel'],
-  analysis:['period','homeGoalPanel','recentWorkPanel','assistantPanel','dispatchAnalysisPanel','analytics'],
+  analysis:['homeGoalPanel','assistantPanel','analysisOverviewPanel','analysisDetailPanel'],
   reports:['entry','records','photo'],
   settings:[]
  };
@@ -4805,7 +4975,14 @@ function setupAppNavigation(){
  groups.home.forEach(id=>{const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
  groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
  groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
- const cards=main.querySelector(':scope > .cards');if(cards)pages.analysis.insertBefore(cards,pages.analysis.firstChild);
+ const goalPanel=document.getElementById('homeGoalPanel'),periodEl=document.getElementById('period');
+ if(goalPanel&&periodEl)goalPanel.appendChild(periodEl);
+ const detailContent=document.getElementById('analysisDetailContent');
+ ['analytics','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el&&detailContent)detailContent.appendChild(el)});
+ const cards=main.querySelector(':scope > .cards');
+ if(cards&&detailContent){cards.id='analysisKpiCards';detailContent.insertBefore(cards,detailContent.firstChild);cards.classList.add('hidden')}
+ const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
+ ['recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hidden')});
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
