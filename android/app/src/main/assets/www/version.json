@@ -1,7 +1,7 @@
 {
-  "version": "1.9.175",
-  "releaseNotes": "昼間の営業アドバイスに美術館・記念館・観光施設を追加",
+  "version": "1.9.177",
+  "releaseNotes": "実績分析の売上目標を最上部に配置、アシスタント下に勤務・乗車ランキングを整理。OCR時刻分割の読み取りを改善。",
   "updatedAt": "2026-12-08",
-  "versionCode": 262,
-  "versionName": "1.9.175"
+  "versionCode": 264,
+  "versionName": "1.9.177"
 }
