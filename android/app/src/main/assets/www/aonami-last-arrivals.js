@@ -42,7 +42,7 @@
   if(d.getSeconds()>0||d.getMilliseconds()>0)queryTotal++;
   return Object.entries(station).map(([key,item])=>{
    const times=(item[type]||[]).map(time=>{
-    const m=String(time).match(/^(\\d{1,2}):(\\d{2})$/);
+    const m=String(time).match(/^(\d{1,2}):(\d{2})$/);
     if(!m)return null;
     const hour=Number(m[1]),minute=Number(m[2]);
     if(hour>23||minute>59)return null;
