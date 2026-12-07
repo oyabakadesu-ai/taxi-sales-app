@@ -27,7 +27,7 @@ on:
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
       - 'android/app/src/main/assets/www/higashiyama-next-train.js'
       - 'scripts/test_higashiyama_next_train.js'
-      - 'scripts/build_higashiyama_timetable_data.py'
+      - 'scripts/build_higashiyama_timetable_data.py'\n      - 'scripts/build_japan_holidays.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -48,7 +48,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Inspect official Higashiyama pocket timetable ZIP (no app data generated)
+      - name: Generate Japanese public holidays from Cabinet Office CSV\n        run: python3 scripts/build_japan_holidays.py\n      - name: Inspect official Higashiyama pocket timetable ZIP (no app data generated)
         run: |
           python3 -m pip install --disable-pip-version-check openpyxl
           python3 scripts/inspect_higashiyama_pocket_timetable_zip.py
@@ -104,7 +104,7 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
-          node --check android/app/src/main/assets/www/higashiyama-next-train.js
+          node --check android/app/src/main/assets/www/higashiyama-next-train.js\n          node --check android/app/src/main/assets/www/japan-holidays.generated.js
           node scripts/test_higashiyama_next_train.js
           # Route-specific assets are optional until each route is implemented.
           for file in android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js android/app/src/main/assets/www/meitetsu-last-arrivals.js android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js android/app/src/main/assets/www/shinkansen-last-arrivals.js android/app/src/main/assets/www/aonami-last-arrivals.generated.js android/app/src/main/assets/www/aonami-last-arrivals.js android/app/src/main/assets/www/rail-arrival-estimator.js android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js android/app/src/main/assets/www/aichi-loop-last-arrivals.js android/app/src/main/assets/www/linimo-last-arrivals.generated.js android/app/src/main/assets/www/linimo-last-arrivals.js; do
