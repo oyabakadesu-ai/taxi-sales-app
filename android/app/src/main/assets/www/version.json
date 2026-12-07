@@ -1,7 +1,7 @@
 {
-  "version": "1.9.162",
-  "releaseNotes": "地下鉄の年末年始特別運行時間帯を安全に判定。午前4時前の次発時刻判定と方面表示を修正。",
+  "version": "1.9.163",
+  "releaseNotes": "地下鉄の終夜運転時刻を公式PDFから営業圏内駅別に反映。2026年末〜2027年元日のみ特別運行として判定。",
   "updatedAt": "2026-12-07",
-  "versionCode": 249,
-  "versionName": "1.9.162"
+  "versionCode": 250,
+  "versionName": "1.9.163"
 }
