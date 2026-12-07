@@ -25,7 +25,6 @@ SLUGS = [
     "geidaidori", "koennishi", "aichikyuhakukinenkoen",
     "tojishiryokanminami", "yakusa"
 ]
-SEGMENTS = [3, 2, 2, 2, 2, 2, 2, 2]
 UA = "Mozilla/5.0 (compatible; TsubameTaxiDailyReport/1.9.137)"
 
 
@@ -150,14 +149,12 @@ def main():
             payload[station][schedule_key] = trains
 
     js = (
-        "/* Generated from official Linimo station departure PDFs; arrivals are estimated "
-        "using the previous station's departure plus published segment running time. */\n"
+        "/* Generated from official Linimo station departure PDFs; no inferred arrivals. */\n"
         "window.TSUBAME_LINIMO_GENERATED=" +
         json.dumps({
             "revision": REVISION,
             "sourcePage": PAGE,
             "stations": payload,
-            "segmentMinutes": SEGMENTS,
         }, ensure_ascii=False, separators=(",", ":")) + ";\n"
     )
     OUT.write_text(js, encoding="utf-8")
