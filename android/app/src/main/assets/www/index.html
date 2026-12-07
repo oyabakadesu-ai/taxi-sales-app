@@ -3738,7 +3738,7 @@ window.onSubwayOfficialHtml=function(id,html,error){
    nearbyStationResults.forEach((st,index)=>{
     const target=document.getElementById('stationLastTrain_'+index);
     if(target && /名古屋市交通局|名古屋市営地下鉄|名古屋市|Nagoya Municipal Subway|Nagoya City Subway/.test([st.operator,st.network,st.brand,st.line].join(' ')) &&
-       /東山線|\bH\s*0?\\d{1,2}\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
+       /東山線|\bH\s*0?\d{1,2}\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
       target.innerHTML=renderNagoyaLastTrain(st);
     }
    });
