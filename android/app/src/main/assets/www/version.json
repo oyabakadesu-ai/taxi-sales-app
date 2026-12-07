@@ -1,7 +1,7 @@
 {
-  "version": "1.9.167",
-  "releaseNotes": "地下鉄の名城線・鶴舞線の公式方面名に合わせて次発検索を修正。同一駅の複数路線カードにも正しく反映。",
+  "version": "1.9.168",
+  "releaseNotes": "近い駅を駅名単位で最大3件に整理。同じ駅の複数路線は1枚の駅カードにまとめ、路線別に次発を表示。",
   "updatedAt": "2026-12-07",
-  "versionCode": 254,
-  "versionName": "1.9.167"
+  "versionCode": 255,
+  "versionName": "1.9.168"
 }
