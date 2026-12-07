@@ -150,6 +150,21 @@ def main():
             print("timetable_status:", timetable_status)
             print("timetable_url:", timetable_final_url)
             print("timetable_text:", " ".join(timetable_page.text)[:8000])
+            print("timetable_links:", repr(timetable_page.links))
+            all_times = next((link for link in timetable_page.links
+                              if "すべての時刻を表示する" in link["text"] and link["href"]), None)
+            if all_times:
+                all_url = urljoin(timetable_final_url, all_times["href"])
+                all_request = Request(all_url, headers={
+                    "User-Agent": UA, "Accept": "text/html", "Referer": timetable_final_url})
+                all_status, all_final_url, all_html = read_response(opener, all_request)
+                all_page = PageInspector()
+                all_page.feed(all_html)
+                print("all_times_status:", all_status)
+                print("all_times_url:", all_final_url)
+                print("all_times_text:", " ".join(all_page.text)[:12000])
+            else:
+                print("ALL_TIMES_LINK_NOT_FOUND")
         else:
             print("TARGET_DIRECTION_NOT_FOUND")
     else:
