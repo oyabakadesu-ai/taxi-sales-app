@@ -753,6 +753,14 @@ function openAnalysisDay(date){
  el.innerHTML='<h3>'+escapeHtml(dateLabel)+'</h3>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計を表示します。</p>';
 }
 function renderAnalytics(rs,p){
+
+ const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
+ document.getElementById('salesGoal').value=goal||'';
+ document.getElementById('workGoal').value=g.work;
+ document.getElementById('dayGoal').value=g.day;
+ document.getElementById('nightGoal').value=g.night;
+ const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
+ const pct=goal>0?Math.min(100,total/goal*100):0;
  const goalCard=document.getElementById('analysisGoalSummary');
  if(goalCard){
   const g0=workGoals(),doneDay=rs.filter(r=>r.shift==='日勤').length,doneNight=rs.filter(r=>r.shift==='夜勤').length;
@@ -766,13 +774,6 @@ function renderAnalytics(rs,p){
   document.getElementById('analysisGoalDayAverage').textContent=dayLeft?'必要平均 '+yen(required):'残り勤務なし';
   document.getElementById('analysisGoalNightAverage').textContent=nightLeft?'必要平均 '+yen(required):'残り勤務なし';
  }
- const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
- document.getElementById('salesGoal').value=goal||'';
- document.getElementById('workGoal').value=g.work;
- document.getElementById('dayGoal').value=g.day;
- document.getElementById('nightGoal').value=g.night;
- const total=rs.reduce((a,r)=>a+Number(r.sales||0),0);
- const pct=goal>0?Math.min(100,total/goal*100):0;
  document.getElementById('goalBar').style.width=pct+'%';
  document.getElementById('goalText').textContent=goal>0?'売上 '+yen(total)+' / 目標 '+yen(goal)+'（'+(total/goal*100).toFixed(1)+'%）':'目標額を設定すると達成率を表示します。';
  const daily=rs.slice().sort((a,b)=>a.date.localeCompare(b.date));
