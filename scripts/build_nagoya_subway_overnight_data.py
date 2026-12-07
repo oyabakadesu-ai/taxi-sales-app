@@ -116,26 +116,39 @@ def extract_pdf(line, direction, filename, target_names):
             # band, then rank candidates by the actual label-to-row distance
             # instead of preferring the longest string in an overlapping band.
             band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 20]
-            # Match station labels within individual PDF text rows. A wide
-            # concatenated band can accidentally match 八事 inside 八事日赤
-            # and assign the same station to two neighboring time rows.
-            label_rows = []
-            for label_y, label_group in row_groups(band):
-                row_text = norm("".join(
-                    w[4] for w in sorted(label_group, key=lambda w: w[0])
-                ))
-                row_candidates = [
-                    name for name in target_names
-                    if name and norm(name) in row_text
-                ]
-                if row_candidates:
-                    # Prefer the most specific full station name within a row
-                    # (e.g. 八事日赤 over its prefix 八事).
-                    station_name = max(row_candidates, key=lambda name: len(norm(name)))
-                    label_rows.append((abs(label_y - y), station_name))
-            if not label_rows:
+            # Match complete station-name substrings across the nearby PDF
+            # glyphs, while retaining each glyph's y-coordinate. This supports
+            # long labels split across text fragments and distinguishes prefix
+            # pairs such as 八事 / 八事日赤 by their actual printed positions.
+            ordered_band = sorted(band, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
+            label_text_parts = []
+            char_centers = []
+            for word in ordered_band:
+                token = norm(word[4])
+                if not token:
+                    continue
+                center = (word[1] + word[3]) / 2
+                label_text_parts.append(token)
+                char_centers.extend([center] * len(token))
+            label_text = "".join(label_text_parts)
+            ranked = []
+            for station_name in target_names:
+                normalized_station = norm(station_name)
+                if not normalized_station:
+                    continue
+                search_from = 0
+                while True:
+                    position = label_text.find(normalized_station, search_from)
+                    if position < 0:
+                        break
+                    matched_centers = char_centers[position:position + len(normalized_station)]
+                    if matched_centers:
+                        label_center = sum(matched_centers) / len(matched_centers)
+                        ranked.append((abs(label_center - y), station_name))
+                    search_from = position + 1
+            if not ranked:
                 continue
-            distance, station = min(label_rows, key=lambda item: item[0])
+            distance, station = min(ranked, key=lambda item: item[0])
             candidates_by_station.setdefault(station, []).append((distance, y, times, side))
     for station, candidates in candidates_by_station.items():
         if any(item[0] >= 999 for item in candidates):
