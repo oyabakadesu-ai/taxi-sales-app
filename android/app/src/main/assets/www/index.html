@@ -3874,6 +3874,25 @@ function requestSubwayNextTrains(force){
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
  if(!api||!api.getSchedules||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
  const openedAt=window.TSUBAME_SUBWAY_OPENED_AT||new Date();
+ const specialDate=openedAt.getFullYear()===2026&&((openedAt.getMonth()===11&&openedAt.getDate()===31&&openedAt.getHours()>=23)||(openedAt.getMonth()===0&&openedAt.getDate()===1&&openedAt.getHours()<6));
+ window.TSUBAME_SUBWAY_SPECIAL_SERVICE={};
+ if(specialDate){
+  (nearbyStationResults||[]).forEach(st=>{
+   const identified=api.getLine?api.getLine(st):null;
+   if(!identified||!identified.line)return;
+   window.TSUBAME_SUBWAY_SPECIAL_SERVICE[String(st.name||'').replace(/駅$/,'')+'|'+identified.line]={
+    noService:identified.line==='上飯田線',
+    officialUrl:'https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm'
+   };
+  });
+  (nearbyStationResults||[]).forEach((st,index)=>{
+   if(api.getLine&&api.getLine(st)){const el=document.getElementById('stationLastTrain_'+index);if(el)el.innerHTML=renderNagoyaLastTrain(st);}
+  });
+  const specialStatus=document.getElementById('nearbyStationsStatus');
+  if(specialStatus)specialStatus.textContent='年末年始の特別運行時間帯です。地下鉄は上飯田線を除き終夜運転（約30分間隔）。正確な発車時刻は公式臨時時刻表を確認してください。';
+  subwayNextBusy=false;subwayNextQueue=[];subwayNextActive=null;subwayNextFetchAt=Date.now();
+  return;
+ }
  const queryAt=new Date(openedAt.getTime());
  if(queryAt.getSeconds()>0||queryAt.getMilliseconds()>0)queryAt.setMinutes(queryAt.getMinutes()+1);
  queryAt.setSeconds(0,0);
@@ -3997,6 +4016,11 @@ function renderNagoyaSubwayLastTrain(st){
  const identified=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS&&window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine?window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS.getLine(st):null;
  if(!identified||!identified.line)return '';
  const station=String(st.name||'').replace(/駅$/,'');
+ const special=(window.TSUBAME_SUBWAY_SPECIAL_SERVICE||{})[station+'|'+identified.line];
+ if(special){
+  const message=special.noService?'この時間帯は終夜運転を実施しません。':'終夜運転の対象路線です（運行間隔は約30分）。正確な次発は臨時時刻表で確認してください。';
+  return '<div class="muted" style="margin-top:6px;padding:8px 9px;border-radius:8px;background:#f3f6f8"><b>'+message+'</b><div style="margin-top:5px"><a href="https://www.kotsu.city.nagoya.jp/rp/bussubtic/TRP0002665.htm" target="_blank" rel="noopener">名古屋市交通局・年末年始／終夜運転の公式時刻表</a></div></div>';
+ }
  const items=Object.values(window.TSUBAME_SUBWAY_NEXT_DATA||{}).filter(x=>x.station===station&&x.line===identified.line);
  return renderNextDeparturePanel('次発（地下鉄公式時刻表）',items);
 }
