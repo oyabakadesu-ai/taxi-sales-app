@@ -115,6 +115,38 @@
   if(type==='holiday'&&Array.isArray(item.weekday))return {rows:item.weekday,usedWeekdayFallback:true};
   return {rows:[],usedWeekdayFallback:false};
  }
+ function getNextDepartures(st,date){
+  if(!st)return null;
+  const op=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
+  if(!/名古屋鉄道|名鉄|Meitetsu/i.test(op))return null;
+  const name=normalizeName(st.name);
+  const item=(window.TSUBAME_MEITETSU_GENERATED||{})._departures?.[name];
+  if(!item)return null;
+  const d=date instanceof Date?new Date(date.getTime()):new Date(date||Date.now());
+  const serviceDate=new Date(d.getTime());
+  if(serviceDate.getHours()<4)serviceDate.setDate(serviceDate.getDate()-1);
+  const type=dayType(serviceDate);
+  const rows=Array.isArray(item[type])?item[type]:(type==='holiday'?(item.weekday||[]):[]);
+  let queryTotal=d.getHours()*60+d.getMinutes()+(d.getHours()<4?1440:0);
+  if(d.getSeconds()>0||d.getMilliseconds()>0)queryTotal++;
+  return rows.map(row=>{
+   const times=(row.times||[]).map(time=>{
+    const match=String(time).match(/^(\\d{1,2}):(\\d{2})$/);
+    if(!match)return null;
+    const hour=Number(match[1]),minute=Number(match[2]);
+    if(hour>23||minute>59)return null;
+    return {time,total:hour*60+minute+(hour<4?1440:0)};
+   }).filter(Boolean).sort((a,b)=>a.total-b.total);
+   const future=times.filter(x=>x.total>=queryTotal);
+   return {
+    direction:row.direction||'方面未確認',
+    next:future.length?future[0].time:null,
+    isLast:future.length===1,
+    hasSchedule:times.length>0,
+    sourceUrl:row.sourceUrl||''
+   };
+  });
+ }
  function get(st,date){
   if(!st)return null;
   const d=date instanceof Date?date:new Date(date||Date.now());
@@ -141,5 +173,5 @@
    trains
   };
  }
- window.TSUBAME_MEITETSU_ARRIVALS={get:get,dayType:dayType,selectSchedule:selectSchedule};
+ window.TSUBAME_MEITETSU_ARRIVALS={get:get,getNextDepartures:getNextDepartures,dayType:dayType,selectSchedule:selectSchedule};
 })();
