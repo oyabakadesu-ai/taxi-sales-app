@@ -87,14 +87,24 @@
   const history=analyze(documents,d,location);
   let historyHtml='';
   if(history.enough){
-   const topPickup=history.ranked[0];
-   const destinations=new Map();
-   history.rows.forEach(x=>{if(x.alightPlace)destinations.set(x.alightPlace,(destinations.get(x.alightPlace)||0)+1)});
-   const topDest=[...destinations.entries()].sort((a,b)=>b[1]-a[1])[0];
-   historyHtml='<section style="margin:9px 0;padding:10px;border:1px solid #c9dfd1;border-radius:9px;background:#f4faf6"><b>📊 過去の同条件の実績</b><div style="margin-top:5px">同じ'+WEEKDAYS[history.weekday]+'曜日・'+String(history.slotStart).padStart(2,'0')+':00〜'+String(history.slotEnd).padStart(2,'0')+':00の実乗車 '+history.rows.length+'回（'+history.dateCount+'日分）</div>';
-   if(topPickup)historyHtml+='<div>乗車実績が多い場所：<b>'+escapeHtml(topPickup.place)+'</b>（'+topPickup.count+'回）'+(topPickup.avgFare!==null?'・平均 '+Math.round(topPickup.avgFare).toLocaleString('ja-JP')+'円':'')+'</div>';
-   if(topDest)historyHtml+='<div>主な降車先：<b>'+escapeHtml(topDest[0])+'</b>（'+topDest[1]+'回）</div>';
-   historyHtml+='<div class="muted" style="margin-top:4px">実績データをもとにした候補です。乗車が保証されるものではありません。</div></section>';
+   const localRows=history.currentArea?history.rows.filter(x=>x.area===history.currentArea.name):history.rows;
+   const localDates=new Set(localRows.map(x=>x.date));
+   if(localRows.length&&localDates.size>=2){
+    const pickupMap=new Map(),destinationMap=new Map();
+    localRows.forEach(x=>{
+     pickupMap.set(x.boardPlace,(pickupMap.get(x.boardPlace)||0)+1);
+     if(x.alightPlace)destinationMap.set(x.alightPlace,(destinationMap.get(x.alightPlace)||0)+1);
+    });
+    const pickups=[...pickupMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const destinations=[...destinationMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const fares=localRows.filter(x=>x.fare!==null&&x.fare>=0).map(x=>x.fare);
+    const average=fares.length?Math.round(fares.reduce((sum,n)=>sum+n,0)/fares.length):null;
+    historyHtml='<section style="margin:9px 0;padding:10px;border:1px solid #c9dfd1;border-radius:9px;background:#f4faf6"><b>📊 現在地周辺・過去の同条件実績</b><div style="margin-top:5px">同じ'+WEEKDAYS[history.weekday]+'曜日・'+String(history.slotStart).padStart(2,'0')+':00〜'+String(history.slotEnd).padStart(2,'0')+':00、'+escapeHtml(history.currentArea?history.currentArea.name:'営業圏内全体')+'で実乗車 '+localRows.length+'回（'+localDates.size+'日分）</div>';
+    if(pickups.length)historyHtml+='<div style="margin-top:5px"><b>乗車実績の多い場所</b><ol>'+pickups.map(x=>'<li>'+escapeHtml(x[0])+'：'+x[1]+'回</li>').join('')+'</ol></div>';
+    if(destinations.length)historyHtml+='<div><b>主な降車先</b><ol>'+destinations.map(x=>'<li>'+escapeHtml(x[0])+'：'+x[1]+'回</li>').join('')+'</ol></div>';
+    if(average!==null)historyHtml+='<div>平均売上：<b>'+average.toLocaleString('ja-JP')+'円／乗車</b>（売上確認 '+fares.length+'回）</div>';
+    historyHtml+='<div class="muted" style="margin-top:4px">同じ曜日・時間帯の確定日報を集計。待機時間・空車走行距離は不使用。実績に基づく候補で、乗車を保証するものではありません。</div></section>';
+   }
   }
   if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
   let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p><p>'+escapeHtml(p.reason)+'。次の候補を確認してみてください。</p><ol>';
