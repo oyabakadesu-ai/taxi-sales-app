@@ -4027,7 +4027,8 @@ window.receiveSubwayNextTrain=function(raw){
   }
   (nearbyStationResults||[]).forEach((st,index)=>{
    const stName=String(st.name||'').replace(/駅$/,'');
-   const identified=api&&api.getLine?api.getLine(st):null;
+   const lineApi=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
+   const identified=lineApi&&lineApi.getLine?lineApi.getLine(st):null;
    if(stName!==item.station||!identified||identified.line!==item.line)return;
    const el=document.getElementById('stationLastTrain_'+index);
    if(el)el.innerHTML=renderNagoyaLastTrain(st);
