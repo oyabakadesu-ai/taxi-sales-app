@@ -1,7 +1,7 @@
 {
-  "version": "1.9.163",
-  "releaseNotes": "地下鉄の終夜運転時刻を公式PDFから営業圏内駅別に反映。2026年末〜2027年元日のみ特別運行として判定。",
+  "version": "1.9.164",
+  "releaseNotes": "地下鉄の公式次発時刻取得処理を修正。アプリ本体の更新版を配布。",
   "updatedAt": "2026-12-07",
-  "versionCode": 250,
-  "versionName": "1.9.163"
+  "versionCode": 251,
+  "versionName": "1.9.164"
 }
