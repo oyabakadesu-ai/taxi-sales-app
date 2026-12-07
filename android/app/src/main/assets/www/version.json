@@ -1,7 +1,7 @@
 {
-  "version": "1.9.180",
-  "releaseNotes": "売上目標カードをホーム画面へ移動し、目標金額を大きく独立表示。来航情報欄は維持。",
+  "version": "1.9.181",
+  "releaseNotes": "売上目標をホームに表示し、分析ページから来航情報の操作・案内を削除。船舶入港情報はホームに集約。",
   "updatedAt": "2026-12-08",
-  "versionCode": 267,
-  "versionName": "1.9.180"
+  "versionCode": 268,
+  "versionName": "1.9.181"
 }
