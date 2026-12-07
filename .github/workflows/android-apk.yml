@@ -208,7 +208,12 @@ jobs:
           assert.equal(aonami.get({name:'金城ふ頭',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
           assert.equal(aonami.get({name:'名古屋',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date('2026-12-07T12:00:00+09:00')).trains.length,1);
           assert.equal(aonami.get({name:'中島',operator:'名鉄',network:'名鉄名古屋本線',line:'名鉄名古屋本線'},new Date('2026-12-07T12:00:00+09:00')),null);
-          console.log('Official Aonami arrival schedule tests passed');
+          const aonamiNext=aonami.getNextDepartures({name:'中島',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date(2026,11,7,5,0));
+          assert(aonamiNext&&aonamiNext.length===2,'Aonami next departures must cover both directions');
+          assert(aonamiNext.every(x=>x.hasSchedule&&x.sourceUrl.includes('aonamiline.co.jp')&&(x.next===null||/^\\d{2}:\\d{2}$/.test(x.next))),'Aonami next-departure times/source invalid');
+          const nagoyaAonamiNext=aonami.getNextDepartures({name:'名古屋',operator:'名古屋臨海高速鉄道',network:'あおなみ線'},new Date(2026,11,7,5,0));
+          assert(nagoyaAonamiNext&&nagoyaAonamiNext.length===1,'Aonami Nagoya origin must show its actual departure direction only');
+          console.log('Official Aonami next-departure and arrival schedule tests passed');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/meitetsu-last-arrivals.js');
           const generated = window.TSUBAME_MEITETSU_GENERATED;
