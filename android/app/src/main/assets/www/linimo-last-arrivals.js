@@ -17,7 +17,7 @@ function scheduleKey(date){
  return [2,3,8,9].includes(d.getMonth()+1)?'weekday2':'weekday1';
 }
 function clockMinutes(value){
- const m=String(value||'').match(/^(\\d{1,2}):(\\d{2})$/);
+ const m=String(value||'').match(/^(\d{1,2}):(\d{2})$/);
  if(!m)return null;
  const hour=Number(m[1]),minute=Number(m[2]);
  if(hour>23||minute>59)return null;
@@ -55,8 +55,7 @@ function get(st,date){
  const root=window.TSUBAME_LINIMO_GENERATED||{};
  const item=(root.stations||{})[name];
  if(!item)return null;
- const d=serviceDate(date);
- const key=scheduleKey(d);
+ const key=scheduleKey(date);
  const trains=item[key]||[];
  if(!trains.length)return null;
  return {
