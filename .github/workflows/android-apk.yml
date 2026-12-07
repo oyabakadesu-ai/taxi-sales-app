@@ -46,6 +46,41 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Inspect official subway voice timetable search form
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          import urllib.request
+          class Forms(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.in_form=False; self.form={}; self.controls=[]
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag.lower()=="form":
+                      self.in_form=True; self.form={"action":a.get("action"),"method":a.get("method","get"),"id":a.get("id"),"name":a.get("name")}; self.controls=[]
+                  elif self.in_form and tag.lower() in ("input","select","button","textarea"):
+                      self.controls.append({"tag":tag,"name":a.get("name"),"type":a.get("type"),"value":a.get("value"),"id":a.get("id")})
+              def handle_endtag(self, tag):
+                  if tag.lower()=="form" and self.in_form:
+                      print("FORM",self.form,"CONTROLS",self.controls,flush=True); self.in_form=False
+          urls=[
+              "https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect",
+              "https://prd.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect",
+              "https://kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect"
+          ]
+          for url in urls:
+              try:
+                  req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0"})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      raw=r.read().decode("utf-8","replace")
+                      print("PAGE",url,"STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(raw),"CONTENT_TYPE",r.headers.get("Content-Type"),flush=True)
+                      parser=Forms(); parser.feed(raw)
+                      import re
+                      print("SCRIPT_REFS",re.findall(r'<script[^>]+src=["\']([^"\']+)',raw,re.I)[:20],flush=True)
+                      print("FORM_TAGS",len(re.findall(r'<form\b',raw,re.I)),"INPUT_NAMES",re.findall(r'<input[^>]+name=["\']([^"\']+)',raw,re.I)[:20],flush=True)
+              except Exception as e:
+                  print("PAGE_ERROR",url,type(e).__name__,str(e),flush=True)
+          PY
       - name: Verify official subway next-departure endpoint
         run: |
           python3 - <<'PY'
