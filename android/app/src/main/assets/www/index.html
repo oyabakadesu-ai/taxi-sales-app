@@ -3734,7 +3734,7 @@ window.onSubwayOfficialHtml=function(id,html,error){
    endTables:tables
   };
   window.TSUBAME_NAGOYA_SUBWAY_END_DATA=root;
-  if(Array.isArray(nearbyStationResults)){
+  if(Array.isArray(nearbyStationResults) && nearbyStationResults.length){
    nearbyStationResults.forEach((st,index)=>{
     const target=document.getElementById('stationLastTrain_'+index);
     if(target && /名古屋市交通局|名古屋市営地下鉄|名古屋市|Nagoya Municipal Subway|Nagoya City Subway/.test([st.operator,st.network,st.brand,st.line].join(' ')) &&
@@ -3742,6 +3742,8 @@ window.onSubwayOfficialHtml=function(id,html,error){
       target.innerHTML=renderNagoyaLastTrain(st);
     }
    });
+  }else if(nagoyaLastLocation){
+   loadNearbyStations(nagoyaLastLocation.lat,nagoyaLastLocation.lon);
   }
   if(status)status.textContent+=' 東山線の公式終発表を取得しました（'+tables.length+'方面別表・'+new Date().toLocaleTimeString('ja-JP')+'）。';
  }catch(e){
