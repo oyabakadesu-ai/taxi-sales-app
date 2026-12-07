@@ -132,6 +132,13 @@ def extract_pdf(line, direction, filename, target_names):
                     if len(norm(w[4])) >= 2 and norm(w[4]) in normalized_station
                 ]
                 label_centers = exact_centers or fragment_centers
+                # A few terminal labels are split into glyph fragments in
+                # the PDF text layer, so their concatenated name is present
+                # but no individual word equals a station-name fragment.
+                # In that case use the nearest glyph baseline within the
+                # already name-matched band as the positional fallback.
+                if not label_centers:
+                    label_centers = [(w[1] + w[3]) / 2 for w in band]
                 distance = min((abs(center - y) for center in label_centers), default=999.0)
                 ranked.append((distance, station_name))
             if not ranked:
