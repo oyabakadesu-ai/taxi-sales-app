@@ -71,16 +71,20 @@ def main():
         missing = [name for name in STATIONS if name != origin and name not in rows]
         if missing:
             raise RuntimeError(f"{filename}: 公式PDFから駅行の時刻を取得できません: {missing}")
+        # The opposite terminal row on this directional PDF is an arrival,
+        # not a departure from that terminal. Keep it out of next-departure data.
+        arrival_terminal = "名古屋" if direction_key == "from_kinjo" else "金城ふ頭"
         for station, values in rows.items():
             if station not in STATIONS:
                 continue
             normalized = [normalize_time(value) for value in values]
-            next_departures[station].setdefault(direction_key, {
-                "direction": "名古屋方面" if direction_key == "from_kinjo" else "金城ふ頭方面",
-                "sourceUrl": url,
-                "weekday": [],
-                "holiday": [],
-            })[day_type] = normalized
+            if station != arrival_terminal:
+                next_departures[station].setdefault(direction_key, {
+                    "direction": "名古屋方面" if direction_key == "from_kinjo" else "金城ふ頭方面",
+                    "sourceUrl": url,
+                    "weekday": [],
+                    "holiday": [],
+                })[day_type] = normalized
             if station != origin:
                 # Arrival summary remains separate; next-departure lookup uses every
                 # station row, including the origin station's actual departures.
