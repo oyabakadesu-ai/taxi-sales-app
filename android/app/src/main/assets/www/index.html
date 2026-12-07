@@ -3029,7 +3029,7 @@ function renderHigashiyamaNextTrain(st){
  if(!stationData)return '';
  const now=new Date();
  if(api.isYearEndSpecialDate(now)){
-  return '<div style="margin-top:7px;padding:7px 9px;border-radius:8px;background:var(--panel,#f5f5f5)"><b style="font-size:12px">東山線 年末年始ダイヤ期間</b><div class="muted" style="font-size:12px;margin-top:4px">通常の平日・土日祝ダイヤは表示せず、公式の特別時刻表を確認してください。</div><button type="button" class="secondary" style="margin-top:6px;padding:6px 9px;font-size:12px" onclick="openNearbyExternal('https://www.kotsu.city.nagoya.jp/rp/subway/trp0005406.htm')">公式年末年始時刻表</button></div>';
+  return '<div style="margin-top:7px;padding:7px 9px;border-radius:8px;background:var(--panel,#f5f5f5)"><b style="font-size:12px">東山線 年末年始ダイヤ期間</b><div class="muted" style="font-size:12px;margin-top:4px">通常の平日・土日祝ダイヤは表示せず、公式の特別時刻表を確認してください。</div><button type="button" class="secondary" style="margin-top:6px;padding:6px 9px;font-size:12px" onclick="openNearbyExternal(&quot;https://www.kotsu.city.nagoya.jp/rp/subway/trp0005406.htm&quot;)">公式年末年始時刻表</button></div>';
  }
  const kind=api.getServiceDayType(now);
  const rows=Object.entries(stationData.directions||{}).map(([destination,direction])=>{
