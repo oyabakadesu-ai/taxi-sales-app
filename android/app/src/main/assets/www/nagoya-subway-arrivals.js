@@ -112,6 +112,7 @@
      terminalArrival:/着/.test(train.time)
     });
    });
+  });
   return trains.length?{line:schedules[0].line,url:schedules[0].url,trains}:null;
  }
  global.TSUBAME_NAGOYA_SUBWAY_ARRIVALS={getSchedules,get,getLine,clockMinutes};
