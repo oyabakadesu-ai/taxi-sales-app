@@ -137,6 +137,21 @@ def main():
         print("candidate_url:", candidate_final_url)
         print("candidate_text:", " ".join(candidate_page.text)[:4000])
         print("candidate_links:", repr(candidate_page.links))
+        direction = next((link for link in candidate_page.links
+                          if "ひがしやません" in link["text"] and "ふじがおか方面" in link["text"]
+                          and link["href"]), None)
+        if direction:
+            timetable_url = urljoin(candidate_final_url, direction["href"])
+            timetable_request = Request(timetable_url, headers={
+                "User-Agent": UA, "Accept": "text/html", "Referer": candidate_final_url})
+            timetable_status, timetable_final_url, timetable_html = read_response(opener, timetable_request)
+            timetable_page = PageInspector()
+            timetable_page.feed(timetable_html)
+            print("timetable_status:", timetable_status)
+            print("timetable_url:", timetable_final_url)
+            print("timetable_text:", " ".join(timetable_page.text)[:8000])
+        else:
+            print("TARGET_DIRECTION_NOT_FOUND")
     else:
         print("EXACT_STATION_CANDIDATE_NOT_FOUND")
     if post_status < 200 or post_status >= 300:
