@@ -43,17 +43,7 @@ The six lines to validate, in this order:
 5. 桜通線
 6. 上飯田線
 
-名城線・名港線 are separate user-visible line groups even if the official site presents related information together.
-
-The official station listing currently identifies these line station counts:
-- 東山線: 22
-- 名城線: 28 (to be confirmed from the complete official line listing before counting coverage)
-- 名港線: 7 (to be confirmed from the complete official line listing before counting coverage)
-- 鶴舞線: 20
-- 桜通線: 21
-- 上飯田線: 2
-
-These counts are orientation only, not a completed station coverage report.
+名城線・名港線 are separate user-visible line groups even if the official site presents related information together. Station and direction coverage must be taken from the official selector/results, not inferred from approximate station counts.
 
 ## Validation matrix (status at update)
 
