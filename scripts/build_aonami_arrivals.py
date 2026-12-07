@@ -50,7 +50,7 @@ def parse_rows(pdf_bytes):
                 continue
             times = [token for token in tokens[1:] if re.fullmatch(r"\d{1,2}:\d{2}", token)]
             if times:
-                found[station] = times[-1]
+                found[station] = times
     return found
 
 
@@ -61,6 +61,7 @@ def normalize_time(value):
 
 def main():
     result = {name: {"weekday": [], "holiday": []} for name in STATIONS}
+    next_departures = {name: {} for name in STATIONS}
     urls = {}
     for (day_type, direction_key), filename in FILES.items():
         url = BASE + filename
@@ -70,14 +71,22 @@ def main():
         missing = [name for name in STATIONS if name != origin and name not in rows]
         if missing:
             raise RuntimeError(f"{filename}: 公式PDFから駅行の時刻を取得できません: {missing}")
-        if origin in rows:
-            # Origin row contains departure times, never treat them as arrivals.
-            rows.pop(origin)
-        for station, value in rows.items():
-            if station in STATIONS and station != origin:
+        for station, values in rows.items():
+            if station not in STATIONS:
+                continue
+            normalized = [normalize_time(value) for value in values]
+            next_departures[station].setdefault(direction_key, {
+                "direction": "名古屋方面" if direction_key == "from_kinjo" else "金城ふ頭方面",
+                "sourceUrl": url,
+                "weekday": [],
+                "holiday": [],
+            })[day_type] = normalized
+            if station != origin:
+                # Arrival summary remains separate; next-departure lookup uses every
+                # station row, including the origin station's actual departures.
                 result[station][day_type].append({
                     "direction": direction,
-                    "time": normalize_time(value),
+                    "time": normalized[-1],
                     "sourceUrl": url,
                 })
         urls[day_type + "_" + direction_key] = url
@@ -93,6 +102,7 @@ def main():
         "revision": REVISION,
         "sourcePage": "https://www.aonamiline.co.jp/aonamitimetable",
         "stations": result,
+        "departures": next_departures,
         "sourceUrls": urls,
     }
     OUT.write_text(
@@ -101,7 +111,7 @@ def main():
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    print("あおなみ線公式到着時刻:", len(result), "駅 / 平日・土休日 / 4公式PDF")
+    print("あおなみ線公式時刻:", len(result), "駅 / 平日・土休日 / 4公式PDF / 全発車時刻")
     for station, data in result.items():
         print("あおなみ線:", station, "平日", len(data["weekday"]), "方面 土休日", len(data["holiday"]), "方面")
 
