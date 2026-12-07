@@ -974,44 +974,139 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.receiveNagoyaSubwayOfficialPages)window.receiveNagoyaSubwayOfficialPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
     }
+    private class SubwayHttpResponse {
+      final String body;
+      final String url;
+      final int status;
+      SubwayHttpResponse(String body,String url,int status){this.body=body;this.url=url;this.status=status;}
+    }
+    private SubwayHttpResponse subwayRequest(String address,byte[] postData,
+        java.util.LinkedHashMap<String,String> cookies,String referer) throws IOException {
+      HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();
+      connection.setConnectTimeout(12000);
+      connection.setReadTimeout(18000);
+      connection.setInstanceFollowRedirects(true);
+      connection.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) TsubameTaxiAndroid");
+      connection.setRequestProperty("Accept","text/html,application/xhtml+xml");
+      connection.setRequestProperty("Accept-Language","ja,en-US;q=0.8");
+      connection.setRequestProperty("Cache-Control","no-cache");
+      if(referer!=null&&!referer.isEmpty())connection.setRequestProperty("Referer",referer);
+      if(!cookies.isEmpty()){
+        StringBuilder cookieHeader=new StringBuilder();
+        for(java.util.Map.Entry<String,String> entry:cookies.entrySet()){
+          if(cookieHeader.length()>0)cookieHeader.append("; ");
+          cookieHeader.append(entry.getKey()).append("=").append(entry.getValue());
+        }
+        connection.setRequestProperty("Cookie",cookieHeader.toString());
+      }
+      if(postData!=null){
+        connection.setRequestMethod("POST");
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+        connection.setFixedLengthStreamingMode(postData.length);
+        try(OutputStream out=connection.getOutputStream()){out.write(postData);}
+      }
+      int status=connection.getResponseCode();
+      java.util.List<String> setCookies=connection.getHeaderFields().get("Set-Cookie");
+      if(setCookies!=null){
+        for(String setCookie:setCookies){
+          if(setCookie==null)continue;
+          String pair=setCookie.split(";",2)[0];
+          int equals=pair.indexOf('=');
+          if(equals>0)cookies.put(pair.substring(0,equals).trim(),pair.substring(equals+1).trim());
+        }
+      }
+      InputStream stream=status>=400?connection.getErrorStream():connection.getInputStream();
+      String body="";
+      if(stream!=null){
+        try(InputStream in=stream;ByteArrayOutputStream out=new ByteArrayOutputStream()){
+          byte[] buffer=new byte[8192];int count;
+          while((count=in.read(buffer))!=-1){
+            if(out.size()+count>2*1024*1024)throw new IOException("地下鉄時刻表の応答が大きすぎます");
+            out.write(buffer,0,count);
+          }
+          body=out.toString("UTF-8");
+        }
+      }
+      String finalUrl=connection.getURL().toString();
+      connection.disconnect();
+      if(status<200||status>=300)throw new IOException("名古屋市交通局の応答エラー (HTTP "+status+")");
+      return new SubwayHttpResponse(body,finalUrl,status);
+    }
+    private String subwayFormEncode(String value) throws IOException {
+      try{return java.net.URLEncoder.encode(value,"UTF-8");}
+      catch(Exception e){throw new IOException("検索条件を変換できませんでした",e);}
+    }
     @JavascriptInterface public void fetchSubwayNextTrain(String station,String direct,String dayType,String hour,String minute){
       new Thread(() -> {
         org.json.JSONObject result=new org.json.JSONObject();
         try{
           String dep=station==null?"":station.trim();
           String direction=direct==null?"":direct.trim();
-          String day=(dayType==null?"":dayType.trim());
+          String day=dayType==null?"":dayType.trim();
           int h=Integer.parseInt(hour==null?"-1":hour.trim());
           int m=Integer.parseInt(minute==null?"-1":minute.trim());
           if(dep.isEmpty()||direction.isEmpty()||dep.length()>40||direction.length()>100||
              !("平日".equals(day)||"土休日".equals(day))||h<0||h>23||m<0||m>59)
             throw new IOException("地下鉄時刻表の検索条件が不正です");
-          // API 23 compatibility: use the legacy Html.fromHtml overload when validating the official result marker.
-          String[] dayCandidates="平日".equals(day)
-            ? new String[]{"平日"}
-            : new String[]{"土休日","土曜・日曜・祝日","土曜日・日曜日・休日","土日祝","休日"};
-          String html=null;Uri uri=null;String usedDay=day;String lastError=null;
-          for(String candidate:dayCandidates){
-            Uri candidateUri=Uri.parse("https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/ResultTxtRd")
-              .buildUpon()
-              .appendQueryParameter("dep",dep)
-              .appendQueryParameter("direct",direction)
-              .appendQueryParameter("drvdiv",candidate)
-              .appendQueryParameter("hour",String.format(java.util.Locale.US,"%02d",h))
-              .appendQueryParameter("minute",String.format(java.util.Locale.US,"%02d",m))
-              .appendQueryParameter("alldia","true")
-              .build();
-            try{
-              String candidateHtml=downloadVenueHtml(candidateUri.toString());
-              String plain=android.text.Html.fromHtml(candidateHtml).toString();
-              html=candidateHtml;uri=candidateUri;usedDay=candidate;
-              if(plain.contains("時刻表です"))break;
-            }catch(IOException candidateError){lastError=candidateError.getMessage();}
+
+          // 公式フォームのCSRFトークンとセッションCookieを取得する。
+          java.util.LinkedHashMap<String,String> cookies=new java.util.LinkedHashMap<>();
+          String formUrl="https://map.kotsu.city.nagoya.jp/Yomiage/SubWayDia/EkiInputTxtRdDirect";
+          SubwayHttpResponse formResponse=subwayRequest(formUrl,null,cookies,null);
+          java.util.regex.Matcher tokenMatcher=java.util.regex.Pattern.compile(
+            "(?is)<input\\b(?=[^>]*name\\s*=\\s*['\"]__RequestVerificationToken['\"])[^>]*value\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>")
+            .matcher(formResponse.body);
+          if(!tokenMatcher.find()){
+            tokenMatcher=java.util.regex.Pattern.compile(
+              "(?is)<input\\b(?=[^>]*value\\s*=\\s*['\"]([^'\"]+)['\"])[^>]*name\\s*=\\s*['\"]__RequestVerificationToken['\"][^>]*>")
+              .matcher(formResponse.body);
           }
-          if(html==null)throw new IOException(lastError==null?"地下鉄公式時刻表を取得できませんでした":lastError);
+          if(!tokenMatcher.find(0))throw new IOException("公式時刻表の認証トークンを取得できませんでした");
+          String token=tokenMatcher.group(1);
+          String selectedDay="平日".equals(day)?"1":"2";
+          String hhmm=String.format(java.util.Locale.US,"%02d%02d",h,m);
+          String postBody="__RequestVerificationToken="+subwayFormEncode(token)+
+            "&StationName="+subwayFormEncode(dep)+
+            "&SelectedDayOfWeek="+selectedDay+
+            "&SearchTargetTime="+subwayFormEncode(hhmm);
+          String postUrl="https://map.kotsu.city.nagoya.jp/Yomiage/SubwayDia/EkiInputTxtRdDirect";
+          SubwayHttpResponse lineResponse=subwayRequest(postUrl,postBody.getBytes("UTF-8"),cookies,formUrl);
+
+          // 方面名はアプリ内の隣駅表記と公式サイトの表示が異なるため、終点側で照合する。
+          String targetSuffix="";
+          int separator=direction.lastIndexOf('・');
+          if(separator>=0)targetSuffix=direction.substring(separator+1);
+          else{
+            int amp=direction.lastIndexOf('&');
+            targetSuffix=amp>=0?direction.substring(amp+1):direction;
+          }
+          int bracket=targetSuffix.indexOf('[');
+          if(bracket>=0)targetSuffix=targetSuffix.substring(0,bracket);
+          java.util.regex.Matcher linkMatcher=java.util.regex.Pattern.compile(
+            "(?is)<a\\b[^>]*href\\s*=\\s*['\"]([^'\"]*ResultTxtRd\\?[^'\"]*)['\"][^>]*>").matcher(lineResponse.body);
+          String selectedUrl=null;
+          while(linkMatcher.find()){
+            String href=android.text.Html.fromHtml(linkMatcher.group(1)).toString().replace("&amp;","&");
+            Uri linkUri=Uri.parse(href.startsWith("http")?href:Uri.parse(lineResponse.url).buildUpon().encodedPath(
+              href.startsWith("/")?href.substring(1):href).build().toString());
+            String officialDirect=linkUri.getQueryParameter("direct");
+            if(officialDirect!=null&&!targetSuffix.isEmpty()&&officialDirect.endsWith(targetSuffix)){
+              selectedUrl=linkUri.toString();break;
+            }
+          }
+          if(selectedUrl==null)throw new IOException("公式時刻表から"+targetSuffix+"の方面を特定できませんでした");
+
+          SubwayHttpResponse timetable=subwayRequest(selectedUrl,null,cookies,lineResponse.url);
+          String plain=android.text.Html.fromHtml(timetable.body).toString().replace('\u00a0',' ');
+          if(!plain.contains("時刻表です"))throw new IOException("公式時刻表の本文を確認できませんでした");
+          java.util.regex.Matcher times=java.util.regex.Pattern.compile(
+            "(?:[0-2]?\\d)\\s*時\\s*[。．.]?\\s*\\d{1,2}\\s*分|[0-2]?\\d:\\d{2}").matcher(plain);
+          if(!times.find())throw new IOException("公式時刻表から発車時刻を読み取れませんでした");
+
           result.put("ok",true);result.put("station",dep);result.put("direct",direction);
-          result.put("dayType",usedDay);result.put("queriedAt",System.currentTimeMillis());
-          result.put("url",uri.toString());result.put("html",html);
+          result.put("dayType",day);result.put("queriedAt",System.currentTimeMillis());
+          result.put("url",timetable.url);result.put("html",timetable.body);
         }catch(Exception e){
           try{
             result.put("ok",false);
