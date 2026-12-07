@@ -176,7 +176,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 </section>
 <section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
- <div class="card metric" style="margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
+ <div class="card metric" style="display:block;grid-column:1 / -1;width:100%;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
   <small>目標金額</small><strong id="homeGoalTarget" style="font-size:clamp(25px,6vw,34px)">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
  </div>
@@ -3956,6 +3956,24 @@ function refreshRailDisruptions(force){
  try{AndroidRailDisruptionBridge.fetchRailDisruptions();}
  catch(e){railDisruptionFetchInFlight=false;if(status)status.textContent='運行情報を取得できませんでした。公式ページをご確認ください。';}
 }
+function summarizeRailDisruption(item){
+ const raw=String(item.detail||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+ const delay=raw.match(/(?:約\\s*)?(\\d{1,3})\\s*分(?:程度|ほど)?(?:の)?遅れ|遅延(?:が発生)?[^。\\n]{0,18}?(\\d{1,3})\\s*分/);
+ if(/運転見合わせ|運転を見合わせ/.test(raw))return '運転見合わせ';
+ if(/全線運休|全線で運休|運休/.test(raw))return '運休';
+ if(delay)return (delay[1]||delay[2])+'分遅延';
+ if(/運転再開/.test(raw))return '運転再開';
+ if(/遅延/.test(raw))return '遅延あり';
+ return '運行に影響あり';
+}
+function toggleRailDetail(index){
+ const panel=document.getElementById('railDisruptionDetail_'+index);
+ const button=document.getElementById('railDisruptionToggle_'+index);
+ if(!panel)return;
+ const opening=panel.classList.contains('hidden');
+ panel.classList.toggle('hidden',!opening);
+ if(button)button.setAttribute('aria-expanded',opening?'true':'false');
+}
 function renderRailDisruptions(raw){
  railDisruptionFetchInFlight=false;
  let result;try{result=JSON.parse(String(raw||'{}'));}catch(e){result={ok:false,error:'応答を解析できませんでした'};}
@@ -3971,21 +3989,29 @@ function renderRailDisruptions(raw){
  window.TSUBAME_RAIL_DISRUPTIONS=result.items;
  const items=result.items;
  const abnormal=items.filter(x=>x.status==='alert');
- const unknown=items.filter(x=>x.status==='unknown');
- if(status)status.textContent='最終確認：'+new Date(railDisruptionLastFetchAt).toLocaleString('ja-JP')+' ／ 公式情報源 '+items.length+'件';
+ const unknown=items.filter(x=>x.status==='unknown);
+ if(status)status.textContent='最終確認：'+new Date(railDisruptionLastFetchAt).toLocaleString('ja-JP');
  if(alerts){
   if(abnormal.length){
-   alerts.innerHTML=abnormal.map(item=>'<article style="border:2px solid #c62828;border-radius:10px;padding:10px;background:#fff7f6"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+eventEscape(item.name)+'</b><strong style="color:#b71c1c">運行に影響あり</strong></div><div style="margin-top:6px;white-space:pre-wrap">'+eventEscape(item.detail||'公式ページに運行異常の記載があります。詳細は公式ページをご確認ください。')+'</div><div style="margin-top:7px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式情報を確認</a></div></article>').join('')+
-   '<div style="border-left:4px solid #c62828;padding:8px 10px;background:#fff7f6;border-radius:5px"><b>アッシーの営業メモ</b><div style="margin-top:4px">運行障害の影響で駅周辺の移動需要が変化する可能性があります。影響区間・振替輸送・運転再開情報を確認し、該当駅周辺を営業候補として検討してください。需要の発生を保証するものではありません。</div></div>';
+   alerts.innerHTML=abnormal.map((item,index)=>{
+    const detail=String(item.detail||'公式発表の詳細はリンク先で確認できます。').replace(/\\s+/g,' ').trim();
+    const shortDetail=detail.length>180?detail.slice(0,180)+'…':detail;
+    const summary=summarizeRailDisruption(item);
+    return '<article style="border:1px solid #e5c5c2;border-radius:10px;background:#fffafa;overflow:hidden">'+
+     '<button type="button" class="secondary" id="railDisruptionToggle_'+index+'" aria-expanded="false" onclick="toggleRailDetail('+index+')" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border-radius:0;padding:11px;background:#fffafa;color:#26343b">'+
+     '<span style="min-width:0"><b>'+eventEscape(item.name)+'</b><span style="display:block;color:#a3211b;font-size:13px;font-weight:750;margin-top:3px">'+eventEscape(summary)+'</span></span><span aria-hidden="true" style="font-size:18px">⌄</span></button>'+
+     '<div id="railDisruptionDetail_'+index+'" class="hidden" style="padding:0 11px 11px;font-size:13px;line-height:1.55">'+
+     '<div>'+eventEscape(shortDetail)+'</div><div style="margin-top:8px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式情報を確認</a></div></div></article>';
+   }).join('');
   }else{
-   alerts.innerHTML='<div style="border:1px solid #dce4e9;border-radius:9px;padding:10px;background:#f7fafc"><b>'+(unknown.length?'確認できた範囲では運行異常を確定できていません':'確認した情報源では運行異常の発表は見つかりませんでした')+'</b><div class="muted" style="margin-top:4px">'+(unknown.length?'未確認の情報源が'+unknown.length+'件あります。平常運行とは断定しません。':'これは各社の掲載基準内の情報です。小規模な遅れ等を含め、すべての運行状況を保証するものではありません。')+'</div></div>';
+   alerts.innerHTML='<div style="border:1px solid #dce4e9;border-radius:9px;padding:10px;background:#f7fafc"><b>'+(unknown.length?'確認できた範囲では運行異常を確定できていません':'確認した情報源では運行異常の発表は見つかりませんでした')+'</b><div class="muted" style="margin-top:4px">'+(unknown.length?'未確認の情報源が'+unknown.length+'件あります。平常運行とは断定しません。':'各社の掲載情報を確認した結果です。')+'</div></div>';
   }
  }
  if(sources){
   sources.innerHTML=items.map(item=>{
-   const label=item.status==='alert'?'運行異常の記載あり':item.status==='normal'?'公式ページに平常情報あり':'自動判定未確認';
+   const label=item.status==='alert'?summarizeRailDisruption(item):item.status==='normal'?'平常情報あり':'未確認';
    const color=item.status==='alert'?'#b71c1c':item.status==='normal'?'#276749':'#805b18';
-   return '<div style="border-bottom:1px solid #e4e9ed;padding:7px 2px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+eventEscape(item.name)+'</b><strong style="color:'+color+'">'+label+'</strong></div>'+(item.status==='alert'&&item.detail?'<div style="font-size:12px;margin-top:3px;white-space:pre-wrap">'+eventEscape(item.detail)+'</div>':'')+'<div style="font-size:12px;margin-top:4px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式ページ</a></div></div>';
+   return '<div style="border-bottom:1px solid #e4e9ed;padding:7px 2px"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+eventEscape(item.name)+'</b><strong style="color:'+color+'">'+eventEscape(label)+'</strong></div><div style="font-size:12px;margin-top:4px"><a href="'+eventEscape(item.url)+'" target="_blank" rel="noopener">公式ページ</a></div></div>';
   }).join('');
  }
 }
