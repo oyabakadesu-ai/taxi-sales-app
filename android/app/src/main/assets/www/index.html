@@ -3989,7 +3989,7 @@ function renderRailDisruptions(raw){
  window.TSUBAME_RAIL_DISRUPTIONS=result.items;
  const items=result.items;
  const abnormal=items.filter(x=>x.status==='alert');
- const unknown=items.filter(x=>x.status==='unknown);
+ const unknown=items.filter(x=>x.status==='unknown');
  if(status)status.textContent='最終確認：'+new Date(railDisruptionLastFetchAt).toLocaleString('ja-JP');
  if(alerts){
   if(abnormal.length){
