@@ -77,6 +77,18 @@ These are official source candidates or existing project source references, not 
 | Johoku Line | Official timetable: https://tkj-i.co.jp/johoku-line/timetable/ ; weekday and Saturday/holiday sections, both directions | Verify image/PDF timetable extraction and all supported stops/directions |
 
 
+
+### Aonami Line — HTML timetable structure verified
+
+The official Nagoya Station timetable page is directly readable as HTML and exposes a complete station/direction table:
+
+- The page identifies station AN01 / 名古屋駅 and the 下り（金城ふ頭駅方面） direction.
+- It provides separate 平日 and 土日・祝日 columns, with hourly rows and minute values.
+- It states the timetable revision date (currently shown as 令和8年3月14日改正ダイヤ).
+- The site navigation exposes station-specific timetable pages for all 11 Aonami stations; intermediate pages identify both 名古屋駅方面 and 金城ふ頭駅方面.
+
+This is a promising low-complexity HTML adapter candidate. Implementation still needs to fetch and parse every in-scope station page, verify the reverse-direction station and calendar data, check official temporary notices, and test next/final/no-more-service semantics. Do not treat this one page as complete Aonami coverage.
+
 ### Calendar and exception handling
 
 A normal weekday/holiday timetable is not sufficient when the operator publishes temporary exceptions. The runtime lookup must check official notices for date-specific changes (for example, year-end service calendars, event extras, temporary time changes, suspension or added trains). If a relevant notice cannot be resolved, label the result as unverified rather than silently applying the normal timetable.
