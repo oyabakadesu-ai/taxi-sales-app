@@ -76,7 +76,11 @@ def extract_pdf(line, direction, filename, target_names):
     page = doc[0]
     width = page.rect.width
     found = {}
-    print('PDF DEBUG', filename, 'page=', page.rect, 'word_sample=', page.get_text('words')[:45])
+    debug_words = page.get_text("words")
+    if filename.startswith("東山線（高畑"):
+        print("PDF DEBUG PAGE", page.rect, "TARGETS", target_names)
+        print("PDF DEBUG SIDE WORDS", [(round(w[0],1), round(w[1],1), w[4]) for w in debug_words if w[0] < 110 or w[0] > width * 0.86][:80])
+        print("PDF DEBUG ROWS", [(round(y,1), "".join(w[4] for w in sorted(ws,key=lambda w:w[0]) if w[0]<width*.12), "".join(w[4] for w in sorted(ws,key=lambda w:w[0]) if w[0]>width*.88), [w[4] for w in ws if TIME_RE.fullmatch(w[4])][:3]) for y,ws in row_groups(debug_words) if any(w[0]<width*.12 or w[0]>width*.88 for w in ws)][:12])
     for _, words in row_groups(page.get_text("words")):
         left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.12))
         right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.88))
