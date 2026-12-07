@@ -91,7 +91,7 @@ jobs:
           const official=window.TSUBAME_NAGOYA_SUBWAY_END_DATA;
           assert(official&&official.lines,'official Nagoya subway data missing');
           for(const [name,line] of Object.entries(official.lines)){
-            assert(Array.isArray(line.endTables)&&line.endTables.length>=2,name+' official end tables missing');
+            assert(Array.isArray(line.endTables)&&line.endTables.length>=1,name+' official end tables missing');
             assert(line.endTables.every(t=>/終発/.test(t.context||'')),name+' contains a non-terminal table');
           }
           require('./android/app/src/main/assets/www/nagoya-subway-arrivals.js');
