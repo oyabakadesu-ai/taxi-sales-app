@@ -85,7 +85,7 @@ def resolve_official_codes(route_html, target_names):
     parser.feed(route_html)
     text = parser.text
     # The official route page renders each station as e.g. "H 01 高畑".
-    pairs = re.findall(r"\\bH\\s*0?(\\d{1,2})\\s+([^\\s]+)", text)
+    pairs = re.findall(r"\bH\s*0?(\d{1,2})\s+([^\s]+)", text)
     resolved = {}
     for number, name in pairs:
         if name in target_names:
