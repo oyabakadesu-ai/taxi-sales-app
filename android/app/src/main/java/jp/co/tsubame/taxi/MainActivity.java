@@ -1181,17 +1181,8 @@ public class MainActivity extends Activity {
     try{
       if(locationManager==null)locationManager=(LocationManager)getSystemService(LOCATION_SERVICE);
       if(locationManager==null)return;
-      Location last=null;
-      if(android.os.Build.VERSION.SDK_INT<23 || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED){
-        try{last=locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);}catch(Exception ignored){}
-      }
-      if(last==null){
-        try{last=locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);}catch(Exception ignored){}
-      }
-      if(last!=null && System.currentTimeMillis()-last.getTime()<15*60*1000L){
-        deliverLocation(last);
-        return;
-      }
+      // Always request a fresh fix. Reusing a last-known location can keep the
+      // nearest-station list pinned to a previous neighborhood after the user moves.
       activeLocationListener=new LocationListener(){
         @Override public void onLocationChanged(Location location){deliverLocation(location);stopOneShotLocation();}
         @Override public void onProviderEnabled(String provider){}
