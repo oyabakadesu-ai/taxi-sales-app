@@ -68,6 +68,8 @@ jobs:
         run: python3 scripts/build_aonami_arrivals.py
       - name: Generate official Aichi Loop arrival timetable data
         run: python3 scripts/build_aichi_loop_arrivals.py
+      - name: Generate official Linimo station departure timetable data
+        run: python3 scripts/build_linimo_arrivals.py
       - name: Validate official railway data and app JavaScript assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -118,6 +120,38 @@ jobs:
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
+          node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
+          node --check android/app/src/main/assets/www/linimo-last-arrivals.js
+          node <<'NODE'
+          const assert=require('assert');
+          global.window={};
+          require('./android/app/src/main/assets/www/linimo-last-arrivals.generated.js');
+          require('./android/app/src/main/assets/www/linimo-last-arrivals.js');
+          const generated=window.TSUBAME_LINIMO_GENERATED;
+          assert(generated&&generated.stations,'Linimo official station data missing');
+          const expected=['藤が丘','はなみずき通','杁ヶ池公園','長久手古戦場','芸大通','公園西','愛・地球博記念公園','陶磁資料館南','八草'];
+          assert.deepStrictEqual(Object.keys(generated.stations).sort(),expected.slice().sort(),'Linimo station coverage mismatch');
+          for(const name of expected){
+            const item=generated.stations[name];
+            for(const type of ['weekday1','weekday2','holiday']){
+              assert(Array.isArray(item[type])&&item[type].length>0,name+' '+type+' official timetable missing');
+              for(const row of item[type]){
+                assert(/^\\d{2}:\\d{2}$/.test(row.time),name+' invalid time '+row.time);
+                assert.equal(row.kind,'official-departure','Linimo must show official departures only');
+                assert(row.sourceUrl&&row.sourceUrl.startsWith('https://www.linimo.jp/'),'Linimo official source URL missing');
+              }
+            }
+          }
+          const sample=window.TSUBAME_LINIMO_ARRIVALS.get({name:'藤が丘',operator:'愛知高速交通',network:'リニモ'},new Date('2026-12-07T12:00:00+09:00'));
+          assert(sample&&sample.trains.length===1,'Linimo terminal should return only its valid direction');
+          assert.equal(sample.trains[0].kind,'official-departure');
+          assert.equal(sample.timetableType,'平日（4〜7・10〜1月）');
+          assert.equal(window.TSUBAME_LINIMO_ARRIVALS.get({name:'藤が丘',operator:'名古屋鉄道'},new Date()),null,'Linimo adapter must reject other operators');
+          const html=require('fs').readFileSync('android/app/src/main/assets/www/index.html','utf8');
+          assert(html.includes('./linimo-last-arrivals.generated.js')&&html.includes('./linimo-last-arrivals.js'),'Linimo assets must be loaded by the app');
+          assert(html.includes('window.TSUBAME_LINIMO_ARRIVALS&&window.TSUBAME_LINIMO_ARRIVALS.get(st,new Date())'),'Nearby station display must call the Linimo adapter');
+          console.log('Official Linimo app integration tests passed: 9 stations, 3 timetable types, official departure labels and source links');
+          NODE
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
           node <<'NODE'
