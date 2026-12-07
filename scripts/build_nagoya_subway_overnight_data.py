@@ -76,6 +76,7 @@ def extract_pdf(line, direction, filename, target_names):
     page = doc[0]
     width = page.rect.width
     found = {}
+    print('PDF DEBUG', filename, 'page=', page.rect, 'word_sample=', page.get_text('words')[:45])
     for _, words in row_groups(page.get_text("words")):
         left = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] < width * 0.12))
         right = norm("".join(w[4] for w in sorted(words, key=lambda w: w[0]) if w[0] > width * 0.88))
