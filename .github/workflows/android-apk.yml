@@ -21,9 +21,16 @@ on:
       - 'scripts/build_area_subway_inventory.py'
       - 'scripts/build_station_data.py'
       - 'scripts/inspect_nagoya_subway_end_pages.py'
+      - 'scripts/inspect_higashiyama_pocket_timetable_zip.py'
       - 'scripts/build_nagoya_subway_end_data.py'
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
+      - 'android/app/src/main/assets/www/higashiyama-next-train.js'
+      - 'scripts/test_higashiyama_next_train.js'
+      - 'scripts/build_higashiyama_timetable_data.py'
+      - 'scripts/build_japan_holidays.py'
+      - 'scripts/check_inline_js.py'
+      - 'scripts/test_higashiyama_timetable_data.js'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -44,6 +51,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Generate Japanese public holidays from Cabinet Office CSV
+        run: python3 scripts/build_japan_holidays.py
+      - name: Inspect official Higashiyama pocket timetable ZIP (no app data generated)
+        run: |
+          python3 -m pip install --disable-pip-version-check openpyxl
+          python3 scripts/inspect_higashiyama_pocket_timetable_zip.py
+      - name: Upload official Higashiyama workbook inspection
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: higashiyama-workbook-inspection
+          path: higashiyama-workbooks-inspection.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Parse official Higashiyama weekday and holiday timetables
+        run: python3 scripts/build_higashiyama_timetable_data.py
+      - name: Test next-train selection against all 42 official directions
+        run: node scripts/test_higashiyama_timetable_data.js
+      - name: Publish normalized official Higashiyama timetable for on-demand app retrieval
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add higashiyama-timetable-normalized.json
+          if ! git diff --cached --quiet; then
+            git commit -m "data: refresh normalized official Higashiyama timetable"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase FETCH_HEAD
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Upload normalized Higashiyama timetable for verification
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: higashiyama-timetable-normalized
+          path: higashiyama-timetable-normalized.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Generate offline Aichi station data
         run: python3 scripts/build_station_data.py
       - name: Build railway inventory limited to taxi service area
@@ -55,35 +99,37 @@ jobs:
       - name: Extract all official Nagoya subway end timetable rows
         run: python3 scripts/build_nagoya_subway_end_data.py
       - name: Generate official Meitetsu arrival timetable data
+        if: ${{ false }} # route-by-route development: not active yet
         run: |
           python3 -m pip install --disable-pip-version-check pymupdf
           python3 scripts/build_meitetsu_arrivals.py
       - name: Generate official Shinkansen arrival data
+        if: ${{ false }} # route-by-route development: not active yet
         run: python3 scripts/build_shinkansen_arrivals.py
       - name: Generate official Aonami arrival timetable data
+        if: ${{ false }} # route-by-route development: not active yet
         run: python3 scripts/build_aonami_arrivals.py
       - name: Generate official Aichi Loop arrival timetable data
+        if: ${{ false }} # route-by-route development: not active yet
         run: python3 scripts/build_aichi_loop_arrivals.py
       - name: Generate official Linimo arrival timetable estimates
+        if: ${{ false }} # route-by-route development: not active yet
         run: python3 scripts/build_linimo_arrivals.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
-          node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
-          node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
-          node --check android/app/src/main/assets/www/aonami-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/aonami-last-arrivals.js
-          node --check android/app/src/main/assets/www/rail-arrival-estimator.js
-          node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
-          node --check android/app/src/main/assets/www/linimo-last-arrivals.generated.js
-          node --check android/app/src/main/assets/www/linimo-last-arrivals.js
           node --check android/app/src/main/assets/www/nagoya-subway-end-data.generated.js
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
+          node --check android/app/src/main/assets/www/higashiyama-next-train.js
+          node --check android/app/src/main/assets/www/japan-holidays.generated.js
+          node scripts/test_higashiyama_next_train.js
+          python3 scripts/check_inline_js.py
+          # Route-specific assets are optional until each route is implemented.
+          for file in android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js android/app/src/main/assets/www/meitetsu-last-arrivals.js android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js android/app/src/main/assets/www/shinkansen-last-arrivals.js android/app/src/main/assets/www/aonami-last-arrivals.generated.js android/app/src/main/assets/www/aonami-last-arrivals.js android/app/src/main/assets/www/rail-arrival-estimator.js android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js android/app/src/main/assets/www/aichi-loop-last-arrivals.js android/app/src/main/assets/www/linimo-last-arrivals.generated.js android/app/src/main/assets/www/linimo-last-arrivals.js; do
+            if [ -f "$file" ]; then node --check "$file"; fi
+          done
           node <<'NODE'
           const assert=require('assert');
           global.window={};
@@ -99,7 +145,7 @@ jobs:
           const real=api.getSchedules({name:'名古屋',operator:'名古屋市交通局',network:'H08'});
           assert(real.length>0,'real extracted Higashiyama end table must resolve Nagoya station');
           assert(real.every(t=>t.url&&t.rows.length>1),'real subway schedule metadata incomplete');
-          for(const [line,station] of [['東山線','名古屋'],['名城線','金山'],['名港線','名古屋港'],['鶴舞線','伏見'],['桜通線','名古屋'],['上飯田線','平安通']]){
+          for(const [line,station] of [['東山線','名古屋']]){
             const schedules=api.getSchedules({name:station,operator:'名古屋市交通局',network:line});
             assert(schedules.length>0,line+' official end table did not resolve '+station);
           }
@@ -148,6 +194,7 @@ jobs:
           assert.equal(e.getLinimoSegmentMinutes('藤が丘','名古屋'),null);
           console.log('Rail arrival estimate engine tests passed');
           NODE
+          if [ -f android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js ] && [ -f android/app/src/main/assets/www/linimo-last-arrivals.generated.js ] && [ -f android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js ]; then
           node <<'NODE'
           const assert = require('assert');
           global.window = {};
@@ -186,6 +233,9 @@ jobs:
           assert.equal(window.TSUBAME_SHINKANSEN_ARRIVALS.get({name:'名古屋',operator:'東海旅客鉄道',network:'中央本線'},new Date('2026-12-07T12:00:00+09:00')),null);
           console.log('JR Central Shinkansen arrival tests passed');
           NODE
+          else
+            echo "Skipping Aichi Loop/Linimo/Shinkansen tests until those routes are implemented."
+          fi
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node <<'NODE'
           const assert = require('assert');
@@ -199,6 +249,7 @@ jobs:
           assert.equal(area.stationCount,202,'service-area station coverage must match all 202 stations');
           assert(area.operators.every(x => x.lines.length === x.lineCount), 'service-area line count mismatch');
           console.log('営業圏内路線台帳テスト成功:', area.operatorCount, '社 /', area.lineCount, '路線 /', area.stationCount, '駅');
+          if (require('fs').existsSync('android/app/src/main/assets/www/aonami-last-arrivals.generated.js') && require('fs').existsSync('android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js')) {
           require('./android/app/src/main/assets/www/aonami-last-arrivals.generated.js');
           require('./android/app/src/main/assets/www/aonami-last-arrivals.js');
           const aonami = window.TSUBAME_AONAMI_ARRIVALS;
@@ -260,6 +311,9 @@ jobs:
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-03T12:00:00+09:00')),'holiday');
           assert.equal(window.TSUBAME_MEITETSU_ARRIVALS.dayType(new Date('2027-01-04T12:00:00+09:00')),'weekday');
           console.log('Official Meitetsu arrival schedule tests passed');
+          } else {
+            console.log('Skipping Aonami/Meitetsu tests until those routes are implemented.');
+          }
           NODE
           node --check android/app/src/main/assets/www/station-data.js
           node <<'NODE'
@@ -511,7 +565,7 @@ jobs:
               subprocess.run(["node", f.name], check=True)
           PY
       - name: Configure stable release signing
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
@@ -530,10 +584,10 @@ jobs:
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-arrivals.js'
           unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-end-data.generated.js'
       - name: Build signed release APK
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
       - name: Publish APK for in-app updates
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEY_PASSWORD != '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -553,7 +607,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ always() && github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk

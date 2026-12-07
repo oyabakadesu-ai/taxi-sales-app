@@ -327,6 +327,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
 <script src="./station-data.js"></script>
+<script src="./japan-holidays.generated.js"></script>
+<script src="./higashiyama-next-train.js"></script>
 <script src="./nagoya-subway-end-data.generated.js"></script>
 <script src="./nagoya-subway-arrivals.js"></script>
 <script src="./area-railway-inventory.generated.js"></script>
@@ -971,7 +973,7 @@ function findTotalRevenueLabelRect(data,width,height){
  }
  for(const g of groups){
   const line=g.words.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0);
-  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\\s　]/g,'')).join('');
+  const joined=line.map(w=>normalizeOcrDigits(w.text).replace(/[\s　]/g,'')).join('');
   // 先頭の「総」が「絵」と誤認識されるケースも対象にする。
   if(!/(?:総|絵).{0,4}(?:営|芝|収|双|u|U)/i.test(joined))continue;
   const x0=Math.min(...line.map(w=>w.bbox.x0)),x1=Math.max(...line.map(w=>w.bbox.x1));
@@ -1286,7 +1288,7 @@ async function readReportPhoto(){
    if(!item||!item.text||hasMojibake(item.text))return false;
    const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    if(type==='sales'){
-    const hasDate=/(?:^|[^0-9])\\d{2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
+    const hasDate=/(?:^|[^0-9])\\d{2}\s*[/.-]\s*\\d{1,2}\s*[/.-]\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
     const start=findLabeledTime(item.text,[/始業/,/出庫/,/出発/,/勤務開始/]);
     const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
     return hasEnoughSalesOcrCoverage(hasDate,start,end,item.confidence,hits);
@@ -1748,7 +1750,7 @@ function extractAmountNearLabel(text,label){
    : [label];
  let at=-1,matchedLength=0;
  for(const alias of aliases){
-  const spaced=alias.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+  const spaced=alias.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\s*');
   const re=new RegExp(spaced);
   const m=re.exec(source);
   if(m){at=m.index;matchedLength=m[0].length;break;}
@@ -1768,7 +1770,7 @@ function extractAmountNearLabel(text,label){
  const stopLabels=['給与対象営収','給与対象芝収','総営収','絵営収','総収','現収','未収','現金','立替','手配料金'];
  let stop=-1;
  for(const other of stopLabels){
-  const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*'));
+  const re=new RegExp(other.split('').map(ch=>ch.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\s*'));
   const m=re.exec(suffix);
   if(m&&(stop<0||m.index<stop))stop=m.index;
  }
@@ -2975,7 +2977,7 @@ function parseNearbyStationResponse(raw,contentType){
   if(!root||!['osm','overpass','xml'].includes(rootName)){
    const title=doc.getElementsByTagName('title')[0];
    const message=doc.getElementsByTagName('message')[0]||doc.getElementsByTagName('error')[0]||doc.getElementsByTagName('faultstring')[0]||doc.getElementsByTagName('body')[0];
-   const detail=String((message&&message.textContent)||(title&&title.textContent)||root&&root.textContent||'').replace(/\\s+/g,' ').trim().slice(0,110);
+   const detail=String((message&&message.textContent)||(title&&title.textContent)||root&&root.textContent||'').replace(/\s+/g,' ').trim().slice(0,110);
    throw new Error('駅データ形式ではないXML（root='+rootName+', type='+(mime||'不明')+'）'+(detail?'：'+detail:''));
   }
   const elements=[];
@@ -3000,7 +3002,7 @@ function parseNearbyStationResponse(raw,contentType){
   }
   return {elements:elements};
  }
- const preview=source.replace(/\\s+/g,' ').slice(0,110);
+ const preview=source.replace(/\s+/g,' ').slice(0,110);
  throw new Error('JSON/XML以外の応答（Content-Type: '+(mime||'不明')+'）：'+preview);
 }
 function normalizeNearbyStations(payload,lat,lon){
@@ -3014,6 +3016,29 @@ function normalizeNearbyStations(payload,lat,lon){
   if(!unique.has(key))unique.set(key,{name,operator:tags.operator||tags['operator:short']||tags.brand||tags.network||'',network:tags.network||'',brand:tags.brand||'',line:tags['railway:ref']||tags.ref||'',lat:p.lat,lon:p.lon,distance});
  }
  return Array.from(unique.values());
+}
+function renderHigashiyamaNextTrain(st){
+ const subwayApi=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
+ const identified=subwayApi&&subwayApi.getLine?subwayApi.getLine(st):null;
+ if(!identified||identified.line!=='東山線')return '';
+ const data=window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA;
+ const api=window.TSUBAME_HIGASHIYAMA_NEXT_TRAIN;
+ if(!data||!data.stations||!api)return '<div class="muted" style="font-size:12px;margin-top:6px">東山線の公式時刻表を取得しています…</div>';
+ const station=String(st.name||'').replace(/駅$/,'').replace(/\s+/g,'').trim();
+ const stationData=data.stations[station];
+ if(!stationData)return '';
+ const now=new Date();
+ if(api.isYearEndSpecialDate(now)){
+  return '<div style="margin-top:7px;padding:7px 9px;border-radius:8px;background:var(--panel,#f5f5f5)"><b style="font-size:12px">東山線 年末年始ダイヤ期間</b><div class="muted" style="font-size:12px;margin-top:4px">通常の平日・土日祝ダイヤは表示せず、公式の特別時刻表を確認してください。</div><button type="button" class="secondary" style="margin-top:6px;padding:6px 9px;font-size:12px" onclick="openNearbyExternal(&quot;https://www.kotsu.city.nagoya.jp/rp/subway/trp0005406.htm&quot;)">公式年末年始時刻表</button></div>';
+ }
+ const kind=api.getServiceDayType(now);
+ const rows=Object.entries(stationData.directions||{}).map(([destination,direction])=>{
+  const next=api.getNextTrain(direction,now,kind);
+  if(!next)return '<div style="font-size:12px;margin-top:3px"><span class="muted">'+eventEscape(destination)+'方面：</span>本日の運行終了</div>';
+  return '<div style="font-size:13px;margin-top:3px"><span class="muted">'+eventEscape(destination)+'方面：</span><b>'+eventEscape(next.time)+'</b> '+eventEscape(next.destination)+'行き'+(next.isLastTrain?' <b style="color:#b45309">終電</b>':'')+'</div>';
+ });
+ if(!rows.length)return '';
+ return '<div style="margin-top:7px;padding:7px 9px;border-radius:8px;background:var(--panel,#f5f5f5)"><b style="font-size:12px">東山線 次発（'+(kind==='holiday'?'土日祝':'平日')+'ダイヤ）</b>'+rows.join('')+'<div class="muted" style="font-size:10px;margin-top:4px">名古屋市交通局 公式時刻表／改正 '+eventEscape(data.revision||'')+'</div></div>';
 }
 function renderNearbyStationResults(stations,requestId,location,inside,cacheNotice){
  const box=document.getElementById('nearbyStationsList'),status=document.getElementById('nearbyStationsStatus');
@@ -3057,7 +3082,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
    : timetableSource
     ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
     : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+arrivalButtons+'</li>';
+  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div><div id="stationNextTrain_'+i+'">'+renderHigashiyamaNextTrain(st)+'</div>'+arrivalButtons+'</li>';
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
@@ -3092,6 +3117,8 @@ async function loadNearbyStations(lat,lon){
  }
  writeNearbyStationCache(stations);
  renderNearbyStationResults(stations,requestId,location,inside,'端末内の駅データを使用');
+ requestHigashiyamaEndTimes(false);
+ requestHigashiyamaTimetableData(false);
  // 案内文はrenderNearbyStationResultsで一度だけ設定する。
 }
 function onTsubameLocationError(message){
@@ -3658,6 +3685,8 @@ function toggleShipDateDetails(button){
 function openShipInfoSource(url){openNearbyExternal(url)}
 
 function refreshNearbyStations(){
+ requestHigashiyamaEndTimes(true);
+ requestHigashiyamaTimetableData(true);
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
  if(box)box.textContent='駅情報を更新しています…';
@@ -3678,6 +3707,118 @@ function searchNearbyEvents(){
  const q='本日 開催中 イベント '+place+' 10km以内';
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
+
+// 東山線の公式始発・終発表は駅カード表示時にオンライン取得し、メモリ上だけで使用する。
+let higashiyamaDataFetchInFlight=false;
+let higashiyamaDataFetchAt=0;
+let higashiyamaDataCallbackId=0;
+function requestHigashiyamaTimetableData(force){
+ const bridge=window.AndroidSubwayTimetableBridge;
+ if(!bridge||typeof bridge.fetchHigashiyamaTimetableData!=='function')return;
+ if(higashiyamaDataFetchInFlight)return;
+ if(!force&&Date.now()-higashiyamaDataFetchAt<5*60*1000)return;
+ higashiyamaDataFetchInFlight=true;
+ const id=String(++higashiyamaDataCallbackId);
+ try{bridge.fetchHigashiyamaTimetableData(id);}
+ catch(e){higashiyamaDataFetchInFlight=false;console.warn('東山線次発データの取得開始に失敗しました',e);}
+}
+window.onHigashiyamaTimetableData=function(id,json,error){
+ higashiyamaDataFetchInFlight=false;
+ higashiyamaDataFetchAt=Date.now();
+ const status=document.getElementById('nearbyStationsStatus');
+ if(error||!json){
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML='<div class="muted" style="font-size:12px;margin-top:6px">東山線の公式時刻表を取得できませんでした</div>';
+  });
+  if(status)status.textContent+=' 東山線の次発時刻データを取得できませんでした。';
+  console.warn('東山線次発データ取得失敗:',error||'空の応答');
+  return;
+ }
+ try{
+  const data=JSON.parse(json);
+  if(data.schemaVersion!==1||data.line!=='東山線'||data.stationCount!==22||data.directionCount!==42||!data.stations)throw new Error('公式時刻表データの形式が不正です');
+  window.TSUBAME_HIGASHIYAMA_TIMETABLE_DATA=data;
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML=renderHigashiyamaNextTrain(st);
+  });
+  if(status)status.textContent+=' 東山線の公式次発時刻を更新しました（'+new Date().toLocaleTimeString('ja-JP')+'）。';
+ }catch(e){
+  if(status)status.textContent+=' 東山線の次発時刻データを解析できませんでした。';
+  console.warn('東山線次発データ解析失敗:',e);
+ }
+};
+
+let subwayEndFetchInFlight=false;
+let subwayEndFetchAt=0;
+let subwayEndCallbackId=0;
+function requestHigashiyamaEndTimes(force){
+ if(!window.AndroidSubwayTimetableBridge || typeof AndroidSubwayTimetableBridge.fetchHigashiyamaEndTimes!=='function')return;
+ if(subwayEndFetchInFlight)return;
+ if(!force && Date.now()-subwayEndFetchAt<5*60*1000)return;
+ subwayEndFetchInFlight=true;
+ const id=String(++subwayEndCallbackId);
+ try{AndroidSubwayTimetableBridge.fetchHigashiyamaEndTimes(id);}
+ catch(e){subwayEndFetchInFlight=false;console.warn('東山線公式時刻表の取得を開始できませんでした',e);}
+}
+window.onSubwayOfficialHtml=function(id,html,error){
+ subwayEndFetchInFlight=false;
+ subwayEndFetchAt=Date.now();
+ const status=document.getElementById('nearbyStationsStatus');
+ if(error || !html){
+  if(status)status.textContent+=' 東山線公式時刻表の更新に失敗しました。前回の表示がある場合は前回取得データです。';
+  console.warn('東山線公式時刻表の取得失敗:',error||'空の応答');
+  return;
+ }
+ try{
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const headings={h1:'',h2:'',h3:'',h4:''};
+  const tables=[];
+  Array.from(doc.querySelectorAll('h1,h2,h3,h4,table')).forEach(node=>{
+   const tag=String(node.tagName||'').toLowerCase();
+   if(/^h[1-4]$/.test(tag)){
+    headings[tag]=String(node.textContent||'').replace(/\s+/g,' ').trim();
+    const level=Number(tag.slice(1));
+    for(let n=level+1;n<=4;n++)headings['h'+n]='';
+    return;
+   }
+   const context=['h1','h2','h3','h4'].map(k=>headings[k]).filter(Boolean).join(' / ');
+   const rows=Array.from(node.querySelectorAll('tr')).map(tr=>
+    Array.from(tr.querySelectorAll('th,td')).map(cell=>String(cell.textContent||'').replace(/\s+/g,' ').trim())
+   ).filter(row=>row.length);
+   if(/終発/.test(context) && rows.some(row=>/駅名/.test(String(row[0]||'')))){
+    tables.push({context,rows});
+   }
+  });
+  if(tables.length<2)throw new Error('公式ページから東山線の方面別終発表を2表確認できませんでした');
+  const root=window.TSUBAME_NAGOYA_SUBWAY_END_DATA||{lines:{}};
+  if(!root.lines)root.lines={};
+  root.lines['東山線']={
+   line:'東山線',
+   sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000188.htm',
+   retrievedAt:new Date().toISOString(),
+   tables,
+   endTables:tables
+  };
+  window.TSUBAME_NAGOYA_SUBWAY_END_DATA=root;
+  if(Array.isArray(nearbyStationResults) && nearbyStationResults.length){
+   nearbyStationResults.forEach((st,index)=>{
+    const target=document.getElementById('stationLastTrain_'+index);
+    if(target && /名古屋市交通局|名古屋市営地下鉄|名古屋市|Nagoya Municipal Subway|Nagoya City Subway/.test([st.operator,st.network,st.brand,st.line].join(' ')) &&
+       /東山線|\bH\s*0?\d{1,2}\b/i.test([st.operator,st.network,st.brand,st.line].join(' '))){
+      target.innerHTML=renderNagoyaLastTrain(st);
+    }
+   });
+  }else if(nagoyaLastLocation){
+   loadNearbyStations(nagoyaLastLocation.lat,nagoyaLastLocation.lon);
+  }
+  if(status)status.textContent+=' 東山線の公式終発表を取得しました（'+tables.length+'方面別表・'+new Date().toLocaleTimeString('ja-JP')+'）。';
+ }catch(e){
+  if(status)status.textContent+=' 東山線公式時刻表の形式を確認できませんでした。';
+  console.warn('東山線公式時刻表の解析失敗:',e);
+ }
+};
 
 function getNagoyaSubwayLastTrain(st){
  const api=window.TSUBAME_NAGOYA_SUBWAY_ARRIVALS;
@@ -4586,6 +4727,15 @@ assistantRefreshHistoricalSpots();
 assistantRefreshCurrentAdvice();
 refreshNagoyaEvents();
 refreshNagoyaShipArrivals();
+if(!window.__tsubameHigashiyamaClockTimer){
+ window.__tsubameHigashiyamaClockTimer=setInterval(()=>{
+  if(document.hidden||!Array.isArray(nearbyStationResults)||!nearbyStationResults.length)return;
+  nearbyStationResults.forEach((st,index)=>{
+   const target=document.getElementById('stationNextTrain_'+index);
+   if(target)target.innerHTML=renderHigashiyamaNextTrain(st);
+  });
+ },30000);
+}
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
