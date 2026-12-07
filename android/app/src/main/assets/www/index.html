@@ -3842,7 +3842,7 @@ function parseSubwayNextTimes(html,hour,minute){
   minutes.forEach(value=>{
    const m=Number(value.match(/\d+/)[0]);if(h<=24&&m<=59){
     let total=h*60+m;if(h<4)total+=1440;
-    times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
+    times.push({time:String(h%24).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
    }
   });
  }
