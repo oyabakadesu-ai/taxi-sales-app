@@ -131,10 +131,17 @@ def station_times(pdf, station_names):
             row_text = norm("".join(w[4] for w in row_words))
             y = sum((w[1] + w[3]) / 2 for w in row_words) / len(row_words)
             values = []
+            row_marker = (
+                "official-arrival" if any("着" in str(w[4]) for w in row_words)
+                else "official-departure" if any("発" in str(w[4]) for w in row_words)
+                else ""
+            )
             for word in row_words:
                 value = parse_time_token(word[4])
                 if value is not None:
                     minutes, kind = value
+                    if row_marker:
+                        kind = row_marker
                     if minutes < 4 * 60:
                         minutes += 1440
                     values.append((minutes, kind))
