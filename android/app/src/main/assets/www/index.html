@@ -2,7 +2,7 @@
 <!-- Android 1.9.93 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.176 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.177 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -68,6 +68,17 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 /* イベント情報は最初の2会場カードを表示し、残りは展開 */
 #nagoyaVenueEventsList.events-collapsed>:nth-child(n+3){display:none!important}
 
+
+.analysis-goal-card{border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:14px;background:#f7fafb}
+.analysis-goal-current{font-size:28px;font-weight:850;color:#18794e;margin:4px 0}
+.analysis-goal-track{height:10px;background:#e3e9ec;border-radius:99px;overflow:hidden;margin:10px 0}
+.analysis-goal-track>div{height:100%;width:0;background:#22996a;border-radius:99px;transition:width .2s}
+.analysis-goal-remaining,.analysis-goal-shifts{display:flex;justify-content:space-between;gap:10px}
+.analysis-goal-shifts{margin-top:12px}
+.analysis-goal-shifts>div{flex:1;min-width:0;background:#edf2f4;border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:3px}
+.analysis-goal-shifts small{font-size:11px;color:#687982}
+.analysis-goal-shifts b{font-size:18px}
+.analysis-assistant-card{border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:18px;background:var(--panel,#fff)}
 /* 実績分析ランキング・詳細画面 */
 .analysis-ranking-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .analysis-ranking-column{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px;background:#fbfcfd}
@@ -225,7 +236,20 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
   <h3 style="margin-top:18px">日勤・夜勤の売上比較</h3><div id="shiftAnalysis" class="empty">日報を登録すると比較を表示します。</div>
  </div>
 </section>
-<section class="panel" id="assistantPanel">
+
+<section class="panel" id="analysisOverviewPanel">
+ <div class="analysis-goal-card" id="analysisGoalSummary">
+  <h2>今月度 売上目標</h2>
+  <div class="analysis-goal-current" id="analysisGoalCurrent">¥0</div>
+  <div class="muted" id="analysisGoalText">目標額を設定すると達成率を表示します。</div>
+  <div class="analysis-goal-track"><div id="analysisGoalBar"></div></div>
+  <div class="analysis-goal-remaining"><span>目標まで残り</span><b id="analysisGoalRemaining">¥0</b></div>
+  <div class="analysis-goal-shifts">
+   <div><small>残り日勤</small><b id="analysisGoalDayLeft">0回</b><small id="analysisGoalDayAverage">必要平均 —</small></div>
+   <div><small>残り夜勤</small><b id="analysisGoalNightLeft">0回</b><small id="analysisGoalNightAverage">必要平均 —</small></div>
+  </div>
+ </div>
+<div class="analysis-assistant-card" id="assistantPanel">
  <h2>アシスタント</h2>
  <p class="muted">端末内に保存した日報・読み取り帳票・原本写真を参照します。写真や日報データは外部AIへ送信しません。来航情報は公開サイトから直接取得します。</p>
  <div class="formgrid">
@@ -243,8 +267,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div class="row" style="margin-top:7px"><button class="secondary" onclick="assistantCheckCruiseArrivals()">大型クルーズ船の来航予定を調べる</button></div>
  <div id="assistantAnswer" class="muted" aria-live="polite" style="margin-top:12px;white-space:pre-wrap">保存済みの写真・帳票・日報データを集計できます。</div>
  <div id="assistantSources" style="margin-top:10px"></div>
-</section>
-<section class="panel" id="analysisOverviewPanel">
+</div>
+
  <h2>勤務売上ランキング TOP3</h2>
  <div class="analysis-ranking-grid">
   <div class="analysis-ranking-column"><h3>☀️ 日勤</h3><div id="analysisDayShiftRanking" class="empty">日報を集計しています。</div></div>
@@ -729,6 +753,19 @@ function openAnalysisDay(date){
  el.innerHTML='<h3>'+escapeHtml(dateLabel)+'</h3>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計を表示します。</p>';
 }
 function renderAnalytics(rs,p){
+ const goalCard=document.getElementById('analysisGoalSummary');
+ if(goalCard){
+  const g0=workGoals(),doneDay=rs.filter(r=>r.shift==='日勤').length,doneNight=rs.filter(r=>r.shift==='夜勤').length;
+  const dayLeft=Math.max(0,g0.day-doneDay),nightLeft=Math.max(0,g0.night-doneNight),remaining=Math.max(0,goal-total),left=dayLeft+nightLeft,required=left?Math.ceil(remaining/left):0;
+  document.getElementById('analysisGoalCurrent').textContent=yen(total);
+  document.getElementById('analysisGoalText').textContent=goal>0?'目標 '+yen(goal)+' ／ '+(total/goal*100).toFixed(1)+'% 達成':'月間売上目標を設定してください';
+  document.getElementById('analysisGoalBar').style.width=Math.min(100,Math.max(0,pct))+'%';
+  document.getElementById('analysisGoalRemaining').textContent=yen(remaining);
+  document.getElementById('analysisGoalDayLeft').textContent=dayLeft+'回';
+  document.getElementById('analysisGoalNightLeft').textContent=nightLeft+'回';
+  document.getElementById('analysisGoalDayAverage').textContent=dayLeft?'必要平均 '+yen(required):'残り勤務なし';
+  document.getElementById('analysisGoalNightAverage').textContent=nightLeft?'必要平均 '+yen(required):'残り勤務なし';
+ }
  const goal=Number(localStorage.getItem(GOAL_KEY)||0),g=workGoals();
  document.getElementById('salesGoal').value=goal||'';
  document.getElementById('workGoal').value=g.work;
@@ -2357,7 +2394,8 @@ function buildDetailRowsFromGeometry(candidates){
   const rowWords=rowsByNo[i],pick=key=>cell(rowWords,key);
   // 空行も保持し、後続行のNoがずれないようにする。
   // 乗車・降車時刻の連結は時刻2列だけに限定する。営業時間（例: 0:12）は絶対に時刻候補へ混ぜない。
-  const rowTimeText=join(rowWords.filter(w=>w.xNorm>=cols.boardTime[0]&&w.xNorm<cols.duration[0]));
+  // OCRが時刻の数字・コロンを列境界で分割した場合も拾う。営業時間欄（duration列）は含めない。
+  const rowTimeText=join(rowWords.filter(w=>w.xNorm>=Math.min(.09,cols.boardTime[0])&&w.xNorm<cols.duration[0]));
   const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
   const boardTime=rowTimes[0]||parseTime(pick('boardTime')),alightTime=rowTimes[1]||parseTime(pick('alightTime'));
   const boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
