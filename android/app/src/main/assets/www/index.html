@@ -3043,10 +3043,46 @@ function normalizeNearbyStations(payload,lat,lon){
  }
  return Array.from(unique.values());
 }
+function groupNearbyStationRoutes(stations,location){
+ const groups=new Map();
+ (stations||[]).forEach(source=>{
+  const st={...source},name=String(source.name||'').replace(/駅$/,'').trim();
+  if(!name)return;
+  const distance=eventDistanceKm(location.lat,location.lon,st.lat,st.lon);
+  let group=groups.get(name);
+  if(!group){group={name,distance,lat:st.lat,lon:st.lon,routes:[]};groups.set(name,group);}
+  if(distance<group.distance){group.distance=distance;group.lat=st.lat;group.lon=st.lon;}
+  const routeKey=[st.operator,st.network,st.brand,st.line].map(v=>String(v||'').trim()).join('|');
+  if(!group.routes.some(route=>[route.operator,route.network,route.brand,route.line].map(v=>String(v||'').trim()).join('|')===routeKey))group.routes.push({...st,distance});
+ });
+ return Array.from(groups.values()).map(group=>{
+  group.routes.sort((a,b)=>a.distance-b.distance);
+  const primary=group.routes[0]||{};
+  return {...group,operator:primary.operator||'',network:primary.network||'',brand:primary.brand||'',line:primary.line||''};
+ }).sort((a,b)=>a.distance-b.distance).slice(0,3);
+}
+function renderNearbyStationRouteResults(st,index){
+ const routes=Array.isArray(st.routes)&&st.routes.length?st.routes:[st];
+ return routes.map((route,routeIndex)=>{
+  const label=[route.operator,route.network,route.line,route.brand].map(v=>String(v||'').trim()).filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')||'鉄道路線';
+  return '<div style="margin-top:8px;padding-top:7px;border-top:1px solid #e3e9ed"><div class="muted" style="font-size:12px">'+eventEscape(label)+'</div><div id="stationLastTrain_'+index+'_'+routeIndex+'">'+renderNagoyaLastTrain(route)+'</div></div>';
+ }).join('');
+}
+function renderNearbyStationRouteButtons(st,index){
+ const routes=Array.isArray(st.routes)&&st.routes.length?st.routes:[st];
+ return routes.map((route,routeIndex)=>{
+  const operator=[route.operator,route.network,route.line,route.brand].filter(Boolean).join(' ');
+  if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
+   return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+index+',\'東京方面\','+routeIndex+')">東京方面行き・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+index+',\'新大阪方面\','+routeIndex+')">新大阪方面行き・公式時刻表</button></div>';
+  }
+  const source=getOfficialStationTimetable(route);
+  return source?'<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+index+','+routeIndex+')">'+eventEscape(source.label)+'</button>':'';
+ }).join('');
+}
 function renderNearbyStationResults(stations,requestId,location,inside,cacheNotice){
  const box=document.getElementById('nearbyStationsList'),status=document.getElementById('nearbyStationsStatus');
  if(!box||!status)return;
- nearbyStationResults=stations.map(st=>({...st,distance:eventDistanceKm(location.lat,location.lon,st.lat,st.lon)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
+ nearbyStationResults=groupNearbyStationRoutes(stations,location);
  if(!nearbyStationResults.length){box.textContent='営業圏内に該当する鉄道駅が見つかりませんでした。';status.textContent='営業圏内の駅データを取得できましたが、候補がありませんでした。';return}
  const outsideNote=inside===false?'現在地は営業圏外です。営業圏内で最も近い駅を表示しています。':inside===null?'現在地の営業圏判定はできませんでしたが、営業圏内の駅だけを検索しています。':'営業圏内の最寄り駅を表示しています。';
  const areaRail=window.TSUBAME_AREA_RAILWAY_INVENTORY||{operatorCount:0,lineCount:0,stationCount:0,operators:[]};
@@ -3077,16 +3113,8 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  }).join('');
  status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-  const op=[st.operator,st.network,st.line].filter(Boolean).join(' ');
-  const shinkansen=/東海道新幹線|新幹線|Shinkansen/.test(op);
-  const timetableSource=getOfficialStationTimetable(st);
-  const arrivalButtons=shinkansen
-   ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+i+',\'東京方面\')">東京方面行き・公式時刻表</button><button type="button" class="secondary" style="padding:7px 9px;font-size:12px" onclick="openStationDepartureSearch('+i+',\'新大阪方面\')">新大阪方面行き・公式時刻表</button></div>'
-   : timetableSource
-    ? '<button type="button" class="secondary" style="margin-top:6px;padding:7px 9px;font-size:12px" onclick="openStationLastTrainSearch('+i+')">'+eventEscape(timetableSource.label)+'</button>'
-    : '<div class="muted" style="font-size:12px;margin-top:6px">公式時刻表リンク未登録</div>';
-  return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span><div class="muted" style="font-size:12px">'+eventEscape([...new Set([st.operator,st.network,st.line].map(x=>String(x||'').trim()).filter(Boolean))].join(' / ')||'鉄道駅・つばめ営業圏内')+'</div><div id="stationLastTrain_'+i+'">'+renderNagoyaLastTrain(st)+'</div>'+arrivalButtons+'</li>';
- }).join('')+'</ol>';
+   return '<li style="margin:8px 0"><b>'+eventEscape(st.name)+'</b> <span class="muted">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
+  }).join('')+'</ol>';
  requestSubwayNextTrains(false);
 }
 async function loadNearbyStations(lat,lon){
@@ -4143,8 +4171,9 @@ function getOfficialStationTimetable(st){
  if(/愛知高速交通|リニモ|Linimo|東部丘陵線/i.test(operator))return {label:'リニモ・公式時刻表（平日季節別・土休日）',url:'https://www.linimo.jp/language/en/ride/timetable.php'};
  return null;
 }
-function openStationDepartureSearch(index,direction){
- const st=nearbyStationResults[index];if(!st)return;
+function openStationDepartureSearch(index,direction,routeIndex){
+ const group=nearbyStationResults[index];if(!group)return;
+ const st=(group.routes&&group.routes[routeIndex])||group;
  const operator=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
  if(/東海道新幹線|新幹線|Shinkansen/.test(operator)){
   const url=/東京方面/.test(String(direction||''))?'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_east_bound2603.pdf':'https://global.jr-central.co.jp/en/info/timetable/_pdf/shinkansen_west_bound2603.pdf';
@@ -4162,8 +4191,9 @@ function openStationArrivalSearch(index,direction){
  }
  openStationLastTrainSearch(index);
 }
-function openStationLastTrainSearch(index){
- const st=nearbyStationResults[index];if(!st)return;
+function openStationLastTrainSearch(index,routeIndex){
+ const group=nearbyStationResults[index];if(!group)return;
+ const st=(group.routes&&group.routes[routeIndex])||group;
  const source=getOfficialStationTimetable(st);
  if(source&&source.url){openNearbyExternal(source.url);return;}
 }
