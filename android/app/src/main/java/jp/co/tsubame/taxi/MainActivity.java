@@ -986,6 +986,7 @@ public class MainActivity extends Activity {
           if(dep.isEmpty()||direction.isEmpty()||dep.length()>40||direction.length()>100||
              !("平日".equals(day)||"土休日".equals(day))||h<0||h>23||m<0||m>59)
             throw new IOException("地下鉄時刻表の検索条件が不正です");
+          // API 23 compatibility: use the legacy Html.fromHtml overload when validating the official result marker.
           String[] dayCandidates="平日".equals(day)
             ? new String[]{"平日"}
             : new String[]{"土休日","土曜・日曜・祝日","土曜日・日曜日・休日","土日祝","休日"};
