@@ -103,6 +103,12 @@ jobs:
             const schedules=api.getSchedules({name:station,operator:'名古屋市交通局',network:line});
             assert(schedules.length>0,line+' official end table did not resolve '+station);
           }
+          const kamiiidaUp={name:'上飯田',operator:'名古屋市交通局',network:'上飯田線'};
+          const kamiiidaDown={name:'平安通',operator:'名古屋市交通局',network:'上飯田線'};
+          assert.deepEqual(api.getNextTrainDirections(kamiiidaUp),['平安通方面行き'],'Kamiiida station must request the official Heian-dori direction');
+          assert.deepEqual(api.getNextTrainDirections(kamiiidaDown),['犬山・小牧方面行き'],'Heian-dori station must request the official Komaki/Inuyama direction');
+          assert.equal(api.get(kamiiidaUp),null,'Do not fabricate an arrival time from the Kamiiida end timetable');
+          assert.equal(api.get(kamiiidaDown),null,'Do not fabricate an arrival time from the Kamiiida end timetable');
           window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{
             '名城線・名港線':{sourceUrl:'https://www.kotsu.city.nagoya.jp/rp/subway/TRP0000189.htm',endTables:[
               {context:'名城線・名港線 始発・終発時刻 / 名城線左回り方面 / 終発',rows:[['駅名','瑞穂運動場東行'],['金山','0:10']]},
