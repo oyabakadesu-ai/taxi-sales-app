@@ -1,0 +1,38 @@
+name: Higashiyama official timetable source coverage
+
+on:
+  push:
+    branches:
+      - prep/railway-data-ready
+    paths:
+      - 'scripts/verify_higashiyama_official_pages.py'
+      - 'scripts/build_station_data.py'
+      - 'scripts/build_area_railway_inventory.py'
+      - 'scripts/build_area_subway_inventory.py'
+      - '.github/workflows/higashiyama-source-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-official-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out preparation branch
+        uses: actions/checkout@v4
+        with:
+          ref: prep/railway-data-ready
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Rebuild existing service-area station asset
+        run: python3 scripts/build_station_data.py
+      - name: Derive railway and subway inventories from the clipped asset
+        run: |
+          python3 scripts/build_area_railway_inventory.py
+          python3 scripts/build_area_subway_inventory.py
+      - name: Verify official Higashiyama pages for every in-scope station and direction
+        run: python3 scripts/verify_higashiyama_official_pages.py
