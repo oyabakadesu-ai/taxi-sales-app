@@ -116,34 +116,26 @@ def extract_pdf(line, direction, filename, target_names):
             # band, then rank candidates by the actual label-to-row distance
             # instead of preferring the longest string in an overlapping band.
             band = [w for w in edge_words if abs(((w[1] + w[3]) / 2) - y) <= 20]
-            label_text = norm("".join(
-                w[4] for w in sorted(band, key=lambda w: ((w[1] + w[3]) / 2, w[0]))
-            ))
-            candidates = [name for name in target_names if name and norm(name) in label_text]
-            ranked = []
-            for station_name in candidates:
-                normalized_station = norm(station_name)
-                exact_centers = [
-                    (w[1] + w[3]) / 2 for w in band
-                    if norm(w[4]) == normalized_station
+            # Match station labels within individual PDF text rows. A wide
+            # concatenated band can accidentally match 八事 inside 八事日赤
+            # and assign the same station to two neighboring time rows.
+            label_rows = []
+            for label_y, label_group in row_groups(band):
+                row_text = norm("".join(
+                    w[4] for w in sorted(label_group, key=lambda w: w[0])
+                ))
+                row_candidates = [
+                    name for name in target_names
+                    if name and norm(name) in row_text
                 ]
-                fragment_centers = [
-                    (w[1] + w[3]) / 2 for w in band
-                    if len(norm(w[4])) >= 2 and norm(w[4]) in normalized_station
-                ]
-                label_centers = exact_centers or fragment_centers
-                # A few terminal labels are split into glyph fragments in
-                # the PDF text layer, so their concatenated name is present
-                # but no individual word equals a station-name fragment.
-                # In that case use the nearest glyph baseline within the
-                # already name-matched band as the positional fallback.
-                if not label_centers:
-                    label_centers = [(w[1] + w[3]) / 2 for w in band]
-                distance = min((abs(center - y) for center in label_centers), default=999.0)
-                ranked.append((distance, station_name))
-            if not ranked:
+                if row_candidates:
+                    # Prefer the most specific full station name within a row
+                    # (e.g. 八事日赤 over its prefix 八事).
+                    station_name = max(row_candidates, key=lambda name: len(norm(name)))
+                    label_rows.append((abs(label_y - y), station_name))
+            if not label_rows:
                 continue
-            distance, station = min(ranked, key=lambda item: item[0])
+            distance, station = min(label_rows, key=lambda item: item[0])
             candidates_by_station.setdefault(station, []).append((distance, y, times, side))
     for station, candidates in candidates_by_station.items():
         if any(item[0] >= 999 for item in candidates):
