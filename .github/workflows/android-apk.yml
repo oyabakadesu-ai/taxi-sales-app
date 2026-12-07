@@ -131,6 +131,30 @@ jobs:
           parsed=parseNext('平日 02時00分以降の時刻表です。3時。05分。5時。00分。','02','00');
           assert.equal(parsed.next.time,'03:05','subway parser must keep a 3 AM departure ahead of a 5 AM departure');
           global.window={};
+          require('./android/app/src/main/assets/www/area-subway-stations.generated.js');
+          const serviceAreaSubway=window.TSUBAME_AREA_SUBWAY_STATIONS;
+          require('./android/app/src/main/assets/www/nagoya-subway-overnight.generated.js');
+          const overnight=window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA;
+          assert(overnight&&overnight.serviceDateStart==='2026-12-31'&&overnight.serviceDateEnd==='2027-01-01','official overnight timetable date range incorrect');
+          for(const line of ['東山線','名城線','名港線','鶴舞線','桜通線']){
+            const expected=(serviceAreaSubway.lines[line]||[]).map(x=>x.name).sort();
+            const actual=Object.keys(overnight.lines[line].stations||{}).sort();
+            assert.deepStrictEqual(actual,expected,line+' overnight PDF data must cover exactly the service-area stations');
+            for(const station of actual){
+              const records=overnight.lines[line].stations[station];
+              assert(records.length>0&&records.every(x=>Array.isArray(x.times)&&x.times.length>0),line+' '+station+' must have official times');
+            }
+          }
+          const overnightStart=appHtml.indexOf('function getNagoyaOvernightNextDepartures');
+          const overnightEnd=appHtml.indexOf('function renderNagoyaSubwayLastTrain',overnightStart);
+          assert(overnightStart>=0&&overnightEnd>overnightStart,'official overnight departure selector missing');
+          const selectOvernight=new Function('window',appHtml.slice(overnightStart,overnightEnd)+';return getNagoyaOvernightNextDepartures;')(window);
+          window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA={lines:{東山線:{stations:{名古屋:[{direction:'高畑行き',times:['23:51','00:26','00:56','01:26'],arrivalOnly:false},{direction:'藤が丘行き',times:['23:55','00:30','01:00'],arrivalOnly:false}]}}}};
+          let overnightNext=selectOvernight('名古屋','東山線',new Date(2026,11,31,23,55));
+          assert.deepStrictEqual(overnightNext.map(x=>x.next),['00:26','00:30'],'Dec 31 overnight next departures must roll past midnight');
+          overnightNext=selectOvernight('名古屋','東山線',new Date(2027,0,1,0,31));
+          assert.deepStrictEqual(overnightNext.map(x=>x.next),['00:56','01:00'],'Jan 1 overnight next departures must use the next service minutes');
+          window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA=overnight;
           require('./android/app/src/main/assets/www/nagoya-subway-end-data.generated.js');
           const official=window.TSUBAME_NAGOYA_SUBWAY_END_DATA;
           assert(official&&official.lines,'official Nagoya subway data missing');
