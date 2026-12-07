@@ -3814,11 +3814,12 @@ function requestSubwayNextTrains(force){
    });
   });
  });
- subwayNextQueue=requests.slice(0,24);
+ // 近隣駅に含まれる地下鉄の全路線・全方面を省略せず確認する。
+ subwayNextQueue=requests;
  if(!subwayNextQueue.length)return;
  subwayNextBusy=true;subwayNextFetchAt=Date.now();
  const status=document.getElementById('nearbyStationsStatus');
- if(status)status.textContent='アッシーが公式時刻表に接続し、開いた時刻以降の地下鉄の次発を確認しています…';
+ if(status)status.textContent='アッシーが公式時刻表に接続し、開いた時刻以降の地下鉄の次発を確認しています…（全'+subwayNextQueue.length+'方面）';
  sendNextSubwayQuery();
 }
 function sendNextSubwayQuery(){
@@ -3839,7 +3840,7 @@ function parseSubwayNextTimes(html,hour,minute){
  while((match=hourPattern.exec(scheduleText))!==null){
   const h=Number(match[1]),minutes=match[2].match(/(\d{1,2})分/g)||[];
   minutes.forEach(value=>{
-   const m=Number(value.match(/\d+/)[0]);if(h<=23&&m<=59){
+   const m=Number(value.match(/\d+/)[0]);if(h<=24&&m<=59){
     let total=h*60+m;if(h<4)total+=1440;
     times.push({time:String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),total});
    }
@@ -3859,7 +3860,7 @@ window.receiveSubwayNextTrain=function(raw){
   const key=item.station+'|'+item.direct;
   if(result.ok){
    const parsed=parseSubwayNextTimes(result.html,item.hour,item.minute);
-   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
+   window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:parsed.next&&parsed.next.time,isLast:parsed.isLast,hasSchedule:parsed.validPage&&parsed.times.length>0,queriedAt:Number(result.queriedAt)||Date.now(),url:result.url,error:''};
   }else{
    window.TSUBAME_SUBWAY_NEXT_DATA[key]={station:item.station,line:item.line,direction:item.direct.split('&').slice(1).join('&'),next:null,isLast:false,hasSchedule:false,error:String(result.error||'取得失敗')};
   }
