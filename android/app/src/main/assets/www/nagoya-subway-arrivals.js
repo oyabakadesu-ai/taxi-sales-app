@@ -90,7 +90,8 @@
     const trains=[];
     // 上飯田線の終発表は複数の終電（犬山行・小牧行・上飯田行）が
     // 行ごとに並ぶため、「終発」行だけでなく後続の全行を調べる。
-    const kamiiidaRows=rawRows.slice(stationHeaderIndex+1);
+    const terminalStartIndex=rawRows.findIndex((row,index)=>index>stationHeaderIndex&&Array.isArray(row)&&row.some(cell=>/終発/.test(String(cell||''))));
+    const kamiiidaRows=terminalStartIndex>=0?rawRows.slice(terminalStartIndex):[];
     kamiiidaRows.forEach(row=>{
      if(!Array.isArray(row))return;
      const raw=String(row[stationColumn]||'').trim();
