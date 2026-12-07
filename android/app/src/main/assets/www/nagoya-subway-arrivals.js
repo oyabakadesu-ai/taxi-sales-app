@@ -88,8 +88,9 @@
     const stationColumn=headers.findIndex(x=>normalize(x)===station);
     if(stationColumn<0)continue;
     const trains=[];
-    const simpleEndRow=rawRows.find(row=>Array.isArray(row)&&/終発/.test(String(row[0]||'')));
-    const kamiiidaRows=simpleEndRow?[simpleEndRow]:rawRows.slice(stationHeaderIndex+1);
+    // 上飯田線の終発表は複数の終電（犬山行・小牧行・上飯田行）が
+    // 行ごとに並ぶため、「終発」行だけでなく後続の全行を調べる。
+    const kamiiidaRows=rawRows.slice(stationHeaderIndex+1);
     kamiiidaRows.forEach(row=>{
      if(!Array.isArray(row))return;
      const raw=String(row[stationColumn]||'').trim();
@@ -100,7 +101,7 @@
      if(holiday)trains.push({direction:'犬山・小牧方面（土休日）',time:String(Number(holiday[1])).padStart(2,'0')+':'+holiday[2],terminalArrival:/着/.test(raw)});
      if(!weekday&&!holiday){
       const time=normalizeOfficialTime(raw);
-      if(time)trains.push({direction:(raw.match(/（([^）]+行））/)||[])[1]||'犬山・小牧方面',time,terminalArrival:/着/.test(raw)});
+      if(time)trains.push({direction:(raw.match(/（([^）]+行)）/)||[])[1]||'犬山・小牧方面',time,terminalArrival:/着/.test(raw)});
      }
     });
     if(trains.length)found.push({line,url:data.sourceUrl||SOURCE_URLS[line],station,rows:rawRows,labels:[],forwardColumns:[],trains,context:String(table.context||''),allowEstimate:false});
