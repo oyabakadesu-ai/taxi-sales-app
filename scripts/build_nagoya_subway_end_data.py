@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fetch and preserve every station/direction row from Nagoya City official subway end-time pages.
+"""Fetch and preserve every station/direction row from all Nagoya City subway end-time pages.
 
-This stage intentionally stores official departure rows only. It does not mislabel
-intermediate-station departures as arrivals; a later verified segment-time pass
-will derive clearly marked arrival estimates.
+Only values explicitly printed by the official timetable are preserved. Intermediate
+stations are not assigned estimated arrival times; terminal arrivals retain the
+official 着 marker.
 """
 import json
 import urllib.request
