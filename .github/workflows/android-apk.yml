@@ -21,6 +21,7 @@ on:
       - 'scripts/build_area_subway_inventory.py'
       - 'scripts/build_station_data.py'
       - 'scripts/inspect_nagoya_subway_end_pages.py'
+      - 'scripts/inspect_higashiyama_pocket_timetable_zip.py'
       - 'scripts/build_nagoya_subway_end_data.py'
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
