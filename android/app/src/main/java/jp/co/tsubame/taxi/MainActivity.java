@@ -897,7 +897,7 @@ public class MainActivity extends Activity {
   private String downloadVenueHtml(String address) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
-    if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
+    if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
        "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
@@ -971,7 +971,7 @@ public class MainActivity extends Activity {
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
           "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
-        boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) ||
+        boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) || "map.kotsu.city.nagoya.jp".equals(host) || "prd.kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
           "www.kintetsu.co.jp".equals(host) || "www.aikanrailway.co.jp".equals(host) || "www.toyotetsu.com".equals(host);
         if(!(eventHost||searchHost||railHost)) return;
