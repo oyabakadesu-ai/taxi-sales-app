@@ -5137,13 +5137,13 @@ function setupAppNavigation(){
   const move=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
   move('analysisGoalSection');move('dailyChartSection');move('weekdayChartSection');move('otherChartsSection');
   const other=document.getElementById('otherChartsSection');
-  ['analysisKpiCards','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>move(id,other||inline));
+  ['recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>move(id,other||inline));
   tiles.insertAdjacentElement('afterend',inline);
  }
  const cards=main.querySelector(':scope > .cards');
- if(cards&&detailContent){cards.id='analysisKpiCards';detailContent.insertBefore(cards,detailContent.firstChild);cards.classList.add('hidden')}
+ if(cards&&detailContent){cards.id='analysisKpiCards';const other=document.getElementById('otherChartsSection');if(other){other.insertBefore(cards,other.firstChild);cards.classList.remove('hidden')}else detailContent.insertBefore(cards,detailContent.firstChild)}
  const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
- ['recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hidden')});
+ // recentWorkPanel / dispatchAnalysisPanel は「その他の分析」展開内で表示する。
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
