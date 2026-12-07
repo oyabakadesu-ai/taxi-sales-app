@@ -4026,7 +4026,7 @@ function getNagoyaOvernightNextDepartures(station,line,openedAt){
    const m=String(value).match(/^(\\d{1,2}):(\\d{2})$/);if(!m)return null;
    const hour=Number(m[1]),minute=Number(m[2]);
    return {time:String(hour).padStart(2,'0')+':'+m[2],total:(hour<6?1440:0)+hour*60+minute};
-  }).filter(value=>value&&value.total>=query).sort((a,b)=>a.total-b.total);
+  }).filter(value=>value&&value.total>query).sort((a,b)=>a.total-b.total);
   return {direction:record.direction,next:future.length?future[0].time:null,isLast:future.length===1,hasSchedule:true};
  }).filter(item=>item.next);
 }
