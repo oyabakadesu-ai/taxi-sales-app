@@ -77,9 +77,9 @@ jobs:
                   with urllib.request.urlopen(request, timeout=20) as response:
                       raw = response.read().decode("utf-8", errors="replace")
                       plain = re.sub(r"<[^>]+>", " ", html.unescape(raw))
-                      plain = re.sub(r"\\s+", " ", plain).strip()
+                      plain = re.sub(r"\s+", " ", plain).strip()
                       marker = "以降の時刻表です" in plain
-                      times = re.findall(r"(?:[0-2]?\\d)\\s*時\\s*[。．.]?\\s*\\d{1,2}\\s*分|[0-2]?\\d:\\d{2}", plain)
+                      times = re.findall(r"(?:[0-2]?\d)\s*時\s*[。．.]?\s*\d{1,2}\s*分|[0-2]?\d:\d{2}", plain)
                       print(f"[{station} / {direction}] HTTP {response.status}; timetable_marker={marker}; times={times[:8]}; text={plain[:320]}")
               except Exception as exc:
                   print(f"[{station} / {direction}] REQUEST_ERROR: {type(exc).__name__}: {exc}")
@@ -311,7 +311,7 @@ jobs:
           if(shinkansenRoot.status==='available'){
             assert(shinkansenNext&&shinkansenNext.length===2,'Shinkansen next-departure data must cover Tokyo and Shin-Osaka directions');
             assert(shinkansenNext.some(t=>t.direction==='東京方面')&&shinkansenNext.some(t=>t.direction==='新大阪方面'),'Shinkansen next-departure directions are incomplete');
-            assert(shinkansenNext.every(t=>t.hasSchedule&&t.next&&/^\\d{2}:\\d{2}$/.test(t.next)&&t.sourceUrl.includes('jr-central.co.jp')),'Shinkansen next-departure time/source invalid');
+            assert(shinkansenNext.every(t=>t.hasSchedule&&t.next&&/^\d{2}:\d{2}$/.test(t.next)&&t.sourceUrl.includes('jr-central.co.jp')),'Shinkansen next-departure time/source invalid');
           }else{
             assert.equal(shinkansenNext,null,'Unverified Shinkansen departure times must not be displayed');
           }
