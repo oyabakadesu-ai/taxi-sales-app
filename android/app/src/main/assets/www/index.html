@@ -3802,17 +3802,14 @@ function requestSubwayNextTrains(force){
   const identified=api.getLine?api.getLine(st):null;
   if(!identified||!identified.line)return;
   const schedules=api.getSchedules(st)||[];
-  schedules.forEach(schedule=>{
-   // 駅の行に実際の時刻がある方面だけ取得し、空欄方面の誤った「時刻未確認」表示を避ける。
-   const directions=(schedule.trains||[]).map(t=>t.direction);
-   directions.forEach(direction=>{
+  const directions=api.getNextTrainDirections?api.getNextTrainDirections(st):schedules.flatMap(schedule=>(schedule.trains||[]).map(t=>t.direction));
+  directions.forEach(direction=>{
     const label=String(direction||'').trim();if(!label)return;
-    const lineParam=(schedule.line==='名城線'||schedule.line==='名港線')?'名城線・名港線':schedule.line;
+    const lineParam=(identified.line==='名城線'||identified.line==='名港線')?'名城線・名港線':identified.line;
     const direct=lineParam+'&'+label;
     const key=st.name+'|'+direct;
     if(seen.has(key))return;seen.add(key);
     requests.push({station:String(st.name||'').replace(/駅$/,''),line:identified.line,direct,dayType,hour,minute,index:nearbyStationResults.indexOf(st)});
-   });
   });
  });
  // 近隣駅に含まれる地下鉄の全路線・全方面を省略せず確認する。
