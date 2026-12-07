@@ -3715,7 +3715,7 @@ function getNagoyaSubwayArrivalEstimate(st){
 function renderNagoyaSubwayLastTrain(st){
  const data=getNagoyaSubwayArrivalEstimate(st);
  if(!data||!data.trains.length){
-  const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\\bM\\s*0?\\d{1,2}\\b/i.test([st.line,st.network].join(' '));
+  const isMeijo=/名城線/.test([st.operator,st.network,st.line,st.brand].join(' '))||/\bM\s*0?\d{1,2}\b/i.test([st.line,st.network].join(' '));
   return '<div class="muted" style="margin-top:6px;padding:7px 9px;border-radius:8px;background:#f3f6f8">地下鉄のこの駅・方面の公式時刻はまだ確認できていません。発車時刻から到着時刻を推測することはしません。<div style="margin-top:3px">'+(isMeijo?'名城線は方面別の公式終発表を確認中です。':'公式時刻表をご確認ください。')+'</div></div>';
  }
  const hasDepartures=data.trains.some(t=>t.kind==='departure');
