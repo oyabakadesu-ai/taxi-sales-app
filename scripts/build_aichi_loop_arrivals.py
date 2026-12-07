@@ -98,7 +98,7 @@ def main():
  # explicitly assigns to Aichi Loop Railway. Never ship all-line data by accident.
  inventory_path=ROOT/'android/app/src/main/assets/www/area-railway-inventory.generated.js'
  inventory_text=inventory_path.read_text(encoding='utf-8')
- inventory_match=re.search(r'window\\.TSUBAME_AREA_RAILWAY_INVENTORY\\s*=\\s*(\\{.*\\})\\s*;',inventory_text,re.S)
+ inventory_match=re.search(r'window\.TSUBAME_AREA_RAILWAY_INVENTORY\s*=\s*(\{.*\})\s*;',inventory_text,re.S)
  if not inventory_match: raise RuntimeError('Service-area railway inventory could not be read for Aichi Loop filtering')
  inventory=json.loads(inventory_match.group(1))
  operator=next((x for x in inventory.get('operators',[]) if x.get('name')=='愛知環状鉄道'),None)
