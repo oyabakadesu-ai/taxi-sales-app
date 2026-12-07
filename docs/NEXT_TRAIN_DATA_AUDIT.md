@@ -1,0 +1,61 @@
+# Next-train timetable data audit
+
+Status: preparation only. This audit does not change the Android app UI or enable next-train display.
+
+## Display contract
+
+- On app open or manual refresh, use the device's current local date/time.
+- For each nearby station (maximum three) and each supported direction, show the earliest official service strictly after the current instant.
+- If that service is the final service for its direction and operating date, keep its time visible and add the 終電 badge.
+- If the complete official timetable proves there is no later service, show 本日の運行終了.
+- If the timetable is incomplete or unverified, show 時刻表未対応; never infer a time or claim service has ended.
+- Keep intermediate-station official times as departures unless the source explicitly marks an arrival. Do not estimate arrival times.
+- Keep after-midnight services attached to the operating date shown by the source.
+
+## Current code audit
+
+The existing railway adapters are end-of-day extractors, not next-train datasets. They must not be reused as if they contain all services.
+
+| Operator / line group | Existing source/extractor | Current retained data | Work needed for next-train |
+|---|---|---|---|
+| Nagoya subway (6 lines) | Official Nagoya City Transportation Bureau pages; `build_nagoya_subway_end_data.py` | Start/end tables only | Find/parse full station-direction timetables for weekday and holiday calendars; preserve all services and through trains |
+| Meitetsu (9 lines) | Official route timetable PDFs; `build_meitetsu_arrivals.py` | Parser sees station rows but output collapses each station/day/direction to the maximum time | Preserve every official station time, destinations/train types and weekday/holiday variants; validate 72 service-area stations |
+| Aonami | Official station timetable PDFs; `build_aonami_arrivals.py` | One last stop-time per station/direction/day type | Preserve every station-row time and distinguish station departure from explicitly printed arrival |
+| Aichi Loop | Official full timetable PDF; `build_aichi_loop_arrivals.py` | One maximum time per station/direction | Preserve all station-row times; validate four service-area stations and both directions |
+| Linimo | Official station-specific departure PDFs; `build_linimo_arrivals.py` | Parser extracts all times, but generator writes only `max(times)` | Pilot candidate: retain all times by direction and timetable bucket; test overnight rollover and seasonal weekday variants |
+| Kintetsu Nagoya Line | Official T5 station timetable endpoint; `build_kintetsu_arrivals.py` | One last departure per station/direction/day type | Parse all departure rows; investigate official reverse-direction/terminal arrival source where selector is unavailable |
+| Tokaido Shinkansen | JR Central official directional PDFs; `build_shinkansen_arrivals.py` | Last arrival at Nagoya only | Retain every official Nagoya stop time, with explicit arrival semantics; Nagoya only remains the scope |
+| JR Central conventional rail | Official JR Central station timetable/search pages | No complete offline extractor in current pipeline | Identify a stable official source and data format; extract only service-area stations |
+| Johoku Line / Guideway Bus | Operator official timetable pages | No complete offline extractor in current pipeline | Identify official downloadable/structured schedules and station/stop coverage |
+
+## Confirmed official source entry points (checked 2026-12-07)
+
+- Meitetsu route timetable page: https://www.meitetsu.co.jp/train/timetable/ (2026-03-14 timetable PDFs, weekday and Saturday/holiday pages).
+- Nagoya City Transportation Bureau station timetable selector: https://www.kotsu.city.nagoya.jp/rp/subway/timetable.html
+- Aichi Loop timetable page: https://www.aikanrailway.co.jp/timetable/ (station departure times and printable full timetable).
+- Aonami station/timetable index: https://www.aonamiline.co.jp/ (station-specific timetable links).
+
+These entry points confirm source discovery only; they do not yet prove complete extraction, day-type coverage, or station-level correctness.
+
+## Required data record
+
+Every extracted service should carry at least:
+- operator, line, station, route key and direction;
+- official displayed time and a timezone-aware departure/arrival instant for a specific operating date;
+- operating date / service-day identifier;
+- explicit `kind` (`official-departure` or `official-arrival`);
+- weekday/holiday/seasonal timetable type;
+- destination/train type when shown by the source;
+- exact official source URL and timetable revision;
+- completeness status for the station + direction + service date.
+
+A last-train badge is permitted only when the station/direction/service-date dataset is explicitly marked complete and the selected row is the last row in that complete set.
+
+## Release gate
+
+Do not load the selector into the Android app, change the nearby-station UI, or publish an APK until:
+1. Full official timetable extraction is implemented for the intended service-area coverage.
+2. Every station/direction/day-type has a coverage report and source URL.
+3. Overnight, holiday, special-day, destination, and explicit arrival/departure semantics pass tests.
+4. The existing Android CI version metadata mismatch is fixed separately.
+5. The complete app integration test suite and APK build pass.
