@@ -96,7 +96,7 @@ jobs:
           data=urlencode(fields).encode()
           try:
               post=Request(target,data=data,headers={**headers,"Content-Type":"application/x-www-form-urlencoded"})
-              with opener.open(post,timeout=20) as r:
+              with open_with_retry(opener,post) as r:
                   body=r.read().decode("utf-8","replace")
                   print("POST_RESULT","STATUS",r.status,"FINAL",r.geturl(),"BYTES",len(body),flush=True)
                   p=FormParser(); p.feed(body); print("RESULT_FORMS",p.forms,flush=True)
@@ -114,7 +114,7 @@ jobs:
                   print("RESULT_TEXT",re.sub(r"\\s+"," ",re.sub(r"<[^>]+>"," ",body))[:1800],flush=True)
                   for result_url in result_links:
                       get=Request(result_url,headers={**headers,"Referer":r.geturl()})
-                      with opener.open(get,timeout=20) as rr:
+                      with open_with_retry(opener,get) as rr:
                           result_html=rr.read().decode("utf-8","replace")
                           result_text=re.sub(r"\\s+"," ",re.sub(r"<[^>]+>"," ",htmlmod.unescape(result_html)))
                           print("TIMETABLE_RESULT","STATUS",rr.status,"URL",rr.geturl(),"BYTES",len(result_html),"TEXT",result_text[:1400],flush=True)
@@ -168,12 +168,25 @@ jobs:
                       self.select=None
                   elif tag=="form": self.form=None
 
+          def open_with_retry(opener, request, timeout=45, attempts=3):
+              last_error = None
+              for attempt in range(attempts):
+                  try:
+                      return opener.open(request, timeout=timeout)
+                  except Exception as exc:
+                      last_error = exc
+                      if attempt + 1 < attempts:
+                          wait = 2 * (attempt + 1)
+                          print(f"NETWORK_RETRY {attempt+1}/{attempts-1}: {type(exc).__name__}: {exc}; wait={wait}s", flush=True)
+                          time.sleep(wait)
+              raise last_error
+
           failures=[]
           for station, terminal in CASES:
               opener=build_opener(HTTPCookieProcessor(CookieJar()))
               try:
                   home=Request(BASE+"/Yomiage/SubWayDia/EkiInputTxtRdDirect",headers=HEADERS)
-                  with opener.open(home,timeout=20) as response:
+                  with open_with_retry(opener,home) as response:
                       p=Parser(); p.feed(response.read().decode("utf-8","replace"))
                   if not p.forms: raise RuntimeError("official search form missing")
                   form=p.forms[0]; fields={}
@@ -186,7 +199,7 @@ jobs:
                   post=Request(urljoin(BASE,form["action"]),data=urlencode(fields).encode(),
                       headers={**HEADERS,"Referer":BASE+"/Yomiage/SubWayDia/EkiInputTxtRdDirect",
                                "Content-Type":"application/x-www-form-urlencoded"})
-                  with opener.open(post,timeout=20) as response:
+                  with open_with_retry(opener,post) as response:
                       line_url=response.geturl()
                       body=response.read().decode("utf-8","replace")
                   lp=Parser(); lp.feed(body)
@@ -197,7 +210,7 @@ jobs:
                       if direct.endswith(terminal) or (terminal in ("右回り","左回り") and "["+terminal+"]" in direct): chosen=link; break
                   if not chosen: raise RuntimeError("official direction link missing: "+terminal+"; links="+str(links))
                   get=Request(chosen,headers={**HEADERS,"Referer":line_url})
-                  with opener.open(get,timeout=20) as response:
+                  with open_with_retry(opener,get) as response:
                       result_html=response.read().decode("utf-8","replace")
                       status=response.status
                   rp=Parser(); rp.feed(result_html)
