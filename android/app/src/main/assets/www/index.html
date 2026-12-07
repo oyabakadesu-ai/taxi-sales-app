@@ -3061,7 +3061,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  }).join('')+'</ol>';
 }
 async function loadNearbyStations(lat,lon){
- requestHigashiyamaOfficialPage(false);
+ requestNagoyaSubwayOfficialPages(false);
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
  const location=nagoyaLastLocation&&nagoyaLastLocation.lat===lat&&nagoyaLastLocation.lon===lon?nagoyaLastLocation:{lat,lon};
@@ -3659,7 +3659,7 @@ function toggleShipDateDetails(button){
 function openShipInfoSource(url){openNearbyExternal(url)}
 
 function refreshNearbyStations(){
- requestHigashiyamaOfficialPage(true);
+ requestNagoyaSubwayOfficialPages(true);
  const box=document.getElementById('nearbyStationsList');
  const status=document.getElementById('nearbyStationsStatus');
  if(box)box.textContent='駅情報を更新しています…';
@@ -3681,51 +3681,61 @@ function searchNearbyEvents(){
  openNearbyExternal('https://www.google.com/search?q='+encodeURIComponent(q));
 }
 
-let higashiyamaFetchInFlight=false;
-let higashiyamaLastFetchAt=0;
-function requestHigashiyamaOfficialPage(force){
- if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchHigashiyamaEndPage)return;
+let nagoyaSubwayFetchInFlight=false;
+let nagoyaSubwayLastFetchAt=0;
+function requestNagoyaSubwayOfficialPages(force){
+ if(!window.AndroidSubwayOfficialBridge||!AndroidSubwayOfficialBridge.fetchNagoyaSubwayEndPages)return;
  const now=Date.now();
- if(higashiyamaFetchInFlight)return;
- if(!force&&now-higashiyamaLastFetchAt<5*60*1000)return;
- higashiyamaFetchInFlight=true;
+ if(nagoyaSubwayFetchInFlight)return;
+ if(!force&&now-nagoyaSubwayLastFetchAt<5*60*1000)return;
+ nagoyaSubwayFetchInFlight=true;
  const status=document.getElementById('nearbyStationsStatus');
- if(status)status.textContent='アッシーが名古屋市交通局の公式サイトへ接続して東山線の終発情報を確認しています…';
- AndroidSubwayOfficialBridge.fetchHigashiyamaEndPage();
+ if(status)status.textContent='アッシーが名古屋市交通局の公式サイトへ接続して地下鉄全線の終発情報を確認しています…';
+ AndroidSubwayOfficialBridge.fetchNagoyaSubwayEndPages();
 }
-window.receiveHigashiyamaOfficialPage=function(raw){
- higashiyamaFetchInFlight=false;
+window.receiveNagoyaSubwayOfficialPages=function(raw){
+ nagoyaSubwayFetchInFlight=false;
  let result;
  try{result=JSON.parse(String(raw||'{}'));}catch(e){result={ok:false,error:'公式ページ応答を解析できませんでした'};}
  const status=document.getElementById('nearbyStationsStatus');
  if(!result.ok){
-  window.TSUBAME_SUBWAY_LIVE_STATUS='公式サイト確認失敗：'+String(result.error||'原因不明');
+  window.TSUBAME_SUBWAY_LIVE_STATUS='地下鉄公式サイト確認失敗：'+String(result.error||'原因不明');
   if(status)status.textContent=window.TSUBAME_SUBWAY_LIVE_STATUS;
   return;
  }
  try{
-  const doc=new DOMParser().parseFromString(String(result.html||''),'text/html');
-  const tables=Array.from(doc.querySelectorAll('table')).map(table=>{
-   let heading='';
+  const lines={};
+  const pages=Array.isArray(result.pages)?result.pages:[];
+  if(pages.length<5)throw new Error('取得ページ数が不足しています（'+pages.length+'/5）');
+  pages.forEach(page=>{
+   const doc=new DOMParser().parseFromString(String(page.html||''),'text/html');
    const headings=Array.from(doc.querySelectorAll('h1,h2,h3,h4'));
-   headings.forEach(el=>{if(el.compareDocumentPosition(table)&Node.DOCUMENT_POSITION_FOLLOWING)heading=el.textContent.replace(/\\s+/g,' ').trim();});
-   const rows=Array.from(table.querySelectorAll('tr')).map(tr=>Array.from(tr.querySelectorAll('th,td')).map(cell=>cell.textContent.replace(/\\s+/g,' ').trim())).filter(row=>row.length);
-   return {context:heading,rows};
-  }).filter(t=>t.rows.length);
-  const endTables=tables.filter(t=>/終発/.test(t.context)||t.rows.some(row=>row.some(cell=>/終発/.test(cell))));
-  const valid=endTables.filter(t=>t.rows.some(row=>row.some(cell=>/駅名/.test(cell)))&&t.rows.length>=2);
-  if(valid.length<2)throw new Error('公式ページから藤が丘方面・高畑方面の終発表を特定できませんでした（検出 '+valid.length+' 表）');
+   const tables=Array.from(doc.querySelectorAll('table')).map(table=>{
+    const preceding=headings.filter(el=>el.compareDocumentPosition(table)&Node.DOCUMENT_POSITION_FOLLOWING);
+    const context=preceding.slice(-4).map(el=>el.textContent.replace(/\s+/g,' ').trim()).filter(Boolean).join(' / ');
+    const rows=Array.from(table.querySelectorAll('tr')).map(tr=>Array.from(tr.querySelectorAll('th,td')).map(cell=>cell.textContent.replace(/\s+/g,' ').trim())).filter(row=>row.length);
+    return {context,rows};
+   }).filter(t=>t.rows.length);
+   const endTables=tables.filter(t=>/終発/.test(t.context)||t.rows.some(row=>row.some(cell=>/終発/.test(cell))));
+   const valid=endTables.filter(t=>t.rows.length>=2);
+   if(!valid.length)throw new Error(page.line+'の終発表を特定できませんでした');
+   lines[page.line]={line:page.line,sourceUrl:page.url,tables,endTables:valid,tableCount:tables.length,endTableCount:valid.length,rowCount:valid.reduce((n,t)=>n+t.rows.length,0)};
+  });
+  const expected=['東山線','名城線・名港線','鶴舞線','桜通線','上飯田線'];
+  expected.forEach(name=>{if(!lines[name])throw new Error(name+'の公式時刻表がありません');});
   window.TSUBAME_NAGOYA_SUBWAY_END_DATA={
-   scope:'東山線・公式サイトからアプリ内で直接取得',
+   scope:'名古屋市営地下鉄全線・公式サイトからアプリ内で直接取得',
    retrievedAt:Number(result.retrievedAt)||Date.now(),
-   sourceNote:'途中駅は公式発車時刻、終点は公式表記の到着時刻',
-   lines:{'東山線':{line:'東山線',sourceUrl:result.url,tables:tables,endTables:valid,tableCount:tables.length,endTableCount:valid.length,rowCount:valid.reduce((n,t)=>n+t.rows.length,0)}}
+   sourceNote:'途中駅は公式発車時刻、終点は公式表記の到着時刻。公式ページに土休日差分がある場合はその情報を保持。',
+   lines
   };
-  window.TSUBAME_SUBWAY_LIVE_STATUS='東山線の公式サイト確認済み（'+new Date(window.TSUBAME_NAGOYA_SUBWAY_END_DATA.retrievedAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）';
+  nagoyaSubwayLastFetchAt=Date.now();
+  const rowCount=Object.values(lines).reduce((n,line)=>n+line.rowCount,0);
+  window.TSUBAME_SUBWAY_LIVE_STATUS='地下鉄全線の公式サイト確認済み（5ページ・'+rowCount+'行 / '+new Date(window.TSUBAME_NAGOYA_SUBWAY_END_DATA.retrievedAt).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+'）';
   if(Array.isArray(nearbyStationResults))nearbyStationResults.forEach((st,i)=>{const el=document.getElementById('stationLastTrain_'+i);if(el)el.innerHTML=renderNagoyaLastTrain(st);});
   if(status)status.textContent=window.TSUBAME_SUBWAY_LIVE_STATUS;
  }catch(e){
-  window.TSUBAME_SUBWAY_LIVE_STATUS='公式サイトには接続できましたが、東山線時刻表の解析に失敗：'+(e.message||'形式不明');
+  window.TSUBAME_SUBWAY_LIVE_STATUS='地下鉄公式サイトには接続できましたが、時刻表の解析に失敗：'+(e.message||'形式不明');
   if(status)status.textContent=window.TSUBAME_SUBWAY_LIVE_STATUS;
  }
 };
