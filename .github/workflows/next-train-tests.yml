@@ -5,6 +5,8 @@ on:
     paths:
       - 'lib/next-train-selector.js'
       - 'tests/next-train-selector.test.js'
+      - 'lib/nagoya-subway-voice-result.js'
+      - 'tests/nagoya-subway-voice-result.test.js'
       - 'scripts/build_linimo_full_timetable.py'
       - 'tests/test_linimo_full_timetable.py'
       - 'scripts/inspect_nagoya_subway_voice_form.py'
@@ -29,6 +31,8 @@ jobs:
         run: python scripts/inspect_nagoya_subway_voice_form.py
       - name: Run isolated next-train logic tests
         run: node tests/next-train-selector.test.js
+      - name: Run Nagoya subway voice-result parser tests
+        run: node tests/nagoya-subway-voice-result.test.js
       - name: Run Linimo full-timetable parser fixture tests
         run: python tests/test_linimo_full_timetable.py
       - name: Build offline station data and taxi service-area inventory
