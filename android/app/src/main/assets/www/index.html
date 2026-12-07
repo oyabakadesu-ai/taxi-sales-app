@@ -632,6 +632,7 @@ function analysisFare(row){
  }
  return null;
 }
+function analysisDistanceText(value){const raw=String(value??'').trim();if(!raw)return '—';return /km$/i.test(raw)?raw:raw+'km';}
 function analysisCompanyLabel(row){
  const raw=String(row.dispatchMark||row.dispatch||row.company||'').trim();
  if(/uber/i.test(raw))return 'Uber';
@@ -670,7 +671,7 @@ function renderRideRanking(rides,shift){
     '<div><small>乗車時刻</small><b>'+escapeHtml(r.boardTime||'—')+'</b></div>'+
     '<div><small>降車時刻</small><b>'+escapeHtml(r.alightTime||'—')+'</b></div>'+
     '<div><small>所要時間</small><b>'+escapeHtml(ride.duration===null?'—':formatDuration(ride.duration))+'</b></div>'+
-    '<div><small>営業Km</small><b>'+escapeHtml(r.distance===undefined||r.distance===null?'—':String(r.distance)+'km')+'</b></div>'+
+    '<div><small>営業Km</small><b>'+escapeHtml(r.distance===undefined||r.distance===null?'—':analysisDistanceText(r.distance))+'</b></div>'+
     '<div><small>乗車場所</small><b>'+escapeHtml(r.boardPlace||'—')+'</b></div>'+
     '<div><small>降車場所</small><b>'+escapeHtml(r.alightPlace||'—')+'</b></div>'+
     '<div><small>配車会社</small><b>'+escapeHtml(ride.company)+'</b></div>'+
@@ -724,7 +725,7 @@ function openAnalysisDay(date){
  openAnalysisDetail('day');
  const el=document.getElementById('analysisDayDetail');if(!el)return;
  const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・営業時間 '+escapeHtml(formatDuration(durationMinutes(record.startTime,record.endTime)))+'</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
- const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map((x)=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(x.row.distance===undefined?'—':String(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+ (x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
+ const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map((x)=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(analysisDistanceText(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+ (x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
  el.innerHTML='<h3>'+escapeHtml(dateLabel)+'</h3>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計を表示します。</p>';
 }
 function renderAnalytics(rs,p){
