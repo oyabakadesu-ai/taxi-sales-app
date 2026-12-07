@@ -25,6 +25,8 @@ on:
       - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
       - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
       - 'scripts/test_taxi_entry_color_rotation.js'
+      - 'scripts/test_nagoya_subway_next_train_coverage.js'
+      - 'scripts/test_subway_next_train_parser.js'
       - 'android/app/src/main/assets/www/version.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
@@ -75,6 +77,8 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/taxi-entry-color-rotation.js
           node scripts/test_taxi_entry_color_rotation.js
+          node scripts/test_nagoya_subway_next_train_coverage.js
+          node scripts/test_subway_next_train_parser.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js
