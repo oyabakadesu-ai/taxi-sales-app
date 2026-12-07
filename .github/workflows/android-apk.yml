@@ -86,6 +86,17 @@ jobs:
           node --check android/app/src/main/assets/www/nagoya-subway-arrivals.js
           node <<'NODE'
           const assert=require('assert');
+          const fs=require('fs');
+          const appHtml=fs.readFileSync('./android/app/src/main/assets/www/index.html','utf8');
+          const directionStart=appHtml.indexOf('function getSubwayNextDirectionLabels');
+          const directionEnd=appHtml.indexOf('function requestSubwayNextTrains',directionStart);
+          assert(directionStart>=0&&directionEnd>directionStart,'subway next-direction selector missing');
+          const selectNextDirections=new Function(appHtml.slice(directionStart,directionEnd)+';return getSubwayNextDirectionLabels;')();
+          const sakuraDirections=selectNextDirections({line:'桜通線',labels:['今池発','太閤通発','徳重行き','野並行き','今池行き','野並発','徳重発','太閤通行き']},'桜通線');
+          assert.deepStrictEqual(sakuraDirections,['太閤通行き','徳重行き'],'Sakuradori must show only Taikodori/Tokushige next departures');
+          assert.equal(sakuraDirections.length,2,'nearby station must show exactly two directions');
+          const higashiyamaDirections=selectNextDirections({line:'東山線',labels:['高畑行き','藤が丘行き','栄発','名古屋発']},'東山線');
+          assert.deepStrictEqual(higashiyamaDirections,['高畑行き','藤が丘行き'],'Higashiyama must show its two terminal directions');
           global.window={};
           require('./android/app/src/main/assets/www/nagoya-subway-end-data.generated.js');
           const official=window.TSUBAME_NAGOYA_SUBWAY_END_DATA;
