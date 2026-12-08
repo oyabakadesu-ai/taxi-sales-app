@@ -100,9 +100,9 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "uncollected_revenue": {
       "label": "未収",
       "rect": {
-        "x": 0.22,
-        "y": 0.635,
-        "width": 0.17,
+        "x": 0.29,
+        "y": 0.65,
+        "width": 0.1,
         "height": 0.035
       },
       "format": "integer_yen",
@@ -111,9 +111,9 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "cash_revenue": {
       "label": "現収",
       "rect": {
-        "x": 0.22,
-        "y": 0.742,
-        "width": 0.17,
+        "x": 0.29,
+        "y": 0.755,
+        "width": 0.1,
         "height": 0.035
       },
       "format": "integer_yen",
