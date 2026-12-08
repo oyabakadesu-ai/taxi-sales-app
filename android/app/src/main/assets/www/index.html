@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.196 build trigger -->
+<!-- Android 1.9.197 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.196 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.197 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1151,23 +1151,36 @@ async function restoreReportBatchSelection(){
 }
 let reportBatchClassifyRunning=false;
 function classifyReportOcrText(text){
- const t=normalizeOcrDigits(String(text||'')).replace(/[\s　]/g,'');
+ const raw=String(text||'');
+ const t=normalizeOcrDigits(raw).normalize('NFKC').replace(/[\s　]/g,'');
  const scores={sales:0,detail:0,handwritten:0};
  const has=(re)=>re.test(t);
- if(has(/営業日報|営業報告|日報表面/))scores.sales+=5;
+ const times=(t.match(/(?:[01]?\d|2[0-3])[:：.][0-5]\d/g)||[]).length;
+ const commaAmounts=(t.match(/[0-9]{1,3}[,，][0-9]{3}/g)||[]).length;
+ if(has(/営業日報|営業報告|日報表面/))scores.sales+=6;
  if(has(/給与対象営収/))scores.sales+=5;
- if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=2;
- if(has(/営業明細|乗車時刻|降車時刻/))scores.detail+=5;
- if(has(/乗車場所|降車場所|現金|チケット|プリペイド/))scores.detail+=2;
- const dispatchLabels=(t.match(/つばめ|Uber|ＧＯ|GO|DiDi|S[.．]?RIDE/g)||[]);
- if(dispatchLabels.length>=2)scores.handwritten+=5;
+ if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=3;
+ // 表面は見出しが崩れても「日付＋始業/終業＋少数の時刻・金額」で候補化する。
+ if(has(/26\/|20\d{2}[-/.年]/)&&has(/始業|終業|営業時間|氏名|勤務区分/)&&times<45&&commaAmounts>=1)scores.sales+=5;
+ if(has(/営業明細|乗車時刻|降車時刻|乗車場所|降車場所/))scores.detail+=6;
+ if(has(/営km|営業km|現収|チケット|プリペイド/))scores.detail+=2;
+ // 印字裏面は24行前後の時刻が繰り返される。表面より多い時刻列と明細表の列見出しで判定する。
+ if(times>=40&&has(/(?:^|[^a-z])no|営km|現収|チケット|カード|降車/i))scores.detail+=7;
+ const dispatchLabels=[
+  ['tsubame',/つばめ|ツバメ/],
+  ['uber',/uber/i],
+  ['go',/(?:^|[^a-z])go(?:$|[^a-z])/i],
+  ['didi',/didi/i],
+  ['sride',/s[.．]?ride/i]
+ ].filter(([,re])=>re.test(t));
+ if(dispatchLabels.length>=2)scores.handwritten+=7;
  if(has(/迎なし|配車区分|配車会社/))scores.handwritten+=4;
  if(has(/手書き|配車/))scores.handwritten+=2;
  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
  const best=ranked[0],second=ranked[1];
  const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
- return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:String(text||'').slice(0,180)};
+ return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
 async function classifyReportBatchFiles(){
  if(reportBatchClassifyRunning)return;
@@ -1185,14 +1198,14 @@ async function classifyReportBatchFiles(){
  try{
   await loadOcrEngine();
   worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='写真を判定中… '+Math.round((m.progress||0)*100)+'%'}});
-  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+  await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
   for(let i=0;i<imageFiles.length;i++){
    const file=imageFiles[i];if(status)status.textContent='3枚中 '+(i+1)+'枚目を判定しています…';
    const url=URL.createObjectURL(file);
    try{
     const canvas=await makeOcrCanvas(url,'original');
     const ocr=await worker.recognize(canvas);
-    const detected=classifyReportOcrText(ocr?.data?.text||'');
+    const detected=classifyReportOcrText(ocr?.data?.text||'',ocr?.data||null);
     results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt});
    }finally{URL.revokeObjectURL(url)}
   }
