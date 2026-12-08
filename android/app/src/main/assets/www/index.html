@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.204 build trigger -->
+<!-- Android 1.9.205 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.204 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.205 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -377,15 +377,13 @@ details.analysis-inline-detail:not([open]){display:none!important}
 
  <section class="report-work-card">
   <h3>① 日報を取り込む</h3>
-  <div class="report-form-grid">
-   <div><label for="documentDate">営業日</label><input id="documentDate" type="date"></div>
-   <div><label for="documentType">帳票の種類</label><select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業明細・裏面（印字）</option><option value="handwritten">営業明細・裏面（手書き）</option></select></div>
-  </div>
-  <p id="documentHelp" class="muted" style="margin:6px 0 10px"></p>
+  <input id="documentDate" type="date" class="hidden" aria-hidden="true" tabindex="-1">
+  <select id="documentType" class="hidden" aria-hidden="true" tabindex="-1"><option value="sales">営業日報・表面</option><option value="detail">営業明細・裏面（印字）</option><option value="handwritten">営業明細・裏面（手書き）</option></select>
+  <p id="documentHelp" class="muted hidden" aria-hidden="true"></p>
   <div id="reportBatchPickerCard" style="margin:10px 0;padding:12px;border:1px solid #8fb7ce;border-radius:12px;background:#f4f9fc">
    <b>1日分の写真をまとめて選択</b>
-   <p class="muted" style="margin:5px 0 9px">営業日報表面・運転日報表面・営業明細裏面（印字）・営業明細裏面（手書き）の4枚を一度に選べます。選択後、サムネイルごとに帳票の種類を確認・変更できます。</p>
-   <button type="button" style="width:100%" onclick="document.getElementById('reportPhotoBatchInput').click()">3枚＋任意の手書き裏面をまとめて選ぶ</button>
+   <p class="muted" style="margin:5px 0 9px">1営業日分の3枚（営業日報表面・運転日報表面・営業明細裏面の印字）を選択してください。手書き裏面は同じ営業日のものだけ追加できます。別の日の写真は、今回の保存が終わってから選んでください。</p>
+   <button type="button" style="width:100%" onclick="document.getElementById('reportPhotoBatchInput').click()">この1日分の写真を選ぶ（3枚＋手書き任意）</button>
    <input id="reportPhotoBatchInput" type="file" accept="image/*" multiple class="hidden">
    <div id="reportPhotoBatchPreview" style="margin-top:10px"><span class="muted">まだ写真は選択されていません。</span></div>
    <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="clearReportPhotoBatch()">まとめて選択をクリア</button></div>
@@ -422,19 +420,6 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <p id="documentSaveStatus" class="muted" role="status" style="margin:8px 0"></p>
   <button type="button" class="danger" style="width:100%;margin-top:6px" onclick="resetPhotoWorkData()">未保存の作業をリセット</button>
   <p class="muted" style="margin:7px 0 0">リセットしても、保存済みの日報・帳票・原本写真は消えません。</p>
- </section>
-
- <section class="report-work-card">
-  <h3>ファイルをまとめて取り込む</h3>
-  <p class="muted">写真以外のPDF・CSV・Excel・テキストも保存できます。読み取りは必要なときに後から行えます。</p>
-  <label for="reportFiles">ファイルを選択</label>
-  <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
-  <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
-  <div class="row" style="margin-top:9px">
-   <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択をクリア</button>
-   <button type="button" onclick="saveUnprocessedFiles()">選択したファイルを保存</button>
-  </div>
-  <p id="rawFileSaveStatus" class="muted" role="status" style="margin:8px 0 0"></p>
  </section>
 
  <section class="report-archive-card">
@@ -1296,6 +1281,13 @@ async function saveReportPhotoBatch(){
  if(new Set(dates).size!==1){
   status.textContent='3種類の帳票の日付が一致していません。日付を確認・修正してから保存してください（検出：'+dates.join(' / ')+'）。';return;
  }
+ const handwrittenResult=reportPhotoBatchResults.find(result=>result.type==='handwritten'&&result.data);
+ if(handwrittenResult){
+  const handwrittenDate=String(handwrittenResult.data.date||'').trim();
+  if(!/^20\d{2}-\d{2}-\d{2}$/.test(handwrittenDate)||handwrittenDate!==dates[0]){
+   status.textContent='手書き裏面の日付が印字帳票3枚と一致しません。別日の手書き日報を混ぜないよう、同じ営業日の写真か確認してください。';return;
+  }
+ }
  const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
  let saved=0;
  const batchGroupId='daybatch-'+Date.now();
@@ -1313,7 +1305,8 @@ async function saveReportPhotoBatch(){
    if(!didSave)throw new Error('帳票「'+result.type+'」を保存できませんでした');
    saved++;
   }
-  status.textContent=saved+'帳票を保存しました。営業日報表面の売上は日報集計へ反映され、明細・運転日報は同じ日付で照合できます。日付の不一致や読み取り不足は保存後も確認してください。';
+  status.textContent=saved+'帳票を同じ営業日グループとして保存しました。別の日の写真との照合は行いません。次の日の分を始める前に写真選択をクリアします。';
+  clearReportPhotoBatch();
  }catch(error){
   console.error('Report photo batch save failed',error);
   status.textContent='保存中にエラーが発生しました。保存済みの帳票は残っています：'+(error&&error.message?error.message:String(error));
