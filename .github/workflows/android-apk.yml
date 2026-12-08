@@ -849,13 +849,18 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          expected = "const modes=type==='detail'?['4']:"
-          if expected not in source:
-              raise SystemExit("Printed detail OCR must prioritize table-aware PSM 4")
+          # Require a real JavaScript declaration at the start of a code line.
+          # A plain substring check also matched declarations swallowed by comments.
+          declaration = re.compile(r"^\\s*const modes=type==='detail'\\?\\['4'\\]:type==='handwritten'\\?\\['11','6','4'\\]:type==='sales'\\?\\['6','4'\\]:\\['6','4','11'\\];\\s*$", re.M)
+          if not declaration.search(source):
+              raise SystemExit("Printed detail OCR modes must be an executable declaration, not comment text")
+          if r"\\n  const modes=" in source:
+              raise SystemExit("Escaped newline before OCR modes declaration is not allowed")
           if "const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']" not in source:
               raise SystemExit("Printed detail OCR should keep one original image pass")
-          print("Printed detail OCR PSM 4 and single-image-pass checks passed")
+          print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
           PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
