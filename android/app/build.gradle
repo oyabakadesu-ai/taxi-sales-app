@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.214 (fix Android versionCode downgrade)
+// Release build marker: Android 1.9.215 (fix Android versionCode downgrade)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 300
-        versionName '1.9.214'
+        versionCode 301
+        versionName '1.9.215'
     }
 
     signingConfigs {
