@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.202 (daily batch date validation)
+// Release build marker: Android 1.9.203 (daily batch date validation)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 289
-        versionName '1.9.202'
+        versionCode 290
+        versionName '1.9.203'
     }
 
     signingConfigs {
