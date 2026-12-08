@@ -3226,7 +3226,7 @@ function updateParsedField(field,value){
 function updateParsedListField(field,value){
  if(!currentDocumentData)return;
  currentDocumentData[field]=String(value||'').split(/[、,，/／\n]+/).map(x=>x.trim()).filter(Boolean);
- saveOcrDraft();
+ saveOcrDraft();persistCurrentReportBatchResult();
 }
 function updateHandwrittenRow(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;
