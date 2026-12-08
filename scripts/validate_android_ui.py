@@ -98,12 +98,12 @@ function assistantInRange(){return true}
 function assistantDateLabel(v){return v}
 const html = assistantRenderDailyReconciliation({range:{},docs:[
  {id:11,type:'sales',date:'2026-11-28',uncollectedRevenue:32710,cashRevenue:7700,sales:36800},
- {id:12,type:'detail',date:'2026-11-28',rows:[6000,6000,6000,6000,6000,10710].map((fare,i)=>({fare,lineNo:i+1}))},
+ {id:12,type:'detail',date:'2026-11-28',rows:[700,900,2300,900,1400,900,4400,1000,1700,1400,2200,900,1400,2300,2200,500,1400,1000,830,{fare:0,isCancelled:true},2700,1100,1800,5380,1500].map((value,i)=>typeof value==='number'?({fare:value,lineNo:i+1}):({...value,lineNo:i+1}))},
  {id:13,type:'handwritten',date:'2026-11-28',pairingMessage:'照合候補：金額 6/6件一致（最終確認前）'}
 ]});
 assert(html.includes('40,410円'),'surface total must be uncollected plus cash, not salary target revenue');
-assert(html.includes('40,710円'),'printed detail total must be displayed');
-assert(html.includes('+300円'),'difference between detail and surface totals must be visible');
+assert(html.includes('40,810円'),'actual 24 active printed detail rows must total 40,810 yen');
+assert(html.includes('+400円'),'difference between printed detail and surface totals must be visible');
 assert(html.includes('最終確認ではありません'),'the UI must leave final confirmation to the user');
 console.log('Three-report reconciliation display tests passed');
 """
