@@ -1,7 +1,7 @@
 {
-  "version": "1.9.201",
-  "versionName": "1.9.201",
-  "versionCode": 288,
+  "version": "1.9.202",
+  "versionName": "1.9.202",
+  "versionCode": 289,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "11月27日サンプルに合わせて手書き裏面の現金・未収列座標を修正。"
+  "releaseNotes": "3枚の日報の帳票種類が各1枚ずつそろい、営業日報表面と印字明細の日付が一致するまで同日セットとして確定しない検証を追加。"
 }
