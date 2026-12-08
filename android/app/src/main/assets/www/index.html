@@ -1333,7 +1333,7 @@ function saveReportPhotoBatch(){
  const handwrittenResult=reportPhotoBatchResults.find(result=>result.type==='handwritten'&&result.data);
  const detailResult=reportPhotoBatchResults.find(result=>result.type==='detail'&&result.data);
  const reconciliation=reconcileReportBatchRows(detailResult?.data,handwrittenResult?.data);
- if(reconciliation.compared>0&&!reconciliation.accepted){
+ if(!reconciliation.accepted){
   status.textContent='手書き金額と印字明細の一致が過半数に達していません（'+reconciliation.matched+'/'+reconciliation.compared+'行一致）。手書き裏面の金額欄を確認・修正してから保存してください。';return;
  }
  if(handwrittenResult){handwrittenResult.data.reconciliation={compared:reconciliation.compared,matched:reconciliation.matched,mismatched:reconciliation.mismatched,accepted:reconciliation.accepted};
@@ -2755,7 +2755,7 @@ function buildHandwrittenRowsFromGeometry(candidates){
  const rows=[];
  const parseAmount=arr=>{
   const text=arr.slice().sort((a,b)=>a.x-b.x).map(w=>w.text).join('').replace(/[，]/g,',');
-  const nums=[...text.matchAll(/(?:^|[^0-9])([0-9]{1,2},[0-9]{3}|[0-9]{4,5})(?![0-9])/g)].map(m=>Number(m[1].replace(/,/g,''))).filter(n=>n>=500&&n<=30000);
+  const nums=[...text.matchAll(/(?:^|[^0-9])([0-9]{1,2},[0-9]{3}|[0-9]{3,5})(?![0-9])/g)].map(m=>Number(m[1].replace(/,/g,''))).filter(n=>n>=500&&n<=30000);
   return nums.length===1?nums[0]:null;
  };
  for(let no=1;no<=35;no++){
