@@ -1311,7 +1311,10 @@ async function classifyReportBatchFiles(){
     const headerDate=await readNativeDetailHeaderDate(file,status);
     if(headerDate)detectedDate=headerDate;
    }
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0});
+   const geometryRows=nativeGeometry&&detected.type==='handwritten'
+    ?buildHandwrittenRowsFromGeometry(nativeGeometry.data,[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
+    :[];
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
@@ -1327,7 +1330,7 @@ async function classifyReportBatchFiles(){
   }
   window.reportBatchClassification=results;
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+escapeHtml(r.dateSource)+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
    ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
