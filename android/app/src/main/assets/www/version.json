@@ -1,7 +1,7 @@
 {
-  "version": "1.9.205",
-  "versionName": "1.9.205",
-  "versionCode": 292,
+  "version": "1.9.206",
+  "versionName": "1.9.206",
+  "versionCode": 293,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "印字明細のOCRを表形式に適したPSM 4へ変更。11月27日・28日の実帳票写真で、従来のPSM 6より時刻・金額の行認識が良好な設定を優先。"
+  "releaseNotes": "印字明細OCRのPSM 4設定宣言位置を修正し、実行時にOCRモードが確実に設定されるよう改善。設定をコメント内に誤って含める回帰をCIで検出。"
 }
