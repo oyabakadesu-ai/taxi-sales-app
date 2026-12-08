@@ -108,7 +108,7 @@ assert(html.includes('最終確認ではありません'),'the UI must leave fin
 console.log('Three-report reconciliation display tests passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
-    tmp.write("const assert = require('node:assert/strict');\\n" + reconcile_helper + "\\n" + reconcile_tests)
+    tmp.write("const assert = require('node:assert/strict');\n" + reconcile_helper + "\n" + reconcile_tests)
     tmp.flush()
     result = subprocess.run(["node", tmp.name], capture_output=True, text=True)
 if result.returncode:
