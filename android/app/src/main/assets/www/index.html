@@ -2119,13 +2119,13 @@ async function readReportPhoto(){
    try{
     const source=await getCanvas(0),W=source.width,H=source.height;
     const scale=Math.min(2,2600/H),combinedWords=[];
-    const regions=[{name:'行番号',x:.035,w:.075},{name:'配車会社',x:.215,w:.170},{name:'金額',x:.405,w:.150}];
+    const regions=[{name:'行番号',x:.035,w:.075,psm:'11'},{name:'配車会社',x:.215,w:.170,psm:'11'},{name:'金額',x:.405,w:.150,psm:'6'}];
     for(let i=0;i<regions.length;i++){
      const region=regions[i],sx=Math.round(W*region.x),sw=Math.max(1,Math.round(W*region.w));
      const crop=document.createElement('canvas');crop.width=Math.max(1,Math.round(sw*scale));crop.height=Math.max(1,Math.round(H*scale));
      const ctx=crop.getContext('2d');ctx.filter='grayscale(1) contrast(1.2)';ctx.drawImage(source,sx,0,sw,H,0,0,crop.width,crop.height);
      status.textContent='手書き欄を列別に拡大確認しています… '+(i+1)+'/'+regions.length+'：'+region.name;
-     await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+     await worker.setParameters({tessedit_pageseg_mode:region.psm,preserve_interword_spaces:'1',user_defined_dpi:'300'});
      const result=await worker.recognize(crop);
      for(const word of result?.data?.words||[]){
       if(!word?.bbox||!word.text)continue;
