@@ -2906,13 +2906,15 @@ function assistantNormalizeResponseObject(obj){
    alightTime:r.alightTime??r.dropoffTime??r.降車時刻??null,duration:r.duration??r.乗車時間??null,
    boardPlace:r.boardPlace??r.pickupPlace??r.乗車場所??null,alightPlace:r.alightPlace??r.dropoffPlace??r.降車場所??null,
    distance:r.distance??r.営業Km??null,dispatchLabel:r.dispatchLabel??r.dispatch??r.配車区分??null,
-   cash,ticket,card,fare:componentFare!==null?componentFare:(r.fare??r.revenue??r.売上??null),
+   cash,ticket,card,amount:r.amount??r.金額??r.売上??null,
+   fare:componentFare!==null?componentFare:(r.fare??r.revenue??r.売上??r.amount??r.金額??null),
    isCancelled:r.isCancelled??r.cancelled??r.取消??false
   };
  }):[];
  return {type,date:String(date),startTime:pick('startTime','始業時刻'),endTime:pick('endTime','終業時刻'),
   operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
+  uncollectedRevenue:pick('uncollectedRevenue','未収'),cashRevenue:pick('cashRevenue','現収'),
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
 }
 function clearAssistantImportData(){
