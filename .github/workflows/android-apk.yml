@@ -567,12 +567,18 @@ jobs:
           const rows = Array.from({length:10}, (_,i)=>({cash:1000+i*100,ticket:0,card:0}));
           // Match the actual OCR output schema (amountCandidates), not a test-only alias.
           const handwrittenRows = rows.map((r,i)=>({amountCandidates:[i<8?String(1000+i*100):String(99000+i)]}));
-          const detail = {id:'printed',type:'detail',date:'2026-11-29',rows};
-          const hand = {id:'hand',type:'handwritten',date:'2026-11-30',handwrittenRows};
+          const detail = {id:'printed',type:'detail',date:'2026-11-29',batchGroupId:'daybatch-1',rows};
+          // 手書き裏面には日付がない。3枚の必須書類で確定した日付を引き継ぎ、同一バッチ内だけで照合する。
+          const hand = {id:'hand',type:'handwritten',batchGroupId:'daybatch-1',handwrittenRows};
           const result = window.TSUBAME_DOCUMENT_PAIRING.reconcile([detail,hand]);
           assert.equal(result.outcomes[0].status, 'matched');
-          assert.equal(detail.date, '2026-11-30');
+          assert.equal(hand.date, undefined);
+          assert.equal(detail.date, '2026-11-29');
           assert.match(hand.pairingMessage, /8\/10件一致/);
+          const otherDay = {id:'printed-other',type:'detail',date:'2026-11-29',batchGroupId:'daybatch-2',rows};
+          const isolatedHand = {id:'hand-other',type:'handwritten',batchGroupId:'daybatch-1',handwrittenRows};
+          const isolated = window.TSUBAME_DOCUMENT_PAIRING.reconcile([otherDay,isolatedHand]);
+          assert.equal(isolated.outcomes[0].status, 'waiting_detail', 'handwritten page must not pair across daily batches');
           assert.deepEqual(window.TSUBAME_DOCUMENT_PAIRING.handwrittenSequence({type:'handwritten',handwrittenRows:[{amounts:['1,200']}]}),[1200]);
           console.log('Dispatch rules and 80% handwritten pairing tests passed');
           NODE
