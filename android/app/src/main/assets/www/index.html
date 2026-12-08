@@ -1161,7 +1161,7 @@ function classifyReportOcrText(text){
  if(has(/給与対象営収/))scores.sales+=5;
  if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=3;
  // 表面は見出しが崩れても「日付＋始業/終業＋少数の時刻・金額」で候補化する。
- if(has(/26\/|20\d{2}[-/.年]/)&&has(/始業|終業|営業時間|氏名|勤務区分/)&&times<45&&commaAmounts>=1)scores.sales+=5;
+ if(has(/26\/|20\d{2}[-/.年]/)&&has(/始業|終業|営業時間|氏名|勤務区分/)&&times<45&&commaAmounts>=1)scores.sales+=8;
  if(has(/営業明細|乗車時刻|降車時刻|乗車場所|降車場所/))scores.detail+=6;
  if(has(/営km|営業km|現収|チケット|プリペイド/))scores.detail+=2;
  // 印字裏面は乗車・降車時刻が多数並ぶ。見出しOCRが崩れても45個以上の時刻列で候補化する。
