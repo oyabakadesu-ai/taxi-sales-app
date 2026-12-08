@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.208 (fix batch identifier initialization)
+// Release build marker: Android 1.9.209 (three-photo daily report batch)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
