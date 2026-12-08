@@ -1,7 +1,7 @@
 {
-  "version": "1.9.217",
-  "versionName": "1.9.217",
-  "versionCode": 303,
+  "version": "1.9.218",
+  "versionName": "1.9.218",
+  "versionCode": 304,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "日報ページのOCR読み取り操作と結果確認欄を復旧。ChatGPT連携表示を削除。"
+  "releaseNotes": "近鉄・あおなみ線の運行情報誤判定を修正。"
 }
