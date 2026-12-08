@@ -80,12 +80,15 @@
         hand.pairingStatus='matched';
         hand.pairingMessage='金額 '+score.matched+'/'+score.total+'件一致（80%以上）';
         hand.pairedDetailId=detail.id;
-        // 手書き裏面の日付を優先し、印字裏面の日付にも反映する。
-        if(/^\d{4}-\d{2}-\d{2}$/.test(String(hand.date||''))){
-          if(detail.pairingDateSource!=='handwritten')detail.printedDateBeforePairing=detail.date||'';
-          detail.date=hand.date;detail.pairingDateSource='handwritten';
+        // 手書き裏面には営業日欄がない。金額列が印字明細と一致したら、
+        // 日付は照合先の印字明細から引き継ぐ。手書き側の日付で上書きしない。
+        const matchedDate=String(detail.date||'');
+        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(matchedDate)){
+          hand.date=matchedDate;
+          hand.pairingDateSource='printed_detail';
+        }else{
+          hand.pairingDateSource='pairing';
         }
-        hand.pairingDateSource='pairing';
       }else if(matches.length>1){
         hand.pairingStatus='ambiguous';hand.pairingMessage='複数の印字詳細日報に80%以上一致。日付は確定しません';
         delete hand.pairedDetailId;
