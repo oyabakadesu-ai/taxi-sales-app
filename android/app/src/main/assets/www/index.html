@@ -1151,7 +1151,7 @@ async function restoreReportBatchSelection(){
 }
 let reportBatchClassifyRunning=false;
 function classifyReportOcrText(text){
- const t=normalizeOcrDigits(String(text||'')).replace(/[\\s　]/g,'');
+ const t=normalizeOcrDigits(String(text||'')).replace(/[\s　]/g,'');
  const scores={sales:0,detail:0,handwritten:0};
  const has=(re)=>re.test(t);
  if(has(/営業日報|営業報告|日報表面/))scores.sales+=5;
@@ -1172,7 +1172,7 @@ async function classifyReportBatchFiles(){
  const input=document.getElementById('reportFiles'),files=Array.from(input?.files||[]);
  const status=document.getElementById('reportBatchClassifyStatus'),resultBox=document.getElementById('reportBatchClassifyResults');
  if(!files.length){if(status)status.textContent='先に3枚の写真を選択してください。';return}
- const imageFiles=files.filter(f=>(f.type||'').startsWith('image/')||/\\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
+ const imageFiles=files.filter(f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
  if(imageFiles.length!==3){if(status)status.textContent='現在は画像3枚を対象にしています。選択数は'+imageFiles.length+'枚です。PDF等はまだ自動判定対象外です。';return}
  reportBatchClassifyRunning=true;
  const btn=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('onclick')==='classifyReportBatchFiles()');if(btn)btn.disabled=true;
