@@ -85,4 +85,33 @@ with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
 if result.returncode:
     raise SystemExit("Report duplicate detection tests failed:\\n" + result.stderr)
 
+# The three-report summary must apply the user's revenue rule and show differences without confirming the data.
+reconcile_start = source.find("function assistantRenderDailyReconciliation(")
+reconcile_end = source.find("function assistantRenderSources(", reconcile_start)
+if reconcile_start < 0 or reconcile_end < 0:
+    raise SystemExit("Daily three-report reconciliation view is missing")
+reconcile_helper = source[reconcile_start:reconcile_end]
+reconcile_tests = r"""
+function yen(v){return Number(v).toLocaleString('ja-JP')+'円'}
+function escapeHtml(v){return String(v)}
+function assistantInRange(){return true}
+function assistantDateLabel(v){return v}
+const html = assistantRenderDailyReconciliation({range:{},docs:[
+ {id:11,type:'sales',date:'2026-11-28',uncollectedRevenue:32710,cashRevenue:7700,sales:36800},
+ {id:12,type:'detail',date:'2026-11-28',rows:[6000,6000,6000,6000,6000,10710].map((fare,i)=>({fare,lineNo:i+1}))},
+ {id:13,type:'handwritten',date:'2026-11-28',pairingMessage:'照合候補：金額 6/6件一致（最終確認前）'}
+]});
+assert(html.includes('40,410円'),'surface total must be uncollected plus cash, not salary target revenue');
+assert(html.includes('40,710円'),'printed detail total must be displayed');
+assert(html.includes('+300円'),'difference between detail and surface totals must be visible');
+assert(html.includes('最終確認ではありません'),'the UI must leave final confirmation to the user');
+console.log('Three-report reconciliation display tests passed');
+"""
+with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
+    tmp.write("const assert = require('node:assert/strict');\\n" + reconcile_helper + "\\n" + reconcile_tests)
+    tmp.flush()
+    result = subprocess.run(["node", tmp.name], capture_output=True, text=True)
+if result.returncode:
+    raise SystemExit("Three-report reconciliation tests failed:\\n" + result.stderr)
+
 print(f"Android UI regression checks passed; {checked} inline JavaScript blocks syntax-checked.")
