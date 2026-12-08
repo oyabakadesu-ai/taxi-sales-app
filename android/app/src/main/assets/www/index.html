@@ -3189,7 +3189,7 @@ function renderDocumentPreview(d){
   });
   const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
   const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
-  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
+  html+='</tbody><tfoot><tr><th colspan="12">入力済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
@@ -3423,7 +3423,7 @@ function assistantDocumentDuplicateSignature(doc){
  const pick=(obj,keys)=>keys.map(key=>assistantDuplicateScalar(obj?.[key]));
  let body=null;
  if(doc.type==='sales'){
-  const keys=['sales','totalRevenue','uncollectedRevenue','cashRevenue','salaryTargetRevenue','operatingCount','dispatchCount','startTime','endTime'];
+  const keys=['sales','totalRevenue','uncollectedRevenue','cashRevenue','operatingCount','dispatch','startTime','endTime'];
   const values=pick(doc,keys);
   if(values.filter(Boolean).length<2)return null;
   body={keys,values};
@@ -3447,13 +3447,61 @@ function assistantDocumentDuplicateSignature(doc){
  }else return null;
  return JSON.stringify({date,type:doc.type,body});
 }
+function assistantDocumentDuplicateAmounts(doc){
+ if(doc?.type==='sales'){
+  return ['sales','totalRevenue','uncollectedRevenue','cashRevenue','operatingCount','dispatch','startTime','endTime']
+   .map(key=>assistantDuplicateScalar(doc[key])).filter(Boolean);
+ }
+ const rows=doc?.type==='detail'?(Array.isArray(doc.rows)?doc.rows:[]):
+  doc?.type==='handwritten'?(Array.isArray(doc.handwrittenRows)?doc.handwrittenRows:(Array.isArray(doc.rows)?doc.rows:[])):[];
+ if(!rows.length)return [];
+ return rows.map(row=>{
+  if(doc.type==='detail'){
+   const fare=assistantDuplicateScalar(row.fare);
+   if(fare)return fare;
+   const parts=[row.cash,row.ticket,row.card].map(assistantDuplicateScalar);
+   if(parts.every(Boolean))return String(parts.reduce((n,v)=>n+Number(v),0));
+   return '';
+  }
+  const direct=row.fare??row.amount??row.total;
+  if(direct!==null&&direct!==undefined&&direct!=='')return assistantDuplicateScalar(direct);
+  const candidates=Array.isArray(row.amounts)?row.amounts:(Array.isArray(row.amountCandidates)?row.amountCandidates:[]);
+  const parsed=[...new Set(candidates.map(assistantDuplicateScalar).filter(Boolean))];
+  if(parsed.length===1)return parsed[0];
+  return assistantDuplicateScalar(row.amountText||'');
+ }).filter(Boolean);
+}
 function assistantFindDuplicateDocument(candidate,documents){
  const signature=assistantDocumentDuplicateSignature(candidate);
  if(!signature)return null;
- return (Array.isArray(documents)?documents:[]).find(doc=>
-  String(doc.id)!==String(candidate.id)&&
-  assistantDocumentDuplicateSignature(doc)===signature
- )||null;
+ const pool=(Array.isArray(documents)?documents:[]).filter(doc=>
+  String(doc.id)!==String(candidate.id)&&doc.type===candidate.type&&String(doc.date||'')===String(candidate.date||'')
+ );
+ const exact=pool.find(doc=>assistantDocumentDuplicateSignature(doc)===signature);
+ if(exact)return {kind:'exact',doc:exact,score:1};
+ const left=assistantDocumentDuplicateAmounts(candidate);
+ if(candidate.type==='sales'){
+  for(const doc of pool){
+   const right=assistantDocumentDuplicateAmounts(doc);
+   const keys=['sales','totalRevenue','uncollectedRevenue','cashRevenue','operatingCount','dispatch','startTime','endTime'];
+   const comparable=keys.filter(key=>assistantDuplicateScalar(candidate[key])&&assistantDuplicateScalar(doc[key]));
+   if(comparable.length<4)continue;
+   const matched=comparable.filter(key=>assistantDuplicateScalar(candidate[key])===assistantDuplicateScalar(doc[key])).length;
+   const hasRevenueMatch=['sales','totalRevenue','uncollectedRevenue','cashRevenue'].some(key=>
+    assistantDuplicateScalar(candidate[key])&&assistantDuplicateScalar(candidate[key])===assistantDuplicateScalar(doc[key]));
+   const score=matched/comparable.length;
+   if(matched>=3&&score>=.75&&hasRevenueMatch)return {kind:'similar',doc,score};
+  }
+ }else if(left.length>=5){
+  for(const doc of pool){
+   const right=assistantDocumentDuplicateAmounts(doc);
+   if(right.length<5)continue;
+   const total=Math.max(left.length,right.length),matched=Math.min(left.length,right.length,left.filter((v,i)=>v===right[i]).length);
+   const score=matched/total;
+   if(matched>=5&&score>=.8)return {kind:'similar',doc,score};
+  }
+ }
+ return null;
 }
 async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
@@ -3466,9 +3514,10 @@ async function saveDocument(){
   const duplicate=assistantFindDuplicateDocument(d,docs);
   if(duplicate){
    const label=({sales:'営業日報・表面',detail:'営業明細裏面（印字）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type;
-   const keepBoth=window.confirm('同じデータがあります。\n\n営業日：'+d.date+'\n帳票：'+label+'\n既存データID：'+duplicate.id+'\n\n「OK」：別データとして保存する\n「キャンセル」：今回の保存を中止して既存データを使う');
+   const title=duplicate.kind==='exact'?'同じデータがあります。':'似たデータがあります。';
+   const keepBoth=window.confirm(title+'\\n\\n営業日：'+d.date+'\\n帳票：'+label+'\\n既存データID：'+duplicate.doc.id+(duplicate.kind==='similar'?'\\n一致度：約'+Math.round(duplicate.score*100)+'%':'')+'\\n\\n「OK」：別データとして保存する\\n「キャンセル」：今回の保存を中止して既存データを使う');
    if(!keepBoth){
-    document.getElementById('documentSaveStatus').textContent='重複データが見つかったため、今回の保存を中止しました。既存データは変更していません。';
+    document.getElementById('documentSaveStatus').textContent=(duplicate.kind==='exact'?'同じデータ':'似たデータ')+'が見つかったため、今回の保存を中止しました。既存データは変更していません。';
     return false;
    }
   }
@@ -3491,7 +3540,7 @@ async function saveDocument(){
   }
   if(d.type==='detail'||d.type==='handwritten'){
    const own=(pairingResult?.outcomes||[]).find(x=>String(x.id)===String(d.id));
-   if(own?.status==='matched')message+=' 手書き裏面の全金額が一致し、営業日を自動紐付けしました。';
+   if(own?.status==='matched')message+=' 手書き裏面の金額が一定割合一致したため、照合候補として紐付けました（最終確認は未実施です）。';
    else if(d.type==='handwritten')message+=' 照合状態：'+(d.pairingMessage||'金額データ待ち')+'。不一致のまま日付は確定しません。';
   }
   reanalysisDocumentId=null;
@@ -5347,7 +5396,7 @@ function assistantRunAudit(){
  });
  try{setSavedDocuments(docs);renderSavedDocuments();}catch(e){console.warn('点検状態を保存できませんでした',e);}
  const el=document.getElementById('assistantAnswer');
- el.textContent='保存データの基本点検が完了しました。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち帳票 '+docs.filter(d=>d.verificationStatus==='needs_review').length+'件／確認項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,100).map((x,i)=>(i+1)+'. '+x).join('\n'):'明確な不足は見つかりませんでした。')+'\n\n※修正済みの不足は次回点検で解消されます。原本写真の再OCRは別機能として引き続き開発中です。';
+ el.textContent='保存データの自動点検が完了しました（本人による最終確認ではありません）。\n帳票 '+checked.docs+'件／明細行 '+checked.rows+'行を確認。\n確認待ち帳票 '+docs.filter(d=>d.verificationStatus==='needs_review').length+'件／確認項目 '+issues.length+'件。\n\n'+(issues.length?issues.slice(0,100).map((x,i)=>(i+1)+'. '+x).join('\n'):'自動点検で明確な不足は見つかりませんでした。本人による原本との確認は別途必要です。')+'\n\n※修正済みの不足は次回点検で解消されます。原本写真の再OCRは別機能として引き続き開発中です。';
  const r=assistantGetSnapshot();assistantRenderSources(r);
 }
 function assistantShowReviewItems(){
@@ -5432,7 +5481,7 @@ function renderSavedDocuments(){
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の9枚を共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（9枚以内）</button></div>'+
  '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
  (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>共有</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
+ ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'自動点検済み（本人確認前）':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
  updateSavedPhotoSelectionStatus();
  loadSavedPhotoThumbnails(ordered);
