@@ -834,9 +834,9 @@ jobs:
           const split=buildHandwrittenRowsFromGeometry(separated,[{data:separated,imageWidth:width,imageHeight:height}]);
           if(split.length!==1||split[0].cashText!=="1"||split[0].uncollectedText!=="200")
             throw new Error("Cash and uncollected columns must not be joined: "+JSON.stringify(split));
-          const twoRows={words:[make("1",480,488,189),make("200",490,512,218)]};
+          const twoRows={words:[make("100",480,492,189),make("200",490,512,218)]};
           const rows=buildHandwrittenRowsFromGeometry(twoRows,[{data:twoRows,imageWidth:width,imageHeight:height}]);
-          if(rows.length!==2||rows[0].cashText!=="1"||rows[1].cashText!=="200")
+          if(rows.length!==2||rows[0].cashText!=="100"||rows[1].cashText!=="200")
             throw new Error("Tokens on different rows must remain separate: "+JSON.stringify(rows));
           console.log("Handwritten split amount tests passed: same-column join, cross-column separation, row separation");
           """
