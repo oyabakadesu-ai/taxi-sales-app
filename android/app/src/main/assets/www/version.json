@@ -1,7 +1,7 @@
 {
-  "version": "1.9.198",
-  "versionName": "1.9.198",
-  "versionCode": 285,
+  "version": "1.9.199",
+  "versionName": "1.9.199",
+  "versionCode": 286,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "手書き裏面OCRの金額候補を印字明細との80％照合に反映。旧保存データの照合形式も維持。"
+  "releaseNotes": "1日分の帳票写真を最大3枚まとめて選択し、サムネイル・帳票種類確認・個別削除に対応。"
 }
