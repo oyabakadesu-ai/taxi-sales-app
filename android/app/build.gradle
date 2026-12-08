@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.217 (restore OCR review UI)
+// Release build marker: Android 1.9.218 (rail status false-positive fix)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,7 +39,7 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 303
+        versionCode 304
         versionName '1.9.217'
     }
 
