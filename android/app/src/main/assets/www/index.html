@@ -1290,7 +1290,32 @@ function openReportPhotoBatchResult(itemId){
  document.getElementById('documentSaveStatus').textContent='一括読み取り結果を表示中です。修正後は下の「読み取り結果を1日分として保存」を押してください。';
  document.getElementById('documentPreview').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function saveReportPhotoBatch(){
+async function reconcileReportBatchRows(detailData,handwrittenData){
+ const details=Array.isArray(detailData?.rows)?detailData.rows:[];
+ const hands=Array.isArray(handwrittenData?.handwrittenRows)?handwrittenData.handwrittenRows:[];
+ const handByNo=new Map(hands.map(x=>[Number(x.lineNo),x]));
+ let compared=0,matched=0;
+ const rows=[];
+ for(const d of details.filter(x=>!x.isCancelled)){
+  const h=handByNo.get(Number(d.lineNo||d.rowNo));
+  if(!h||d.fare===null||d.fare===undefined||h.fare===null||h.fare===undefined)continue;
+  compared++;
+  if(Number(d.fare)===Number(h.fare)){matched++;rows.push({lineNo:d.lineNo||d.rowNo,match:true,hand:h,detail:d});}
+  else rows.push({lineNo:d.lineNo||d.rowNo,match:false,hand:h,detail:d});
+ }
+ const accepted=compared>0&&matched>compared/2;
+ if(accepted){
+  for(const d of details){
+   const h=handByNo.get(Number(d.lineNo||d.rowNo));
+   const exact=h&&h.fare!==null&&h.fare!==undefined&&d.fare!==null&&d.fare!==undefined&&Number(h.fare)===Number(d.fare);
+   const label=exact&&h.dispatchLabel&&h.dispatchLabel!=='要確認'?h.dispatchLabel:(d.dispatchMark?'迎':'つばめ');
+   d.dispatchLabel=label;
+   d.dispatchReconciled=!!exact;
+  }
+ }
+ return {compared,matched,mismatched:compared-matched,accepted,rows};
+}
+function saveReportPhotoBatch(){
  const status=document.getElementById('documentSaveStatus');
  const core=['sales','detail','handwritten'];
  if(!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data))){
@@ -1306,7 +1331,12 @@ async function saveReportPhotoBatch(){
   status.textContent='営業日報の表裏の日付が一致していません。日付を確認・修正してから保存してください（検出：'+dates.join(' / ')+'）。';return;
  }
  const handwrittenResult=reportPhotoBatchResults.find(result=>result.type==='handwritten'&&result.data);
- if(handwrittenResult){
+ const detailResult=reportPhotoBatchResults.find(result=>result.type==='detail'&&result.data);
+ const reconciliation=reconcileReportBatchRows(detailResult?.data,handwrittenResult?.data);
+ if(reconciliation.compared>0&&!reconciliation.accepted){
+  status.textContent='手書き金額と印字明細の一致が過半数に達していません（'+reconciliation.matched+'/'+reconciliation.compared+'行一致）。手書き裏面の金額欄を確認・修正してから保存してください。';return;
+ }
+ if(handwrittenResult){handwrittenResult.data.reconciliation={compared:reconciliation.compared,matched:reconciliation.matched,mismatched:reconciliation.mismatched,accepted:reconciliation.accepted};
   // Handwritten reverse pages have no printed date. Inherit the date from
   // the three required reports in this one-day batch.
   handwrittenResult.data.date=dates[0];
@@ -2691,8 +2721,8 @@ function buildDetailRowsFromGeometry(candidates){
    distance:parseNumber(pick('distance')),
    // 読めなかった支払欄を 0 円で埋めない。3欄すべて読めた行だけ合計する。
    cash,ticket,card,
-   fare:paymentComplete?cash+ticket+card:null,
-   paymentReadComplete:paymentComplete,isCancelled,
+   fare:hasAnyPayment?(cash||0)+(ticket||0)+(card||0):null,
+   paymentReadComplete:hasAnyPayment,isCancelled,
    paymentMethod:/現金/.test(rawLine)?'現金':/チケット/.test(rawLine)?'チケット':/(?:カード|プリペイド)/.test(rawLine)?'カード／プリペイド':'',
    dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',rawLine,readSource:'row_grid_bbox',
    readConfidence:Math.round(rowWords.reduce((n,w)=>n+w.confidence,0)/Math.max(1,rowWords.length))});
@@ -3049,14 +3079,14 @@ function updateParsedListField(field,value){
 }
 function updateHandwrittenRow(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;
- currentDocumentData.handwrittenRows[index][field]=String(value??'');
+ currentDocumentData.handwrittenRows[index][field]=field==='fare'?(value===''?null:Number(value)):String(value??'');
  saveOcrDraft();
 }
 function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
  const numeric=['rowNo','distance','people','cash','ticket','card','fare'];
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
- if(['cash','ticket','card'].includes(field)){const r=currentDocumentData.rows[index];const complete=[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!=='');r.fare=complete?Number(r.cash)+Number(r.ticket)+Number(r.card):null;}
+ if(['cash','ticket','card'].includes(field)){const r=currentDocumentData.rows[index];const any=[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='');r.fare=any?(Number(r.cash)||0)+(Number(r.ticket)||0)+(Number(r.card)||0):null;}
  if(currentDocumentData.type==='detail')currentDocumentData.assistantReview=assistantReviewDetailOcr(currentDocumentData);
  saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
@@ -3100,8 +3130,8 @@ function renderDocumentPreview(d){
    html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+cell(i,'duration',x.duration)+cell(i,'dispatchMark',x.dispatchMark||'')+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
    html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
-  const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
-  const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
+  const completeRows=rows.filter(x=>!x.isCancelled&&x.fare!==null&&x.fare!==undefined&&x.fare!=='');
+  const sum=completeRows.reduce((a,x)=>a+Number(x.fare),0);
   html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
@@ -3114,18 +3144,16 @@ function renderDocumentPreview(d){
   html+='<tr><td colspan="2"><small>読み取れなかった項目も入力・修正できます。</small></td></tr>';
  }
  if(d.type==='handwritten'){
-  const marks=(d.dispatchMarks||[]).join('、'),checks=(d.checkItems||[]).join('、');
-  html+='<tr><th>配車記号候補</th><td><textarea oninput="updateParsedListField(\'dispatchMarks\',this.value)" placeholder="ツ、本、G、Uなど" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
-  html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
   const handwrittenRows=d.handwrittenRows||[];
-  html+=row('丸数字No候補',handwrittenRows.length+'行');
+  html+=row('抽出行',handwrittenRows.length+'行');
+  if(d.handwrittenGeometry)html+=row('行抽出方式',d.handwrittenGeometry.source||'行・列の位置情報');
   if(handwrittenRows.length){
-   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:520px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th></tr></thead><tbody>';
-   handwrittenRows.forEach((x,i)=>{html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td></tr>';});
+   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:680px;border-collapse:collapse"><thead><tr><th>No.</th><th>配車区分</th><th>金額</th><th>OCR原文（該当行）</th></tr></thead><tbody>';
+   handwrittenRows.forEach((x,i)=>{html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td><input type="text" value="'+escapeHtml(x.dispatchLabel||'')+'" placeholder="未確定" onchange="updateHandwrittenRow('+i+',\'dispatchLabel\',this.value)" style="width:100%;min-width:90px;padding:7px"></td><td><input type="number" min="0" value="'+escapeHtml(x.fare===null||x.fare===undefined?'':String(x.fare))+'" placeholder="未読" onchange="updateHandwrittenRow('+i+',\'fare\',this.value)" style="width:100%;min-width:90px;padding:7px"></td><td>'+escapeHtml(x.rawLine||'')+'</td></tr>';});
    html+='</tbody></table></div></td></tr>';
-  }
-  html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
-  html+='<tr><td colspan="2"><small>金額はOCR候補として扱い、推測で確定しません。日付は表面・印字裏面との照合後に確定します。売上への二重計上はしません。</small></td></tr>';
+  }else html+='<tr><td colspan="2"><small style="color:#9a6417">手書き欄の行・列を抽出できませんでした。写真の傾きと表全体が写っているか確認してください。</small></td></tr>';
+  html+='<tr><td colspan="2"><small>配車区分と金額は印字明細の同じ行と照合します。手書き裏面の日付は個別に読み取らず、同じ一括選択内の営業日報日付を引き継ぎます。</small></td></tr>';
+
  }
  html+='</tbody></table></div>';el.innerHTML=html;
 }
