@@ -601,8 +601,9 @@ public class MainActivity extends Activity {
       Intent callback=new Intent(this,UpdateInstallReceiver.class);
       callback.setAction(UpdateInstallReceiver.ACTION_INSTALL_STATUS);
       callback.putExtra("session_id",sessionId);
+      // PackageInstaller fills status and confirmation extras into this PendingIntent.
+      // Keep it mutable on Android 10 (the user's device) so the result details are delivered.
       int flags=android.app.PendingIntent.FLAG_UPDATE_CURRENT;
-      if(android.os.Build.VERSION.SDK_INT>=23) flags|=android.app.PendingIntent.FLAG_IMMUTABLE;
       android.app.PendingIntent pending=android.app.PendingIntent.getBroadcast(this,sessionId,callback,flags);
       session.commit(pending.getIntentSender());
     } catch(Exception e) {
