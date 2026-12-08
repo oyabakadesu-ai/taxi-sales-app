@@ -1116,7 +1116,7 @@ async function assistantSharePhotoFiles(files,statusId){
 function shareSelectedBatchFilesWithChatGPT(){
  const input=document.getElementById('reportFiles');
  const files=Array.from(input?.files||[]);
- const images=files.filter(f=>(f.type||'').startsWith('image/')||/\\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
+ const images=files.filter(f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
  if(images.length!==3){const status=document.getElementById('reportBatchClassifyStatus');if(status)status.textContent='チャッピー方式では、営業日報表面・印字明細・手書き裏面の写真を3枚選んでください。現在は'+images.length+'枚です。';return;}
  assistantSharePhotoFiles(images,'reportBatchClassifyStatus');
 }
