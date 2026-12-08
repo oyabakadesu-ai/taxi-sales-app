@@ -1158,6 +1158,12 @@ const REPORT_BATCH_TYPES=[
  {value:'detail',label:'営業日報・裏面'},
  {value:'handwritten',label:'運転日報・裏面（手書き配車・金額）'}
 ];
+function persistCurrentReportBatchResult(){
+ const item=reportPhotoBatchItems.find(x=>x.file===currentPhotoFile);
+ if(!item||!currentDocumentData)return;
+ const result=reportPhotoBatchResults.find(x=>x.itemId===item.id);
+ if(result){result.data=JSON.parse(JSON.stringify(currentDocumentData));persistReportPhotoBatchDraft();}
+}
 function invalidateReportPhotoBatchResults(){
  reportPhotoBatchResults=[];
  renderReportPhotoBatchResults();
@@ -3215,7 +3221,7 @@ function updateParsedField(field,value){
  const numericFields=['operatingCount','dispatch','totalRevenue','sales','distance'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
- saveOcrDraft();
+ saveOcrDraft();persistCurrentReportBatchResult();
 }
 function updateParsedListField(field,value){
  if(!currentDocumentData)return;
@@ -3225,7 +3231,7 @@ function updateParsedListField(field,value){
 function updateHandwrittenRow(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;
  currentDocumentData.handwrittenRows[index][field]=field==='fare'?(value===''?null:Number(value)):String(value??'');
- saveOcrDraft();
+ saveOcrDraft();persistCurrentReportBatchResult();
 }
 function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
@@ -3233,7 +3239,7 @@ function updateDetailCell(index,field,value){
  currentDocumentData.rows[index][field]=field==='isCancelled'?(value===true||value==='true'):numeric.includes(field)?(value===''?null:Number(value)):value;
  if(['cash','ticket','card'].includes(field)){const r=currentDocumentData.rows[index];const any=[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='');r.fare=any?(Number(r.cash)||0)+(Number(r.ticket)||0)+(Number(r.card)||0):null;}
  if(currentDocumentData.type==='detail')currentDocumentData.assistantReview=assistantReviewDetailOcr(currentDocumentData);
- saveOcrDraft();renderDocumentPreview(currentDocumentData);
+ saveOcrDraft();renderDocumentPreview(currentDocumentData);persistCurrentReportBatchResult();
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
