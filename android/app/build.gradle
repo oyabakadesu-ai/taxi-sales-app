@@ -40,7 +40,7 @@ android {
         minSdk 23
         targetSdk 28
         versionCode 304
-        versionName '1.9.217'
+        versionName '1.9.218'
     }
 
     signingConfigs {
@@ -66,4 +66,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.217 restores visible OCR review and removes ChatGPT report UI (versionCode 303).
+// CI trigger: Android 1.9.218 fixes Kintetsu and Aonami rail status false positives (versionCode 304).
