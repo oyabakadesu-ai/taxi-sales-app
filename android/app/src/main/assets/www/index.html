@@ -3788,7 +3788,7 @@ function venueEventTimeInfo(source,event){
    const withTimes=(dated.length?dated:candidates).filter(x=>timePattern.test(x.all));
    const pool=withTimes.length?withTimes:(dated.length?dated:candidates);
    pool.sort((x,y)=>x.all.length-y.all.length);
-   if(pool.length){context=pool[0].all;contextMatched=dated.length>0||candidates.length>0;}
+   if(pool.length){context=pool[0].all;contextMatched=dated.length>0;}
    if(!contextMatched&&title){
     const link=Array.from(doc.querySelectorAll('a')).find(el=>(el.textContent||'').replace(/\s+/g,' ').trim().includes(title));
     let node=link;
@@ -3814,7 +3814,7 @@ function venueEventTimeInfo(source,event){
   }catch(e){}
  }else{
   const at=title?raw.indexOf(title):-1;
-  context=at>=0?raw.slice(Math.max(0,at-220),Math.min(raw.length,at+700)):raw;
+  context=at>=0?raw.slice(Math.max(0,at-220),Math.min(raw.length,at+700)):'';
   contextMatched=at>=0;
  }
  const isoTime=value=>{
