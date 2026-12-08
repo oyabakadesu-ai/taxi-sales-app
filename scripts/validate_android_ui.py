@@ -49,4 +49,40 @@ for index, (attrs, js) in enumerate(scripts):
         raise SystemExit(f"Inline JavaScript block {index + 1} has a syntax error:\\n{result.stderr}")
     checked += 1
 
+# Duplicate detection regression tests exercise the same helper source used by the app.
+helper_start = source.find("function assistantDuplicateScalar(")
+helper_end = source.find("async function saveDocument(){", helper_start)
+if helper_start < 0 or helper_end < 0:
+    raise SystemExit("Report duplicate detection helper is missing")
+duplicate_helper = source[helper_start:helper_end]
+duplicate_tests = r"""
+const assert = require('node:assert/strict');
+const sales = {id:1,type:'sales',date:'2026-11-28',sales:36800,totalRevenue:40410,
+  uncollectedRevenue:32710,cashRevenue:7700,operatingCount:24,dispatch:15,startTime:'05:44',endTime:'16:21'};
+const exact = {...sales,id:2};
+const exactResult = assistantFindDuplicateDocument(exact,[sales]);
+assert.equal(exactResult.kind,'exact','identical sales document must be an exact duplicate');
+assert.equal(exactResult.doc.id,1);
+const near = {...sales,id:3,dispatch:14};
+const nearResult = assistantFindDuplicateDocument(near,[sales]);
+assert.equal(nearResult.kind,'similar','same-day sales with one differing field must be a similar duplicate');
+assert.equal(assistantFindDuplicateDocument({...near,date:'2026-11-29'},[sales]),null,
+  'different business dates must not be flagged as duplicates');
+const detail = {id:4,type:'detail',date:'2026-11-28',rows:[1000,1200,1400,1600,1800,2000].map((fare,i)=>({lineNo:i+1,fare}))};
+const detailNear = {id:5,type:'detail',date:'2026-11-28',rows:[1000,1200,1400,1600,1800,2500].map((fare,i)=>({lineNo:i+1,fare}))};
+assert.equal(assistantFindDuplicateDocument(detailNear,[detail]).kind,'similar',
+  'detail sheets with at least 80 percent of row amounts matching must be similar duplicates');
+const hand = {id:6,type:'handwritten',date:'2026-11-28',handwrittenRows:[1000,1200,1400,1600,1800,2000].map((amount,i)=>({rowNo:i+1,amount}))};
+const handNear = {id:7,type:'handwritten',date:'2026-11-28',handwrittenRows:[1000,1200,1400,1600,1800,2100].map((amount,i)=>({rowNo:i+1,amount}))};
+assert.equal(assistantFindDuplicateDocument(handNear,[hand]).kind,'similar',
+  'handwritten sheets with at least 80 percent of amounts matching must be similar duplicates');
+console.log('Report duplicate detection tests passed');
+"""
+with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
+    tmp.write(duplicate_helper + "\n" + duplicate_tests)
+    tmp.flush()
+    result = subprocess.run(["node", tmp.name], capture_output=True, text=True)
+if result.returncode:
+    raise SystemExit("Report duplicate detection tests failed:\\n" + result.stderr)
+
 print(f"Android UI regression checks passed; {checked} inline JavaScript blocks syntax-checked.")
