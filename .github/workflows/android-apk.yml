@@ -570,7 +570,8 @@ jobs:
           const hand = {id:'hand',type:'handwritten',date:'2026-11-30',handwrittenRows};
           const result = window.TSUBAME_DOCUMENT_PAIRING.reconcile([detail,hand]);
           assert.equal(result.outcomes[0].status, 'matched');
-          assert.equal(detail.date, '2026-11-30');
+          assert.equal(detail.date, '2026-11-29');
+          assert.equal(hand.date, '2026-11-29');
           assert.match(hand.pairingMessage, /8\/10件一致/);
           console.log('Dispatch rules and 80% handwritten pairing tests passed');
           NODE
