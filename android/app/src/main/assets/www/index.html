@@ -2126,6 +2126,30 @@ async function readReportPhoto(){
     }
    }
   }
+  if(type==='handwritten'){
+   // 手書き裏面は行番号・配車会社欄・金額欄を別々に拡大OCRし、元画像座標へ戻して行単位で照合する。
+   try{
+    const source=await getCanvas(0),W=source.width,H=source.height;
+    const scale=Math.min(2,2600/H),combinedWords=[];
+    const regions=[{name:'行番号',x:.035,w:.075},{name:'配車会社',x:.215,w:.170},{name:'金額',x:.405,w:.150}];
+    for(let i=0;i<regions.length;i++){
+     const region=regions[i],sx=Math.round(W*region.x),sw=Math.max(1,Math.round(W*region.w));
+     const crop=document.createElement('canvas');crop.width=Math.max(1,Math.round(sw*scale));crop.height=Math.max(1,Math.round(H*scale));
+     const ctx=crop.getContext('2d');ctx.filter='grayscale(1) contrast(1.2)';ctx.drawImage(source,sx,0,sw,H,0,0,crop.width,crop.height);
+     status.textContent='手書き欄を列別に拡大確認しています… '+(i+1)+'/'+regions.length+'：'+region.name;
+     await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+     const result=await worker.recognize(crop);
+     for(const word of result?.data?.words||[]){
+      if(!word?.bbox||!word.text)continue;
+      const b=word.bbox;
+      combinedWords.push({text:word.text,confidence:Number(word.confidence??0),bbox:{x0:sx+b.x0/scale,x1:sx+b.x1/scale,y0:b.y0/scale,y1:b.y1/scale}});
+     }
+    }
+    if(combinedWords.length){
+     ocrCandidateResults.push({text:'手書き欄の行番号・配車会社・金額を列別に拡大認識',confidence:Math.round(combinedWords.reduce((n,w)=>n+w.confidence,0)/combinedWords.length),label:'手書き欄・列別拡大OCR',score:1000+combinedWords.length,data:{words:combinedWords},imageWidth:W,imageHeight:H});
+    }
+   }catch(handColumnError){console.warn('Handwritten column OCR failed',handColumnError);}
+  }
   if(type==='detail'){
    try{
     status.textContent='明細右上の日付を確認しています…';
