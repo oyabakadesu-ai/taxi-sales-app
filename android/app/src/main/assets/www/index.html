@@ -3409,6 +3409,52 @@ async function saveUnprocessedFiles(){
   status.textContent=saved+'件のファイルを読み取りなしで保存しました。';
  }catch(e){status.textContent='保存に失敗しました：'+(e.message||e)+'。保存できた分は一覧に残っています。';setSavedDocuments(docs);renderSavedDocuments()}
 }
+function assistantDuplicateScalar(value){
+ if(value===null||value===undefined||value==='')return '';
+ if(typeof value==='number')return Number.isFinite(value)?String(value):'';
+ const raw=String(value).trim().normalize('NFKC').replace(/[，,円¥￥\\s]/g,'');
+ if(/^\\d+(?:\\.\\d+)?$/.test(raw))return String(Number(raw));
+ return raw.toLowerCase();
+}
+function assistantDocumentDuplicateSignature(doc){
+ if(!doc||!doc.date||!doc.type)return null;
+ const date=String(doc.date).trim();
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return null;
+ const pick=(obj,keys)=>keys.map(key=>assistantDuplicateScalar(obj?.[key]));
+ let body=null;
+ if(doc.type==='sales'){
+  const keys=['sales','totalRevenue','uncollectedRevenue','cashRevenue','salaryTargetRevenue','operatingCount','dispatchCount','startTime','endTime'];
+  const values=pick(doc,keys);
+  if(values.filter(Boolean).length<2)return null;
+  body={keys,values};
+ }else if(doc.type==='detail'){
+  if(!Array.isArray(doc.rows)||doc.rows.length<3)return null;
+  const keys=['rowNo','lineNo','boardTime','alightTime','boardPlace','alightPlace','distance','cash','ticket','card','fare','dispatchLabel','dispatchMark'];
+  const rows=doc.rows.map((row,index)=>({values:[assistantDuplicateScalar(row.rowNo??row.lineNo??index+1),...pick(row,keys.slice(2))]}));
+  const informative=rows.filter(row=>row.values.slice(1).some(Boolean)).length;
+  if(informative<3)return null;
+  body={keys,rows};
+ }else if(doc.type==='handwritten'){
+  const rows=Array.isArray(doc.handwrittenRows)?doc.handwrittenRows:(Array.isArray(doc.rows)?doc.rows:[]);
+  if(rows.length<3)return null;
+  const normalized=rows.map((row,index)=>({
+   rowNo:assistantDuplicateScalar(row.rowNo??index+1),
+   amount:assistantDuplicateScalar(row.fare??row.amount??row.total??row.amountText??(Array.isArray(row.amounts)?row.amounts.join('|'):row.amountCandidates?.join('|')||'')),
+   mark:assistantDuplicateScalar(row.mark??row.dispatchMark??row.dispatchCompany??'')
+  }));
+  if(normalized.filter(row=>row.amount||row.mark).length<3)return null;
+  body=normalized;
+ }else return null;
+ return JSON.stringify({date,type:doc.type,body});
+}
+function assistantFindDuplicateDocument(candidate,documents){
+ const signature=assistantDocumentDuplicateSignature(candidate);
+ if(!signature)return null;
+ return (Array.isArray(documents)?documents:[]).find(doc=>
+  String(doc.id)!==String(candidate.id)&&
+  assistantDocumentDuplicateSignature(doc)===signature
+ )||null;
+}
 async function saveDocument(){
  if(!currentDocumentData)analyzeDocumentText();
  if(!currentDocumentData)return;
@@ -3416,6 +3462,17 @@ async function saveDocument(){
  const docs=getSavedDocuments(),existing=reanalysisDocumentId?docs.find(x=>String(x.id)===String(reanalysisDocumentId)):null;
  const id=existing?existing.id:(Number(currentDocumentData.importId)||Date.now());
  const d={...(existing||{}),...currentDocumentData,id,date:currentDocumentData.date||existing?.date||'',savedAt:new Date().toISOString(),hasOriginalPhoto:!!currentPhotoFile||!!existing?.hasOriginalPhoto};
+ if(!existing){
+  const duplicate=assistantFindDuplicateDocument(d,docs);
+  if(duplicate){
+   const label=({sales:'営業日報・表面',detail:'営業明細裏面（印字）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type;
+   const keepBoth=window.confirm('同じデータがあります。\\n\\n営業日：'+d.date+'\\n帳票：'+label+'\\n既存データID：'+duplicate.id+'\\n\\n「OK」：別データとして保存する\\n「キャンセル」：今回の保存を中止して既存データを使う');
+   if(!keepBoth){
+    document.getElementById('documentSaveStatus').textContent='重複データが見つかったため、今回の保存を中止しました。既存データは変更していません。';
+    return false;
+   }
+  }
+ }
  try{
   if(currentPhotoFile)await storeOriginalPhoto(id,currentPhotoFile);
   let reflectResult={reflected:false,issues:[]};
