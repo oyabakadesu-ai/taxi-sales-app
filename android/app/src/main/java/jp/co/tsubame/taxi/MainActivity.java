@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/fix/1-9-213-update-over-1-9-212/android/app/src/main/assets/www/";
   private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
+  private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
   private static final String PREFS = "tsubame_auto_update";
   private static final String KEY_VERSION = "asset_version";
@@ -135,6 +136,17 @@ public class MainActivity extends Activity {
       showUpdateFailure(previousUpdateError);
     }else{
       checkForUpdates();
+    }
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    if(!updateFailureDialogShown) {
+      mainHandler.postDelayed(() -> {
+        if(isFinishing() || updateFailureDialogShown) return;
+        String pending=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
+        if(pending!=null && !pending.trim().isEmpty()) showUpdateFailure(pending);
+      },250);
     }
   }
 
@@ -478,6 +490,7 @@ public class MainActivity extends Activity {
   }
 
   private void showUpdateFailure(String message) {
+    updateFailureDialogShown=true;
     dismissUpdateProgress();
     runOnUiThread(() -> {
       if(isFinishing()) return;
@@ -489,7 +502,7 @@ public class MainActivity extends Activity {
           if(clipboard!=null) clipboard.setPrimaryClip(ClipData.newPlainText("更新エラー",message));
           Toast.makeText(this,"エラー内容をコピーしました",Toast.LENGTH_SHORT).show();
         })
-        .setPositiveButton("閉じる",(d,w)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_LAST_UPDATE_ERROR).apply())
+        .setPositiveButton("閉じる",(d,w)->{getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_LAST_UPDATE_ERROR).apply();updateFailureDialogShown=false;})
         .create();
       dialog.setCancelable(false);
       dialog.setCanceledOnTouchOutside(false);
@@ -545,6 +558,7 @@ public class MainActivity extends Activity {
     return hex.toString();
   }
 
+
   private void promptInstallUpdate(File apk,String latestVersion) {
     if(isFinishing() || !apk.exists()) return;
     if(android.os.Build.VERSION.SDK_INT>=26 && !getPackageManager().canRequestPackageInstalls()) {
@@ -562,19 +576,54 @@ public class MainActivity extends Activity {
     }
     new android.app.AlertDialog.Builder(this)
       .setTitle("アプリの更新")
-      .setMessage("新しいバージョン "+latestVersion+" を取得しました。今すぐインストールしますか？")
+      .setMessage("新しいバージョン "+latestVersion+" を取得しました。Androidのインストール結果を確認しながら更新します。")
       .setNegativeButton("あとで", (d,w)->{})
       .setPositiveButton("インストール", (d,w)->{
         try {
-          Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",apk);
-          Intent i=new Intent(Intent.ACTION_VIEW);
-          i.setDataAndType(uri,"application/vnd.android.package-archive");
-          i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-          startActivity(i);
+          installUpdateWithResult(apk);
         } catch(Exception e) {
-          Toast.makeText(this,"インストーラーを起動できませんでした: "+e.getMessage(),Toast.LENGTH_LONG).show();
+          String detail="インストーラーの開始に失敗しました: "+e.getClass().getSimpleName()+
+              (e.getMessage()==null?"":" / "+e.getMessage());
+          getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_LAST_UPDATE_ERROR,detail).commit();
+          showUpdateFailure(detail);
         }
       }).show();
+  }
+
+  // PackageInstallerの結果をBroadcastReceiverで受け取り、失敗理由を具体的に表示する。
+  private void installUpdateWithResult(File apk) throws Exception {
+    android.content.pm.PackageInstaller installer=getPackageManager().getPackageInstaller();
+    android.content.pm.PackageInstaller.SessionParams params=
+        new android.content.pm.PackageInstaller.SessionParams(
+            android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+    params.setAppPackageName(getPackageName());
+    params.setSize(apk.length());
+    int sessionId=installer.createSession(params);
+    android.content.pm.PackageInstaller.Session session=null;
+    try {
+      session=installer.openSession(sessionId);
+      try(InputStream in=new FileInputStream(apk);
+          OutputStream out=session.openWrite("base.apk",0,apk.length())) {
+        byte[] buffer=new byte[64*1024];
+        int count;
+        while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+        session.fsync(out);
+      }
+      Intent callback=new Intent(this,UpdateInstallReceiver.class);
+      callback.setAction(UpdateInstallReceiver.ACTION_INSTALL_STATUS);
+      callback.putExtra("session_id",sessionId);
+      int flags=android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+      if(android.os.Build.VERSION.SDK_INT>=23) flags|=android.app.PendingIntent.FLAG_IMMUTABLE;
+      android.app.PendingIntent pending=android.app.PendingIntent.getBroadcast(this,sessionId,callback,flags);
+      session.commit(pending.getIntentSender());
+    } catch(Exception e) {
+      if(session!=null) {
+        try { session.abandon(); } catch(Exception ignored) {}
+      }
+      throw e;
+    } finally {
+      if(session!=null) session.close();
+    }
   }
 
   private String download(String address,int maxBytes) throws IOException {
