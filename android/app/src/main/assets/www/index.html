@@ -2,7 +2,7 @@
 <!-- Android 1.9.198 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.198 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.199 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -382,9 +382,18 @@ details.analysis-inline-detail:not([open]){display:none!important}
    <div><label for="documentType">帳票の種類</label><select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業明細・裏面（印字）</option><option value="handwritten">営業明細・裏面（手書き）</option></select></div>
   </div>
   <p id="documentHelp" class="muted" style="margin:6px 0 10px"></p>
+  <div id="reportBatchPickerCard" style="margin:10px 0;padding:12px;border:1px solid #8fb7ce;border-radius:12px;background:#f4f9fc">
+   <b>1日分の写真をまとめて選択</b>
+   <p class="muted" style="margin:5px 0 9px">営業日報表面・運転日報表面・営業明細裏面の3枚を一度に選べます。選択後、サムネイルごとに帳票の種類を確認できます。</p>
+   <button type="button" style="width:100%" onclick="document.getElementById('reportPhotoBatchInput').click()">3枚まとめて選ぶ</button>
+   <input id="reportPhotoBatchInput" type="file" accept="image/*" multiple class="hidden">
+   <div id="reportPhotoBatchPreview" style="margin-top:10px"><span class="muted">まだ写真は選択されていません。</span></div>
+   <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="clearReportPhotoBatch()">まとめて選択をクリア</button></div>
+   <p id="reportPhotoBatchStatus" class="muted" role="status" style="margin:7px 0 0">写真は最大3枚・合計24MBまで選択できます。</p>
+  </div>
   <div class="row">
-   <button type="button" onclick="openGuidedCamera()">カメラで撮影</button>
-   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">写真を選ぶ</button>
+   <button type="button" onclick="openGuidedCamera()">1枚ずつカメラで撮影</button>
+   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">1枚だけ写真を選ぶ</button>
   </div>
   <input id="reportPhoto" type="file" accept="image/*" class="hidden">
   <div id="photoPreviewWrap" class="hidden" style="margin:12px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
@@ -1116,6 +1125,70 @@ function clearAssistantShareSelection(){
 function shareSelectedReportPhotos(){const picker=document.getElementById('assistantPhotoSharePicker');assistantSharePhotoFiles(picker&&picker.files)}
 function shareCurrentReportPhoto(){if(!currentPhotoFile){(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')).textContent='先に帳票写真を撮影または選択してください。';return}assistantSharePhotoFiles([currentPhotoFile])}
 
+const reportPhotoBatchInput=document.getElementById('reportPhotoBatchInput');
+let reportPhotoBatchItems=[];
+const REPORT_BATCH_TYPES=[
+ {value:'sales',label:'営業日報・表面'},
+ {value:'driver',label:'運転日報・表面'},
+ {value:'detail',label:'営業明細・裏面（印字）'}
+];
+function addReportPhotoBatchFiles(fileList){
+ const incoming=Array.from(fileList||[]).filter(file=>!file.type||file.type.startsWith('image/'));
+ const status=document.getElementById('reportPhotoBatchStatus');
+ const invalid=Array.from(fileList||[]).length-incoming.length;
+ if(invalid)status.textContent='画像以外のファイルは追加しませんでした。';
+ let added=0;
+ for(const file of incoming){
+  if(reportPhotoBatchItems.some(item=>item.file.name===file.name&&item.file.size===file.size&&item.file.lastModified===file.lastModified))continue;
+  if(reportPhotoBatchItems.length>=3){status.textContent='1日分は最大3枚です。追加する場合は不要な写真を外してください。';break;}
+  if(file.size>8*1024*1024){status.textContent='1枚8MBを超える写真は追加できません：'+file.name;continue;}
+  const total=reportPhotoBatchItems.reduce((sum,item)=>sum+item.file.size,0);
+  if(total+file.size>24*1024*1024){status.textContent='合計24MBを超えるため、残りの写真は追加できません。';break;}
+  let url;
+  try{url=URL.createObjectURL(file)}catch(e){status.textContent='写真を表示できませんでした：'+file.name;continue;}
+  const typeIndex=reportPhotoBatchItems.length;
+  reportPhotoBatchItems.push({id:'batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),file,url,type:REPORT_BATCH_TYPES[typeIndex]?.value||'detail'});
+  added++;
+ }
+ if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
+ renderReportPhotoBatch();
+ if(!added&&!invalid&&incoming.length)status.textContent='同じ写真は重複して追加しません。';
+}
+function setReportPhotoBatchType(id,type){
+ const item=reportPhotoBatchItems.find(x=>x.id===id);
+ if(!item||!REPORT_BATCH_TYPES.some(x=>x.value===type))return;
+ item.type=type;renderReportPhotoBatch();
+}
+function removeReportPhotoBatchItem(id){
+ const index=reportPhotoBatchItems.findIndex(x=>x.id===id);
+ if(index<0)return;
+ URL.revokeObjectURL(reportPhotoBatchItems[index].url);
+ reportPhotoBatchItems.splice(index,1);renderReportPhotoBatch();
+}
+function clearReportPhotoBatch(){
+ reportPhotoBatchItems.forEach(item=>URL.revokeObjectURL(item.url));
+ reportPhotoBatchItems=[];if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
+ renderReportPhotoBatch();
+}
+function renderReportPhotoBatch(){
+ const box=document.getElementById('reportPhotoBatchPreview'),status=document.getElementById('reportPhotoBatchStatus');
+ if(!box||!status)return;
+ if(!reportPhotoBatchItems.length){
+  box.innerHTML='<span class="muted">まだ写真は選択されていません。</span>';
+  status.textContent='写真は最大3枚・合計24MBまで選択できます。';return;
+ }
+ const total=reportPhotoBatchItems.reduce((sum,item)=>sum+item.file.size,0);
+ box.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+reportPhotoBatchItems.map((item,index)=>{
+  const options=REPORT_BATCH_TYPES.map(type=>'<option value="'+type.value+'" '+(item.type===type.value?'selected':'')+'>'+type.label+'</option>').join('');
+  const size=item.file.size<1024*1024?Math.round(item.file.size/1024)+'KB':(item.file.size/1024/1024).toFixed(1)+'MB';
+  return '<div style="min-width:0;padding:6px;border:1px solid #c8d7e0;border-radius:9px;background:#fff"><img src="'+item.url+'" alt="選択写真'+(index+1)+'" style="display:block;width:100%;height:112px;object-fit:cover;border-radius:6px;background:#eef2f5"><b style="display:block;font-size:12px;margin:5px 0 2px">'+(index+1)+'枚目</b><small class="muted" style="display:block;overflow-wrap:anywhere">'+escapeHtml(item.file.name)+' · '+size+'</small><select aria-label="'+(index+1)+'枚目の帳票種類" onchange="setReportPhotoBatchType(\''+item.id+'\',this.value)" style="width:100%;min-width:0;margin-top:6px;padding:6px;font-size:11px">'+options+'</select><button type="button" class="secondary" onclick="removeReportPhotoBatchItem(\''+item.id+'\')" style="width:100%;margin-top:5px;padding:6px;font-size:11px">この写真を外す</button></div>';
+ }).join('')+'</div>';
+ status.textContent=reportPhotoBatchItems.length+'/3枚選択中 · 合計 '+(total/1024/1024).toFixed(1)+'MB。帳票の種類を確認してください。';
+}
+if(reportPhotoBatchInput){
+ reportPhotoBatchInput.addEventListener('change',()=>addReportPhotoBatchFiles(reportPhotoBatchInput.files));
+ reportPhotoBatchInput.addEventListener('cancel',()=>{const status=document.getElementById('reportPhotoBatchStatus');if(status)status.textContent='写真の選択をキャンセルしました。選択済みの写真は残っています。';});
+}
 function handleReportPhotoFile(file){
  photoPickerPending=false;
  if(photoPickerReturnTimer){clearTimeout(photoPickerReturnTimer);photoPickerReturnTimer=null}
