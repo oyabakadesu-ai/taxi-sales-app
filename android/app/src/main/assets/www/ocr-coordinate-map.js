@@ -273,7 +273,9 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "end_time": "16:21",
       "operating_count": 24,
       "total_revenue": 40410,
-      "salary_revenue": 36800
+      "salary_revenue": 36800,
+      "uncollected_revenue": 32710,
+      "cash_revenue": 7700
     }
   }
 };
