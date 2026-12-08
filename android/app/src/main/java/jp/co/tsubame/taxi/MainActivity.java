@@ -1644,7 +1644,7 @@ public class MainActivity extends Activity {
             "給与対象営収はsalesにしてください。乗車回数は出力せず、営業回数と下車回数を別々に出してください。"+
             "detailにはdate,rowsを含め、各行はlineNo,boardTime,alightTime,duration,boardPlace,alightPlace,distance,dispatchLabel,cash,ticket,card,fare,isCancelledを出してください。"+
             "fareは現収+チケット+カード/プリペイドの合計です。カードとプリペイドは同じ支払欄として扱ってください。"+
-            "handwrittenにはdate,rowsを含め、手書きの配車チェックと金額を行ごとに読み取ってください。手書き日付は印字明細との金額一致が80%以上の場合に同日と確定し、それ未満ならnullにしてください。"+
+            "handwrittenにはdate,rowsを含め、各行にlineNo,dispatchLabel,amountを出してください。amountは手書き金額欄の数値、dispatchLabelはつばめ/Uber/GO/DiDi/S.RIDE/迎のいずれか、判別不能ならnullです。手書き日付は印字明細との金額一致が80%以上の場合に同日と確定し、それ未満ならnullにしてください。"+
             "配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。印字明細にUber/GO/DiDi/S.RIDEのチェックがなければ、下車マークがあってもつばめです。印字の迎マークがあり会社不明なら迎です。"+
             "手書きのつばめ欄のツ・ス・本はつばめ配車です。DiDi/S.RIDE欄の数字や〇は配車判定に使わないでください。手書きの迎なし、かつ印字に迎マークがなくても配車扱いです。"+
             "手書きと印字明細の配車・金額照合は、半数を超える行で一致するか確認してください。読めない文字・金額・時刻・場所は空文字やnullにし、絶対に創作しないでください。"+
