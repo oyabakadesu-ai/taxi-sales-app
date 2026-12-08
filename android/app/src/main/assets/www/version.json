@@ -1,7 +1,7 @@
 {
-  "version": "1.9.213",
-  "versionName": "1.9.213",
-  "versionCode": 295,
+  "version": "1.9.214",
+  "versionName": "1.9.214",
+  "versionCode": 300,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "営業日報表面の未収・現収を独立して固定座標OCRし、両方の読み取りが確定した場合のみ合算して総営収を算出。"
+  "releaseNotes": "Android 1.9.212からの更新で内部versionCodeが逆転していた問題を修正。署名検証とインストール失敗診断を追加。営業日報の未収・現収合算ルールを維持。"
 }
