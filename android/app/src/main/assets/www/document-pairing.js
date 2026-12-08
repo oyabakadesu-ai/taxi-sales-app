@@ -15,37 +15,49 @@
   function printedSequence(doc){
     if(!doc||doc.type!=='detail')return null;
     const rows=rowList(doc);if(!rows.length)return null;
-    return rows.map(row=>{
+    const useRowNumbers=rows.some(row=>Number.isInteger(Number(row.rowNo))&&Number(row.rowNo)>0);
+    return rows.map((row,index)=>{
       const cash=integerAmount(row.cash),ticket=integerAmount(row.ticket),card=integerAmount(row.card);
-      if(cash===null||ticket===null||card===null)return null;
+      if(cash===null||ticket===null||card===null)return useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount:null}:null;
       const total=cash+ticket+card;
-      return Number.isSafeInteger(total)&&total>0?total:null;
+      const amount=Number.isSafeInteger(total)&&total>0?total:null;
+      return useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount}:amount;
     });
   }
   function handwrittenSequence(doc){
     if(!doc||doc.type!=='handwritten')return null;
     const rows=rowList(doc);if(!rows.length)return null;
-    return rows.map(row=>{
+    const useRowNumbers=rows.some(row=>Number.isInteger(Number(row.rowNo))&&Number(row.rowNo)>0);
+    return rows.map((row,index)=>{
       const direct=integerAmount(row.fare??row.amount??row.total);
-      if(direct!==null&&direct>0)return direct;
+      if(direct!==null&&direct>0)return useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount:direct}:direct;
       // OCR parser historically stored these as amountCandidates; accept both schemas.
       const candidates=Array.isArray(row.amounts)?row.amounts:
         (Array.isArray(row.amountCandidates)?row.amountCandidates:[]);
       const parsed=candidates.map(integerAmount).filter(n=>n!==null&&n>0);
       const unique=[...new Set(parsed)];
-      if(unique.length===1)return unique[0];
+      if(unique.length===1)return useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount:unique[0]}:unique[0];
       // amountText is editable UI text. Use it only when it contains one unambiguous amount.
       const textCandidates=String(row.amountText||'').match(/[0-9０-９][0-9０-９,，円¥￥\s]*/g)||[];
       const textAmounts=[...new Set(textCandidates.map(integerAmount).filter(n=>n!==null&&n>0))];
-      return textAmounts.length===1?textAmounts[0]:null;
+      return textAmounts.length===1?(useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount:textAmounts[0]}:textAmounts[0]):(useRowNumbers?{rowNo:Number(row.rowNo)||index+1,amount:null}:null);
     });
   }
   function compareSequences(a,b){
     if(!Array.isArray(a)||!Array.isArray(b)||!a.length||!b.length)return {matched:0,total:0,ratio:0};
-    const total=Math.max(a.length,b.length),length=Math.min(a.length,b.length);
-    let matched=0;
-    for(let i=0;i<length;i++)if(a[i]!==null&&b[i]!==null&&a[i]===b[i])matched++;
-    return {matched,total,ratio:matched/total};
+    const keyed=a.some(x=>x&&typeof x==='object'&&Number.isInteger(x.rowNo))||b.some(x=>x&&typeof x==='object'&&Number.isInteger(x.rowNo));
+    let matched=0,total=Math.max(a.length,b.length);
+    if(keyed){
+      const toMap=list=>new Map(list.map((x,index)=>x&&typeof x==='object'? [x.rowNo,x.amount]:[index+1,x]));
+      const left=toMap(a),right=toMap(b);
+      const keys=[...new Set([...left.keys(),...right.keys()])];
+      total=Math.max(a.length,b.length,keys.length);
+      for(const key of keys){const av=left.get(key),bv=right.get(key);if(av!==null&&av!==undefined&&bv!==null&&bv!==undefined&&av===bv)matched++;}
+    }else{
+      const length=Math.min(a.length,b.length);
+      for(let i=0;i<length;i++)if(a[i]!==null&&b[i]!==null&&a[i]===b[i])matched++;
+    }
+    return {matched,total,ratio:total?matched/total:0};
   }
   function sameSequence(a,b){const x=compareSequences(a,b);return x.total>=5&&x.ratio>=0.8;}
   function reconcile(documents){
