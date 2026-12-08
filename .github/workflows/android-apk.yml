@@ -565,13 +565,15 @@ jobs:
           assert.equal(classify('〇', {}), 'つばめ');
           require('./android/app/src/main/assets/www/document-pairing.js');
           const rows = Array.from({length:10}, (_,i)=>({cash:1000+i*100,ticket:0,card:0}));
-          const handwrittenRows = rows.map((r,i)=>({amounts:[i<8?1000+i*100:99000+i]}));
+          // Match the actual OCR output schema (amountCandidates), not a test-only alias.
+          const handwrittenRows = rows.map((r,i)=>({amountCandidates:[i<8?String(1000+i*100):String(99000+i)]}));
           const detail = {id:'printed',type:'detail',date:'2026-11-29',rows};
           const hand = {id:'hand',type:'handwritten',date:'2026-11-30',handwrittenRows};
           const result = window.TSUBAME_DOCUMENT_PAIRING.reconcile([detail,hand]);
           assert.equal(result.outcomes[0].status, 'matched');
           assert.equal(detail.date, '2026-11-30');
           assert.match(hand.pairingMessage, /8\/10件一致/);
+          assert.deepEqual(window.TSUBAME_DOCUMENT_PAIRING.handwrittenSequence({type:'handwritten',handwrittenRows:[{amounts:['1,200']}]}),[1200]);
           console.log('Dispatch rules and 80% handwritten pairing tests passed');
           NODE
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
