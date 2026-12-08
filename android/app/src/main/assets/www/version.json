@@ -1,7 +1,7 @@
 {
-  "version": "1.9.207",
-  "versionName": "1.9.207",
-  "versionCode": 294,
+  "version": "1.9.213",
+  "versionName": "1.9.213",
+  "versionCode": 295,
   "updatedAt": "2026-12-09",
   "releaseNotes": "営業日報表面の未収・現収を独立して固定座標OCRし、両方の読み取りが確定した場合のみ合算して総営収を算出。"
 }
