@@ -5030,7 +5030,7 @@ function toggleSavedDocDetail(id,button){
  const current=document.getElementById('saved-doc-detail-'+String(id));
  if(!current)return;
  const opening=current.classList.contains('hidden');
- document.querySelectorAll('#savedDailyReports .saved-doc-detail,#savedOtherFiles .saved-doc-detail').forEach(el=>el.classList.add('hidden'));
+ document.querySelectorAll('#savedDailyReports .saved-doc-content,#savedOtherFiles .saved-doc-content').forEach(el=>el.classList.add('hidden'));
  document.querySelectorAll('#savedDailyReports .saved-doc-entry>button,#savedOtherFiles .saved-doc-entry>button').forEach(el=>{el.setAttribute('aria-expanded','false');const mark=el.querySelector('.saved-doc-chevron');if(mark)mark.textContent='＋'});
  if(opening){current.classList.remove('hidden');if(button){button.setAttribute('aria-expanded','true');const mark=button.querySelector('.saved-doc-chevron');if(mark)mark.textContent='−'}}
 }
@@ -5073,7 +5073,7 @@ function renderSavedDocuments(){
  if(otherCount)otherCount.textContent=other.length+'件・ファイル名をタップして詳細を表示';
  const renderList=(items)=>items.length?items.map(d=>{
   const id=Number(d.id),title=d.sourceOnly?(d.displayName||d.originalFileName||'ファイル'):((d.date||'日付不明')+'　'+({sales:'営業日報・表面',detail:'営業明細・裏面（印字）',handwritten:'営業明細・裏面（手書き）',driver:'運転日報'})[d.type]||'帳票');
-  return '<article class="saved-doc-entry"><button type="button" aria-expanded="false" onclick="toggleSavedDocDetail('+id+',this)"><span><span class="saved-doc-title">'+escapeHtml(title)+'</span><span class="saved-doc-sub">'+escapeHtml(savedDocumentSummary(d))+' ・ '+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</span></span><span class="saved-doc-chevron">＋</span></button><div id="saved-doc-detail-'+id+'" class="saved-doc-detail hidden">'+savedDocumentDetailHtml(d)+'</div></article>';
+  return '<article class="saved-doc-entry"><button type="button" aria-expanded="false" onclick="toggleSavedDocDetail('+id+',this)"><span><span class="saved-doc-title">'+escapeHtml(title)+'</span><span class="saved-doc-sub">'+escapeHtml(savedDocumentSummary(d))+' ・ '+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</span></span><span class="saved-doc-chevron">＋</span></button><div id="saved-doc-detail-'+id+'" class="saved-doc-content hidden">'+savedDocumentDetailHtml(d)+'</div></article>';
  }).join(''):'<p class="empty">まだ保存データはありません。</p>';
  if(dailyHost)dailyHost.innerHTML=renderList(daily);
  if(otherHost)otherHost.innerHTML=renderList(other);
