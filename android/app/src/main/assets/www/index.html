@@ -395,7 +395,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px">
-   <button type="button" onclick="classifyReportBatchFiles()">端末内OCRで3枚を判定</button><button type="button" class="secondary" onclick="shareSelectedBatchFilesWithChatGPT()">チャッピー方式で3枚を読む</button>
+   <button type="button" onclick="shareSelectedBatchFilesWithChatGPT()">チャッピー方式で3枚を読む</button><button type="button" class="secondary" onclick="classifyReportBatchFiles()">端末内OCRで3枚を判定（予備）</button>
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
