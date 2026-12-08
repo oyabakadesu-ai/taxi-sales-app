@@ -2108,7 +2108,7 @@ async function readReportPhoto(){
   // 固定座標OCR：基準写真と同じページ配置に近い場合だけ実行し、複数回一致した値だけ採用する。
   // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
   const coordinateConflictFields=[];
-  const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
+  const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','uncollected_revenue','cash_revenue','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
   if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
@@ -2118,7 +2118,7 @@ async function readReportPhoto(){
    const estimatedSkew=estimateOcrTextSkewDegrees(bestOcrData);
    const skewOk=estimatedSkew===null||Math.abs(estimatedSkew)<=0.8;
    if(skewOk){
-    const fields=['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'];
+    const fields=['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','uncollected_revenue','cash_revenue','total_revenue','salary_revenue'];
     for(const imageIndex of [0]){
      const coordinatePass=1;
      ocrStage='固定座標用画像の準備 '+coordinatePass+'/2';
@@ -2205,11 +2205,11 @@ async function readReportPhoto(){
     :recognized
     ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
     :'帳票を十分に読み取れませんでした。写真を確認してください。');
-  const coordinateSummary=['date','start_time','end_time','operating_count','total_revenue','salary_revenue']
+  const coordinateSummary=['date','start_time','end_time','operating_count','uncollected_revenue','cash_revenue','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
   if(coordinateSummary)status.textContent+='\n固定座標OCR一致：'+coordinateSummary+'。手書き欄は読み取り対象外です。';
   if(type==='sales'){
-   const diagnostic=['date','start_time','end_time','operating_count','total_revenue','salary_revenue'].map(k=>k+' '+(readings[k]?.length||0)+'候補').join(' / ');
+   const diagnostic=['date','start_time','end_time','operating_count','uncollected_revenue','cash_revenue','salary_revenue'].map(k=>k+' '+(readings[k]?.length||0)+'候補').join(' / ');
    status.textContent+='\n座標OCR候補数：'+diagnostic+'。読み取りなしの項目は空欄で表示し、手入力で補えます。';
   }
   if(coordinateConflictFields.length)status.textContent+='\n通常OCRと固定座標OCRが不一致（'+coordinateConflictFields.join('・')+'）。自動確定せず、原本を確認してください。';
@@ -2569,10 +2569,13 @@ function extractSalesSummary(lines,geometryData){
  const dispatchStartIndex=Number.isInteger(currentOcrCoordinateValues.dispatch_start_index)?currentOcrCoordinateValues.dispatch_start_index:null;
  const operatingIndexDifference=operatingEndIndex!==null&&operatingStartIndex!==null&&operatingEndIndex>=operatingStartIndex?operatingEndIndex-operatingStartIndex:null;
  const dispatchIndexDifference=dispatchEndIndex!==null&&dispatchStartIndex!==null&&dispatchEndIndex>=dispatchStartIndex?dispatchEndIndex-dispatchStartIndex:null;
- const totalCoordinate=Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null;
+ const uncollectedCoordinate=Number.isInteger(currentOcrCoordinateValues.uncollected_revenue)?currentOcrCoordinateValues.uncollected_revenue:null;
+ const cashCoordinate=Number.isInteger(currentOcrCoordinateValues.cash_revenue)?currentOcrCoordinateValues.cash_revenue:null;
+ // 総営収は表面の未収＋現収のみを正とする。片方でも未読なら未確定にする。
+ const calculatedTotalRevenue=uncollectedCoordinate!==null&&cashCoordinate!==null?uncollectedCoordinate+cashCoordinate:null;
  const salaryCoordinate=Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null;
  const operatingFallback=operatingIndexDifference!==null&&operatingIndexDifference<=100?operatingIndexDifference:(operatingCoordinate!==null?operatingCoordinate:operatingCount);
- const totalFallback=extractAmountNearLabel(raw,'総営収');
+ const totalFallback=calculatedTotalRevenue;
  const salaryFallback=extractAmountNearLabel(raw,'給与対象営収');
  // 迎車回数は手書き欄ではなく、印字された指数表の5列目（終業時−始業時）だけを採用。
  const dispatchCandidate=dispatchIndexDifference!==null?dispatchIndexDifference:dispatch;
@@ -2583,7 +2586,9 @@ function extractSalesSummary(lines,geometryData){
   operatingCount:operatingFallback,
   dispatch:dispatchFromIndex,
   countReadReason:operatingIndexDifference!==null?'印字された終業時・始業時の累計値の差分':operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
-  totalRevenue:totalCoordinate!==null?totalCoordinate:totalFallback,
+  uncollectedRevenue:uncollectedCoordinate,
+  cashRevenue:cashCoordinate,
+  totalRevenue:totalFallback,
   sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
  };
 }
@@ -3041,6 +3046,8 @@ function analyzeDocumentText(){
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
+  parsed.uncollectedRevenue=summary.uncollectedRevenue;
+  parsed.cashRevenue=summary.cashRevenue;
   parsed.dispatch=summary.dispatch;
   parsed.dispatchCoordinateCandidate=null;
   parsed.countReadReason=summary.countReadReason;
@@ -5519,7 +5526,7 @@ function restoreOcrDraft(){
   if(typeof draft.date==='string')document.getElementById('documentDate').value=draft.date;
   if(typeof draft.text==='string')document.getElementById('ocrText').value=draft.text;
   if(draft.coordinateValues&&typeof draft.coordinateValues==='object'&&!Array.isArray(draft.coordinateValues)){
-   currentOcrCoordinateValues=Object.fromEntries(Object.entries(draft.coordinateValues).filter(([k,v])=>['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','total_revenue','salary_revenue'].includes(k)&&['string','number'].includes(typeof v)));
+   currentOcrCoordinateValues=Object.fromEntries(Object.entries(draft.coordinateValues).filter(([k,v])=>['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','uncollected_revenue','cash_revenue','total_revenue','salary_revenue'].includes(k)&&['string','number'].includes(typeof v)));
   }
   if(draft.parsed&&typeof draft.parsed==='object'&&draft.parsed.type===document.getElementById('documentType').value){
    currentDocumentData=draft.parsed;renderDocumentPreview(currentDocumentData);
