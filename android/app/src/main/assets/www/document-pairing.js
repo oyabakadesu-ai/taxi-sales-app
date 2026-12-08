@@ -83,7 +83,7 @@
         // 手書き裏面には営業日欄がない。金額列が印字明細と一致したら、
         // 日付は照合先の印字明細から引き継ぐ。手書き側の日付で上書きしない。
         const matchedDate=String(detail.date||'');
-        if(/^\d{4}-\d{2}-\d{2}$.test(matchedDate)){
+        if(/^\d{4}-\d{2}-\d{2}$/.test(matchedDate)){
           hand.date=matchedDate;
           hand.pairingDateSource='printed_detail';
         }else{
