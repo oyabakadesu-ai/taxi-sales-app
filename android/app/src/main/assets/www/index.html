@@ -2846,17 +2846,19 @@ function buildHandwrittenRowsFromGeometry(candidates){
   if(!row.length)continue;
   const inCol=(a,b)=>row.filter(w=>w.x0>=a&&w.x1<b);
   const markText=arr=>arr.map(w=>w.text).join('');
-  const tsubame=markText(inCol(.220,.255)),go=markText(inCol(.255,.285)),uber=markText(inCol(.285,.318)),didi=markText(inCol(.318,.350)),sride=markText(inCol(.350,.380));
+  // 配車会社欄を独立したセルとして評価。DiDi/S.RIDE欄の数字・丸印は配車印にしない。
+  const providerCells={tsubame:markText(inCol(.220,.255)),go:markText(inCol(.255,.285)),uber:markText(inCol(.285,.318)),didi:markText(inCol(.318,.350)),sride:markText(inCol(.350,.380))};
+  const checked={tsubame:/[ツス本]/.test(providerCells.tsubame),go:/[✓✔☑レＧG]/.test(providerCells.go),uber:/[✓✔☑レUuＵ]/.test(providerCells.uber),didi:/[✓✔☑レDdＤ]/.test(providerCells.didi),sride:/[✓✔☑レSsＳ]/.test(providerCells.sride)};
   const marks=[];
-  if(/[ツス本]/.test(tsubame))marks.push('つばめ');
-  if(/[✓✔☑レＧG]/.test(go))marks.push('GO');
-  if(/[✓✔☑レUuＵ]/.test(uber))marks.push('Uber');
-  if(/[✓✔☑レDdＤ]/.test(didi))marks.push('DiDi');
-  if(/[✓✔☑レSsＳ]/.test(sride))marks.push('S.RIDE');
+  if(checked.tsubame)marks.push('つばめ');
+  if(checked.go)marks.push('GO');
+  if(checked.uber)marks.push('Uber');
+  if(checked.didi)marks.push('DiDi');
+  if(checked.sride)marks.push('S.RIDE');
   const fareWords=row.filter(w=>w.x0>=.405&&w.x1<=.55);
   const fare=parseAmount(fareWords),amountText=fareWords.map(w=>w.text).join(' ');
   const hasTripContent=row.some(w=>w.x0>=.195&&w.x1<=.55);
-  if(fare!==null||marks.length||hasTripContent)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,fare,amountText,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_bbox',needsReview:marks.length!==1||fare===null});
+  if(fare!==null||marks.length||hasTripContent)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,dispatchEvidence:providerCells,dispatchChecked:checked,fare,amountText,fareReadComplete:fare!==null,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_provider_cells',needsReview:marks.length!==1||fare===null});
  }
  return rows.length?{rows,source:source.label,layout:{firstRowRatio:first,rowStepRatio:step}}:null;
 }
