@@ -685,7 +685,7 @@ function analysisRideRows(rs,p){
 function renderDailyShiftRanking(rs,shift){
  const list=rs.filter(r=>r.shift===shift&&Number.isFinite(Number(r.sales))).sort((a,b)=>Number(b.sales||0)-Number(a.sales||0)).slice(0,3);
  if(!list.length)return '<div class="empty">この期間の'+shift+'日報はありません。</div>';
- return list.map((r,i)=>'<div class="analysis-rank-item"><button type="button" class="analysis-rank-row" onclick="toggleDailyRankingDetail(this,\''+escapeHtml(r.date)+'\')"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(r.date.slice(5).replace('-','/'))+'</span><span class="rank-sales">'+yen(r.sales)+'</span></button><div class="analysis-rank-detail hidden"></div></div>').join('');
+ return list.map((r,i)=>'<div class="analysis-rank-item"><button type="button" class="analysis-rank-row" onclick="openAnalysisDay(\\''+escapeHtml(r.date)+'\\',this)"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(r.date.slice(5).replace('-','/'))+'</span><span class="rank-sales">'+yen(r.sales)+'</span></button><div class="analysis-rank-detail hidden"></div></div>').join('');
 }
 function renderRideRanking(rides,shift){
  const list=rides.filter(r=>r.shift===shift).sort((a,b)=>b.fare-a.fare).slice(0,3);
@@ -764,7 +764,16 @@ function toggleDailyRankingDetail(button,date){
  if(!opening)return;
  detail.innerHTML=analysisDayDetailHtml(date);detail.classList.remove('hidden');
 }
-function openAnalysisDay(date){
+function openAnalysisDay(date,button){
+ if(button){
+  const item=button.closest('.analysis-rank-item'),detail=item&&item.querySelector('.analysis-rank-detail');
+  if(!detail)return;
+  const opening=detail.classList.contains('hidden');
+  document.querySelectorAll('.analysis-rank-detail').forEach(el=>el.classList.add('hidden'));
+  if(!opening)return;
+  detail.innerHTML=analysisDayDetailHtml(date);detail.classList.remove('hidden');
+  return;
+ }
  const el=document.getElementById('analysisDayInline');if(!el)return;
  const opening=el.classList.contains('hidden')||el.dataset.openDate!==date;
  if(!opening){el.classList.add('hidden');el.innerHTML='';return;}
