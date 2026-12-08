@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.201 build trigger -->
+<!-- Android 1.9.202 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.201 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.202 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -385,7 +385,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <div id="reportBatchPickerCard" style="margin:10px 0;padding:12px;border:1px solid #8fb7ce;border-radius:12px;background:#f4f9fc">
    <b>1日分の写真をまとめて選択</b>
    <p class="muted" style="margin:5px 0 9px">営業日報表面・運転日報表面・営業明細裏面（印字）・営業明細裏面（手書き）の4枚を一度に選べます。選択後、サムネイルごとに帳票の種類を確認・変更できます。</p>
-   <button type="button" style="width:100%" onclick="document.getElementById('reportPhotoBatchInput').click()">4枚まとめて選ぶ</button>
+   <button type="button" style="width:100%" onclick="document.getElementById('reportPhotoBatchInput').click()">3枚＋任意の手書き裏面をまとめて選ぶ</button>
    <input id="reportPhotoBatchInput" type="file" accept="image/*" multiple class="hidden">
    <div id="reportPhotoBatchPreview" style="margin-top:10px"><span class="muted">まだ写真は選択されていません。</span></div>
    <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="clearReportPhotoBatch()">まとめて選択をクリア</button></div>
@@ -1136,6 +1136,10 @@ const REPORT_BATCH_TYPES=[
  {value:'detail',label:'営業明細・裏面（印字）'},
   {value:'handwritten',label:'営業明細・裏面（手書き）'}
 ];
+function invalidateReportPhotoBatchResults(){
+ reportPhotoBatchResults=[];
+ renderReportPhotoBatchResults();
+}
 function addReportPhotoBatchFiles(fileList){
  const incoming=Array.from(fileList||[]).filter(file=>!file.type||file.type.startsWith('image/'));
  const status=document.getElementById('reportPhotoBatchStatus');
@@ -1155,31 +1159,34 @@ function addReportPhotoBatchFiles(fileList){
   added++;
  }
  if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
+ if(added)invalidateReportPhotoBatchResults();
  renderReportPhotoBatch();
  if(!added&&!invalid&&incoming.length)status.textContent='同じ写真は重複して追加しません。';
 }
 function setReportPhotoBatchType(id,type){
  const item=reportPhotoBatchItems.find(x=>x.id===id);
  if(!item||!REPORT_BATCH_TYPES.some(x=>x.value===type))return;
- item.type=type;renderReportPhotoBatch();
+ item.type=type;invalidateReportPhotoBatchResults();renderReportPhotoBatch();
 }
 function removeReportPhotoBatchItem(id){
  const index=reportPhotoBatchItems.findIndex(x=>x.id===id);
  if(index<0)return;
  URL.revokeObjectURL(reportPhotoBatchItems[index].url);
- reportPhotoBatchItems.splice(index,1);renderReportPhotoBatch();
+ reportPhotoBatchItems.splice(index,1);invalidateReportPhotoBatchResults();renderReportPhotoBatch();
 }
 function clearReportPhotoBatch(){
  reportPhotoBatchItems.forEach(item=>URL.revokeObjectURL(item.url));
  reportPhotoBatchItems=[];if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
- renderReportPhotoBatch();
+ invalidateReportPhotoBatchResults();renderReportPhotoBatch();
 }
 function renderReportPhotoBatch(){
  const box=document.getElementById('reportPhotoBatchPreview'),status=document.getElementById('reportPhotoBatchStatus');
  if(!box||!status)return;
  if(!reportPhotoBatchItems.length){
   box.innerHTML='<span class="muted">まだ写真は選択されていません。</span>';
-  status.textContent='写真は最大4枚・合計24MBまで選択できます。';return;
+  status.textContent='写真は最大4枚・合計24MBまで選択できます。';
+  const readButton=document.getElementById('readReportPhotoBatchButton');if(readButton)readButton.disabled=true;
+  return;
  }
  const total=reportPhotoBatchItems.reduce((sum,item)=>sum+item.file.size,0);
  box.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+reportPhotoBatchItems.map((item,index)=>{
@@ -1280,6 +1287,14 @@ async function saveReportPhotoBatch(){
  const core=['sales','driver','detail'];
  if(!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data))){
   status.textContent='3種類すべての読み取り結果が揃ってから保存してください。';return;
+ }
+ const requiredResults=core.map(type=>reportPhotoBatchResults.find(result=>result.type===type));
+ const dates=requiredResults.map(result=>String(result.data.date||'').trim());
+ if(dates.some(date=>!/^20\\d{2}-\\d{2}-\\d{2}$/.test(date))){
+  status.textContent='3種類の帳票すべてで日付を確認できるようにしてください。未読の日付は「この帳票の詳細を確認・修正」から入力してください。';return;
+ }
+ if(new Set(dates).size!==1){
+  status.textContent='3種類の帳票の日付が一致していません。日付を確認・修正してから保存してください（検出：'+dates.join(' / ')+'）。';return;
  }
  const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
  let saved=0;
