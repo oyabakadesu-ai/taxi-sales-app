@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.199 build trigger -->
+<!-- Android 1.9.200 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.199 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.200 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -2898,6 +2898,35 @@ async function applyAssistantStructuredReport(){
  document.getElementById('assistantBatchPreview').innerHTML='';
  status.textContent=saved+'件の帳票をアプリに登録しました。営業日報は売上集計へ反映しました。';
 }
+function buildHandwrittenRowsFromGeometry(data,candidates){
+ const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
+ if(!words.length)return [];
+ const source=(candidates||[]).find(x=>x?.data===data);
+ const width=Number(source?.imageWidth)||Math.max(...words.map(w=>w.bbox.x1));
+ const height=Number(source?.imageHeight)||Math.max(...words.map(w=>w.bbox.y1));
+ if(!(width>0&&height>0))return [];
+ // 35行帳票の実際の罫線位置に合わせた比率。金額欄は「現金」「未収」の2列だけ。
+ const first=.118,step=.01845,half=step*.49;
+ const result=[];
+ for(let row=1;row<=35;row++){
+  const cy=(first+(row-1)*step)*height;
+  const rowWords=words.filter(w=>{
+   const y=(w.bbox.y0+w.bbox.y1)/2;
+   return Math.abs(y-cy)<=half*height;
+  });
+  const amountWords=rowWords.filter(w=>{
+   const x=(w.bbox.x0+w.bbox.x1)/2/width;
+   return x>=.515&&x<=.78&&/[0-9０-９]/.test(w.text);
+  }).sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const amounts=amountWords.map(w=>normalizeOcrDigits(w.text).normalize('NFKC').replace(/[^\d,，.]/g,'')).filter(v=>v.replace(/[^\d]/g,'').length>=3);
+  const unique=[...new Set(amounts)];
+  if(!unique.length)continue;
+  const cash=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)<.605).map(w=>w.text).join('');
+  const uncollected=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)>=.605).map(w=>w.text).join('');
+  result.push({lineNo:String(row),rowNo:row,rawLine:rowWords.map(w=>w.text).join(' '),sourceLine:null,amountCandidates:unique,amounts:unique,amountText:unique.join(' / '),cashText:cash,uncollectedText:uncollected,readSource:'ocr_word_geometry'});
+ }
+ return result;
+}
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
@@ -2948,15 +2977,18 @@ function analyzeDocumentText(){
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
-  // 丸数字Noを含む行と金額候補を保持。認識値は確定せず原文照合用に使う。
-  parsed.handwrittenRows=[];
-  lines.forEach((line,index)=>{
-   const no=(line.match(/[①-㉟]/)||[])[0];
-   if(no){
-    const amounts=(line.match(/[0-9０-９][0-9０-９,，.．]{2,}/g)||[]);
-    parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts:amounts,amountText:amounts.join(' / ')});
-   }
-  });
+  // 手書き裏面は丸数字ではなく、左端に印刷された通常の行番号1～35を使う。
+  // OCRの文字列順に頼らず、単語の座標から行帯と金額欄を対応づける。
+  parsed.handwrittenRows=buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults);
+  if(!parsed.handwrittenRows.length){
+   lines.forEach((line,index)=>{
+    const normalized=normalizeOcrDigits(line).normalize('NFKC');
+    const m=normalized.match(/^\s*(?:[①-㉟]\s*)?([1-9]|[12]\d|3[0-5])(?:[.)．、\s]+)/);
+    if(!m)return;
+    const amounts=(normalized.match(/[0-9][0-9,，.．]{2,}/g)||[]).filter(v=>Number(v.replace(/[^\d]/g,''))>=100);
+    parsed.handwrittenRows.push({lineNo:m[1],rowNo:Number(m[1]),rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts:amounts,amountText:amounts.join(' / ')});
+   });
+  }
   parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
@@ -3044,7 +3076,7 @@ function renderDocumentPreview(d){
   html+='<tr><th>配車記号候補</th><td><textarea oninput="updateParsedListField(\'dispatchMarks\',this.value)" placeholder="ツ、本、G、Uなど" style="width:100%;min-height:64px">'+escapeHtml(marks)+'</textarea></td></tr>';
   html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
   const handwrittenRows=d.handwrittenRows||[];
-  html+=row('丸数字No候補',handwrittenRows.length+'行');
+  html+=row('行番号候補',handwrittenRows.length+'行');
   if(handwrittenRows.length){
    html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:520px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th></tr></thead><tbody>';
    handwrittenRows.forEach((x,i)=>{html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td></tr>';});
