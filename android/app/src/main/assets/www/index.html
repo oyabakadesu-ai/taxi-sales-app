@@ -2,7 +2,7 @@
 <!-- Android 1.9.190 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.192 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.193 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -78,6 +78,21 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .analysis-goal-shifts>div{flex:1;min-width:0;background:#edf2f4;border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:3px}
 .analysis-goal-shifts small{font-size:11px;color:#687982}
 .analysis-goal-shifts b{font-size:18px}
+/* 売上目標カード：外枠は初期のコンパクトな寸法に戻し、文字の視認性を確保 */
+.analysis-goal-card{padding:10px 12px}
+.analysis-goal-card h2{font-size:16px;margin:0 0 8px}
+.analysis-goal-card>.card.metric{padding:8px 10px}
+.analysis-goal-card>.cards{gap:7px}
+.analysis-goal-card>.cards>.card{padding:8px 9px}
+.analysis-goal-card .metric small{font-size:13px}
+.analysis-goal-card .metric strong{font-size:21px}
+.analysis-goal-card .metric em{font-size:12px}
+/* 駅カード：外側の余白を抑え、駅名・次発時刻は大きく保つ */
+.station-results-shell{padding:8px 10px!important}
+.station-results-shell ol{padding-left:20px!important}
+.station-results-shell li{margin:6px 0!important;line-height:1.45!important}
+/* 閉じた分析詳細は見出しも含めて隠し、タブだけを残す */
+details.analysis-inline-detail:not([open]){display:none!important}
 .analysis-assistant-card{border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:18px;background:var(--panel,#fff)}
 /* 実績分析ランキング・詳細画面 */
 .analysis-ranking-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -135,7 +150,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">最寄り駅・次発情報</h2><button class="secondary" type="button" onclick="refreshNearbyStations()">情報を更新</button></div>
  <p class="muted">アプリを開いた時刻に取得した現在地から、つばめタクシー営業圏内の近い駅を最大3件表示します。各駅では、公式時刻表から確認できる場合に限り、駅から出る各方向の次発時刻を表示します。公式の発車時刻データが未対応の路線は「未対応」と表示し、時刻を推測しません。</p>
- <div style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
+ <div class="station-results-shell" style="border:1px solid #dce4e9;border-radius:10px;background:#f7fafc;padding:12px">
   <b>🚉 近い駅・最大3件</b>
   <p id="nearbyStationsStatus" class="muted" role="status" style="margin:6px 0">現在地を取得すると近い駅を表示します。</p><div id="nearbyStationsList" class="muted" style="margin-top:8px">現在地を取得すると近い駅を表示します。</div>
  </div>
@@ -169,7 +184,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
 </section>
 <div class="period" id="period"></div>
-<section class="panel" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
+<section class="panel analysis-goal-card" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
   <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(46px,13vw,60px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
@@ -3337,7 +3352,7 @@ function renderNearbyStationResults(stations,requestId,location,inside,cacheNoti
  }).join('');
  status.textContent=outsideNote+' 営業圏内の駅から近い順に最大3駅を表示します。各駅は上り・下りの次発を1本ずつ表示します。';
  box.innerHTML='<ol style="padding-left:22px;margin:0">'+nearbyStationResults.map((st,i)=>{
-   return '<li style="margin:8px 0;font-size:17px;line-height:1.55"><b style="font-size:21px">'+eventEscape(st.name)+'</b> <span class="muted" style="font-size:16px">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
+   return '<li style="margin:6px 0;font-size:17px;line-height:1.45"><b style="font-size:21px">'+eventEscape(st.name)+'</b> <span class="muted" style="font-size:16px">'+st.distance.toFixed(1)+'km</span>'+renderNearbyStationRouteResults(st,i)+renderNearbyStationRouteButtons(st,i)+'</li>';
   }).join('')+'</ol>';
  requestSubwayNextTrains(false);
 }
@@ -3742,33 +3757,93 @@ function venueParseOfficialHtml(html,venue){
  }catch(e){return [];}
 }
 function venueEventTimeInfo(source,event){
- let context='';
- const raw=String(source||'');
+ let context='',schemaStart='',schemaEnd='',contextMatched=false;
+ const raw=String(source||''),title=String(event&&event.title||'').trim();
+ const timePattern=/(?:開場|開演|開始|終了|終演|OPEN|START|END|\b\d{1,2}[:：]\d{2}\b)/i;
+ const attrText=node=>{
+  const values=[];
+  const addAttrs=el=>{
+   if(!el||!el.getAttribute)return;
+   ['datetime','content','aria-label','title','data-start','data-end','data-start-time','data-end-time'].forEach(k=>{
+    const v=el.getAttribute(k);if(v)values.push(v);
+   });
+  };
+  addAttrs(node);
+  if(node&&node.querySelectorAll)node.querySelectorAll('[datetime],[content],[aria-label],[data-start],[data-end],[data-start-time],[data-end-time]').forEach(addAttrs);
+  return values.join(' ');
+ };
+ const datePattern=event&&event.dateKey?new RegExp(
+  '(?:'+Number(String(event.dateKey).slice(5,7))+'[./月-]'+Number(String(event.dateKey).slice(8,10))+'日?|'+String(event.dateKey).replace(/-/g,'[./年-]')+')'
+ ):null;
  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
-   const title=String(event&&event.title||'').trim();
-   const selectors='article,li,tr,[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
-   const candidates=Array.from(doc.querySelectorAll(selectors)).filter(node=>{
+   const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
+   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>{
     const text=(node.textContent||'').replace(/\s+/g,' ').trim();
-    return title&&text.includes(title)&&text.length<=1400;
-   }).map(node=>(node.textContent||'').replace(/\s+/g,' ').trim()).sort((a,b)=>a.length-b.length);
-   context=candidates[0]||'';
+    const meta=attrText(node);
+    return {text,meta,all:text+' '+meta};
+   }).filter(x=>title&&x.text.includes(title)&&x.text.length<=1800);
+   const dated=candidates.filter(x=>!datePattern||datePattern.test(x.text));
+   const withTimes=(dated.length?dated:candidates).filter(x=>timePattern.test(x.all));
+   const pool=withTimes.length?withTimes:(dated.length?dated:candidates);
+   pool.sort((x,y)=>x.all.length-y.all.length);
+   if(pool.length){context=pool[0].all;contextMatched=dated.length>0;}
+   if(!contextMatched&&title){
+    const link=Array.from(doc.querySelectorAll('a')).find(el=>(el.textContent||'').replace(/\s+/g,' ').trim().includes(title));
+    let node=link;
+    for(let depth=0;node&&depth<6;depth++,node=node.parentElement){
+     const text=(node.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(node);
+     if(text.length<=1800&&timePattern.test(all)){context=all;contextMatched=true;break;}
+    }
+   }
+   const visit=value=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){value.forEach(visit);return;}
+    const name=String(value.name||'').trim();
+    if(title&&name&&(name.includes(title)||title.includes(name))){
+     if(value.startDate)schemaStart=String(value.startDate);
+     if(value.endDate)schemaEnd=String(value.endDate);
+     contextMatched=true;
+    }
+    Object.keys(value).forEach(k=>visit(value[k]));
+   };
+   doc.querySelectorAll('script[type="application/ld+json"]').forEach(script=>{
+    try{visit(JSON.parse(script.textContent||''))}catch(e){}
+   });
   }catch(e){}
  }else{
-  const title=String(event&&event.title||'').trim(),at=raw.indexOf(title);
-  context=at>=0?raw.slice(Math.max(0,at-180),Math.min(raw.length,at+420)):raw;
+  const at=title?raw.indexOf(title):-1;
+  context=at>=0?raw.slice(Math.max(0,at-220),Math.min(raw.length,at+700)):'';
+  contextMatched=at>=0;
  }
+ const isoTime=value=>{
+  const m=String(value||'').match(/T(\d{1,2}):([0-5]\d)/);
+  return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
+ };
+ let start=schemaStart?isoTime(schemaStart):'',end=schemaEnd?isoTime(schemaEnd):'';
  const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
- const startMatch=new RegExp('(?:開演|開始|START(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
- const endMatch=new RegExp('(?:終演|終了|END(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
- const openMatch=new RegExp('(?:開場|OPEN(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
- let start=startMatch?startMatch[1].replace('：',':'):null,end=endMatch?endMatch[1].replace('：',':'):null;
+ const startMatch=new RegExp('(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ const endMatch=new RegExp('(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?|ENDS?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ const openMatch=new RegExp('(?:開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ if(!start&&startMatch)start=startMatch[1].replace('：',':');
+ if(!end&&endMatch)end=endMatch[1].replace('：',':');
  if(!start||!end){
   const range=new RegExp(time+'\\s*(?:〜|～|~|－|–|—|-)\\s*'+time).exec(context);
   if(range){if(!start)start=range[1].replace('：',':');if(!end)end=range[2].replace('：',':');}
  }
- return '開始時刻：'+(start||'未掲載')+' ／ 終了時刻：'+(end||'未掲載')+(openMatch?'（開場 '+openMatch[1].replace('：',':')+'）':'');
+ if(!start||!end){
+  const allTimes=Array.from(context.matchAll(/(?:^|[^\d])([01]?\d|2[0-3])[:：]([0-5]\d)(?!\d)/g))
+   .map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
+  const openTime=openMatch?openMatch[1].replace('：',':'):'';
+  const usable=allTimes.filter((v,i,arr)=>v!==openTime&&arr.indexOf(v)===i);
+  if(!start&&usable.length)start=usable[0];
+  if(!end&&usable.length>1)end=usable[usable.length-1];
+ }
+ const missingNote=!start&&!end
+  ?(contextMatched?'（公式掲載情報内に時刻記載を確認できません）':'（時刻をイベント情報に紐付けて抽出できず、公式ページで要確認）')
+  :'';
+ return '開始時刻：'+(start||'未掲載')+' ／ 終了時刻：'+(end||'未掲載')+(openMatch?'（開場 '+openMatch[1].replace('：',':')+'）':'')+missingNote;
 }
 function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
