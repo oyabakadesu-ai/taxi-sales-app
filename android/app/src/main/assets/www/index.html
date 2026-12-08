@@ -81,9 +81,14 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 /* 売上目標カード：初期段階の外枠寸法を維持し、目標と7項目を同じ枠内に配置 */
 .analysis-goal-card{padding:14px;margin-bottom:14px}
 .analysis-goal-card h2{font-size:16px;margin:0 0 9px}
-.analysis-goal-card>.card.metric{text-align:center;padding:9px 10px}
+.analysis-goal-card>.card.metric{text-align:center;padding:7px 10px;width:min(100%,320px)!important;max-width:320px!important;margin:6px auto 10px!important;box-sizing:border-box}
 .analysis-goal-card>.card.metric small,.analysis-goal-card>.card.metric em{text-align:center}
 .analysis-goal-card>.card.metric strong{text-align:center;font-size:clamp(46px,13vw,60px)!important}
+.analysis-goal-card>.cards:not(#workPerformanceCards) .card.metric{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.analysis-goal-card>.cards:not(#workPerformanceCards) .card.metric small,
+.analysis-goal-card>.cards:not(#workPerformanceCards) .card.metric strong,
+.analysis-goal-card>.cards:not(#workPerformanceCards) .card.metric em{display:block;width:100%;text-align:center}
+.analysis-goal-card>.cards:not(#workPerformanceCards) .card.metric strong{font-size:21px}
 .analysis-goal-card #workPerformanceCards{margin-top:10px;gap:8px}
 .analysis-goal-card #workPerformanceCards>.card.metric{padding:10px 8px;text-align:center}
 .analysis-goal-card #workPerformanceCards .metric small{font-size:13px;text-align:center}
