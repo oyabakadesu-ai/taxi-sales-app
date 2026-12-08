@@ -2939,8 +2939,10 @@ function clearAssistantImportData(){
  const type=document.getElementById('documentType');if(type)type.value='sales';
  const date=document.getElementById('documentDate');if(date)date.value='';
  const preview=document.getElementById('documentPreview');if(preview)preview.replaceChildren();
+ const action=document.getElementById('chatGPTVisibleSaveAction');if(action)action.style.display='none';
  const status=document.getElementById('assistantImportStatus');
  if(status)status.textContent='チャッピーからの未保存の反映データをすべてクリアしました。保存済みの日報・帳票・写真は残っています。';
+ const pageStatus=document.getElementById('ocrStatus');if(pageStatus)pageStatus.textContent='未保存のチャッピー読み取り結果をクリアしました。保存済みデータは残っています。';
 }
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
@@ -3045,6 +3047,7 @@ function receiveChatGPTResult(sharedText){
  box.value=raw;
  importAssistantResponse();
  status.textContent='ChatGPTから回答を直接受信しました。'+status.textContent;
+ const pageStatus=document.getElementById('ocrStatus');if(pageStatus)pageStatus.textContent=status.textContent;
  const visible=document.getElementById('ocrReadResultPanel');if(visible)visible.scrollIntoView({behavior:'smooth',block:'start'});
 }
 window.receiveChatGPTResult=receiveChatGPTResult;
