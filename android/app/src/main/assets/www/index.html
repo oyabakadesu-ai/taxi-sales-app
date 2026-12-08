@@ -366,7 +366,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
  <div id="notice" role="status"></div>
 </section>
-<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="closeGuidedCamera()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>この枠で撮影</button></div></div>
+<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><p id="cameraBatchProgress" class="cameraHint" role="status">① 営業日報・表面（1/3）</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="cancelGuidedCameraBatch()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>1枚目を撮影</button></div></div>
 <section class="panel hidden" id="records">
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
@@ -395,7 +395,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px">
-   <button type="button" onclick="classifyReportBatchFiles()">3枚を自動判定</button>
+   <button type="button" onclick="classifyReportBatchFiles()">端末内OCRで3枚を判定</button><button type="button" class="secondary" onclick="shareSelectedBatchFilesWithChatGPT()">チャッピー方式で3枚を読む</button>
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
@@ -963,7 +963,14 @@ const documentHelpText={
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 let guidedCameraStream=null;
-function currentReportAspectRatio(){return document.getElementById('documentType')?.value==='detail'?1100/1536:1053/1536;}
+let guidedBatchFiles=[];
+let guidedBatchStep=0;
+const guidedBatchTypes=[
+ {value:'sales',label:'営業日報・表面'},
+ {value:'detail',label:'営業日報・裏面（印字）'},
+ {value:'handwritten',label:'手書き日報・裏面'}
+];
+function currentReportAspectRatio(){const type=document.getElementById('documentType')?.value;return type==='detail'||type==='handwritten'?1100/1536:1053/1536;}
 function cameraFrameRect(){
  const video=document.getElementById('cameraVideo'),area=document.getElementById('cameraPreviewArea'),frame=document.getElementById('cameraFrame');
  if(!video.videoWidth||!video.videoHeight)return null;
@@ -973,8 +980,17 @@ function cameraFrameRect(){
  frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
  return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
 }
+function updateGuidedBatchProgress(){
+ const progress=document.getElementById('cameraBatchProgress'),button=document.getElementById('captureGuidedPhoto');
+ const item=guidedBatchTypes[guidedBatchStep];
+ if(progress)progress.textContent=''+(guidedBatchStep+1)+'枚目／3枚：'+(item?.label||'撮影完了');
+ if(button)button.textContent=(guidedBatchStep+1)+'枚目を撮影';
+}
 async function openGuidedCamera(){
  const guide=document.getElementById('cameraGuide'),video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),capture=document.getElementById('captureGuidedPhoto');
+ guidedBatchFiles=[];guidedBatchStep=0;
+ document.getElementById('documentType').value=guidedBatchTypes[0].value;
+ updateGuidedBatchProgress();
  guide.classList.remove('hidden');capture.disabled=true;status.textContent='カメラを起動しています…';
  try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('この端末環境ではカメラ映像を利用できません');
@@ -982,7 +998,7 @@ async function openGuidedCamera(){
   video.srcObject=guidedCameraStream;
   await new Promise((resolve,reject)=>{if(video.readyState>=1)return resolve();video.onloadedmetadata=resolve;video.onerror=reject});
   await video.play();cameraFrameRect();capture.disabled=false;
-  status.textContent='緑の枠に日報の四隅を合わせて撮影してください。枠の外側は自動で切り取ります。';
+  status.textContent='1枚目：営業日報・表面を緑の枠に合わせて撮影してください。';
  }catch(e){status.textContent='カメラを起動できませんでした：'+(e.message||e)+'。カメラ権限を確認するか、ギャラリーから写真を選んでください。';capture.disabled=true}
 }
 function closeGuidedCamera(){
@@ -990,21 +1006,40 @@ function closeGuidedCamera(){
  const video=document.getElementById('cameraVideo');video.pause();video.srcObject=null;
  document.getElementById('cameraGuide').classList.add('hidden');
 }
+function cancelGuidedCameraBatch(){
+ const hadPhotos=guidedBatchFiles.length>0;
+ guidedBatchFiles=[];guidedBatchStep=0;closeGuidedCamera();
+ const status=document.getElementById('ocrStatus');
+ if(status)status.textContent=hadPhotos?'撮影を中止しました。今回の未送信写真は破棄し、保存済みデータは変更していません。':'カメラを閉じました。';
+}
 async function captureGuidedPhoto(){
  const video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),button=document.getElementById('captureGuidedPhoto');
  if(!guidedCameraStream||!video.videoWidth)return;
  const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
  button.disabled=true;status.textContent='写真を整えています…';
  try{
+  const type=guidedBatchTypes[guidedBatchStep];
   const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/currentReportAspectRatio());
   canvas.width=outW;canvas.height=outH;
   const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
   if(!blob)throw new Error('画像を作成できませんでした');
-  const file=new File([blob],'taxi-report-camera-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
-  closeGuidedCamera();handleReportPhotoFile(file);
-  document.getElementById('ocrStatus').textContent='ガイド枠で撮影した写真を読み込みました。写真を確認してからOCRを実行してください。';
+  const file=new File([blob],'taxi-report-'+type.value+'-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
+  guidedBatchFiles.push(file);
+  guidedBatchStep++;
+  if(guidedBatchStep<guidedBatchTypes.length){
+   document.getElementById('documentType').value=guidedBatchTypes[guidedBatchStep].value;
+   updateGuidedBatchProgress();cameraFrameRect();button.disabled=false;
+   status.textContent='撮影しました。続けて'+guidedBatchTypes[guidedBatchStep].label+'を撮影してください。';
+   return;
+  }
+  const completed=guidedBatchFiles.slice();
+  closeGuidedCamera();
+  const pageStatus=document.getElementById('ocrStatus');
+  if(pageStatus)pageStatus.textContent='3枚の撮影が完了しました。原本を端末に一時保存して、チャッピー方式で読み取りを開始します…';
+  try{await persistReportBatchSelection(completed);}catch(saveError){console.warn('撮影3枚の一時保存に失敗',saveError);if(pageStatus)pageStatus.textContent='一時保存に失敗しましたが、ChatGPTへの共有を試みます…';}
+  assistantSharePhotoFiles(completed,'ocrStatus');
  }catch(e){status.textContent='撮影画像の処理に失敗しました：'+(e.message||e);button.disabled=false}
 }
 window.addEventListener('resize',()=>{if(!document.getElementById('cameraGuide').classList.contains('hidden'))cameraFrameRect()});
@@ -1051,8 +1086,8 @@ function assistantFileToBase64(file){
   reader.readAsDataURL(file);
  });
 }
-async function assistantSharePhotoFiles(files){
- const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
+async function assistantSharePhotoFiles(files,statusId){
+ const status=(statusId&&document.getElementById(statusId))||document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
  const setStatus=message=>{if(status)status.textContent=message;};
  const list=Array.from(files||[]).filter(f=>f&&(
   String(f.type||'').startsWith('image/') ||
@@ -1077,6 +1112,13 @@ async function assistantSharePhotoFiles(files){
   }
   setStatus('この端末では共有機能を利用できません。ファイルアプリから共有してください。');
  }catch(e){setStatus('共有を開始できませんでした：'+(e.message||e))}
+}
+function shareSelectedBatchFilesWithChatGPT(){
+ const input=document.getElementById('reportFiles');
+ const files=Array.from(input?.files||[]);
+ const images=files.filter(f=>(f.type||'').startsWith('image/')||/\\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
+ if(images.length!==3){const status=document.getElementById('reportBatchClassifyStatus');if(status)status.textContent='チャッピー方式では、営業日報表面・印字明細・手書き裏面の写真を3枚選んでください。現在は'+images.length+'枚です。';return;}
+ assistantSharePhotoFiles(images,'reportBatchClassifyStatus');
 }
 function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
 let assistantSharePreviewUrls=[];
