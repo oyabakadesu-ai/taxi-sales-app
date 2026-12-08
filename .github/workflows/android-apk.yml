@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'android/app/src/main/assets/www/index.html'
       - 'scripts/build_meitetsu_arrivals.py'
       - 'scripts/build_shinkansen_arrivals.py'
       - 'android/app/src/main/assets/www/shinkansen-last-arrivals.js'
