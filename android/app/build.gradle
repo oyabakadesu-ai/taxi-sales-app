@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.207 (calculate total revenue from uncollected plus cash)
+// Release build marker: Android 1.9.214 (fix Android versionCode downgrade)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 295
-        versionName '1.9.213'
+        versionCode 300
+        versionName '1.9.214'
     }
 
     signingConfigs {
@@ -66,4 +66,4 @@ android {
         }
     }
 }
-// CI retry trigger: rebuild standalone APK 1.9.189 after queued workflow stalled.
+// CI trigger: Android 1.9.214 must be installable over 1.9.212 (versionCode 299).
