@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
           " データ保護のためインストールを中止しました。");
     }
     try {
-      verifyUpdateApkSignature(info,signatureFlags);
+      verifyUpdateApkSignature(info,signatureFlags,apk);
     } catch(Exception signatureError) {
       apk.delete();
       throw new IOException("更新APKの署名が現在インストールされているアプリと一致しません。安全のためインストールを中止しました。"+
@@ -500,36 +500,46 @@ public class MainActivity extends Activity {
   }
 
   // 既存アプリと更新APKの署名証明書を比較する。異なる署名のAPKで既存データを危険にさらさない。
-  private void verifyUpdateApkSignature(PackageInfo archive,int flags) throws Exception {
+  private void verifyUpdateApkSignature(PackageInfo archive,int flags,File apk) throws Exception {
     PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),flags);
     if(android.os.Build.VERSION.SDK_INT>=28) {
       android.content.pm.SigningInfo current=installed.signingInfo;
       android.content.pm.SigningInfo update=archive.signingInfo;
-      if(current==null || update==null) throw new SecurityException("署名情報を読み取れません");
-      if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
-        if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
-           !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
-          throw new SecurityException("複数署名の証明書が一致しません");
+      if(current!=null && update!=null) {
+        // SigningInfo が取得できる場合は、従来どおり署名ローテーション履歴も検証する。
+        if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
+          if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
+             !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
+            throw new SecurityException("複数署名の証明書が一致しません");
+          }
+        } else {
+          android.content.pm.Signature[] installedSigners=current.getApkContentsSigners();
+          android.content.pm.Signature[] updateHistory=update.getSigningCertificateHistory();
+          if(installedSigners==null || installedSigners.length!=1 || updateHistory==null)
+            throw new SecurityException("署名証明書の履歴を確認できません");
+          String installedDigest=signatureDigest(installedSigners[0]);
+          boolean found=false;
+          for(android.content.pm.Signature candidate:updateHistory) {
+            if(installedDigest.equals(signatureDigest(candidate))) { found=true; break; }
+          }
+          if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
         }
-      } else {
-        android.content.pm.Signature[] installedSigners=current.getApkContentsSigners();
-        android.content.pm.Signature[] updateHistory=update.getSigningCertificateHistory();
-        if(installedSigners==null || installedSigners.length!=1 || updateHistory==null)
-          throw new SecurityException("署名証明書の履歴を確認できません");
-        String installedDigest=signatureDigest(installedSigners[0]);
-        boolean found=false;
-        for(android.content.pm.Signature candidate:updateHistory) {
-          if(installedDigest.equals(signatureDigest(candidate))) { found=true; break; }
-        }
-        if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
+        return;
       }
-    } else {
-      android.content.pm.Signature[] current=installed.signatures;
-      android.content.pm.Signature[] update=archive.signatures;
-      if(current==null || update==null ||
-         !signatureDigestSet(current).equals(signatureDigestSet(update))) {
-        throw new SecurityException("署名証明書が一致しません");
-      }
+      // SigningInfo が null のときだけ、Android の旧署名 API で情報を再取得する。
+      int legacyFlags=PackageManager.GET_SIGNATURES;
+      installed=getPackageManager().getPackageInfo(getPackageName(),legacyFlags);
+      archive=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),legacyFlags);
+      if(archive==null || !getPackageName().equals(archive.packageName))
+        throw new SecurityException("更新APKの署名情報を再取得できません");
+    }
+
+    android.content.pm.Signature[] currentSignatures=installed.signatures;
+    android.content.pm.Signature[] updateSignatures=archive.signatures;
+    if(currentSignatures==null || currentSignatures.length==0 ||
+       updateSignatures==null || updateSignatures.length==0 ||
+       !signatureDigestSet(currentSignatures).equals(signatureDigestSet(updateSignatures))) {
+      throw new SecurityException("署名証明書が一致しないか、署名情報を読み取れません");
     }
   }
 
