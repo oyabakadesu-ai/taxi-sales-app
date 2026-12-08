@@ -576,6 +576,25 @@ jobs:
           assert.deepEqual(window.TSUBAME_DOCUMENT_PAIRING.handwrittenSequence({type:'handwritten',handwrittenRows:[{amounts:['1,200']}]}),[1200]);
           console.log('Dispatch rules and 80% handwritten pairing tests passed');
           NODE
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          required = [
+              'id="reportPhotoBatchInput" type="file" accept="image/*" multiple',
+              'id="reportPhotoBatchPreview"',
+              'function addReportPhotoBatchFiles(fileList)',
+              'function renderReportPhotoBatch()',
+              'function removeReportPhotoBatchItem(id)',
+              "reportPhotoBatchItems.length>=3",
+              "file.size>8*1024*1024",
+              "total+file.size>24*1024*1024",
+              'id="reportPhoto" type="file" accept="image/*" class="hidden"',
+          ]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Three-photo batch picker checks failed: " + ", ".join(missing))
+          print("Three-photo batch selection, thumbnail preview, removal, limits and single-photo fallback checks passed")
+          PY
           python3 -m json.tool android/app/src/main/assets/www/version.json > /dev/null
           python3 - <<'PY'
           import json, pathlib, re
