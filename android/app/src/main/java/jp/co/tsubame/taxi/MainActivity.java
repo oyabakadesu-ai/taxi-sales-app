@@ -260,6 +260,7 @@ public class MainActivity extends Activity {
   private void checkForApkUpdate(String manifestVersion) throws Exception {
     String latestVersion=manifestVersion;
     String apkUrl=APK_URL_BASE+latestVersion+"/tsubame-taxi.apk";
+    String apkAssetApiUrl=null;
 
     // version.json が古いまま残った場合に備え、GitHub Releases の最新公開版も照合する。
     // APIが一時的に利用できない場合は、従来の version.json をフォールバックとして使う。
@@ -276,11 +277,13 @@ public class MainActivity extends Activity {
           org.json.JSONObject asset=assets.optJSONObject(i);
           if(asset!=null && "tsubame-taxi.apk".equals(asset.optString("name"))) {
             String url=asset.optString("browser_download_url","");
-            if(url.startsWith("https://")) {
+            String assetApi=asset.optString("url","");
+            if(url.startsWith("https://") && assetApi.startsWith("https://api.github.com/repos/")) {
+              // 通常のRelease URLに問題がある場合に備え、同じRelease資産のAPI URLも保持する。
               // APKの取得先と照合対象の版は、同じReleaseタグから必ず決定する。
-              // version.jsonだけが先行している場合に旧APKを新しい版として誤判定しない。
               latestVersion=releaseVersion;
               apkUrl=url;
+              apkAssetApiUrl=assetApi;
             }
             break;
           }
@@ -305,7 +308,18 @@ public class MainActivity extends Activity {
     if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
     File apk=new File(dir,"tsubame-update.apk");
     showApkDownloadProgress(latestVersion);
-    downloadToFile(apkUrl,apk,120*1024*1024);
+    try {
+      downloadToFile(apkUrl,apk,120*1024*1024,null);
+    } catch(IOException primaryDownloadError) {
+      String message=primaryDownloadError.getMessage()==null?"":primaryDownloadError.getMessage();
+      if(!message.contains("HTTP 404") || apkAssetApiUrl==null) throw primaryDownloadError;
+      // 404は同じURLで再試行せず、GitHub Release資産APIからバイナリとして取得する。
+      File partial=new File(apk.getParentFile(),apk.getName()+".part");
+      if(partial.exists()) partial.delete();
+      android.util.Log.w("TsubameUpdater",
+          "Release通常URLが404のため、資産API経由に切り替えます: "+apkAssetApiUrl);
+      downloadToFile(apkAssetApiUrl,apk,120*1024*1024,"application/octet-stream");
+    }
     int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
         ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
@@ -347,6 +361,10 @@ public class MainActivity extends Activity {
   // Release build trigger: Android 1.9.92.
   // APK通信が途中で切れても、.partを保持して最大3回再試行し、HTTP Rangeで続きから取得する。
   private void downloadToFile(String address,File target,int maxBytes) throws IOException {
+    downloadToFile(address,target,maxBytes,null);
+  }
+
+  private void downloadToFile(String address,File target,int maxBytes,String acceptType) throws IOException {
     File temp=new File(target.getParentFile(),target.getName()+".part");
     IOException lastError=null;
     for(int attempt=0;attempt<=3;attempt++) {
@@ -361,6 +379,7 @@ public class MainActivity extends Activity {
         c.setRequestProperty("Cache-Control","no-cache");
         c.setRequestProperty("Accept-Encoding","identity");
         c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
+        if(acceptType!=null && !acceptType.isEmpty()) c.setRequestProperty("Accept",acceptType);
         if(offset>0) c.setRequestProperty("Range","bytes="+offset+"-");
 
         int response=c.getResponseCode();
@@ -428,7 +447,8 @@ public class MainActivity extends Activity {
         lastError=e instanceof IOException?(IOException)e:new IOException("APKを取得できませんでした",e);
         android.util.Log.w("TsubameUpdater",
             "APKダウンロード失敗。再試行 "+attempt+"/3、受信済み="+(temp.exists()?temp.length():0),e);
-        if(attempt>=3) break;
+        // 404は一時的な通信切断ではないため、同じURLへの再試行を行わない。
+        if((lastError.getMessage()!=null && lastError.getMessage().contains("HTTP 404")) || attempt>=3) break;
         try { Thread.sleep(1000L*(attempt+1)); }
         catch(InterruptedException interrupted) {
           Thread.currentThread().interrupt();
@@ -438,7 +458,9 @@ public class MainActivity extends Activity {
         if(c!=null) c.disconnect();
       }
     }
-    throw new IOException("APKの取得に3回再試行しましたが完了しませんでした。通信状態を確認して再度お試しください。"+
+    if(lastError!=null && lastError.getMessage()!=null && lastError.getMessage().contains("HTTP 404"))
+      throw new IOException(lastError.getMessage(),lastError);
+    throw new IOException("APKの取得に失敗しました。"+
         (lastError==null?"":" ("+lastError.getMessage()+")"),lastError);
   }
 
