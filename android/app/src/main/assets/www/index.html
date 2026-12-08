@@ -1197,7 +1197,7 @@ async function classifyReportBatchFiles(){
    }finally{URL.revokeObjectURL(url)}
   }
   window.reportBatchClassification=results;
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=classified===3?'3枚の種類を判定しました。まだデータ保存はしていません。日付と金額の照合へ進む前に、判定結果を確認してください。':classified+'枚を判定、'+(3-classified)+'枚は判定保留です。誤分類を避けるため自動確定しません。';
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
