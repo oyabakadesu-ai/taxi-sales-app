@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.209 (three-photo daily report batch)
+// Release build marker: Android 1.9.210 (report OCR and reconciliation fixes)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 296
-        versionName '1.9.209'
+        versionCode 297
+        versionName '1.9.210'
     }
 
     signingConfigs {
@@ -66,4 +66,4 @@ android {
         }
     }
 }
-// CI retry trigger: rebuild standalone APK 1.9.189 after queued workflow stalled.
+// CI trigger: standalone Android APK 1.9.210 report OCR update.
