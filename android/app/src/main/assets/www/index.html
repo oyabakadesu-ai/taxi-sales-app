@@ -5197,7 +5197,8 @@ function setupAppNavigation(){
   const move=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
   move('analysisGoalSection');move('dailyChartSection');move('weekdayChartSection');move('otherChartsSection');
   const other=document.getElementById('otherChartsSection');
-  ['dispatchAnalysisPanel'].forEach(id=>move(id,other||inline));
+  const dispatchPanel=document.getElementById('dispatchAnalysisPanel');
+  if(dispatchPanel&&other){dispatchPanel.classList.remove('inline-collapsed');other.appendChild(dispatchPanel)}
   tiles.insertAdjacentElement('afterend',inline);
  }
  const cards=main.querySelector(':scope > .cards');
@@ -5207,7 +5208,7 @@ function setupAppNavigation(){
  const assistantPanel=document.getElementById('assistantPanel');
  if(assistantPanel&&overviewPanel)overviewPanel.insertAdjacentElement('afterend',assistantPanel);
  const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
- // recentWorkPanel / dispatchAnalysisPanel は「その他の分析」展開内で表示する。
+ // recentWorkPanel はランキング前、配車会社別分析は「その他の分析」内に配置する。
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
