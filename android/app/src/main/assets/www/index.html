@@ -325,7 +325,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 </section>
 <section class="panel" id="dispatchAnalysisPanel">
  <button type="button" class="analysis-dispatch-toggle" aria-expanded="false" onclick="toggleDispatchAnalysis(this)">配車会社別・詳細集計 <span class="analysis-dispatch-indicator" aria-hidden="true">＋</span></button>
- <p class="muted">保存済みの営業日報・裏面（印字）と手書き日報・裏面を照合します。会社を特定できない乗車は「迎」として表示します。</p>
+ <p class="muted">保存済みの営業日報・裏面（印字）と営業明細裏面（手書き）を照合します。会社を特定できない乗車は「迎」として表示します。</p>
  <div id="dispatchAnalysisResult" class="muted hidden" style="margin-top:12px">集計結果を表示します。</div>
 </section>
 <section class="panel" id="entry">
@@ -359,7 +359,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
    <button type="button" onclick="openGuidedCamera()">📷 カメラで撮影</button>
    <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">🖼️ 写真を選ぶ</button>
   </div>
-  <p class="muted">読み取り対象は次の3枚です。①営業日報・表面 ②営業日報・裏面（印字） ③手書き日報・裏面。運転日報と手書き表面は対象外です。</p>
+  <p class="muted">読み取り対象は次の3枚です。①営業日報・表面 ②営業日報・裏面（印字） ③営業明細裏面（手書き）。運転日報と手書き表面は対象外です。</p>
  </div>
  <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
   <b>選択・撮影した写真</b>
@@ -418,7 +418,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  </div>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
-  <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
+  <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">営業明細裏面（手書き）</option></select>
   <p id="documentHelp"></p><label for="documentDate">営業日</label><input id="documentDate" type="date">
   <input id="reportPhoto" type="file" accept="image/*">
   <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
@@ -917,7 +917,7 @@ function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 const documentHelpText={
  sales:'営業日報・表面：営業日・始業終業・営業回数・迎車回数・総営収・給与対象営収を読み取ります。',
  detail:'営業日報・裏面（印字）：乗車/降車時刻・乗降場所・営業Km・印字された売上明細を読み取ります。',
- handwritten:'手書き日報・裏面：印字裏面と照合し、手書きの配車会社チェックを判定します。手書き金額を別売上として二重計上しません。'
+ handwritten:'営業明細裏面（手書き）：印字裏面と照合し、手書きの配車会社チェックを判定します。手書き金額を別売上として二重計上しません。'
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 let guidedCameraStream=null;
@@ -1190,7 +1190,7 @@ function classifyReportOcrText(text){
  if(has(/手書き|配車/))scores.handwritten+=2;
  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
  const best=ranked[0],second=ranked[1];
- const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
+ const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'営業明細裏面（手書き）'};
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
@@ -2873,7 +2873,7 @@ function importAssistantResponse(){
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
   const preview=document.getElementById('assistantBatchPreview');
   if(preview){
-   const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'};
+   const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'};
    preview.innerHTML='<b>受信した帳票の一覧（'+pendingChatGPTDocuments.length+'件）</b><div style="overflow-x:auto"><table><thead><tr><th>種類</th><th>営業日</th><th>営業回数・行数</th><th>給与対象営収</th></tr></thead><tbody>'+pendingChatGPTDocuments.map(x=>{
     const d=assistantNormalizeResponseObject(x);
     return '<tr><td>'+labels[d.type]+'</td><td>'+escapeHtml(d.date||'不明')+'</td><td>'+(d.type==='detail'?(d.rows||[]).length+'行':d.operatingCount??'—')+'</td><td>'+(d.sales===null||d.sales===undefined?'—':yen(d.sales))+'</td></tr>';
@@ -2887,7 +2887,7 @@ function importAssistantResponse(){
   assistantSetField('assistantOperatingCount',d.operatingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
   assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);
-  status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[d.type])+'です。項目を確認して一括登録できます。';
+  status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'}[d.type])+'です。項目を確認して一括登録できます。';
  }catch(e){pendingChatGPTDocuments=[];const preview=document.getElementById('assistantBatchPreview');if(preview)preview.innerHTML='';status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
 }
 function renderAssistantImportedDetails(documents){
@@ -3158,7 +3158,7 @@ function renderDocumentPreview(d){
   return '<tr><th>'+escapeHtml(labels[field])+'</th><td><input type="'+types[field]+'" '+(types[field]==='number'?'min="0" step="1" inputmode="numeric" ':'')+'value="'+escapeHtml(value)+'" placeholder="未入力・ここをタップして入力" aria-label="'+escapeHtml(labels[field])+'" oninput="updateParsedField(\''+field+'\',this.value)" style="width:100%;min-width:0;padding:9px;border-color:'+(missing?'#d99a35':'#cbd6dd')+'"><small style="color:'+(missing?'#9a6417':'#687982')+'">'+(missing?'未入力です。タップして手入力できます':'自動入力済み。必要なら修正できます')+'</small></td></tr>';
  };
  let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
- html+=row('帳票',({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]);
+ html+=row('帳票',({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'})[d.type]);
  if(d.type==='sales'){
   ['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'].forEach(field=>html+=editRow(field));
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
@@ -3565,7 +3565,7 @@ async function shareSavedPhotoDocuments(selectedDocs){
    const extMatch=originalName.match(/\.([a-z0-9]{1,8})$/i);
    const mime=blob.type||'application/octet-stream';
    const ext=extMatch?extMatch[1].toLowerCase():(mime.includes('png')?'png':mime.includes('webp')?'webp':mime.includes('pdf')?'pdf':mime.includes('csv')?'csv':mime.includes('spreadsheet')?'xlsx':mime.includes('excel')?'xls':mime.includes('json')?'json':mime.includes('text')?'txt':'jpg');
-   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[doc.type]||'日報')+'.'+ext);
+   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'}[doc.type]||'日報')+'.'+ext);
    files.push(new File([blob],label,{type:mime}));
   }
   if(!files.length)throw new Error('選択した原本写真を読み込めませんでした');
@@ -3606,7 +3606,7 @@ function startSavedPhotoBatch(){
  const docs=getSavedDocuments();
  const eligible=docs.filter(d=>d.hasOriginalPhoto&&['sales','detail','driver'].includes(d.type));
  const excluded=docs.filter(d=>d.hasOriginalPhoto&&d.type==='handwritten').length;
- if(!eligible.length){alert('再読み取りできる保存写真がありません。手書き日報・裏面は配車区分の照合対象です（文字OCRの一括対象外）。');return}
+ if(!eligible.length){alert('再読み取りできる保存写真がありません。営業明細裏面（手書き）は配車区分の照合対象です（文字OCRの一括対象外）。');return}
  if(!confirm('保存済み写真 '+eligible.length+'枚を順番に再読み取りします。\n1枚ずつ結果を確認し、保存すると次の写真へ進みます。スキップもできます。\n既存帳票を更新し、重複登録はしません。'+(excluded?'\n手書きチェック表 '+excluded+'枚は対象外です。':'')+'\n開始しますか？'))return;
  savedPhotoBatchQueue=eligible.map(d=>d.id);
  savedPhotoBatchDone=0;savedPhotoBatchTotal=eligible.length;savedPhotoBatchCurrentId=null;
@@ -5357,7 +5357,7 @@ function assistantAnalyzePeriod(){
 }
 function assistantRunAudit(){
  const docs=getSavedDocuments(),records=load(),issues=[],perDoc=new Map(),checked={docs:0,rows:0};
- const labelFor=d=>(d.date||'日付未確定')+' '+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[d.type]||d.type);
+ const labelFor=d=>(d.date||'日付未確定')+' '+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'}[d.type]||d.type);
  const add=(d,message)=>{
   if(!perDoc.has(d.id))perDoc.set(d.id,[]);
   perDoc.get(d.id).push(labelFor(d)+'：'+message);
@@ -5402,7 +5402,7 @@ function assistantRunAudit(){
 function assistantShowReviewItems(){
  assistantRunAudit();
  const docs=getSavedDocuments(),pending=docs.filter(d=>d.verificationStatus==='needs_review');
- const rows=pending.flatMap(d=>(d.verificationIssues||[]).map(x=>({date:d.date||'日付未確定',type:({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type,message:String(x).replace(/^.*?：/, '')})));
+ const rows=pending.flatMap(d=>(d.verificationIssues||[]).map(x=>({date:d.date||'日付未確定',type:({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type,message:String(x).replace(/^.*?：/, '')})));
  const el=document.getElementById('assistantAnswer');
  el.textContent='確認待ち帳票 '+pending.length+'件／確認項目 '+rows.length+'件です。\n\n'+(rows.length?rows.slice(0,100).map((x,i)=>(i+1)+'. '+x.date+' '+x.type+'：'+x.message).join('\n'):'現在、基本点検で検出された確認待ちはありません。')+'\n\n※確認待ちを解消するには、帳票の読み取り項目を修正して保存し、もう一度「保存データを再点検」してください。';
  assistantRenderSources(assistantGetSnapshot());
@@ -5451,7 +5451,7 @@ function assistantRenderDailyReconciliation(r){
 function assistantRenderSources(r){
  const el=document.getElementById('assistantSources');
  const docs=r.docs.filter(d=>assistantInRange(d.date,r.range)).slice().reverse().slice(0,12);
- el.innerHTML=assistantRenderDailyReconciliation(r)+(docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">原本を見る</button> '+(d.sourceOnly?'':'<button class="secondary" style="padding:6px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>'):'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>');
+ el.innerHTML=assistantRenderDailyReconciliation(r)+(docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">原本を見る</button> '+(d.sourceOnly?'':'<button class="secondary" style="padding:6px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>'):'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>');
 }
 function assistantShowDocuments(){const r=assistantGetSnapshot();if(!r.range.ok){document.getElementById('assistantAnswer').textContent='開始日は終了日以前にしてください。';return}document.getElementById('assistantAnswer').textContent='指定期間に保存された帳票 '+r.docs.filter(d=>assistantInRange(d.date,r.range)).length+'件、原本写真 '+r.photos.length+'枚を確認しました。下の一覧から写真を開けます。';assistantRenderSources(r)}
 function assistantAsk(){
@@ -5501,7 +5501,7 @@ async function loadSavedPhotoThumbnails(docs){
    const blob=await getOriginalPhoto(d.id);if(!blob){el.textContent='写真なし';continue}
    if(String(blob.type||'').startsWith('image/')){
     const url=URL.createObjectURL(blob);savedPhotoThumbnailUrls.push(url);
-    el.innerHTML='<img src="'+url+'" alt="'+escapeHtml(d.date||'日付不明')+' '+escapeHtml(d.type||'帳票')+'のサムネイル" loading="lazy"><span>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||'写真')+'</span>';
+    el.innerHTML='<img src="'+url+'" alt="'+escapeHtml(d.date||'日付不明')+' '+escapeHtml(d.type||'帳票')+'のサムネイル" loading="lazy"><span>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'})[d.type]||'写真')+'</span>';
    }else{
     el.innerHTML='<div class="saved-thumb-file">'+(String(blob.type||'').includes('pdf')?'PDF':'FILE')+'</div><span>'+escapeHtml(d.originalFileName||'保存ファイル')+'</span>';
    }
@@ -5522,7 +5522,7 @@ function renderSavedDocuments(){
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の9枚を共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（9枚以内）</button></div>'+
  '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
  (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>共有</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'自動点検済み（本人確認前）':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
+ ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'自動点検済み（本人確認前）':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
  updateSavedPhotoSelectionStatus();
  loadSavedPhotoThumbnails(ordered);
@@ -5569,7 +5569,7 @@ function saveDetailRowEdits(id){
 }
 function editSavedDocument(id){
  const docs=getSavedDocuments(),doc=docs.find(x=>String(x.id)===String(id));if(!doc)return;
- const currentName=doc.displayName||(doc.sourceOnly?(doc.originalFileName||'日報ファイル'):({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[doc.type]||'日報'));
+ const currentName=doc.displayName||(doc.sourceOnly?(doc.originalFileName||'日報ファイル'):({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'}[doc.type]||'日報'));
  const nextName=prompt('表示名を編集してください。',currentName);if(nextName===null)return;
  const nextDate=prompt('営業日を編集してください（YYYY-MM-DD）。',doc.date||'');if(nextDate===null)return;
  const normalized=String(nextDate).trim();
@@ -5641,7 +5641,7 @@ async function shareNextSavedPhotoBatch(){
    const extMatch=originalName.match(/\\.([a-z0-9]{1,8})$/i);
    const mime=blob.type||'application/octet-stream';
    const ext=extMatch?extMatch[1].toLowerCase():(mime.includes('png')?'png':mime.includes('webp')?'webp':mime.includes('pdf')?'pdf':mime.includes('csv')?'csv':mime.includes('spreadsheet')?'xlsx':mime.includes('excel')?'xls':mime.includes('json')?'json':mime.includes('text')?'txt':'jpg');
-   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[doc.type]||'日報')+'.'+ext);
+   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'営業明細裏面（手書き）'}[doc.type]||'日報')+'.'+ext);
    files.push(new File([blob],label,{type:mime}));
   }
   if(!files.length)throw new Error('共有できる原本写真がありません。');
