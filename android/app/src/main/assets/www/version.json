@@ -1,6 +1,6 @@
 {
   "version": "1.9.198",
-  "versionName": "1.9.197",
+  "versionName": "1.9.198",
   "versionCode": 285,
   "updatedAt": "2026-12-08",
   "releaseNotes": "日報3枚の自動分類で端末内ML Kitを優先し、予備OCRへフォールバック。"
