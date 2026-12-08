@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.197 build trigger -->
+<!-- Android 1.9.198 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.197 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.198 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1182,6 +1182,35 @@ function classifyReportOcrText(text){
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
+async function recognizeReportBatchWithNativeMlKit(file,status){
+ if(!window.AndroidJapaneseOcrBridge)return null;
+ const url=URL.createObjectURL(file);
+ try{
+  const source=await makeOcrCanvas(url,'original');
+  const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(source.width*scale));
+  canvas.height=Math.max(1,Math.round(source.height*scale));
+  canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+  const base64=canvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
+  if(!base64)return null;
+  return await new Promise(resolve=>{
+   const callbackId='batch_'+String(Date.now())+'_'+String(Math.floor(Math.random()*100000));
+   window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
+   let settled=false,timer=null;
+   const finish=(text,error)=>{
+    if(settled)return;
+    settled=true;
+    if(timer)window.clearTimeout(timer);
+    resolve({text:String(text||''),error:String(error||'')});
+   };
+   window.__nativeOcrCallbacks[callbackId]=finish;
+   timer=window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
+   try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);}
+   catch(e){finish('',String(e&&e.message||e));}
+  });
+ }finally{URL.revokeObjectURL(url)}
+}
 async function classifyReportBatchFiles(){
  if(reportBatchClassifyRunning)return;
  const input=document.getElementById('reportFiles'),files=Array.from(input?.files||[]);
@@ -1191,26 +1220,42 @@ async function classifyReportBatchFiles(){
  if(imageFiles.length!==3){if(status)status.textContent='現在は画像3枚を対象にしています。選択数は'+imageFiles.length+'枚です。PDF等はまだ自動判定対象外です。';return}
  reportBatchClassifyRunning=true;
  const btn=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('onclick')==='classifyReportBatchFiles()');if(btn)btn.disabled=true;
- if(status)status.textContent='OCRエンジンを準備しています…';
+ if(status)status.textContent='端末内AI（ML Kit）を準備しています…';
  if(resultBox)resultBox.innerHTML='';
  let worker=null;
  const results=[];
  try{
-  await loadOcrEngine();
-  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='写真を判定中… '+Math.round((m.progress||0)*100)+'%'}});
-  await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
   for(let i=0;i<imageFiles.length;i++){
-   const file=imageFiles[i];if(status)status.textContent='3枚中 '+(i+1)+'枚目を判定しています…';
-   const url=URL.createObjectURL(file);
+   const file=imageFiles[i];
+   if(status)status.textContent='3枚中 '+(i+1)+'枚目を端末内AIで判定しています…';
+   let text='',engine='端末内AI・ML Kit';
+   // Androidでは無料・端末内のML Kitを先に使い、通信型AIへ写真を送らない。
    try{
-    const canvas=await makeOcrCanvas(url,'original');
-    const ocr=await worker.recognize(canvas);
-    const detected=classifyReportOcrText(ocr?.data?.text||'',ocr?.data||null);
-    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt});
-   }finally{URL.revokeObjectURL(url)}
+    const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
+    if(nativeResult&&nativeResult.text.trim())text=nativeResult.text.trim();
+    else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
+   }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
+   // Androidブリッジがない端末、または認識結果が空の場合のみTesseract.jsへフォールバック。
+   if(!text){
+    engine='端末内Tesseract OCR';
+    if(status)status.textContent='端末内AIの結果が不足したため、予備OCRで判定しています… '+(i+1)+'/3';
+    if(!worker){
+     await loadOcrEngine();
+     worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='予備OCRで判定中… '+Math.round((m.progress||0)*100)+'%'}});
+     await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+    }
+    const url=URL.createObjectURL(file);
+    try{
+     const canvas=await makeOcrCanvas(url,'original');
+     const ocr=await worker.recognize(canvas);
+     text=String(ocr?.data?.text||'').trim();
+    }finally{URL.revokeObjectURL(url)}
+   }
+   const detected=classifyReportOcrText(text);
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine});
   }
   window.reportBatchClassification=results;
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">'+escapeHtml(r.engine)+'。自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=classified===3?'3枚の種類を判定しました。まだデータ保存はしていません。日付と金額の照合へ進む前に、判定結果を確認してください。':classified+'枚を判定、'+(3-classified)+'枚は判定保留です。誤分類を避けるため自動確定しません。';
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
