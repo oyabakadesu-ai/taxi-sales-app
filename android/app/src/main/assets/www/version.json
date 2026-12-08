@@ -1,7 +1,7 @@
 {
-  "version": "1.9.214",
-  "versionName": "1.9.214",
-  "versionCode": 300,
+  "version": "1.9.215",
+  "versionName": "1.9.215",
+  "versionCode": 301,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "Android 1.9.212からの更新で内部versionCodeが逆転していた問題を修正。署名検証とインストール失敗診断を追加。営業日報の未収・現収合算ルールを維持。"
+  "releaseNotes": "更新判定とAPK内部バージョンを1.9.215（versionCode 301）に統一。1.9.214からの上書き更新に対応。"
 }
