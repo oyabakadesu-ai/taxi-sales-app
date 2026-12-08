@@ -1634,7 +1634,21 @@ public class MainActivity extends Activity {
         }
         Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("*/*");
         send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
-        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後にJSONコードブロックを1つ付けてください。同じ営業日の複数帳票はdocuments配列にまとめてください。営業日報はtype=sales、date、startTime、endTime、operatingCount、landingCount、dispatch、totalRevenue、salesを出力してください。営業明細はtype=detail、date、rows配列を出力してください。各行にはlineNo、boardTime、alightTime、duration、boardPlace、alightPlace、distance、dispatchLabel、cash、ticket、card、fare、isCancelledを含めてください。現収+チケット+カードまたはプリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
+        send.putExtra(Intent.EXTRA_TEXT,
+            "これはタクシー営業日報の画像3枚です。画像を内容から判定し、必ず次の3種類に分けてください。"+
+            "①営業日報・表面はtype=sales、②営業日報・裏面（印字明細）はtype=detail、③手書き日報・裏面はtype=handwrittenです。"+
+            "同じ営業日の3枚を相互に照合し、日付が違う・種類が重複する・読めない箇所がある場合は推測せずnullにし、notesに理由を書いてください。"+
+            "最終回答は必ずJSONコードブロック1つだけにし、形式は{\\\"documents\\\":[...]}にしてください。"+
+            "salesにはdate,startTime,endTime,operatingCount,landingCount,dispatch,totalRevenue,sales,uncollectedRevenue,cashRevenueを含めてください。"+
+            "総営収totalRevenueは印字された合計欄や明細合計ではなく、表面の未収と現収（帳票上の現金）の合計を正解として扱ってください。片方でも不明ならtotalRevenueはnullにしてください。"+
+            "給与対象営収はsalesにしてください。乗車回数は出力せず、営業回数と下車回数を別々に出してください。"+
+            "detailにはdate,rowsを含め、各行はlineNo,boardTime,alightTime,duration,boardPlace,alightPlace,distance,dispatchLabel,cash,ticket,card,fare,isCancelledを出してください。"+
+            "fareは現収+チケット+カード/プリペイドの合計です。カードとプリペイドは同じ支払欄として扱ってください。"+
+            "handwrittenにはdate,rowsを含め、手書きの配車チェックと金額を行ごとに読み取ってください。手書き日付は印字明細との金額一致が80%以上の場合に同日と確定し、それ未満ならnullにしてください。"+
+            "配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。印字明細にUber/GO/DiDi/S.RIDEのチェックがなければ、下車マークがあってもつばめです。印字の迎マークがあり会社不明なら迎です。"+
+            "手書きのつばめ欄のツ・ス・本はつばめ配車です。DiDi/S.RIDE欄の数字や〇は配車判定に使わないでください。手書きの迎なし、かつ印字に迎マークがなくても配車扱いです。"+
+            "手書きと印字明細の配車・金額照合は、半数を超える行で一致するか確認してください。読めない文字・金額・時刻・場所は空文字やnullにし、絶対に創作しないでください。"+
+            "全3枚の帳票をdocuments配列にまとめ、各帳票にtypeとdateを必ず含めてください。");
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報データ",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
         runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報データを共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
