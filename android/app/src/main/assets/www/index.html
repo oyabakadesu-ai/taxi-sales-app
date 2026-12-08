@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.203 build trigger -->
+<!-- Android 1.9.204 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.203 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.204 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1298,15 +1298,19 @@ async function saveReportPhotoBatch(){
  }
  const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
  let saved=0;
+ const batchGroupId='daybatch-'+Date.now();
  try{
   for(const result of reportPhotoBatchResults){
    if(!result.data)continue;
    const item=reportPhotoBatchItems.find(x=>x.id===result.itemId);
+   result.data.batchGroupId=batchGroupId;
+   result.data.importId=Date.now()+saved;
    currentDocumentData=result.data;currentPhotoFile=item?.file||result.file||null;
    document.getElementById('documentType').value=result.type;
    document.getElementById('documentDate').value=result.data.date||'';
    reanalysisDocumentId=null;
-   await saveDocument();
+   const didSave=await saveDocument();
+   if(!didSave)throw new Error('帳票「'+result.type+'」を保存できませんでした');
    saved++;
   }
   status.textContent=saved+'帳票を保存しました。営業日報表面の売上は日報集計へ反映され、明細・運転日報は同じ日付で照合できます。日付の不一致や読み取り不足は保存後も確認してください。';
