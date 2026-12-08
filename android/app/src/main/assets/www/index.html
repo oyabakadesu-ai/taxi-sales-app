@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.198 build trigger -->
+<!-- Android 1.9.199 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.198 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.199 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1195,7 +1195,7 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
   const base64=canvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
   if(!base64)return null;
   return await new Promise(resolve=>{
-   const callbackId='batch_'+String(Date.now())+'_'+String(Math.floor(Math.random()*100000));
+   const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
    window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
    let settled=false,timer=null;
    const finish=(text,error)=>{
