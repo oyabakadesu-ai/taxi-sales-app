@@ -2980,15 +2980,24 @@ function analyzeDocumentText(){
   // 手書き裏面は丸数字ではなく、左端に印刷された通常の行番号1～35を使う。
   // OCRの文字列順に頼らず、単語の座標から行帯と金額欄を対応づける。
   parsed.handwrittenRows=buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults);
-  if(!parsed.handwrittenRows.length){
-   lines.forEach((line,index)=>{
-    const normalized=normalizeOcrDigits(line).normalize('NFKC');
-    const m=normalized.match(/^\s*(?:[①-㉟]\s*)?([1-9]|[12]\d|3[0-5])(?:[.)．、\s]+)/);
-    if(!m)return;
-    const amounts=(normalized.match(/[0-9][0-9,，.．]{2,}/g)||[]).filter(v=>Number(v.replace(/[^\d]/g,''))>=100);
-    parsed.handwrittenRows.push({lineNo:m[1],rowNo:Number(m[1]),rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts:amounts,amountText:amounts.join(' / ')});
-   });
-  }
+  // 座標OCRで拾えなかった行も、通常の行番号付きOCR行から補完する。
+  const rowMap=new Map(parsed.handwrittenRows.map(x=>[Number(x.rowNo),x]));
+  lines.forEach((line,index)=>{
+   const normalized=normalizeOcrDigits(line).normalize('NFKC');
+   const m=normalized.match(/^\s*[|｜]?\s*(?:[①-㉟]\s*)?([1-9]|[12]\d|3[0-5])(?:[\])）.．、:：\s]+)/);
+   if(!m)return;
+   const rowNo=Number(m[1]);
+   const amounts=(normalized.match(/[0-9][0-9,，.．]{2,}/g)||[]).filter(v=>Number(v.replace(/[^\d]/g,''))>=100);
+   const prior=rowMap.get(rowNo);
+   if(prior){
+    if(!prior.rawLine)prior.rawLine=line;
+    if(!prior.amountCandidates.length&&amounts.length){prior.amountCandidates=amounts;prior.amounts=amounts;prior.amountText=amounts.join(' / ');prior.readSource='ocr_line_fallback';}
+   }else{
+    const item={lineNo:String(rowNo),rowNo,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts,amountText:amounts.join(' / '),readSource:'ocr_line_fallback'};
+    parsed.handwrittenRows.push(item);rowMap.set(rowNo,item);
+   }
+  });
+  parsed.handwrittenRows.sort((a,b)=>a.rowNo-b.rowNo);
   parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
