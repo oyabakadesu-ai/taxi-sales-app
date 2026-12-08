@@ -1,7 +1,7 @@
 {
-  "version": "1.9.198",
-  "versionName": "1.9.198",
-  "versionCode": 285,
+  "version": "1.9.199",
+  "versionName": "1.9.199",
+  "versionCode": 286,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報3枚の自動分類で端末内ML Kitを優先し、予備OCRへフォールバック。"
+  "releaseNotes": "日報3枚の自動分類で端末内ML Kitを優先し、予備OCRへフォールバック。Android連携ID形式を修正。"
 }
