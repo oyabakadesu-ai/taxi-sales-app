@@ -2773,7 +2773,8 @@ function buildHandwrittenRowsFromGeometry(candidates){
   if(/[✓✔☑レSsＳ]/.test(sride))marks.push('S.RIDE');
   const fareWords=row.filter(w=>w.x0>=.405&&w.x1<=.55);
   const fare=parseAmount(fareWords),amountText=fareWords.map(w=>w.text).join(' ');
-  if(fare!==null||marks.length)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,fare,amountText,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_bbox',needsReview:marks.length!==1||fare===null});
+  const hasTripContent=row.some(w=>w.x0>=.195&&w.x1<=.55);
+  if(fare!==null||marks.length||hasTripContent)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,fare,amountText,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_bbox',needsReview:marks.length!==1||fare===null});
  }
  return rows.length?{rows,source:source.label,layout:{firstRowRatio:first,rowStepRatio:step}}:null;
 }
