@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
   private String pendingBackupJson;
   private String pendingBackupName;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
-  private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/fix/1-9-213-update-over-1-9-212/android/app/src/main/assets/www/";
+  private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
   private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
   private boolean updateFailureDialogShown=false;
