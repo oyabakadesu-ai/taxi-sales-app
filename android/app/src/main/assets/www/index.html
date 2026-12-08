@@ -1197,7 +1197,7 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
   canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
   const base64=canvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
   if(!base64)return null;
-  return await new Promise(resolve=>{
+  const result=await new Promise(resolve=>{
    const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
    window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
    let settled=false,timer=null;
@@ -1205,13 +1205,22 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
     if(settled)return;
     settled=true;
     if(timer)window.clearTimeout(timer);
+    delete window.__nativeOcrCallbacks[callbackId];
     resolve({text:String(text||''),error:String(error||'')});
    };
    window.__nativeOcrCallbacks[callbackId]=finish;
    timer=window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
-   try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);}
-   catch(e){finish('',String(e&&e.message||e));}
+   try{
+    if(typeof window.AndroidJapaneseOcrBridge.recognizeWithGeometry==='function')
+     window.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,callbackId);
+    else window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);
+   }catch(e){finish('',String(e&&e.message||e));}
   });
+  let geometry=null;
+  if(result.text&&result.text.trim().startsWith('{')){
+   try{const parsed=JSON.parse(result.text);if(Array.isArray(parsed.words))geometry={data:{text:parsed.text||'',words:parsed.words},imageWidth:Number(parsed.imageWidth)||canvas.width,imageHeight:Number(parsed.imageHeight)||canvas.height};}catch(e){console.warn('Native OCR geometry payload invalid',e)}
+  }
+  return {text:geometry?.data?.text||result.text,geometry,error:result.error,imageWidth:canvas.width,imageHeight:canvas.height};
  }finally{URL.revokeObjectURL(url)}
 }
 async function readNativeDetailHeaderDate(file,status){
@@ -1271,11 +1280,11 @@ async function classifyReportBatchFiles(){
   for(let i=0;i<imageFiles.length;i++){
    const file=imageFiles[i];
    if(status)status.textContent='3枚中 '+(i+1)+'枚目を端末内AIで判定しています…';
-   let text='',engine='端末内AI・ML Kit';
+   let text='',engine='端末内AI・ML Kit',nativeGeometry=null;
    // Androidでは無料・端末内のML Kitを先に使い、通信型AIへ写真を送らない。
    try{
     const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
-    if(nativeResult&&nativeResult.text.trim())text=nativeResult.text.trim();
+    if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
     else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
    // Androidブリッジがない端末、または認識結果が空の場合のみTesseract.jsへフォールバック。
@@ -1302,7 +1311,7 @@ async function classifyReportBatchFiles(){
     const headerDate=await readNativeDetailHeaderDate(file,status);
     if(headerDate)detectedDate=headerDate;
    }
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||''});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
