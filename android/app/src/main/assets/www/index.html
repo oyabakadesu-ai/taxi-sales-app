@@ -1252,12 +1252,29 @@ async function classifyReportBatchFiles(){
     }finally{URL.revokeObjectURL(url)}
    }
    const detected=classifyReportOcrText(text);
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine});
+   const detectedDate=extractDocDate(text);
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||''});
+  }
+  // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
+  const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
+  const oneEach=['sales','detail','handwritten'].every(type=>byType[type].length===1);
+  const salesDate=byType.sales[0]?.date||'';
+  const detailDate=byType.detail[0]?.date||'';
+  const datesMatch=!!salesDate&&!!detailDate&&salesDate===detailDate;
+  const compositionValid=oneEach&&datesMatch;
+  if(compositionValid){
+   byType.handwritten[0].date=salesDate;
+   byType.handwritten[0].dateSource='印字明細の日付を継承（手書き裏面には日付欄なし）';
   }
   window.reportBatchClassification=results;
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">'+escapeHtml(r.engine)+'。自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
+  window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+escapeHtml(r.dateSource)+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
-  if(status)status.textContent=classified===3?'3枚の種類を判定しました。まだデータ保存はしていません。日付と金額の照合へ進む前に、判定結果を確認してください。':classified+'枚を判定、'+(3-classified)+'枚は判定保留です。誤分類を避けるため自動確定しません。';
+  if(status)status.textContent=compositionValid
+   ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日の明細に仮紐付けしました。まだデータ保存はしていません。'
+   :!oneEach
+    ?classified+'枚を判定しましたが、3種類が各1枚ずつそろっていません。重複・判定保留を確認してください。データ保存はしていません。'
+    :classified+'枚を判定しましたが、表面と印字明細の日付を同じ日付として確認できません。日付を確認するまで手書き裏面も含めて保留します。データ保存はしていません。';
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
  finally{if(worker)try{await worker.terminate()}catch(e){}reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
