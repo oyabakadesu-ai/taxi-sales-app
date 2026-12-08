@@ -1237,6 +1237,54 @@ function renderReportPhotoBatchResults(){
  const core=['sales','detail','handwritten'];
  save.disabled=reportPhotoBatchReading||!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data));
 }
+// 保存済み写真専用：紙面の明るい中性色領域を検出し、余白・撮影倍率の違いを吸収する。
+// カメラ撮影のガイド枠・固定座標ルートには適用しない。
+async function makeImportedReportPhotoUrl(imageUrl){
+ const img=new Image();
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('保存写真を開けませんでした'));img.src=imageUrl;});
+ const w=img.naturalWidth,h=img.naturalHeight;
+ if(!w||!h)return '';
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(img,0,0,w,h);
+ const pixels=ctx.getImageData(0,0,w,h).data;
+ const rowHits=new Uint32Array(h),colHits=new Uint32Array(w);
+ // 反射・影を許容しつつ、紙面に多い「明るく低彩度」の画素を数える。
+ const stride=Math.max(1,Math.floor(Math.max(w,h)/1800));
+ let samplesPerRow=0,samplesPerCol=0;
+ for(let y=0;y<h;y+=stride){
+  samplesPerRow++;
+  for(let x=0;x<w;x+=stride){
+   const i=(y*w+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+   const hi=Math.max(r,g,b),lo=Math.min(r,g,b),gray=(r+g+b)/3;
+   if(gray>142&&hi-lo<78){rowHits[y]++;colHits[x]++;}
+  }
+ }
+ // 各走査線の40%以上が紙色なら紙面内とみなす。誤検出時は原画像を維持。
+ const rowThreshold=Math.max(4,Math.floor((Math.ceil(w/stride))*.40));
+ const colThreshold=Math.max(4,Math.floor((Math.ceil(h/stride))*.40));
+ const findBounds=(hits,threshold,limit)=>{
+  let first=-1,last=-1;
+  for(let i=0;i<hits.length;i++)if(hits[i]>=threshold){if(first<0)first=i;last=i;}
+  if(first<0||last-first<limit*.45)return null;
+  return [first,last+1];
+ };
+ const yr=findBounds(rowHits,rowThreshold,h),xr=findBounds(colHits,colThreshold,w);
+ if(!xr||!yr)return '';
+ // 検出境界の外側に1.2%の余白を残す。ページ端を切り落とさない。
+ const mx=Math.round((xr[1]-xr[0])*.012),my=Math.round((yr[1]-yr[0])*.012);
+ const left=Math.max(0,xr[0]-mx),top=Math.max(0,yr[0]-my);
+ const right=Math.min(w,xr[1]+mx),bottom=Math.min(h,yr[1]+my);
+ const cw=right-left,ch=bottom-top;
+ if(cw<w*.55||ch<h*.55)return '';
+ const out=document.createElement('canvas');
+ // 処理後の解像度は既存OCRの上限と揃える。
+ const scale=Math.min(1,2400/Math.max(cw,ch));
+ out.width=Math.max(1,Math.round(cw*scale));out.height=Math.max(1,Math.round(ch*scale));
+ out.getContext('2d').drawImage(canvas,left,top,cw,ch,0,0,out.width,out.height);
+ const blob=await new Promise(resolve=>out.toBlob(resolve,'image/jpeg',.94));
+ return blob?URL.createObjectURL(blob):'';
+}
 async function readReportPhotoBatch(){
  const status=document.getElementById('reportPhotoBatchStatus');
  const button=document.getElementById('readReportPhotoBatchButton');
@@ -1261,7 +1309,10 @@ async function readReportPhotoBatch(){
    currentPhotoFile=item.file;reportPhotoUrl=item.url;currentDocumentData=null;reanalysisDocumentId=null;
    document.getElementById('documentType').value=item.type;
    document.getElementById('documentDate').value='';
-   await readReportPhoto();
+   // 保存済み写真だけ紙面領域を自動検出して余白を正規化。撮影ガイド枠の座標読取は変更しない。
+   let normalizedImportedUrl='';
+   try{normalizedImportedUrl=await makeImportedReportPhotoUrl(item.url);if(normalizedImportedUrl)reportPhotoUrl=normalizedImportedUrl;await readReportPhoto();}
+   finally{if(normalizedImportedUrl)URL.revokeObjectURL(normalizedImportedUrl);reportPhotoUrl=item.url;}
    const data=currentDocumentData?JSON.parse(JSON.stringify(currentDocumentData)):null;
    reportPhotoBatchResults.push({itemId:item.id,type:item.type,file:item.file,data,readAt:new Date().toISOString()});
    renderReportPhotoBatchResults();
@@ -1872,7 +1923,7 @@ async function readReportPhoto(){
   let first=await runOne('日本語＋英数字',0);
   // 明細は初回OCRの文字行から傾きを推定し、必要な場合だけ補正画像でもう一度読む。
   // 角度が大きすぎる場合は誤推定の可能性があるため、自動回転せず確認に回す。
-  if(type==='detail'&&first?.data?.words?.length){
+  if((type==='detail'||type==='handwritten')&&first?.data?.words?.length){
    const skew=estimateOcrTextSkewDegrees(first.data);
    if(Number.isFinite(skew)&&Math.abs(skew)>=.25&&Math.abs(skew)<=4.5){
     try{
