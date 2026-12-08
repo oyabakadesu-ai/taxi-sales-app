@@ -1,7 +1,7 @@
 {
-  "version": "1.9.196",
+  "version": "1.9.197",
   "versionName": "1.9.196",
-  "versionCode": 283,
+  "versionCode": 284,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "最近の勤務実績の日付をタップすると、その日の営業詳細を直下に開閉表示。"
+  "releaseNotes": "日報3枚の自動分類を実写真のOCR傾向に合わせて改善。"
 }
