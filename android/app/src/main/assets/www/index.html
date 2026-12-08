@@ -3515,7 +3515,7 @@ async function saveDocument(){
   if(duplicate){
    const label=({sales:'営業日報・表面',detail:'営業明細裏面（印字）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type;
    const title=duplicate.kind==='exact'?'同じデータがあります。':'似たデータがあります。';
-   const keepBoth=window.confirm(title+'\\n\\n営業日：'+d.date+'\\n帳票：'+label+'\\n既存データID：'+duplicate.doc.id+(duplicate.kind==='similar'?'\\n一致度：約'+Math.round(duplicate.score*100)+'%':'')+'\\n\\n「OK」：別データとして保存する\\n「キャンセル」：今回の保存を中止して既存データを使う');
+   const keepBoth=window.confirm(title+'\n\n営業日：'+d.date+'\n帳票：'+label+'\n既存データID：'+duplicate.doc.id+(duplicate.kind==='similar'?'\n一致度：約'+Math.round(duplicate.score*100)+'%':'')+'\n\n「OK」：別データとして保存する\n「キャンセル」：今回の保存を中止して既存データを使う');
    if(!keepBoth){
     document.getElementById('documentSaveStatus').textContent=(duplicate.kind==='exact'?'同じデータ':'似たデータ')+'が見つかったため、今回の保存を中止しました。既存データは変更していません。';
     return false;
