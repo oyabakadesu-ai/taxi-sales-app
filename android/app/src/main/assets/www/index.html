@@ -1214,6 +1214,46 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
   });
  }finally{URL.revokeObjectURL(url)}
 }
+async function readNativeDetailHeaderDate(file,status){
+ if(!window.AndroidJapaneseOcrBridge||!file)return '';
+ const url=URL.createObjectURL(file);
+ try{
+  const source=await makeOcrCanvas(url,'original');
+  const x=Math.floor(source.width*.58),width=Math.max(1,Math.floor(source.width*.41));
+  for(const band of [[0,.07],[.035,.10]]){
+   const y=Math.floor(source.height*band[0]),height=Math.max(1,Math.floor(source.height*(band[1]-band[0])));
+   const crop=document.createElement('canvas'),scale=4;
+   crop.width=width*scale;crop.height=height*scale;
+   const ctx=crop.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+   ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
+   const base64=crop.toDataURL('image/jpeg',0.92).split(',')[1]||'';
+   if(!base64)continue;
+   const result=await new Promise(resolve=>{
+    const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+    window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
+    let settled=false,timer=null;
+    const finish=(text,error)=>{
+     if(settled)return;settled=true;
+     if(timer)window.clearTimeout(timer);
+     delete window.__nativeOcrCallbacks[callbackId];
+     resolve({text:String(text||''),error:String(error||'')});
+    };
+    window.__nativeOcrCallbacks[callbackId]=finish;
+    timer=window.setTimeout(()=>finish('','日付欄OCRがタイムアウトしました'),15000);
+    try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
+   });
+   const raw=normalizeOcrDigits(result.text);
+   const match=raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
+   if(!match)continue;
+   const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy,month=Number(match[2]),day=Number(match[3]);
+   const date=new Date(year,month-1,day);
+   if(date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day)return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  }
+ }catch(e){console.warn('Native detail header date OCR failed',e)}
+ finally{URL.revokeObjectURL(url)}
+ return '';
+}
 async function classifyReportBatchFiles(){
  if(reportBatchClassifyRunning)return;
  const input=document.getElementById('reportFiles'),files=Array.from(input?.files||[]);
@@ -1255,7 +1295,11 @@ async function classifyReportBatchFiles(){
     }finally{URL.revokeObjectURL(url)}
    }
    const detected=classifyReportOcrText(text);
-   const detectedDate=extractDocDate(text);
+   let detectedDate=extractDocDate(text);
+   if(detected.type==='detail'&&!detectedDate&&window.AndroidJapaneseOcrBridge){
+    if(status)status.textContent='印字明細の右上の日付欄を追加確認しています…';
+    detectedDate=await readNativeDetailHeaderDate(file,status);
+   }
    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||''});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
