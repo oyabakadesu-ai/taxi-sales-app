@@ -28,9 +28,16 @@
     return rows.map(row=>{
       const direct=integerAmount(row.fare??row.amount??row.total);
       if(direct!==null&&direct>0)return direct;
-      const candidates=Array.isArray(row.amounts)?row.amounts:[];
-      for(const value of candidates){const n=integerAmount(value);if(n!==null&&n>0)return n;}
-      return null;
+      // OCR parser historically stored these as amountCandidates; accept both schemas.
+      const candidates=Array.isArray(row.amounts)?row.amounts:
+        (Array.isArray(row.amountCandidates)?row.amountCandidates:[]);
+      const parsed=candidates.map(integerAmount).filter(n=>n!==null&&n>0);
+      const unique=[...new Set(parsed)];
+      if(unique.length===1)return unique[0];
+      // amountText is editable UI text. Use it only when it contains one unambiguous amount.
+      const textCandidates=String(row.amountText||'').match(/[0-9０-９][0-9０-９,，円¥￥\s]*/g)||[];
+      const textAmounts=[...new Set(textCandidates.map(integerAmount).filter(n=>n!==null&&n>0))];
+      return textAmounts.length===1?textAmounts[0]:null;
     });
   }
   function compareSequences(a,b){
