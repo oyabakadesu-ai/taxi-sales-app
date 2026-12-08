@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.197 (Assy-centered report page)
+// Release build marker: Android 1.9.198 (handwritten OCR pairing fix)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 284
-        versionName '1.9.197'
+        versionCode 285
+        versionName '1.9.198'
     }
 
     signingConfigs {
