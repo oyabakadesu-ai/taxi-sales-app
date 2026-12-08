@@ -1312,7 +1312,7 @@ async function reconcileReportBatchRows(detailData,handwrittenData){
   for(const d of details){
    const h=handByNo.get(Number(d.lineNo||d.rowNo));
    const exact=h&&h.fare!==null&&h.fare!==undefined&&d.fare!==null&&d.fare!==undefined&&Number(h.fare)===Number(d.fare);
-   const label=exact&&h.dispatchLabel&&h.dispatchLabel!=='要確認'?h.dispatchLabel:(d.dispatchMark?'迎':'つばめ');
+   const label=exact&&h.dispatchLabel&&h.dispatchLabel!=='要確認'?h.dispatchLabel:(h&&h.dispatchCandidates?.length?'迎':d.dispatchMark?'迎':'つばめ');
    d.dispatchLabel=label;
    d.dispatchReconciled=!!exact;
   }
@@ -3129,11 +3129,11 @@ function renderDocumentPreview(d){
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
    html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }
-  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>迎車欄</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
+  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>配車区分</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+cell(i,'duration',x.duration)+cell(i,'dispatchMark',x.dispatchMark||'')+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
+   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+cell(i,'duration',x.duration)+cell(i,'dispatchLabel',x.dispatchLabel||x.dispatchMark||'')+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
    html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
   });
   const completeRows=rows.filter(x=>!x.isCancelled&&x.fare!==null&&x.fare!==undefined&&x.fare!=='');
