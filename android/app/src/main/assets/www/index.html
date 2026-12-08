@@ -1312,15 +1312,16 @@ async function classifyReportBatchFiles(){
   const datesMatch=!!salesDate&&!!detailDate&&salesDate===detailDate;
   const compositionValid=oneEach&&datesMatch;
   if(compositionValid){
-   byType.handwritten[0].date=salesDate;
-   byType.handwritten[0].dateSource='印字明細の日付を継承（手書き裏面には日付欄なし）';
+   // ここでは日付候補を表示するだけ。手書き裏面の日付確定は金額80%以上一致後に行う。
+   byType.handwritten[0].inferredDate=salesDate;
+   byType.handwritten[0].dateSource='同日候補（最終確定は印字明細との金額照合後）';
   }
   window.reportBatchClassification=results;
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
   if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div><small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+escapeHtml(r.dateSource)+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
-   ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日の明細に仮紐付けしました。まだデータ保存はしていません。'
+   ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
    :!oneEach
     ?classified+'枚を判定しましたが、3種類が各1枚ずつそろっていません。重複・判定保留を確認してください。データ保存はしていません。'
     :classified+'枚を判定しましたが、表面と印字明細の日付を同じ日付として確認できません。日付を確認するまで手書き裏面も含めて保留します。データ保存はしていません。';
