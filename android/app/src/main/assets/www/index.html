@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.211 build trigger -->
+<!-- Android 1.9.212 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.211 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.212 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1113,6 +1113,46 @@ function shareCurrentReportPhoto(){if(!currentPhotoFile){(document.getElementByI
 
 const reportPhotoBatchInput=document.getElementById('reportPhotoBatchInput');
 let reportPhotoBatchItems=[];
+const REPORT_BATCH_DRAFT_ID='__unsaved_report_photo_batch__';
+let reportBatchPersistQueue=Promise.resolve();
+function persistReportPhotoBatchDraft(){
+ const snapshot={items:reportPhotoBatchItems.map(item=>({id:item.id,file:item.file,type:item.type||'unknown'})),
+  results:(reportPhotoBatchResults||[]).map(result=>({itemId:result.itemId,type:result.type,data:result.data||null,readAt:result.readAt||''})),
+  savedAt:new Date().toISOString()};
+ reportBatchPersistQueue=reportBatchPersistQueue.then(async()=>{
+  const db=await openPhotoDb();
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).put(snapshot,REPORT_BATCH_DRAFT_ID);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('一括選択の一時保存に失敗しました'));tx.onabort=()=>reject(tx.error||new Error('一括選択の一時保存が中断されました'));});}
+  finally{db.close();}
+ }).catch(error=>{console.warn('一括選択の一時保存に失敗しました',error);const status=document.getElementById('reportPhotoBatchStatus');if(status)status.textContent='選択写真の端末内一時保存に失敗しました。空き容量を確認してください。';});
+ return reportBatchPersistQueue;
+}
+async function readReportPhotoBatchDraft(){
+ const db=await openPhotoDb();
+ try{return await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readonly'),req=tx.objectStore(PHOTO_STORE_NAME).get(REPORT_BATCH_DRAFT_ID);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||new Error('一括選択の復元に失敗しました'));});}
+ finally{db.close();}
+}
+async function clearReportPhotoBatchDraft(){
+ await reportBatchPersistQueue;
+ const db=await openPhotoDb();
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction(PHOTO_STORE_NAME,'readwrite');tx.objectStore(PHOTO_STORE_NAME).delete(REPORT_BATCH_DRAFT_ID);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+ finally{db.close();}
+}
+async function restoreReportPhotoBatch(){
+ try{
+  const draft=await readReportPhotoBatchDraft();
+  if(!draft||!Array.isArray(draft.items)||!draft.items.length)return;
+  reportPhotoBatchItems.forEach(item=>{if(item.url)URL.revokeObjectURL(item.url);});
+  reportPhotoBatchItems=[];
+  for(const saved of draft.items.slice(0,3)){
+   if(!saved.file)continue;
+   reportPhotoBatchItems.push({id:saved.id||('batch-restored-'+Date.now()+'-'+reportPhotoBatchItems.length),file:saved.file,url:URL.createObjectURL(saved.file),type:REPORT_BATCH_TYPES.some(t=>t.value===saved.type)?saved.type:'unknown'});
+  }
+  reportPhotoBatchResults=Array.isArray(draft.results)?draft.results.filter(r=>reportPhotoBatchItems.some(i=>i.id===r.itemId)&&r.data):[];
+  renderReportPhotoBatch();renderReportPhotoBatchResults();
+  const status=document.getElementById('reportPhotoBatchStatus');
+  if(status)status.textContent='前回の未保存写真 '+reportPhotoBatchItems.length+'枚と読み取り結果を復元しました。写真を選び直さず続きから操作できます。';
+ }catch(error){console.warn('一括選択写真を復元できませんでした',error);}
+}
 const REPORT_BATCH_TYPES=[
  {value:'sales',label:'営業日報・表面'},
  {value:'detail',label:'営業日報・裏面'},
@@ -1142,6 +1182,7 @@ function addReportPhotoBatchFiles(fileList){
  if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
  if(added)invalidateReportPhotoBatchResults();
  renderReportPhotoBatch();
+ persistReportPhotoBatchDraft();
  if(!added&&!invalid&&incoming.length)status.textContent='同じ写真は重複して追加しません。';
 }
 async function recognizeBatchPhotoText(url){
@@ -1167,7 +1208,7 @@ function classifyReportPhotoText(raw){
 }
 async function classifyReportPhotoBatch(){
  const status=document.getElementById('reportPhotoBatchStatus');
- for(let i=0;i<reportPhotoBatchItems.length;i++){const item=reportPhotoBatchItems[i];status.textContent='帳票の種類を写真から判定中… '+(i+1)+'/3';item.type=classifyReportPhotoText(await recognizeBatchPhotoText(item.url));}
+ for(let i=0;i<reportPhotoBatchItems.length;i++){const item=reportPhotoBatchItems[i];status.textContent='帳票の種類を写真から判定中… '+(i+1)+'/3';item.type=classifyReportPhotoText(await recognizeBatchPhotoText(item.url));await persistReportPhotoBatchDraft();}
  renderReportPhotoBatch();
  const unknown=reportPhotoBatchItems.filter(x=>x.type==='unknown');if(unknown.length){status.textContent='自動判定できない写真が'+unknown.length+'枚あります。該当写真の種類だけ選択してください。';return false;}
  const types=reportPhotoBatchItems.map(x=>x.type);if(new Set(types).size!==3||!['sales','detail','handwritten'].every(t=>types.includes(t))){status.textContent='帳票種類の重複・誤判定の可能性があります。サムネイル下の種類を確認してください。';return false;}return true;
@@ -1175,18 +1216,18 @@ async function classifyReportPhotoBatch(){
 function setReportPhotoBatchType(id,type){
  const item=reportPhotoBatchItems.find(x=>x.id===id);
  if(!item||!REPORT_BATCH_TYPES.some(x=>x.value===type))return;
- item.type=type;invalidateReportPhotoBatchResults();renderReportPhotoBatch();
+ item.type=type;invalidateReportPhotoBatchResults();renderReportPhotoBatch();persistReportPhotoBatchDraft();
 }
 function removeReportPhotoBatchItem(id){
  const index=reportPhotoBatchItems.findIndex(x=>x.id===id);
  if(index<0)return;
  URL.revokeObjectURL(reportPhotoBatchItems[index].url);
- reportPhotoBatchItems.splice(index,1);invalidateReportPhotoBatchResults();renderReportPhotoBatch();
+ reportPhotoBatchItems.splice(index,1);invalidateReportPhotoBatchResults();renderReportPhotoBatch();persistReportPhotoBatchDraft();
 }
 function clearReportPhotoBatch(){
  reportPhotoBatchItems.forEach(item=>URL.revokeObjectURL(item.url));
  reportPhotoBatchItems=[];if(reportPhotoBatchInput)reportPhotoBatchInput.value='';
- invalidateReportPhotoBatchResults();renderReportPhotoBatch();
+ invalidateReportPhotoBatchResults();renderReportPhotoBatch();clearReportPhotoBatchDraft().catch(e=>console.warn('一括選択の一時データを消去できません',e));
 }
 function renderReportPhotoBatch(){
  const box=document.getElementById('reportPhotoBatchPreview'),status=document.getElementById('reportPhotoBatchStatus');
@@ -1316,6 +1357,7 @@ async function readReportPhotoBatch(){
    const data=currentDocumentData?JSON.parse(JSON.stringify(currentDocumentData)):null;
    reportPhotoBatchResults.push({itemId:item.id,type:item.type,file:item.file,data,readAt:new Date().toISOString()});
    renderReportPhotoBatchResults();
+   await persistReportPhotoBatchDraft();
   }
   const failed=reportPhotoBatchResults.filter(x=>!x.data).length;
   status.textContent=failed
@@ -5649,6 +5691,7 @@ document.addEventListener('visibilitychange',()=>{
 updateDocumentHelp();renderSavedDocuments();
 restoreOcrDraft();
 restoreDraftPhoto();
+restoreReportPhotoBatch();
 const ENTRY_DRAFT_KEY='taxiSalesEntryDraftV1';
 const ENTRY_DRAFT_FIELDS=['date','shift','startTime','endTime','totalRevenue','sales','operating','dispatch','memo'];
 function saveEntryDraft(){
