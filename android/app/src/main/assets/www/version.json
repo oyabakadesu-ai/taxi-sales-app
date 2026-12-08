@@ -1,7 +1,7 @@
 {
-  "version": "1.9.211",
+  "version": "1.9.212",
   "versionName": "1.9.211",
-  "versionCode": 298,
+  "versionCode": 299,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報読み取り改善。印字明細のPSM4/6比較、手書き欄の列別拡大OCR、金額照合、未確認金額の安全処理を追加。"
+  "releaseNotes": "日報3枚一括選択の写真・読み取り結果を端末内に一時保存し、アプリ再起動後に復元。"
 }
