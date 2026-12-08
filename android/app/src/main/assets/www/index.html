@@ -3001,11 +3001,27 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
    return x>=amountLeft&&x<=amountRight&&/[0-9０-９]/.test(w.text);
   }).sort((a,b)=>a.bbox.x0-b.bbox.x0);
-  const amounts=amountWords.map(w=>normalizeOcrDigits(w.text).normalize('NFKC').replace(/[^\d,，.]/g,'')).filter(v=>v.replace(/[^\d]/g,'').length>=3);
+  // ML Kit may split a handwritten amount into adjacent word elements (e.g. "1" + "200").
+  // Join only neighboring tokens inside the same printed amount column.
+  const joinColumn=(items)=>{
+   const groups=[];
+   for(const w of items){
+    const x=(w.bbox.x0+w.bbox.x1)/2/width;
+    const column=x<cashRight?'cash':'uncollected';
+    const last=groups[groups.length-1];
+    const gap=last?w.bbox.x0-last.right:Infinity;
+    if(last&&last.column===column&&gap<=width*.012){
+     last.parts.push(w.text);last.right=Math.max(last.right,w.bbox.x1);
+    }else groups.push({column,parts:[w.text],right:w.bbox.x1});
+   }
+   return groups.map(g=>({column:g.column,text:g.parts.join('')}));
+  };
+  const amountGroups=joinColumn(amountWords);
+  const amounts=amountGroups.map(g=>normalizeOcrDigits(g.text).normalize('NFKC').replace(/[^\\d,，.]/g,'')).filter(v=>v.replace(/[^\\d]/g,'').length>=3);
   const unique=[...new Set(amounts)];
   if(!unique.length)continue;
-  const cash=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)<cashRight).map(w=>w.text).join('');
-  const uncollected=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)>=cashRight).map(w=>w.text).join('');
+  const cash=amountGroups.filter(g=>g.column==='cash').map(g=>g.text).join('');
+  const uncollected=amountGroups.filter(g=>g.column==='uncollected').map(g=>g.text).join('');
   result.push({lineNo:String(row),rowNo:row,rawLine:rowWords.map(w=>w.text).join(' '),sourceLine:null,amountCandidates:unique,amounts:unique,amountText:unique.join(' / '),cashText:cash,uncollectedText:uncollected,readSource:'ocr_word_geometry'});
  }
  return result;
