@@ -427,7 +427,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
   <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
  </div>
- <section class="panel" id="ocrReadResultPanel" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 8px">読み取りデータの確認・修正</h3><p class="muted">端末内OCRまたはチャッピー方式の読み取り結果がここに表示されます。保存前に原本と照合・修正してください。</p><div id="documentPreview"><p class="empty">まだ読み取りデータはありません。写真3枚を撮影するか選択し、チャッピー方式で読み取ってください。</p></div><div id="chatGPTVisibleResult" style="margin-top:10px"><div id="chatGPTVisibleSaveAction" class="row" style="margin-top:10px"><button type="button" onclick="applyAssistantStructuredReport()">確認した3枚の結果を保存して集計へ反映</button></div><p id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></p></div></section>
+ <section class="panel" id="ocrReadResultPanel" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 8px">読み取りデータの確認・修正</h3><p class="muted">端末内OCRまたはチャッピー方式の読み取り結果がここに表示されます。保存前に原本と照合・修正してください。</p><div id="documentPreview"><p class="empty">まだ読み取りデータはありません。写真3枚を撮影するか選択し、チャッピー方式で読み取ってください。</p></div><div id="chatGPTVisibleResult" style="margin-top:10px"><div id="chatGPTVisibleSaveAction" class="row" style="margin-top:10px"><button type="button" onclick="applyAssistantStructuredReport()">確認した3枚の結果を保存して集計へ反映</button></div></div></section>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
   <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
