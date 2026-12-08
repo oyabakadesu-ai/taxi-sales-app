@@ -1,7 +1,7 @@
 {
-  "version": "1.9.199",
-  "versionName": "1.9.199",
-  "versionCode": 286,
+  "version": "1.9.200",
+  "versionName": "1.9.200",
+  "versionCode": 287,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報3枚の自動分類で端末内ML Kitを優先し、予備OCRへフォールバック。Android連携ID形式を修正。"
+  "releaseNotes": "手書き裏面の金額欄をOCR文字の座標と35行グリッドで対応づけ。"
 }
