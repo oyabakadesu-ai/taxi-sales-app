@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.205 (printed detail OCR PSM4 improvement)
+// Release build marker: Android 1.9.206 (fix printed detail OCR mode declaration)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 292
-        versionName '1.9.205'
+        versionCode 293
+        versionName '1.9.206'
     }
 
     signingConfigs {
