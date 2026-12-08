@@ -645,6 +645,27 @@ jobs:
           print(f"Coordinate map parity and {len(json_map['fields'])} field rectangles validated")
           PY
           python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          match = re.search(r"function calculateTotalRevenueFromCashAndUncollected\\(uncollected,cash\\)\\s*\\{.*?\\n\\}", source, re.S)
+          if not match:
+              raise SystemExit("Total revenue calculation helper missing")
+          test = match.group(0) + r"""
+          const assert = require('assert');
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, 7700), 40410);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(0, 7700), 7700);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(null, 7700), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, null), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(undefined, 7700), null);
+          console.log('Uncollected + cash revenue tests passed');
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
+              f.write(test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
+          PY
+          python3 - <<'PY'
           import re, pathlib, subprocess, tempfile
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r'<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script\s*>', html, re.I | re.S)
