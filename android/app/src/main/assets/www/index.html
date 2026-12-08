@@ -2,7 +2,7 @@
 <!-- Android 1.9.190 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.193 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.194 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -78,15 +78,17 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .analysis-goal-shifts>div{flex:1;min-width:0;background:#edf2f4;border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:3px}
 .analysis-goal-shifts small{font-size:11px;color:#687982}
 .analysis-goal-shifts b{font-size:18px}
-/* 売上目標カード：外枠は初期のコンパクトな寸法に戻し、文字の視認性を確保 */
-.analysis-goal-card{padding:10px 12px}
-.analysis-goal-card h2{font-size:16px;margin:0 0 8px}
-.analysis-goal-card>.card.metric{padding:8px 10px}
-.analysis-goal-card>.cards{gap:7px}
-.analysis-goal-card>.cards>.card{padding:8px 9px}
-.analysis-goal-card .metric small{font-size:13px}
-.analysis-goal-card .metric strong{font-size:21px}
-.analysis-goal-card .metric em{font-size:12px}
+/* 売上目標カード：初期段階の外枠寸法を維持し、目標と7項目を同じ枠内に配置 */
+.analysis-goal-card{padding:14px;margin-bottom:14px}
+.analysis-goal-card h2{font-size:16px;margin:0 0 9px}
+.analysis-goal-card>.card.metric{text-align:center;padding:9px 10px}
+.analysis-goal-card>.card.metric small,.analysis-goal-card>.card.metric em{text-align:center}
+.analysis-goal-card>.card.metric strong{text-align:center;font-size:clamp(46px,13vw,60px)!important}
+.analysis-goal-card #workPerformanceCards{margin-top:10px;gap:8px}
+.analysis-goal-card #workPerformanceCards>.card.metric{padding:10px 8px;text-align:center}
+.analysis-goal-card #workPerformanceCards .metric small{font-size:13px;text-align:center}
+.analysis-goal-card #workPerformanceCards .metric strong{font-size:21px;text-align:center}
+.analysis-goal-card #workPerformanceCards .metric em{font-size:12px;text-align:center}
 /* 駅カード：外側の余白を抑え、駅名・次発時刻は大きく保つ */
 .station-results-shell{padding:8px 10px!important}
 .station-results-shell ol{padding-left:20px!important}
@@ -198,15 +200,15 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <div class="card metric"><small>残りの日勤</small><strong id="homeDayRemaining">0回</strong><em id="homeDayAverage">必要平均 —</em></div>
   <div class="card metric"><small>残りの夜勤</small><strong id="homeNightRemaining">0回</strong><em id="homeNightAverage">必要平均 —</em></div>
  </div>
-</section>
-<section class="cards">
- <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
- <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
- <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
- <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
- <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
- <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
- <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
+ <div class="cards" id="workPerformanceCards">
+  <div class="card metric"><small>売上合計</small><strong id="totalSales">¥0</strong><em>対象期間</em></div>
+  <div class="card metric"><small>勤務回数</small><strong id="workCount">0回</strong><em id="workTargetLabel">目標 22回</em></div>
+  <div class="card metric"><small>営業時間合計</small><strong id="totalWorkTime">0時間</strong><em>始業・終業時刻から計算</em></div>
+  <div class="card metric"><small>日勤 / 夜勤</small><strong id="shiftCount">0 / 0</strong><em id="shiftTargetLabel">目標 各11回</em></div>
+  <div class="card metric"><small>営業回数</small><strong id="operatingCount">0回</strong><em>対象期間</em></div>
+  <div class="card metric"><small>平均売上 / 勤務</small><strong id="averageSales">¥0</strong><em>勤務日あたり</em></div>
+  <div class="card metric"><small>勤務目標の達成</small><strong id="workProgress">0 / 22回</strong><em id="workProgressNote">日勤0/11・夜勤0/11</em></div>
+ </div>
 </section>
 <section class="panel" id="recentWorkPanel">
  <h2>最近の勤務実績</h2>
@@ -5285,8 +5287,8 @@ function setupAppNavigation(){
   if(dispatchPanel&&other){dispatchPanel.classList.remove('inline-collapsed');other.appendChild(dispatchPanel)}
   tiles.insertAdjacentElement('afterend',inline);
  }
- const cards=main.querySelector(':scope > .cards');
- if(cards&&goalPanel){cards.id='workPerformanceCards';cards.classList.remove('hidden');goalPanel.insertAdjacentElement('afterend',cards)}
+ const cards=document.getElementById('workPerformanceCards');
+ if(cards&&goalPanel)cards.classList.remove('hidden')
  const recentWork=document.getElementById('recentWorkPanel'),overviewPanel=document.getElementById('analysisOverviewPanel');
  if(recentWork&&overviewPanel)overviewPanel.insertAdjacentElement('beforebegin',recentWork);
  const assistantPanel=document.getElementById('assistantPanel');
