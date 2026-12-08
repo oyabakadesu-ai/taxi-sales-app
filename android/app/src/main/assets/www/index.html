@@ -3126,7 +3126,7 @@ async function saveUnprocessedFiles(){
     fileSize:file.size,rawText:'',verificationStatus:'not_checked'};
    await storeOriginalPhoto(id,file);docs.push(d);saved++;
   }
-  setSavedDocuments(docs);renderSavedDocuments();input.value='';
+  setSavedDocuments(docs);renderSavedDocuments();input.value='';await clearStoredReportBatchSelection();
   status.textContent=saved+'件のファイルを読み取りなしで保存しました。';
  }catch(e){status.textContent='保存に失敗しました：'+(e.message||e)+'。保存できた分は一覧に残っています。';setSavedDocuments(docs);renderSavedDocuments()}
 }
