@@ -1315,7 +1315,7 @@ async function reconcileReportBatchRows(detailData,handwrittenData){
  }
  return {compared,matched,mismatched:compared-matched,accepted,rows};
 }
-function saveReportPhotoBatch(){
+async function saveReportPhotoBatch(){
  const status=document.getElementById('documentSaveStatus');
  const core=['sales','detail','handwritten'];
  if(!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data))){
