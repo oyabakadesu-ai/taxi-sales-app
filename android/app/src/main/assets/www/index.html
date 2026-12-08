@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.207 build trigger -->
+<!-- Android 1.9.208 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.207 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.208 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1273,6 +1273,7 @@ async function saveReportPhotoBatch(){
  }
  const requiredResults=core.map(type=>reportPhotoBatchResults.find(result=>result.type===type));
  const dates=requiredResults.map(result=>String(result.data.date||'').trim());
+ const batchGroupId='daybatch-'+Date.now();
  if(dates.some(date=>!/^20\d{2}-\d{2}-\d{2}$/.test(date))){
   status.textContent='3種類の帳票すべてで日付を確認できるようにしてください。未読の日付は「この帳票の詳細を確認・修正」から入力してください。';return;
  }
@@ -1288,7 +1289,6 @@ async function saveReportPhotoBatch(){
  }
  const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
  let saved=0;
- const batchGroupId='daybatch-'+Date.now();
  try{
   for(const result of reportPhotoBatchResults){
    if(!result.data)continue;
