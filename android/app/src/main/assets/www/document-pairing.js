@@ -1,5 +1,5 @@
-// Conservative pairing of printed detail sheets and handwritten check sheets.
-// Handwritten date wins after at least 80% of trip amounts match in row order.
+// Candidate matching of printed detail sheets and handwritten check sheets.
+// A high amount-match ratio links candidate records; it does not mean the user has confirmed them.
 (function(){
   'use strict';
   function integerAmount(v){
@@ -90,7 +90,7 @@
       if(matches.length===1){
         const detail=matches[0].doc,score=matches[0].comparison;
         hand.pairingStatus='matched';
-        hand.pairingMessage='金額 '+score.matched+'/'+score.total+'件一致（80%以上）';
+        hand.pairingMessage='照合候補：金額 '+score.matched+'/'+score.total+'件一致（80%以上・最終確認前）';
         hand.pairedDetailId=detail.id;
         // 手書き裏面には営業日欄がない。金額列が印字明細と一致したら、
         // 日付は照合先の印字明細から引き継ぐ。手書き側の日付で上書きしない。
@@ -102,12 +102,12 @@
           hand.pairingDateSource='pairing';
         }
       }else if(matches.length>1){
-        hand.pairingStatus='ambiguous';hand.pairingMessage='複数の印字詳細日報に80%以上一致。日付は確定しません';
+        hand.pairingStatus='ambiguous';hand.pairingMessage='複数の印字詳細日報が照合候補です。日付は確定しません';
         delete hand.pairedDetailId;
       }else{
         hand.pairingStatus='mismatch';
         const best=usable.map(x=>compareSequences(handSeq,x.seq)).sort((a,b)=>b.ratio-a.ratio)[0];
-        hand.pairingMessage=best?'金額一致 '+best.matched+'/'+best.total+'件（80%未満）':'金額を照合できません';
+        hand.pairingMessage=best?'照合候補未成立：金額一致 '+best.matched+'/'+best.total+'件（80%未満）':'金額を照合できません';
         if(hand.pairingDateSource==='pairing')delete hand.pairedDetailId;
       }
       outcomes.push({id:hand.id,status:hand.pairingStatus,message:hand.pairingMessage,date:hand.date||''});
