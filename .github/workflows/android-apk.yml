@@ -816,9 +816,9 @@ jobs:
           import subprocess, tempfile
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           h0 = source.find("function buildHandwrittenRowsFromGeometry(")
-          h1 = source.find("\\nfunction ", h0 + 20)
+          h1 = source.find("\nfunction ", h0 + 20)
           n0 = source.find("function normalizeOcrDigits(")
-          n1 = source.find("\\nfunction findLabeledNumber(", n0)
+          n1 = source.find("\nfunction findLabeledNumber(", n0)
           if min(h0,h1,n0,n1) < 0:
               raise SystemExit("Handwritten geometry parser or digit normalizer missing")
           helper = source[h0:h1]
@@ -841,7 +841,7 @@ jobs:
           console.log("Handwritten split amount tests passed: same-column join, cross-column separation, row separation");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
-              f.write(normalizer + "\\n" + helper + "\\n" + test)
+              f.write(normalizer + "\n" + helper + "\n" + test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
