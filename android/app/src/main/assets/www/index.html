@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.206 build trigger -->
+<!-- Android 1.9.207 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.206 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.207 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1281,10 +1281,10 @@ async function saveReportPhotoBatch(){
  }
  const handwrittenResult=reportPhotoBatchResults.find(result=>result.type==='handwritten'&&result.data);
  if(handwrittenResult){
-  const handwrittenDate=String(handwrittenResult.data.date||'').trim();
-  if(!/^20\d{2}-\d{2}-\d{2}$/.test(handwrittenDate)||handwrittenDate!==dates[0]){
-   status.textContent='手書き裏面の日付が印字帳票3枚と一致しません。別日の手書き日報を混ぜないよう、同じ営業日の写真か確認してください。';return;
-  }
+  // Handwritten reverse pages have no printed date. Inherit the date from
+  // the three required reports in this one-day batch.
+  handwrittenResult.data.date=dates[0];
+  handwrittenResult.data.batchGroupId=batchGroupId;
  }
  const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
  let saved=0;
