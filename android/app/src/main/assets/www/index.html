@@ -1159,8 +1159,10 @@ function classifyReportOcrText(text){
  if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=2;
  if(has(/営業明細|乗車時刻|降車時刻/))scores.detail+=5;
  if(has(/乗車場所|降車場所|現金|チケット|プリペイド/))scores.detail+=2;
- if(has(/つばめ|Uber|ＧＯ|GO|DiDi|S[.．]?RIDE/))scores.handwritten+=3;
+ const dispatchLabels=(t.match(/つばめ|Uber|ＧＯ|GO|DiDi|S[.．]?RIDE/g)||[]);
+ if(dispatchLabels.length>=2)scores.handwritten+=5;
  if(has(/迎なし|配車区分|配車会社/))scores.handwritten+=4;
+ if(has(/手書き|配車/))scores.handwritten+=2;
  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
  const best=ranked[0],second=ranked[1];
  const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
@@ -1195,7 +1197,7 @@ async function classifyReportBatchFiles(){
    }finally{URL.revokeObjectURL(url)}
   }
   window.reportBatchClassification=results;
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定目安 '+r.confidence+'%）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=classified===3?'3枚の種類を判定しました。まだデータ保存はしていません。日付と金額の照合へ進む前に、判定結果を確認してください。':classified+'枚を判定、'+(3-classified)+'枚は判定保留です。誤分類を避けるため自動確定しません。';
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
