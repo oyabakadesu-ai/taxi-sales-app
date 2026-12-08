@@ -1,6 +1,6 @@
 {
   "version": "1.9.212",
-  "versionName": "1.9.211",
+  "versionName": "1.9.212",
   "versionCode": 299,
   "updatedAt": "2026-12-08",
   "releaseNotes": "日報3枚一括選択の写真・読み取り結果を端末内に一時保存し、アプリ再起動後に復元。"
