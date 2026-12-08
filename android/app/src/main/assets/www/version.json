@@ -1,7 +1,7 @@
 {
-  "version": "1.9.210",
-  "versionName": "1.9.210",
-  "versionCode": 297,
+  "version": "1.9.211",
+  "versionName": "1.9.211",
+  "versionCode": 298,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報写真の読み取り改善。保存写真の余白・傾き補正を追加し、カメラ撮影の座標固定方式は維持。3枚の日報照合に対応。"
+  "releaseNotes": "日報読み取り改善。印字明細のPSM4/6比較、手書き欄の列別拡大OCR、金額照合、未確認金額の安全処理を追加。"
 }
