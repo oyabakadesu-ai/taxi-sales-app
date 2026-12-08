@@ -1,7 +1,7 @@
 {
-  "version": "1.9.215",
-  "versionName": "1.9.215",
-  "versionCode": 301,
+  "version": "1.9.216",
+  "versionName": "1.9.216",
+  "versionCode": 302,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "更新判定とAPK内部バージョンを1.9.215（versionCode 301）に統一。1.9.214からの上書き更新に対応。"
+  "releaseNotes": "APK署名情報の取得状況をインストール済みアプリ側・更新APK側に分けて診断。署名証明書の照合と安全確認は維持。"
 }
