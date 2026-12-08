@@ -305,11 +305,20 @@ public class MainActivity extends Activity {
     File apk=new File(dir,"tsubame-update.apk");
     showApkDownloadProgress(latestVersion);
     downloadToFile(apkUrl,apk,120*1024*1024);
-    PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),0);
+    int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
+        ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+    PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
     if(info==null || !getPackageName().equals(info.packageName) ||
        compareVersions(latestVersion,info.versionName)!=0) {
       apk.delete();
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
+    }
+    try {
+      verifyUpdateApkSignature(info,signatureFlags);
+    } catch(Exception signatureError) {
+      apk.delete();
+      throw new IOException("更新APKの署名が現在インストールされているアプリと一致しません。安全のためインストールを中止しました。"+
+          (signatureError.getMessage()==null?"":" 詳細: "+signatureError.getMessage()),signatureError);
     }
     dismissUpdateProgress();
     final String resolvedVersion=latestVersion;
@@ -471,6 +480,54 @@ public class MainActivity extends Activity {
       dialog.setCanceledOnTouchOutside(false);
       dialog.show();
     });
+  }
+
+  // 既存アプリと更新APKの署名証明書を比較する。異なる署名のAPKで既存データを危険にさらさない。
+  private void verifyUpdateApkSignature(PackageInfo archive,int flags) throws Exception {
+    PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),flags);
+    if(android.os.Build.VERSION.SDK_INT>=28) {
+      android.content.pm.SigningInfo current=installed.signingInfo;
+      android.content.pm.SigningInfo update=archive.signingInfo;
+      if(current==null || update==null) throw new SecurityException("署名情報を読み取れません");
+      if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
+        if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
+           !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
+          throw new SecurityException("複数署名の証明書が一致しません");
+        }
+      } else {
+        android.content.pm.Signature[] installedSigners=current.getApkContentsSigners();
+        android.content.pm.Signature[] updateHistory=update.getSigningCertificateHistory();
+        if(installedSigners==null || installedSigners.length!=1 || updateHistory==null)
+          throw new SecurityException("署名証明書の履歴を確認できません");
+        String installedDigest=signatureDigest(installedSigners[0]);
+        boolean found=false;
+        for(android.content.pm.Signature candidate:updateHistory) {
+          if(installedDigest.equals(signatureDigest(candidate))) { found=true; break; }
+        }
+        if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
+      }
+    } else {
+      android.content.pm.Signature[] current=installed.signatures;
+      android.content.pm.Signature[] update=archive.signatures;
+      if(current==null || update==null ||
+         !signatureDigestSet(current).equals(signatureDigestSet(update))) {
+        throw new SecurityException("署名証明書が一致しません");
+      }
+    }
+  }
+
+  private java.util.Set<String> signatureDigestSet(android.content.pm.Signature[] signatures) throws Exception {
+    java.util.Set<String> result=new java.util.TreeSet<>();
+    if(signatures==null) return result;
+    for(android.content.pm.Signature signature:signatures) result.add(signatureDigest(signature));
+    return result;
+  }
+
+  private String signatureDigest(android.content.pm.Signature signature) throws Exception {
+    byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray());
+    StringBuilder hex=new StringBuilder();
+    for(byte b:digest) hex.append(String.format(java.util.Locale.US,"%02X",b&0xff));
+    return hex.toString();
   }
 
   private void promptInstallUpdate(File apk,String latestVersion) {
