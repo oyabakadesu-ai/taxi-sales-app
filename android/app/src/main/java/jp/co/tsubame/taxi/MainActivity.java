@@ -139,17 +139,6 @@ public class MainActivity extends Activity {
     }
   }
 
-  @Override protected void onResume() {
-    super.onResume();
-    if(!updateFailureDialogShown) {
-      mainHandler.postDelayed(() -> {
-        if(isFinishing() || updateFailureDialogShown) return;
-        String pending=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
-        if(pending!=null && !pending.trim().isEmpty()) showUpdateFailure(pending);
-      },250);
-    }
-  }
-
   private void handleIncomingShare(Intent intent){
     if(intent==null || !(Intent.ACTION_SEND.equals(intent.getAction()) || "android.intent.action.PROCESS_TEXT".equals(intent.getAction()))) return;
     String incoming=null;
@@ -1682,6 +1671,13 @@ public class MainActivity extends Activity {
 
   @Override protected void onResume(){
     super.onResume();
+    if(!updateFailureDialogShown) {
+      mainHandler.postDelayed(() -> {
+        if(isFinishing() || updateFailureDialogShown) return;
+        String pending=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
+        if(pending!=null && !pending.trim().isEmpty()) showUpdateFailure(pending);
+      },250);
+    }
     activityResumed=true;
     locationFeatureEnabled=getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("location_feature_enabled",false);
     if(locationFeatureEnabled && hasLocationPermission())mainHandler.postDelayed(() -> startOneShotLocation(),700L);
