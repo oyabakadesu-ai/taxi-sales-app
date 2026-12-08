@@ -1379,18 +1379,6 @@ async function reconcileReportBatchRows(detailData,handwrittenData){
   }
   return {compared,matched,mismatched:Math.max(0,compared-matched),accepted,rows};
 }
- const accepted=compared>0&&matched>compared/2;
- if(accepted){
-  for(const d of details){
-   const h=handByNo.get(Number(d.lineNo||d.rowNo));
-   const exact=h&&h.fare!==null&&h.fare!==undefined&&d.fare!==null&&d.fare!==undefined&&Number(h.fare)===Number(d.fare);
-   const label=exact&&h.dispatchLabel&&h.dispatchLabel!=='要確認'?h.dispatchLabel:(h&&h.dispatchCandidates?.length?'迎':d.dispatchMark?'迎':'つばめ');
-   d.dispatchLabel=label;
-   d.dispatchReconciled=!!exact;
-  }
- }
- return {compared,matched,mismatched:compared-matched,accepted,rows};
-}
 async function saveReportPhotoBatch(){
  const status=document.getElementById('documentSaveStatus');
  const required=['sales','detail','handwritten'];
