@@ -1039,6 +1039,10 @@ async function captureGuidedPhoto(){
   const pageStatus=document.getElementById('ocrStatus');
   if(pageStatus)pageStatus.textContent='3枚の撮影が完了しました。原本を端末に一時保存して、チャッピー方式で読み取りを開始します…';
   try{await persistReportBatchSelection(completed);}catch(saveError){console.warn('撮影3枚の一時保存に失敗',saveError);if(pageStatus)pageStatus.textContent='一時保存に失敗しましたが、ChatGPTへの共有を試みます…';}
+  try{
+   const transfer=new DataTransfer();completed.forEach(file=>transfer.items.add(file));
+   const reportInput=document.getElementById('reportFiles');if(reportInput){reportInput.files=transfer.files;renderReportFilesPreview();}
+  }catch(selectionError){console.warn('撮影写真を一括選択欄へ反映できませんでした',selectionError);}
   assistantSharePhotoFiles(completed,'ocrStatus');
  }catch(e){status.textContent='撮影画像の処理に失敗しました：'+(e.message||e);button.disabled=false}
 }
