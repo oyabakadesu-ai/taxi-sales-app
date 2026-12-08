@@ -313,6 +313,21 @@ public class MainActivity extends Activity {
       apk.delete();
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
     }
+    // Android installer rejects an APK whose internal versionCode is not newer.
+    // Check it here so the user receives a useful explanation instead of the
+    // generic system message 「アプリはインストールされていません」.
+    PackageInfo installedPackage=getPackageManager().getPackageInfo(getPackageName(),0);
+    long installedVersionCode=android.os.Build.VERSION.SDK_INT>=28
+        ?installedPackage.getLongVersionCode():(long)installedPackage.versionCode;
+    long updateVersionCode=android.os.Build.VERSION.SDK_INT>=28
+        ?info.getLongVersionCode():(long)info.versionCode;
+    if(updateVersionCode<=installedVersionCode) {
+      apk.delete();
+      throw new IOException("更新APKの内部バージョンコードが現在のアプリ以下のため、Androidが更新を受け付けません。"+
+          " 端末="+installedPackage.versionName+" (code "+installedVersionCode+")、"+
+          " 更新APK="+info.versionName+" (code "+updateVersionCode+")。"+
+          " データ保護のためインストールを中止しました。");
+    }
     try {
       verifyUpdateApkSignature(info,signatureFlags);
     } catch(Exception signatureError) {
