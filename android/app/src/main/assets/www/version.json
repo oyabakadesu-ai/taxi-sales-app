@@ -1,7 +1,7 @@
 {
-  "version": "1.9.216",
-  "versionName": "1.9.216",
-  "versionCode": 302,
+  "version": "1.9.217",
+  "versionName": "1.9.217",
+  "versionCode": 303,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "APK署名情報の取得状況をインストール済みアプリ側・更新APK側に分けて診断。署名証明書の照合と安全確認は維持。"
+  "releaseNotes": "日報ページのOCR読み取り操作と結果確認欄を復旧。ChatGPT連携表示を削除。"
 }
