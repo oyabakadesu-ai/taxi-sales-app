@@ -1345,7 +1345,7 @@ function openReportPhotoBatchResult(itemId){
  document.getElementById('documentSaveStatus').textContent='一括読み取り結果を表示中です。修正後は下の「読み取り結果を1日分として保存」を押してください。';
  document.getElementById('documentPreview').scrollIntoView({behavior:'smooth',block:'start'});
 }
-async function reconcileReportBatchRows(detailData,handwrittenData){
+function reconcileReportBatchRows(detailData,handwrittenData){
   const details=Array.isArray(detailData?.rows)?detailData.rows:[];
   const hands=Array.isArray(handwrittenData?.handwrittenRows)?handwrittenData.handwrittenRows:[];
   // 金額一致を必須条件とし、行番号は同額候補が複数ある場合の補助判定に限る。
