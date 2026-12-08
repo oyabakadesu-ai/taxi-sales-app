@@ -1296,9 +1296,11 @@ async function classifyReportBatchFiles(){
    }
    const detected=classifyReportOcrText(text);
    let detectedDate=extractDocDate(text);
-   if(detected.type==='detail'&&!detectedDate&&window.AndroidJapaneseOcrBridge){
+   if(detected.type==='detail'&&window.AndroidJapaneseOcrBridge){
     if(status)status.textContent='印字明細の右上の日付欄を追加確認しています…';
-    detectedDate=await readNativeDetailHeaderDate(file,status);
+    // ページ全体OCRの日付は社員番号などを連結して誤ることがあるため、右上の固定領域を優先する。
+    const headerDate=await readNativeDetailHeaderDate(file,status);
+    if(headerDate)detectedDate=headerDate;
    }
    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||''});
   }
