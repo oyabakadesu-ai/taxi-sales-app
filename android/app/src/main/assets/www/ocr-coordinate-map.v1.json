@@ -118,6 +118,28 @@
       },
       "format": "integer_yen",
       "whitelist": "0123456789,"
+    },
+    "uncollected_revenue": {
+      "label": "未収",
+      "rect": {
+        "x": 0.26,
+        "y": 0.642,
+        "width": 0.115,
+        "height": 0.038
+      },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    },
+    "cash_revenue": {
+      "label": "現収",
+      "rect": {
+        "x": 0.25,
+        "y": 0.742,
+        "width": 0.13,
+        "height": 0.05
+      },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
     }
   },
   "validation": {
@@ -127,7 +149,9 @@
       "end_time": "16:21",
       "operating_count": 24,
       "total_revenue": 40410,
-      "salary_revenue": 36800
+      "salary_revenue": 36800,
+      "uncollected_revenue": 32710,
+      "cash_revenue": 7700
     }
   },
   "detailProfiles": {

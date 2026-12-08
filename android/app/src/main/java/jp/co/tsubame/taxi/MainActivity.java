@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
   private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
   private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
+  private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
   private static final String PREFS = "tsubame_auto_update";
   private static final String KEY_VERSION = "asset_version";
@@ -305,11 +306,35 @@ public class MainActivity extends Activity {
     File apk=new File(dir,"tsubame-update.apk");
     showApkDownloadProgress(latestVersion);
     downloadToFile(apkUrl,apk,120*1024*1024);
-    PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),0);
+    int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
+        ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+    PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
     if(info==null || !getPackageName().equals(info.packageName) ||
        compareVersions(latestVersion,info.versionName)!=0) {
       apk.delete();
       throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
+    }
+    // Android installer rejects an APK whose internal versionCode is not newer.
+    // Check it here so the user receives a useful explanation instead of the
+    // generic system message 「アプリはインストールされていません」.
+    PackageInfo installedPackage=getPackageManager().getPackageInfo(getPackageName(),0);
+    long installedVersionCode=android.os.Build.VERSION.SDK_INT>=28
+        ?installedPackage.getLongVersionCode():(long)installedPackage.versionCode;
+    long updateVersionCode=android.os.Build.VERSION.SDK_INT>=28
+        ?info.getLongVersionCode():(long)info.versionCode;
+    if(updateVersionCode<=installedVersionCode) {
+      apk.delete();
+      throw new IOException("更新APKの内部バージョンコードが現在のアプリ以下のため、Androidが更新を受け付けません。"+
+          " 端末="+installedPackage.versionName+" (code "+installedVersionCode+")、"+
+          " 更新APK="+info.versionName+" (code "+updateVersionCode+")。"+
+          " データ保護のためインストールを中止しました。");
+    }
+    try {
+      verifyUpdateApkSignature(info,signatureFlags);
+    } catch(Exception signatureError) {
+      apk.delete();
+      throw new IOException("更新APKの署名が現在インストールされているアプリと一致しません。安全のためインストールを中止しました。"+
+          (signatureError.getMessage()==null?"":" 詳細: "+signatureError.getMessage()),signatureError);
     }
     dismissUpdateProgress();
     final String resolvedVersion=latestVersion;
@@ -454,6 +479,7 @@ public class MainActivity extends Activity {
   }
 
   private void showUpdateFailure(String message) {
+    updateFailureDialogShown=true;
     dismissUpdateProgress();
     runOnUiThread(() -> {
       if(isFinishing()) return;
@@ -465,13 +491,62 @@ public class MainActivity extends Activity {
           if(clipboard!=null) clipboard.setPrimaryClip(ClipData.newPlainText("更新エラー",message));
           Toast.makeText(this,"エラー内容をコピーしました",Toast.LENGTH_SHORT).show();
         })
-        .setPositiveButton("閉じる",(d,w)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_LAST_UPDATE_ERROR).apply())
+        .setPositiveButton("閉じる",(d,w)->{getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_LAST_UPDATE_ERROR).apply();updateFailureDialogShown=false;})
         .create();
       dialog.setCancelable(false);
       dialog.setCanceledOnTouchOutside(false);
       dialog.show();
     });
   }
+
+  // 既存アプリと更新APKの署名証明書を比較する。異なる署名のAPKで既存データを危険にさらさない。
+  private void verifyUpdateApkSignature(PackageInfo archive,int flags) throws Exception {
+    PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),flags);
+    if(android.os.Build.VERSION.SDK_INT>=28) {
+      android.content.pm.SigningInfo current=installed.signingInfo;
+      android.content.pm.SigningInfo update=archive.signingInfo;
+      if(current==null || update==null) throw new SecurityException("署名情報を読み取れません");
+      if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
+        if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
+           !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
+          throw new SecurityException("複数署名の証明書が一致しません");
+        }
+      } else {
+        android.content.pm.Signature[] installedSigners=current.getApkContentsSigners();
+        android.content.pm.Signature[] updateHistory=update.getSigningCertificateHistory();
+        if(installedSigners==null || installedSigners.length!=1 || updateHistory==null)
+          throw new SecurityException("署名証明書の履歴を確認できません");
+        String installedDigest=signatureDigest(installedSigners[0]);
+        boolean found=false;
+        for(android.content.pm.Signature candidate:updateHistory) {
+          if(installedDigest.equals(signatureDigest(candidate))) { found=true; break; }
+        }
+        if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
+      }
+    } else {
+      android.content.pm.Signature[] current=installed.signatures;
+      android.content.pm.Signature[] update=archive.signatures;
+      if(current==null || update==null ||
+         !signatureDigestSet(current).equals(signatureDigestSet(update))) {
+        throw new SecurityException("署名証明書が一致しません");
+      }
+    }
+  }
+
+  private java.util.Set<String> signatureDigestSet(android.content.pm.Signature[] signatures) throws Exception {
+    java.util.Set<String> result=new java.util.TreeSet<>();
+    if(signatures==null) return result;
+    for(android.content.pm.Signature signature:signatures) result.add(signatureDigest(signature));
+    return result;
+  }
+
+  private String signatureDigest(android.content.pm.Signature signature) throws Exception {
+    byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(signature.toByteArray());
+    StringBuilder hex=new StringBuilder();
+    for(byte b:digest) hex.append(String.format(java.util.Locale.US,"%02X",b&0xff));
+    return hex.toString();
+  }
+
 
   private void promptInstallUpdate(File apk,String latestVersion) {
     if(isFinishing() || !apk.exists()) return;
@@ -490,19 +565,55 @@ public class MainActivity extends Activity {
     }
     new android.app.AlertDialog.Builder(this)
       .setTitle("アプリの更新")
-      .setMessage("新しいバージョン "+latestVersion+" を取得しました。今すぐインストールしますか？")
+      .setMessage("新しいバージョン "+latestVersion+" を取得しました。Androidのインストール結果を確認しながら更新します。")
       .setNegativeButton("あとで", (d,w)->{})
       .setPositiveButton("インストール", (d,w)->{
         try {
-          Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",apk);
-          Intent i=new Intent(Intent.ACTION_VIEW);
-          i.setDataAndType(uri,"application/vnd.android.package-archive");
-          i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-          startActivity(i);
+          installUpdateWithResult(apk);
         } catch(Exception e) {
-          Toast.makeText(this,"インストーラーを起動できませんでした: "+e.getMessage(),Toast.LENGTH_LONG).show();
+          String detail="インストーラーの開始に失敗しました: "+e.getClass().getSimpleName()+
+              (e.getMessage()==null?"":" / "+e.getMessage());
+          getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_LAST_UPDATE_ERROR,detail).commit();
+          showUpdateFailure(detail);
         }
       }).show();
+  }
+
+  // PackageInstallerの結果をBroadcastReceiverで受け取り、失敗理由を具体的に表示する。
+  private void installUpdateWithResult(File apk) throws Exception {
+    android.content.pm.PackageInstaller installer=getPackageManager().getPackageInstaller();
+    android.content.pm.PackageInstaller.SessionParams params=
+        new android.content.pm.PackageInstaller.SessionParams(
+            android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+    params.setAppPackageName(getPackageName());
+    params.setSize(apk.length());
+    int sessionId=installer.createSession(params);
+    android.content.pm.PackageInstaller.Session session=null;
+    try {
+      session=installer.openSession(sessionId);
+      try(InputStream in=new FileInputStream(apk);
+          OutputStream out=session.openWrite("base.apk",0,apk.length())) {
+        byte[] buffer=new byte[64*1024];
+        int count;
+        while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+        session.fsync(out);
+      }
+      Intent callback=new Intent(this,UpdateInstallReceiver.class);
+      callback.setAction(UpdateInstallReceiver.ACTION_INSTALL_STATUS);
+      callback.putExtra("session_id",sessionId);
+      // PackageInstaller fills status and confirmation extras into this PendingIntent.
+      // Keep it mutable on Android 10 (the user's device) so the result details are delivered.
+      int flags=android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+      android.app.PendingIntent pending=android.app.PendingIntent.getBroadcast(this,sessionId,callback,flags);
+      session.commit(pending.getIntentSender());
+    } catch(Exception e) {
+      if(session!=null) {
+        try { session.abandon(); } catch(Exception ignored) {}
+      }
+      throw e;
+    } finally {
+      if(session!=null) session.close();
+    }
   }
 
   private String download(String address,int maxBytes) throws IOException {
@@ -1561,6 +1672,13 @@ public class MainActivity extends Activity {
 
   @Override protected void onResume(){
     super.onResume();
+    if(!updateFailureDialogShown) {
+      mainHandler.postDelayed(() -> {
+        if(isFinishing() || updateFailureDialogShown) return;
+        String pending=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
+        if(pending!=null && !pending.trim().isEmpty()) showUpdateFailure(pending);
+      },250);
+    }
     activityResumed=true;
     locationFeatureEnabled=getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("location_feature_enabled",false);
     if(locationFeatureEnabled && hasLocationPermission())mainHandler.postDelayed(() -> startOneShotLocation(),700L);

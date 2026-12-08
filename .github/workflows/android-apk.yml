@@ -645,6 +645,27 @@ jobs:
           print(f"Coordinate map parity and {len(json_map['fields'])} field rectangles validated")
           PY
           python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          match = re.search(r"function calculateTotalRevenueFromCashAndUncollected\(uncollected,cash\)\s*\{.*?\n\}", source, re.S)
+          if not match:
+              raise SystemExit("Total revenue calculation helper missing")
+          test = match.group(0) + r"""
+          const assert = require('assert');
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, 7700), 40410);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(0, 7700), 7700);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(null, 7700), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, null), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(undefined, 7700), null);
+          console.log('Uncollected + cash revenue tests passed');
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
+              f.write(test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
+          PY
+          python3 - <<'PY'
           import re, pathlib, subprocess, tempfile
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
           scripts = re.findall(r'<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script\s*>', html, re.I | re.S)
@@ -834,9 +855,9 @@ jobs:
           const split=buildHandwrittenRowsFromGeometry(separated,[{data:separated,imageWidth:width,imageHeight:height}]);
           if(split.length!==1||split[0].cashText!=="1"||split[0].uncollectedText!=="200")
             throw new Error("Cash and uncollected columns must not be joined: "+JSON.stringify(split));
-          const twoRows={words:[make("1",480,488,189),make("200",490,512,218)]};
+          const twoRows={words:[make("100",480,492,189),make("200",490,512,218)]};
           const rows=buildHandwrittenRowsFromGeometry(twoRows,[{data:twoRows,imageWidth:width,imageHeight:height}]);
-          if(rows.length!==2||rows[0].cashText!=="1"||rows[1].cashText!=="200")
+          if(rows.length!==2||rows[0].cashText!=="100"||rows[1].cashText!=="200")
             throw new Error("Tokens on different rows must remain separate: "+JSON.stringify(rows));
           console.log("Handwritten split amount tests passed: same-column join, cross-column separation, row separation");
           """
@@ -844,6 +865,23 @@ jobs:
               f.write(normalizer + "\n" + helper + "\n" + test)
               f.flush()
               subprocess.run(["node", f.name], check=True)
+          PY
+      - name: Verify printed detail OCR segmentation mode
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          # Require a real JavaScript declaration at the start of a code line.
+          # A plain substring check also matched declarations swallowed by comments.
+          declaration = re.compile(r"^\s*const modes=type==='detail'\?\['4'\]:type==='handwritten'\?\['11','6','4'\]:type==='sales'\?\['6','4'\]:\['6','4','11'\];\s*$", re.M)
+          if not declaration.search(source):
+              raise SystemExit("Printed detail OCR modes must be an executable declaration, not comment text")
+          if r"\n  const modes=" in source:
+              raise SystemExit("Escaped newline before OCR modes declaration is not allowed")
+          if "const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']" not in source:
+              raise SystemExit("Printed detail OCR should keep one original image pass")
+          print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
           PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
@@ -870,8 +908,25 @@ jobs:
         timeout-minutes: 20
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
-      - name: Publish APK for in-app updates
+      - name: Verify signed release APK package, version, and certificate
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          test -n "$APKSIGNER"
+          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
+          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          "$APKSIGNER" verify --verbose "$APK"
+          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\\n' "$CERT_OUTPUT"
+          CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
+          unzip -t "$APK"
+      - name: Publish APK for in-app updates
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
