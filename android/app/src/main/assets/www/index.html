@@ -427,7 +427,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
   <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
  </div>
- <section class="panel" id="ocrReadResultPanel" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 8px">読み取りデータの確認・修正</h3><p class="muted">OCRを実行すると、読み取った帳票内容がここに表示されます。保存前に原本と照合・修正してください。</p><div id="documentPreview"><p class="empty">まだ読み取りデータはありません。写真を選択してOCRを実行してください。</p></div></section>
+ <section class="panel" id="ocrReadResultPanel" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 8px">読み取りデータの確認・修正</h3><p class="muted">端末内OCRまたはチャッピー方式の読み取り結果がここに表示されます。保存前に原本と照合・修正してください。</p><div id="documentPreview"><p class="empty">まだ読み取りデータはありません。写真3枚を撮影するか選択し、チャッピー方式で読み取ってください。</p></div><div id="chatGPTVisibleResult" style="margin-top:10px"><div id="chatGPTVisibleSaveAction" class="row" style="margin-top:10px"><button type="button" onclick="applyAssistantStructuredReport()">確認した3枚の結果を保存して集計へ反映</button></div><p id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></p></div></section>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
   <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
@@ -2970,7 +2970,7 @@ function importAssistantResponse(){
   assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
   assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
-  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);
+  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);showChatGPTResultInReadPanel();
   status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[d.type])+'です。項目を確認して一括登録できます。';
  }catch(e){pendingChatGPTDocuments=[];const preview=document.getElementById('assistantBatchPreview');if(preview)preview.innerHTML='';status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
 }
@@ -2999,6 +2999,16 @@ function renderAssistantImportedDetails(documents){
   html+='<button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="applyAssistantDetailEdits()">この明細の修正を反映</button></div>';
  });
  host.innerHTML=html;
+}
+function showChatGPTResultInReadPanel(){
+ const host=document.getElementById('chatGPTVisibleResult');
+ if(!host)return;
+ ['assistantBatchPreview','assistantDetailPreview','assistantStructuredStatus'].forEach(id=>{
+  const node=document.getElementById(id);
+  if(node&&node.parentNode!==host)host.appendChild(node);
+ });
+ const action=document.getElementById('chatGPTVisibleSaveAction');
+ if(action&&action.parentNode!==host)host.appendChild(action);
 }
 function applyAssistantDetailEdits(){
  const host=document.getElementById('assistantDetailPreview');
@@ -3029,7 +3039,7 @@ function receiveChatGPTResult(sharedText){
  box.value=raw;
  importAssistantResponse();
  status.textContent='ChatGPTから回答を直接受信しました。'+status.textContent;
- document.getElementById('assistantImportStatus').scrollIntoView({behavior:'smooth',block:'center'});
+ const visible=document.getElementById('ocrReadResultPanel');if(visible)visible.scrollIntoView({behavior:'smooth',block:'start'});
 }
 window.receiveChatGPTResult=receiveChatGPTResult;
 function copyAssistantJsonTemplate(){
