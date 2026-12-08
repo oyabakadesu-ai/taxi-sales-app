@@ -1638,7 +1638,7 @@ public class MainActivity extends Activity {
             "これはタクシー営業日報の画像3枚です。画像を内容から判定し、必ず次の3種類に分けてください。"+
             "①営業日報・表面はtype=sales、②営業日報・裏面（印字明細）はtype=detail、③手書き日報・裏面はtype=handwrittenです。"+
             "同じ営業日の3枚を相互に照合し、日付が違う・種類が重複する・読めない箇所がある場合は推測せずnullにし、notesに理由を書いてください。"+
-            "最終回答は必ずJSONコードブロック1つだけにし、形式は{\\\"documents\\\":[...]}にしてください。"+
+            "最終回答は必ずJSONコードブロック1つだけにし、最上位をdocuments配列にしたJSONオブジェクトで返してください。"+
             "salesにはdate,startTime,endTime,operatingCount,landingCount,dispatch,totalRevenue,sales,uncollectedRevenue,cashRevenueを含めてください。"+
             "総営収totalRevenueは印字された合計欄や明細合計ではなく、表面の未収と現収（帳票上の現金）の合計を正解として扱ってください。片方でも不明ならtotalRevenueはnullにしてください。"+
             "給与対象営収はsalesにしてください。乗車回数は出力せず、営業回数と下車回数を別々に出してください。"+
