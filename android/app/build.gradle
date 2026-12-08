@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.215 (fix Android versionCode downgrade)
+// Release build marker: Android 1.9.216 (diagnose APK signature metadata)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 301
-        versionName '1.9.215'
+        versionCode 302
+        versionName '1.9.216'
     }
 
     signingConfigs {
@@ -66,4 +66,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.214 must be installable over 1.9.212 (versionCode 299).
+// CI trigger: Android 1.9.216 adds APK signature metadata diagnostics (versionCode 302).
