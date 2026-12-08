@@ -77,6 +77,18 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "format": "integer",
       "whitelist": "0123456789"
     },
+    "uncollected_revenue": {
+      "label": "未収",
+      "rect": {"x": 0.285, "y": 0.655, "width": 0.105, "height": 0.027},
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    },
+    "cash_revenue": {
+      "label": "現収",
+      "rect": {"x": 0.285, "y": 0.758, "width": 0.105, "height": 0.027},
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    },
     "total_revenue": {
       "label": "総営収",
       "rect": {
