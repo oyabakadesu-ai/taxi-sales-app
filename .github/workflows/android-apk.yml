@@ -845,6 +845,18 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
+      - name: Verify printed detail OCR segmentation mode
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          expected = "const modes=type==='detail'?['4']:"
+          if expected not in source:
+              raise SystemExit("Printed detail OCR must prioritize table-aware PSM 4")
+          if "const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']" not in source:
+              raise SystemExit("Printed detail OCR should keep one original image pass")
+          print("Printed detail OCR PSM 4 and single-image-pass checks passed")
+          PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
