@@ -100,45 +100,27 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "whitelist": "0123456789,"
     }
   },
-  "detailProfiles":   {
-      "compact": {
-          "row": {
-              "firstCenter": 0.0788,
-              "rowStep": 0.03155,
-              "tableLeft": 0.07,
-              "maxRows": 30
-          },
-          "columns": {
-            "boardTime": [0.118, 0.160],
-            "alightTime": [0.160, 0.198],
-            "duration": [0.198, 0.225],
-            "dispatchMark": [0.225, 0.245],
-            "boardPlace": [0.245, 0.385],
-            "alightPlace": [0.385, 0.516],
-            "distance": [0.516, 0.550],
-            "cash": [0.604, 0.648],
-            "ticket": [0.648, 0.712],
-            "card": [0.712, 0.774]
-          },
-      "offset": {
-          "row": {
-              "firstCenter": 0.128,
-              "rowStep": 0.0282,
-              "tableLeft": 0.07,
-              "maxRows": 30
-          },
-          "columns": {
-            "boardTime": [0.118, 0.160],
-            "alightTime": [0.160, 0.198],
-            "duration": [0.198, 0.225],
-            "dispatchMark": [0.225, 0.245],
-            "boardPlace": [0.245, 0.385],
-            "alightPlace": [0.385, 0.516],
-            "distance": [0.516, 0.550],
-            "cash": [0.604, 0.648],
-            "ticket": [0.648, 0.712],
-            "card": [0.712, 0.774]
-          }
+  "detailProfiles": {
+    "compact": {
+      "row": {"firstCenter": 0.0788, "rowStep": 0.03155, "tableLeft": 0.07, "maxRows": 30},
+      "columns": {
+        "boardTime": [0.118, 0.160], "alightTime": [0.160, 0.198],
+        "duration": [0.198, 0.225], "dispatchMark": [0.225, 0.245],
+        "boardPlace": [0.245, 0.385], "alightPlace": [0.385, 0.516],
+        "distance": [0.516, 0.550], "cash": [0.604, 0.648],
+        "ticket": [0.648, 0.712], "card": [0.712, 0.774]
+      }
+    },
+    "offset": {
+      "row": {"firstCenter": 0.128, "rowStep": 0.0282, "tableLeft": 0.07, "maxRows": 30},
+      "columns": {
+        "boardTime": [0.118, 0.160], "alightTime": [0.160, 0.198],
+        "duration": [0.198, 0.225], "dispatchMark": [0.225, 0.245],
+        "boardPlace": [0.245, 0.385], "alightPlace": [0.385, 0.516],
+        "distance": [0.516, 0.550], "cash": [0.604, 0.648],
+        "ticket": [0.648, 0.712], "card": [0.712, 0.774]
+      }
+    }
   },
   "requiredFrontFields": ["date","start_time","end_time","operating_count","dispatch_count","total_revenue","salary_revenue"],
   "requiredDetailFields": ["rowNo","boardTime","alightTime","duration","dispatchMark","boardPlace","alightPlace","distance","cash","ticket","card"],
