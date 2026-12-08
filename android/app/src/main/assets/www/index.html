@@ -2,7 +2,7 @@
 <!-- Android 1.9.190 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.191 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.192 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -83,6 +83,8 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .analysis-ranking-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .analysis-ranking-column{min-width:0;border:1px solid var(--line);border-radius:11px;padding:10px;background:#fbfcfd}
 .analysis-ranking-column h3{font-size:14px;margin:0 0 9px}
+.analysis-rank-item{margin:6px 0}.analysis-rank-detail{margin:0 0 9px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#f7fafc;overflow-x:auto}
+.analysis-dispatch-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:#f2f6f8;color:var(--navy);border:1px solid var(--line);padding:12px;border-radius:10px;font-size:15px;font-weight:750}
 .analysis-rank-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:7px;text-align:left;background:#f2f6f8;color:var(--text);border:1px solid #dce4e9;margin:6px 0;padding:10px;border-radius:9px}
 .analysis-rank-row .rank-place{font-weight:800;color:#9a741d;white-space:nowrap}
 .analysis-rank-row .rank-date{font-size:12px;flex:1;min-width:0}
@@ -119,8 +121,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
-<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><div id="stationColorBanner" role="status" aria-live="polite" style="display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:12px;border-radius:10px;background:#f3f6f8;border:1px solid #dce4e9"><span id="stationColorSwatch" aria-hidden="true" style="width:30px;height:30px;border-radius:7px;background:#d43b45;border:1px solid #0002;flex:none"></span><div><div style="font-size:12px;color:#657780">本日の駅カラー（午前4時切替）</div><strong id="stationColorName" style="font-size:19px">赤</strong></div></div><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日などから候補を提案します。過去の個人営業実績は使いません。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
-<section class="panel" id="historicalSpotPanel"><h2>過去データ集計によるおすすめスポット</h2><p class="muted">保存済みの確定営業明細を、同じ曜日・2時間帯で集計します。未確定データは含めません。</p><div id="historicalSpotAdvice" class="muted">保存済みの確定データを集計しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshHistoricalSpots()">集計を更新</button></div></section>
+<section class="panel" id="currentAdvicePanel" style="border:2px solid #b7d1e0"><div id="stationColorBanner" role="status" aria-live="polite" style="display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:12px;border-radius:10px;background:#f3f6f8;border:1px solid #dce4e9"><span id="stationColorSwatch" aria-hidden="true" style="width:30px;height:30px;border-radius:7px;background:#d43b45;border:1px solid #0002;flex:none"></span><div><div style="font-size:12px;color:#657780">本日の駅カラー（午前4時切替）</div><strong id="stationColorName" style="font-size:19px">赤</strong></div></div><h2>アシスタントの営業アドバイス</h2><p class="muted">つばめタクシーの営業圏内限定。現在地・時刻・曜日に加え、保存済み日報の同じ曜日・時間帯・場所での乗降実績をまとめて提案します。</p><div id="currentAdvice" class="muted">現在地と営業圏を確認しています…</div><div class="row" style="margin-top:8px"><button class="secondary" onclick="assistantRefreshCurrentAdvice()">アドバイスを更新</button></div></section>
 <section class="panel" id="nagoyaEventsPanel" style="border:2px solid #d5e3eb">
   <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">名古屋の主要会場・直近イベント</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">情報を更新</button></div>
   <p id="nagoyaEventsDate" class="muted" style="margin:7px 0">主要会場の公式掲載情報を確認します。</p>
@@ -299,10 +300,9 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
  <div id="analysisDetailContent"></div>
 </section>
 <section class="panel" id="dispatchAnalysisPanel">
- <h2>配車会社別・詳細集計</h2>
+ <button type="button" class="analysis-dispatch-toggle" aria-expanded="false" onclick="toggleDispatchAnalysis(this)">配車会社別・詳細集計 <span class="analysis-dispatch-indicator" aria-hidden="true">＋</span></button>
  <p class="muted">保存済みの営業日報・裏面（印字）と手書き日報・裏面を照合します。会社を特定できない乗車は「迎」として表示します。</p>
- <div class="row"><button class="secondary" onclick="assistantShowDispatchAnalysis()">配車会社別に集計</button></div>
- <div id="dispatchAnalysisResult" style="margin-top:12px" class="muted">「配車会社別に集計」を押すと表示します。</div>
+ <div id="dispatchAnalysisResult" class="muted hidden" style="margin-top:12px">集計結果を表示します。</div>
 </section>
 <section class="panel" id="entry">
  <h2>日報を登録</h2>
@@ -685,7 +685,7 @@ function analysisRideRows(rs,p){
 function renderDailyShiftRanking(rs,shift){
  const list=rs.filter(r=>r.shift===shift&&Number.isFinite(Number(r.sales))).sort((a,b)=>Number(b.sales||0)-Number(a.sales||0)).slice(0,3);
  if(!list.length)return '<div class="empty">この期間の'+shift+'日報はありません。</div>';
- return list.map((r,i)=>'<button type="button" class="analysis-rank-row" onclick="openAnalysisDay(\''+escapeHtml(r.date)+'\')"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(r.date.slice(5).replace('-','/'))+'</span><span class="rank-sales">'+yen(r.sales)+'</span></button>').join('');
+ return list.map((r,i)=>'<div class="analysis-rank-item"><button type="button" class="analysis-rank-row" onclick="openAnalysisDay(\''+escapeHtml(r.date)+'\',this)"><span class="rank-place">'+(i+1)+'位</span><span class="rank-date">'+escapeHtml(r.date.slice(5).replace('-','/'))+'</span><span class="rank-sales">'+yen(r.sales)+'</span></button><div class="analysis-rank-detail hidden"></div></div>').join('');
 }
 function renderRideRanking(rides,shift){
  const list=rides.filter(r=>r.shift===shift).sort((a,b)=>b.fare-a.fare).slice(0,3);
@@ -728,24 +728,56 @@ function openAnalysisDetail(type){
   panel.appendChild(section);tiles.insertAdjacentElement('afterend',panel);
  }
  const wasOpen=panel.open;
- overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{el.open=false});
+ overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{
+  el.open=false;
+  const child=el.querySelector('.analysis-detail-section');
+  if(child)child.classList.add('inline-collapsed');
+ });
  panel.open=!wasOpen;
+ section.classList.toggle('inline-collapsed',!panel.open);
  if(panel.open)setTimeout(()=>panel.scrollIntoView({behavior:'smooth',block:'nearest'}),40);
 }
 function closeAnalysisDetail(){
  const overview=document.getElementById('analysisOverviewPanel');
- if(overview)overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{el.open=false});
+ if(overview)overview.querySelectorAll('details.analysis-inline-detail').forEach(el=>{
+  el.open=false;
+  const child=el.querySelector('.analysis-detail-section');
+  if(child)child.classList.add('inline-collapsed');
+ });
  const day=document.getElementById('analysisDayInline');if(day){day.classList.add('hidden');day.innerHTML=''}
+ document.querySelectorAll('.analysis-rank-detail').forEach(el=>el.classList.add('hidden'));
  window.scrollTo({top:0,behavior:'smooth'});
 }
-function openAnalysisDay(date){
+function analysisDayDetailHtml(date){
  const record=records.find(r=>r.date===date),docs=getSavedDocuments().filter(d=>d.type==='detail'&&d.date===date);
  const rides=docs.flatMap(d=>(Array.isArray(d.rows)?d.rows:[]).map((row,index)=>({row,index,fare:analysisFare(row)})));
  const dateLabel=new Date(date+'T12:00:00').toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
- const el=document.getElementById('analysisDayInline');if(!el)return;
  const summary=record?'<div class="card" style="margin:10px 0"><small>給与対象営収</small><strong>'+yen(record.sales)+'</strong><div class="muted">'+escapeHtml(record.shift||'勤務区分未登録')+'・営業回数 '+Number(record.operatingCount||0)+'回・迎車回数 '+Number(record.dispatchCount??record.dispatch??0)+'回</div></div>':'<p class="muted">日報の勤務情報は未登録です。</p>';
  const rows=rides.length?'<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>所要</th><th>乗車地</th><th>降車地</th><th>Km</th><th>配車</th><th>売上</th></tr></thead><tbody>'+rides.map(x=>'<tr><td>'+escapeHtml(x.row.lineNo??x.row.rowNo??x.index+1)+'</td><td>'+escapeHtml(x.row.boardTime||'—')+'</td><td>'+escapeHtml(x.row.alightTime||'—')+'</td><td>'+escapeHtml(formatDuration(durationMinutes(x.row.boardTime||'',x.row.alightTime||'')))+'</td><td>'+escapeHtml(x.row.boardPlace||'—')+'</td><td>'+escapeHtml(x.row.alightPlace||'—')+'</td><td>'+escapeHtml(analysisDistanceText(x.row.distance))+'</td><td>'+escapeHtml(analysisCompanyLabel(x.row))+'</td><td>'+(x.fare===null?'—':yen(x.fare))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">この日の営業明細はまだ保存されていません。</p>';
- el.innerHTML='<div class="inline-day-heading"><b>'+escapeHtml(dateLabel)+'の詳細</b><button type="button" class="secondary" onclick="closeAnalysisDetail()">閉じる</button></div>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計です。</p>';
+ return '<div class="inline-day-heading"><b>'+escapeHtml(dateLabel)+'の詳細</b></div>'+summary+'<h3>営業明細</h3>'+rows+'<p class="muted">金額は現収・チケット・カード／プリペイドの保存済み合計です。</p>';
+}
+function toggleDailyRankingDetail(button,date){
+ const item=button&&button.closest('.analysis-rank-item'),detail=item&&item.querySelector('.analysis-rank-detail');
+ if(!detail)return;
+ const opening=detail.classList.contains('hidden');
+ document.querySelectorAll('.analysis-rank-detail').forEach(el=>el.classList.add('hidden'));
+ if(!opening)return;
+ detail.innerHTML=analysisDayDetailHtml(date);detail.classList.remove('hidden');
+}
+function openAnalysisDay(date,button){
+ if(button){
+  const item=button.closest('.analysis-rank-item'),detail=item&&item.querySelector('.analysis-rank-detail');
+  if(!detail)return;
+  const opening=detail.classList.contains('hidden');
+  document.querySelectorAll('.analysis-rank-detail').forEach(el=>el.classList.add('hidden'));
+  if(!opening)return;
+  detail.innerHTML=analysisDayDetailHtml(date);detail.classList.remove('hidden');
+  return;
+ }
+ const el=document.getElementById('analysisDayInline');if(!el)return;
+ const opening=el.classList.contains('hidden')||el.dataset.openDate!==date;
+ if(!opening){el.classList.add('hidden');el.innerHTML='';return;}
+ el.innerHTML=analysisDayDetailHtml(date);el.dataset.openDate=date;
  el.classList.remove('hidden');el.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function renderAnalytics(rs,p){
@@ -3709,6 +3741,35 @@ function venueParseOfficialHtml(html,venue){
   return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
  }catch(e){return [];}
 }
+function venueEventTimeInfo(source,event){
+ let context='';
+ const raw=String(source||'');
+ if(raw.trim().startsWith('<')){
+  try{
+   const doc=new DOMParser().parseFromString(raw,'text/html');
+   const title=String(event&&event.title||'').trim();
+   const selectors='article,li,tr,[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
+   const candidates=Array.from(doc.querySelectorAll(selectors)).filter(node=>{
+    const text=(node.textContent||'').replace(/\s+/g,' ').trim();
+    return title&&text.includes(title)&&text.length<=1400;
+   }).map(node=>(node.textContent||'').replace(/\s+/g,' ').trim()).sort((a,b)=>a.length-b.length);
+   context=candidates[0]||'';
+  }catch(e){}
+ }else{
+  const title=String(event&&event.title||'').trim(),at=raw.indexOf(title);
+  context=at>=0?raw.slice(Math.max(0,at-180),Math.min(raw.length,at+420)):raw;
+ }
+ const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
+ const startMatch=new RegExp('(?:開演|開始|START(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ const endMatch=new RegExp('(?:終演|終了|END(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ const openMatch=new RegExp('(?:開場|OPEN(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
+ let start=startMatch?startMatch[1].replace('：',':'):null,end=endMatch?endMatch[1].replace('：',':'):null;
+ if(!start||!end){
+  const range=new RegExp(time+'\\s*(?:〜|～|~|－|–|—|-)\\s*'+time).exec(context);
+  if(range){if(!start)start=range[1].replace('：',':');if(!end)end=range[2].replace('：',':');}
+ }
+ return '開始時刻：'+(start||'未掲載')+' ／ 終了時刻：'+(end||'未掲載')+(openMatch?'（開場 '+openMatch[1].replace('：',':')+'）':'');
+}
 function renderVenueEventPages(payload){
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
@@ -3741,7 +3802,7 @@ function renderVenueEventPages(payload){
   let content='';
   if(stale&&snippets.length)content='<p class="muted" style="margin:7px 0">最新情報の取得に失敗したため、前回取得した公式情報を表示しています。</p>';
   else if(page&&page.error&&!stale)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
-  if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'</li>').join('')+'</ul>';
+  if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'<div class="muted" style="margin-top:3px">'+eventEscape(venueEventTimeInfo(activePage.html||activePage.text,x))+'</div></li>').join('')+'</ul>';
   else if(!content&&pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
   else if(!content)content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、今後の開催日とイベント名を組み合わせられませんでした。公式情報を開いて確認してください。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
@@ -4687,6 +4748,15 @@ function assistantCancelCsvImport(){
 }
 
 
+function toggleDispatchAnalysis(button){
+ const result=document.getElementById('dispatchAnalysisResult');if(!result||!button)return;
+ const opening=result.classList.contains('hidden');
+ result.classList.toggle('hidden',!opening);
+ button.setAttribute('aria-expanded',String(opening));
+ const indicator=button.querySelector('.analysis-dispatch-indicator');
+ if(indicator)indicator.textContent=opening?'−':'＋';
+ if(opening)assistantShowDispatchAnalysis();
+}
 function assistantShowDispatchAnalysis(){
  const el=document.getElementById('dispatchAnalysisResult');
  if(!window.TSUBAME_DISPATCH_ANALYSIS){el.textContent='集計機能を読み込めませんでした。';return}
@@ -5100,9 +5170,9 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','historicalSpotPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaEventsPanel','nagoyaShipArrivalsPanel'],
+  home:['currentAdvicePanel','nearbyStationsPanel','railDisruptionPanel','nagoyaEventsPanel','nagoyaShipArrivalsPanel'],
   performance:['performanceCalendarPanel'],
-  analysis:['homeGoalPanel','assistantPanel','analysisOverviewPanel','analysisDetailPanel'],
+  analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel'],
   reports:['entry','records','photo'],
   settings:[]
  };
@@ -5127,7 +5197,7 @@ function setupAppNavigation(){
  const goalPanel=document.getElementById('homeGoalPanel'),periodEl=document.getElementById('period');
  if(goalPanel&&periodEl)goalPanel.appendChild(periodEl);
  const detailContent=document.getElementById('analysisDetailContent');
- ['analytics','recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el&&detailContent)detailContent.appendChild(el)});
+ ['analytics','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el&&detailContent)detailContent.appendChild(el)});
  // 分析の各セクションを一覧ページ内へ移し、タップ時だけその場で展開する。
  const overview=document.getElementById('analysisOverviewPanel');
  const tiles=overview&&overview.querySelector('.analysis-detail-tiles');
@@ -5136,13 +5206,18 @@ function setupAppNavigation(){
   const move=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
   move('analysisGoalSection');move('dailyChartSection');move('weekdayChartSection');move('otherChartsSection');
   const other=document.getElementById('otherChartsSection');
-  ['recentWorkPanel','dispatchAnalysisPanel'].forEach(id=>move(id,other||inline));
+  const dispatchPanel=document.getElementById('dispatchAnalysisPanel');
+  if(dispatchPanel&&other){dispatchPanel.classList.remove('inline-collapsed');other.appendChild(dispatchPanel)}
   tiles.insertAdjacentElement('afterend',inline);
  }
  const cards=main.querySelector(':scope > .cards');
  if(cards&&goalPanel){cards.id='workPerformanceCards';cards.classList.remove('hidden');goalPanel.insertAdjacentElement('afterend',cards)}
+ const recentWork=document.getElementById('recentWorkPanel'),overviewPanel=document.getElementById('analysisOverviewPanel');
+ if(recentWork&&overviewPanel)overviewPanel.insertAdjacentElement('beforebegin',recentWork);
+ const assistantPanel=document.getElementById('assistantPanel');
+ if(assistantPanel&&overviewPanel)overviewPanel.insertAdjacentElement('afterend',assistantPanel);
  const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
- // recentWorkPanel / dispatchAnalysisPanel は「その他の分析」展開内で表示する。
+ // recentWorkPanel はランキング前、配車会社別分析は「その他の分析」内に配置する。
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
