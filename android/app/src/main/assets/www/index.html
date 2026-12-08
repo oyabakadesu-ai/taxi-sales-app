@@ -367,6 +367,17 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" class="secondary" style="margin-top:9px;width:100%" onclick="clearReportPhotoSelection()">この写真をクリア</button>
  </div>
  <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
+ <section class="panel" id="assistantOcrResultsPanel" style="margin:10px 0;border:2px solid #2878a8;background:#f7fbfe">
+  <h3 style="margin:0 0 6px">アッシーの読み取り結果</h3>
+  <p class="muted">写真を読み取った後、「結果を整理して表示」を押すと、認識した項目と営業明細をここで確認・修正できます。読み取り前の写真や、まだ解析していない結果は空欄のままです。</p>
+  <button type="button" onclick="analyzeDocumentText()">読み取り結果を整理して表示</button>
+  <details style="margin-top:10px">
+   <summary style="cursor:pointer;font-weight:650">OCRが認識した文字全文を確認</summary>
+   <label for="ocrText">認識した文字（確認・修正用）</label>
+   <textarea id="ocrText" rows="10" style="width:100%;font-family:monospace;font-size:13px"></textarea>
+  </details>
+  <div id="documentPreview" style="margin-top:12px"></div>
+ </section>
  <div class="panel" style="margin:10px 0;background:#f5f9fc">
   <b>ファイルを選んでそのまま保存</b>
   <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
@@ -414,8 +425,6 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
   <label id="ocrVariantLabel" for="ocrVariant">OCR</label>
   <select id="ocrVariant"><option value="">自動</option></select>
-  <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
-  <div id="documentPreview"></div>
  </div>
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
  <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー・営業ナビ」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
