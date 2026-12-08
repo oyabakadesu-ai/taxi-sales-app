@@ -195,6 +195,27 @@ details.analysis-inline-detail:not([open]){display:none!important}
 <div class="period" id="period"></div>
 <section class="panel analysis-goal-card" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
+ <details id="homeGoalSettings" ontoggle="if(this.open)loadHomeGoalSettings()" style="margin:8px 0 12px;border:1px solid #c9d9e3;border-radius:10px;background:#fff;padding:0 11px 11px">
+  <summary style="cursor:pointer;padding:11px 2px;font-weight:750;color:#174a6b">⚙️ 目標・勤務設定を変更</summary>
+  <div style="display:grid;grid-template-columns:1fr;gap:10px;padding:4px 2px">
+   <label style="font-weight:650;font-size:13px">月間売上目標金額（円）
+    <input id="homeGoalTargetInput" type="number" min="0" step="10000" inputmode="numeric" placeholder="例：800000" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+   </label>
+   <label style="font-weight:650;font-size:13px">月間勤務日数（回）
+    <input id="homeGoalWorkInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+   </label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+    <label style="font-weight:650;font-size:13px">日勤回数（回）
+     <input id="homeGoalDayInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+    </label>
+    <label style="font-weight:650;font-size:13px">夜勤回数（回）
+     <input id="homeGoalNightInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+    </label>
+   </div>
+   <button type="button" onclick="saveHomeGoalSettings()">この内容で保存</button>
+   <p id="homeGoalSettingsStatus" class="muted" role="status" aria-live="polite" style="margin:0">変更した目標と勤務回数は、この端末に保存されます。</p>
+  </div>
+ </details>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
   <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(46px,13vw,60px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
@@ -524,6 +545,31 @@ function updateTsubameStationColor(){
 }
 function updateHeaderDateTime(){const el=document.getElementById('headerDateTime');if(!el)return;const now=new Date();const date=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(now);const time=new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);el.textContent=date+'　'+time;}
 function currentPeriod(){return periodFor(localDateString())}
+function loadHomeGoalSettings(){
+ const goal=document.getElementById('homeGoalTargetInput'),work=document.getElementById('homeGoalWorkInput'),day=document.getElementById('homeGoalDayInput'),night=document.getElementById('homeGoalNightInput');
+ if(!goal||!work||!day||!night)return;
+ goal.value=String(Math.max(0,Number(localStorage.getItem(GOAL_KEY)||0)));
+ const g=workGoals();work.value=String(g.work);day.value=String(g.day);night.value=String(g.night);
+}
+function saveHomeGoalSettings(){
+ const ids=['homeGoalTargetInput','homeGoalWorkInput','homeGoalDayInput','homeGoalNightInput'];
+ const els=ids.map(id=>document.getElementById(id));if(els.some(x=>!x))return;
+ const vals=els.map(x=>x.value.trim());
+ if(vals.some(v=>v===''||!Number.isFinite(Number(v))||Number(v)<0)){
+  document.getElementById('homeGoalSettingsStatus').textContent='すべて0以上の数値で入力してください。';return;
+ }
+ const [goal,work,day,night]=vals.map(Number);
+ if(![work,day,night].every(Number.isInteger)||work>31||day>31||night>31){
+  document.getElementById('homeGoalSettingsStatus').textContent='勤務日数・日勤・夜勤は0〜31回の整数で入力してください。';return;
+ }
+ if(day+night!==work){
+  document.getElementById('homeGoalSettingsStatus').textContent='日勤回数と夜勤回数の合計を、勤務日数と一致させてください。';return;
+ }
+ localStorage.setItem(GOAL_KEY,String(Math.round(goal)));
+ localStorage.setItem(WORK_GOALS_KEY,JSON.stringify({work,day,night}));
+ refresh();
+ document.getElementById('homeGoalSettingsStatus').textContent='保存しました。売上目標と必要平均を更新しました。';
+}
 function workGoals(){
  try{return {...{work:22,day:11,night:11},...JSON.parse(localStorage.getItem(WORK_GOALS_KEY)||'{}')}}
  catch(e){return {work:22,day:11,night:11}}
