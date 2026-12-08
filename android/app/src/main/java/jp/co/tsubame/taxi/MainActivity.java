@@ -1328,7 +1328,54 @@ public class MainActivity extends Activity {
 
   // WebViewで選択・撮影した帳票画像を、端末内のML Kit日本語OCRで解析する。
   // 画像データはネットワークへ送らず、認識結果だけをWebViewへ返す。
-  private class JapaneseOcrBridge {
+  private class JapaneseOcrBridge {    @JavascriptInterface public void recognizeWithGeometry(String base64,String callbackId) {
+      if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
+        deliver(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
+      }
+      try {
+        byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+        Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+        if(bitmap==null){deliver(callbackId,"","画像を開けませんでした");return;}
+        final int imageWidth=bitmap.getWidth(),imageHeight=bitmap.getHeight();
+        InputImage input=InputImage.fromBitmap(bitmap,0);
+        com.google.mlkit.vision.text.TextRecognizer recognizer=
+          TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
+        recognizer.process(input)
+          .addOnSuccessListener(result -> {
+            try {
+              org.json.JSONObject payload=new org.json.JSONObject();
+              payload.put("text",result.getText());
+              payload.put("imageWidth",imageWidth);
+              payload.put("imageHeight",imageHeight);
+              org.json.JSONArray words=new org.json.JSONArray();
+              for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks()) {
+                for(com.google.mlkit.vision.text.Text.Line line:block.getLines()) {
+                  for(com.google.mlkit.vision.text.Text.Element element:line.getElements()) {
+                    android.graphics.Rect box=element.getBoundingBox();
+                    if(box==null)continue;
+                    org.json.JSONObject word=new org.json.JSONObject();
+                    word.put("text",element.getText());
+                    word.put("confidence",100);
+                    word.put("bbox",new org.json.JSONObject()
+                      .put("x0",box.left).put("y0",box.top)
+                      .put("x1",box.right).put("y1",box.bottom));
+                    words.put(word);
+                  }
+                }
+              }
+              payload.put("words",words);
+              deliver(callbackId,payload.toString(),"");
+            } catch(Exception error) {
+              deliver(callbackId,"","文字位置情報を作成できませんでした");
+            }
+          })
+          .addOnFailureListener(error -> deliver(callbackId,"","日本語OCRに失敗しました"))
+          .addOnCompleteListener(task -> { recognizer.close(); bitmap.recycle(); });
+      } catch(Exception e) {
+        deliver(callbackId,"","日本語OCRを開始できませんでした");
+      }
+    }
+
     @JavascriptInterface public void recognize(String base64,String callbackId) {
       if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
         deliver(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
