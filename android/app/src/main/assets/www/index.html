@@ -2,7 +2,7 @@
 <!-- Android 1.9.205 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.205 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.206 -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1817,7 +1817,8 @@ async function readReportPhoto(){
    if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
-  // 印字明細は表形式の列を維持しやすいPSM 4を優先。実写真でPSM 6より行・金額の抽出が良好だった。\n  const modes=type==='detail'?['4']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
+  // 印字明細は表形式の列を維持しやすいPSM 4を優先。実写真でPSM 6より行・金額の抽出が良好だった。
+  const modes=type==='detail'?['4']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
   const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']:['original','contrast','binary'];
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
