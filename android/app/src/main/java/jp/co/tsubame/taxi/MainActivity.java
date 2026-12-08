@@ -499,48 +499,64 @@ public class MainActivity extends Activity {
     });
   }
 
-  // 既存アプリと更新APKの署名証明書を比較する。異なる署名のAPKで既存データを危険にさらさない。
+  // 既存アプリと更新APKの署名証明書を比較する。取得状況を個別に診断し、安全確認は維持する。
   private void verifyUpdateApkSignature(PackageInfo archive,int flags,File apk) throws Exception {
     PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),flags);
+    String modernStatus="SigningInfo: API="+android.os.Build.VERSION.SDK_INT;
     if(android.os.Build.VERSION.SDK_INT>=28) {
       android.content.pm.SigningInfo current=installed.signingInfo;
       android.content.pm.SigningInfo update=archive.signingInfo;
+      modernStatus+=", インストール済み="+(current==null?"null":"取得")+
+          ", 更新APK="+(update==null?"null":"取得");
       if(current!=null && update!=null) {
-        // SigningInfo が取得できる場合は、従来どおり署名ローテーション履歴も検証する。
         if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
           if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
              !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
-            throw new SecurityException("複数署名の証明書が一致しません");
+            throw new SecurityException("複数署名の証明書が一致しません（"+modernStatus+"）");
           }
         } else {
           android.content.pm.Signature[] installedSigners=current.getApkContentsSigners();
           android.content.pm.Signature[] updateHistory=update.getSigningCertificateHistory();
           if(installedSigners==null || installedSigners.length!=1 || updateHistory==null)
-            throw new SecurityException("署名証明書の履歴を確認できません");
+            throw new SecurityException("署名証明書の履歴を確認できません（"+modernStatus+
+                "; インストール済み署名数="+signatureCount(installedSigners)+
+                "; 更新APK履歴数="+signatureCount(updateHistory)+"）");
           String installedDigest=signatureDigest(installedSigners[0]);
           boolean found=false;
           for(android.content.pm.Signature candidate:updateHistory) {
             if(installedDigest.equals(signatureDigest(candidate))) { found=true; break; }
           }
-          if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
+          if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません（"+modernStatus+"）");
         }
         return;
       }
-      // SigningInfo が null のときだけ、Android の旧署名 API で情報を再取得する。
+      // SigningInfo が片側でも null の場合のみ、旧署名 API で再取得する。
       int legacyFlags=PackageManager.GET_SIGNATURES;
       installed=getPackageManager().getPackageInfo(getPackageName(),legacyFlags);
       archive=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),legacyFlags);
       if(archive==null || !getPackageName().equals(archive.packageName))
-        throw new SecurityException("更新APKの署名情報を再取得できません");
+        throw new SecurityException("更新APKの署名情報を再取得できません（"+modernStatus+"）");
     }
 
     android.content.pm.Signature[] currentSignatures=installed.signatures;
     android.content.pm.Signature[] updateSignatures=archive.signatures;
+    int currentCount=signatureCount(currentSignatures);
+    int updateCount=signatureCount(updateSignatures);
     if(currentSignatures==null || currentSignatures.length==0 ||
-       updateSignatures==null || updateSignatures.length==0 ||
-       !signatureDigestSet(currentSignatures).equals(signatureDigestSet(updateSignatures))) {
-      throw new SecurityException("署名証明書が一致しないか、署名情報を読み取れません");
+       updateSignatures==null || updateSignatures.length==0) {
+      throw new SecurityException("署名情報を読み取れません（"+modernStatus+
+          "; インストール済みアプリ署名数="+currentCount+
+          "; 更新APK署名数="+updateCount+"）");
     }
+    if(!signatureDigestSet(currentSignatures).equals(signatureDigestSet(updateSignatures))) {
+      throw new SecurityException("署名証明書が一致しません（"+modernStatus+
+          "; インストール済みアプリ署名数="+currentCount+
+          "; 更新APK署名数="+updateCount+"）");
+    }
+  }
+
+  private int signatureCount(android.content.pm.Signature[] signatures) {
+    return signatures==null?-1:signatures.length;
   }
 
   private java.util.Set<String> signatureDigestSet(android.content.pm.Signature[] signatures) throws Exception {
