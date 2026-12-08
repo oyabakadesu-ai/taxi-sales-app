@@ -610,6 +610,13 @@ jobs:
               raise SystemExit("version.json and Android versionName do not match")
           if expected not in html:
               raise SystemExit(f"HTML revision marker does not match Android versionName: expected {expected}")
+          batch_types = ["営業日報・表面", "運転日報・表面", "営業明細・裏面（印字）", "営業明細・裏面（手書き）"]
+          for label in batch_types:
+              if label not in html:
+                  raise SystemExit(f"Missing report photo batch type: {label}")
+          if "reportPhotoBatchItems.length>=4" not in html or "4枚まとめて選ぶ" not in html:
+              raise SystemExit("Report photo picker must support four photos")
+          print("Four-type report photo batch selection checks passed")
           print(f"Android, manifest and HTML revision markers all match: {app_version}")
           PY
           python3 - <<'PY'
