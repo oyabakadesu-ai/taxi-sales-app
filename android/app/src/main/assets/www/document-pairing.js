@@ -28,7 +28,8 @@
     return rows.map(row=>{
       const direct=integerAmount(row.fare??row.amount??row.total);
       if(direct!==null&&direct>0)return direct;
-      const candidates=Array.isArray(row.amounts)?row.amounts:[];
+      // OCR parser emits amountCandidates; amounts is retained for older saved records.
+      const candidates=[...(Array.isArray(row.amounts)?row.amounts:[]),...(Array.isArray(row.amountCandidates)?row.amountCandidates:[])];
       for(const value of candidates){const n=integerAmount(value);if(n!==null&&n>0)return n;}
       return null;
     });
