@@ -5407,10 +5407,51 @@ function assistantShowReviewItems(){
  el.textContent='確認待ち帳票 '+pending.length+'件／確認項目 '+rows.length+'件です。\n\n'+(rows.length?rows.slice(0,100).map((x,i)=>(i+1)+'. '+x.date+' '+x.type+'：'+x.message).join('\n'):'現在、基本点検で検出された確認待ちはありません。')+'\n\n※確認待ちを解消するには、帳票の読み取り項目を修正して保存し、もう一度「保存データを再点検」してください。';
  assistantRenderSources(assistantGetSnapshot());
 }
+function assistantRenderDailyReconciliation(r){
+ const docs=(r.docs||[]).filter(d=>assistantInRange(d.date,r.range)&&['sales','detail','handwritten'].includes(d.type));
+ const groups=new Map();
+ docs.forEach(d=>{
+  if(!d.date)return;
+  if(!groups.has(d.date))groups.set(d.date,{sales:[],detail:[],handwritten:[]});
+  groups.get(d.date)[d.type].push(d);
+ });
+ const rows=[...groups.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+ if(!rows.length)return '';
+ const htmlRows=rows.map(([date,g])=>{
+  let surface='未確定',detailText='未保存',difference='—',hand='未保存';
+  if(g.sales.length===1){
+   const d=g.sales[0],u=d.uncollectedRevenue,c=d.cashRevenue;
+   if(u!==null&&u!==undefined&&u!==''&&c!==null&&c!==undefined&&c!==''){
+    const total=Number(u)+Number(c);
+    surface=Number.isFinite(total)?yen(total):'未確定';
+   }
+  }else if(g.sales.length>1)surface='複数・要確認';
+  if(g.detail.length){
+   let sum=0,complete=0,incomplete=0,active=0;
+   g.detail.forEach(d=>(Array.isArray(d.rows)?d.rows:[]).filter(row=>!row.isCancelled).forEach(row=>{
+    active++;
+    const fare=row.fare!==null&&row.fare!==undefined&&row.fare!==''?Number(row.fare):
+     [row.cash,row.ticket,row.card].every(v=>v!==null&&v!==undefined&&v!=='')?Number(row.cash)+Number(row.ticket)+Number(row.card):null;
+    if(Number.isFinite(fare)){sum+=fare;complete++;}else incomplete++;
+   }));
+   detailText=yen(sum)+'（'+complete+'/'+active+'行'+(incomplete?'・未入力 '+incomplete+'行':'')+'）';
+   if(g.sales.length===1&&surface!=='未確定'&&surface!=='複数・要確認'&&incomplete===0){
+    const u=Number(g.sales[0].uncollectedRevenue),c=Number(g.sales[0].cashRevenue);
+    difference=(sum-(u+c)>=0?'+':'')+yen(sum-(u+c));
+   }else if(incomplete)difference='明細未入力あり';
+  }
+  if(g.handwritten.length===1)hand=g.handwritten[0].pairingMessage||'照合前';
+  else if(g.handwritten.length>1)hand='複数・要確認';
+  const count=(arr,label)=>arr.length?label+' '+arr.length+'件':'';
+  const docsText=[count(g.sales,'表面'),count(g.detail,'印字裏面'),count(g.handwritten,'手書き裏面')].filter(Boolean).join('／');
+  return '<tr><td>'+escapeHtml(assistantDateLabel(date))+'</td><td>'+escapeHtml(surface)+'</td><td>'+escapeHtml(detailText)+'</td><td>'+escapeHtml(difference)+'</td><td>'+escapeHtml(hand)+'</td><td>'+escapeHtml(docsText||'帳票なし')+'</td></tr>';
+ }).join('');
+ return '<section class="card" style="margin:12px 0"><b>日付別・3種類の帳票照合</b><p class="muted">総営収は営業日報表面の未収＋現収で計算。印字明細との差額と手書き金額の一致候補を表示します。これは自動照合結果であり、本人による最終確認ではありません。</p><div style="overflow-x:auto"><table><thead><tr><th>営業日</th><th>表面総営収（未収＋現収）</th><th>印字明細合計</th><th>差額（明細−表面）</th><th>手書き裏面</th><th>保存状況</th></tr></thead><tbody>'+htmlRows+'</tbody></table></div></section>';
+}
 function assistantRenderSources(r){
  const el=document.getElementById('assistantSources');
  const docs=r.docs.filter(d=>assistantInRange(d.date,r.range)).slice().reverse().slice(0,12);
- el.innerHTML=docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">原本を見る</button> '+(d.sourceOnly?'':'<button class="secondary" style="padding:6px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>'):'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>';
+ el.innerHTML=assistantRenderDailyReconciliation(r)+(docs.length?'<b>参照した帳票（最新12件）</b><div style="overflow-x:auto"><table><thead><tr><th>日付</th><th>種類</th><th>状態</th><th>原本</th></tr></thead><tbody>'+docs.map(d=>'<tr><td>'+escapeHtml(assistantDateLabel(d.date))+'</td><td>'+escapeHtml(({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type)+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?(d.rows||[]).length+'行':d.type==='sales'?'売上 '+yen(d.sales||0):'保存済み'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:6px" onclick="viewSavedPhoto('+Number(d.id)+')">原本を見る</button> '+(d.sourceOnly?'':'<button class="secondary" style="padding:6px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>'):'写真なし')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">指定期間の保存帳票はありません。</p>');
 }
 function assistantShowDocuments(){const r=assistantGetSnapshot();if(!r.range.ok){document.getElementById('assistantAnswer').textContent='開始日は終了日以前にしてください。';return}document.getElementById('assistantAnswer').textContent='指定期間に保存された帳票 '+r.docs.filter(d=>assistantInRange(d.date,r.range)).length+'件、原本写真 '+r.photos.length+'枚を確認しました。下の一覧から写真を開けます。';assistantRenderSources(r)}
 function assistantAsk(){
