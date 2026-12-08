@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.190 build trigger -->
+<!-- Android 1.9.196 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.195 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.196 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -559,7 +559,7 @@ function refresh(){
  const recent=document.getElementById('recentWorkList');
  if(recent){
   const latest=records.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
-  recent.innerHTML=latest.length?latest.map(r=>{const d=new Date(r.date+'T12:00:00'),w=['日','月','火','水','木','金','土'][d.getDay()];return '<div style="display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)"><span>'+escapeHtml(r.date.slice(5).replace('-','/'))+'（'+w+'） '+escapeHtml(r.shift||'勤務')+'</span><b>'+yen(r.sales)+'</b></div>'}).join(''):'<div class="empty">日報を登録すると最近の勤務実績を表示します。</div>';
+  recent.innerHTML=latest.length?latest.map(r=>{const d=new Date(r.date+'T12:00:00'),w=['日','月','火','水','木','金','土'][d.getDay()];return '<div class="recent-work-item" style="border-bottom:1px solid var(--line)"><button type="button" class="recent-work-date" aria-expanded="false" onclick="toggleRecentWorkDetail(\''+r.date+'\',this)" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:11px 3px;border:0;border-radius:0;background:#fff;color:var(--text);text-align:left"><span>'+escapeHtml(r.date.slice(5).replace('-','/'))+'（'+w+'） '+escapeHtml(r.shift||'勤務')+'</span><span style="display:flex;align-items:center;gap:8px"><b>'+yen(r.sales)+'</b><span class="recent-work-chevron">＋</span></span></button><div class="recent-work-detail hidden"></div></div>'}).join(''):'<div class="empty">日報を登録すると最近の勤務実績を表示します。</div>';
  }
  renderPerformanceBrowser();
  renderRecords();
@@ -632,8 +632,8 @@ function performanceDateButton(r,hasRecord){
  const selected=r.date===performanceSelectedDate;
  return `<button class="${selected?'':'secondary'}" style="width:100%;display:flex;justify-content:space-between;align-items:center;margin:5px 0;text-align:left" onclick="selectPerformanceDate('${r.date}')"><span>${Number(r.date.slice(5,7))}月${Number(r.date.slice(8,10))}日（${w}） ${hasRecord?'・'+(r.shift||'勤務'): '・日報なし'}</span><b>${hasRecord?yen(r.sales):'—'}　›</b></button>`;
 }
-function renderPerformanceDayDetail(date,monthRecords){
- const detail=document.getElementById('performanceDetail'),r=records.find(x=>x.date===date);
+function renderPerformanceDayDetail(date,monthRecords,targetElement){
+ const detail=targetElement||document.getElementById('performanceDetail'),r=records.find(x=>x.date===date);
  const docs=typeof getSavedDocuments==='function'?getSavedDocuments().filter(x=>x.date===date):[];
  const detailDocs=docs.filter(x=>x.type==='detail');
  let html=`<div class="panel" style="background:#f7fafc"><b>${date} の実績詳細</b>`;
@@ -657,6 +657,17 @@ function renderPerformanceDayDetail(date,monthRecords){
   html+='</tbody></table></div>';
  });
  html+='</div>';detail.innerHTML=html;
+}
+function toggleRecentWorkDetail(date,button){
+ const item=button&&button.closest('.recent-work-item');if(!item)return;
+ const detail=item.querySelector('.recent-work-detail');if(!detail)return;
+ const opening=detail.classList.contains('hidden');
+ document.querySelectorAll('#recentWorkList .recent-work-detail').forEach(el=>el.classList.add('hidden'));
+ document.querySelectorAll('#recentWorkList .recent-work-date').forEach(el=>{el.setAttribute('aria-expanded','false');const mark=el.querySelector('.recent-work-chevron');if(mark)mark.textContent='＋';});
+ if(!opening)return;
+ renderPerformanceDayDetail(date,null,detail);
+ detail.classList.remove('hidden');button.setAttribute('aria-expanded','true');
+ const mark=button.querySelector('.recent-work-chevron');if(mark)mark.textContent='−';
 }
 function saveGoal(){
  const v=Number(document.getElementById('salesGoal').value||0);

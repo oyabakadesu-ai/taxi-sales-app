@@ -1,7 +1,7 @@
 {
-  "version": "1.9.195",
-  "versionName": "1.9.195",
-  "versionCode": 282,
+  "version": "1.9.196",
+  "versionName": "1.9.196",
+  "versionCode": 283,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "給与対象営収・目標まで残り・残り日勤/夜勤の数字を中央揃え。目標金額枠を少しコンパクトに調整。"
+  "releaseNotes": "最近の勤務実績の日付をタップすると、その日の営業詳細を直下に開閉表示。"
 }
