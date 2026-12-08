@@ -1,9 +1,9 @@
 <!doctype html>
-<!-- Android 1.9.200 build trigger -->
+<!-- Android 1.9.201 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.200 -->
-<!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
+<!-- TSUBAME_HTML_REVISION: 1.9.201 -->
+<!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#173b57">
@@ -2905,8 +2905,12 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const width=Number(source?.imageWidth)||Math.max(...words.map(w=>w.bbox.x1));
  const height=Number(source?.imageHeight)||Math.max(...words.map(w=>w.bbox.y1));
  if(!(width>0&&height>0))return [];
- // 35行帳票の実際の罫線位置に合わせた比率。金額欄は「現金」「未収」の2列だけ。
- const first=.131,step=.0196,half=step*.49;
+ // 2026-11-27の実帳票で列位置を再計測。
+ // 写真全幅に対して現金列は約0.455～0.535、未収列は約0.535～0.615。
+ // 右側のGO/Uber/QR/カード等の欄を金額として誤取得しない。
+ // 1行目中心は約0.126、35行目中心は約0.785。最大35行を固定ピッチで走査。
+ const first=.126,step=.01938,half=step*.46;
+ const cashRight=.535,amountLeft=.455,amountRight=.615;
  const result=[];
  for(let row=1;row<=35;row++){
   const cy=(first+(row-1)*step)*height;
@@ -2916,13 +2920,13 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
   });
   const amountWords=rowWords.filter(w=>{
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
-   return x>=.515&&x<=.78&&/[0-9０-９]/.test(w.text);
+   return x>=amountLeft&&x<=amountRight&&/[0-9０-９]/.test(w.text);
   }).sort((a,b)=>a.bbox.x0-b.bbox.x0);
   const amounts=amountWords.map(w=>normalizeOcrDigits(w.text).normalize('NFKC').replace(/[^\d,，.]/g,'')).filter(v=>v.replace(/[^\d]/g,'').length>=3);
   const unique=[...new Set(amounts)];
   if(!unique.length)continue;
-  const cash=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)<.605).map(w=>w.text).join('');
-  const uncollected=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)>=.605).map(w=>w.text).join('');
+  const cash=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)<cashRight).map(w=>w.text).join('');
+  const uncollected=amountWords.filter(w=>((w.bbox.x0+w.bbox.x1)/2/width)>=cashRight).map(w=>w.text).join('');
   result.push({lineNo:String(row),rowNo:row,rawLine:rowWords.map(w=>w.text).join(' '),sourceLine:null,amountCandidates:unique,amounts:unique,amountText:unique.join(' / '),cashText:cash,uncollectedText:uncollected,readSource:'ocr_word_geometry'});
  }
  return result;
