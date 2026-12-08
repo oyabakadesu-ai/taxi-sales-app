@@ -3412,14 +3412,14 @@ async function saveUnprocessedFiles(){
 function assistantDuplicateScalar(value){
  if(value===null||value===undefined||value==='')return '';
  if(typeof value==='number')return Number.isFinite(value)?String(value):'';
- const raw=String(value).trim().normalize('NFKC').replace(/[，,円¥￥\\s]/g,'');
- if(/^\\d+(?:\\.\\d+)?$/.test(raw))return String(Number(raw));
+ const raw=String(value).trim().normalize('NFKC').replace(/[，,円¥￥\s]/g,'');
+ if(/^\d+(?:\.\d+)?$/.test(raw))return String(Number(raw));
  return raw.toLowerCase();
 }
 function assistantDocumentDuplicateSignature(doc){
  if(!doc||!doc.date||!doc.type)return null;
  const date=String(doc.date).trim();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return null;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
  const pick=(obj,keys)=>keys.map(key=>assistantDuplicateScalar(obj?.[key]));
  let body=null;
  if(doc.type==='sales'){
@@ -3466,7 +3466,7 @@ async function saveDocument(){
   const duplicate=assistantFindDuplicateDocument(d,docs);
   if(duplicate){
    const label=({sales:'営業日報・表面',detail:'営業明細裏面（印字）',handwritten:'営業明細裏面（手書き）'})[d.type]||d.type;
-   const keepBoth=window.confirm('同じデータがあります。\\n\\n営業日：'+d.date+'\\n帳票：'+label+'\\n既存データID：'+duplicate.id+'\\n\\n「OK」：別データとして保存する\\n「キャンセル」：今回の保存を中止して既存データを使う');
+   const keepBoth=window.confirm('同じデータがあります。\n\n営業日：'+d.date+'\n帳票：'+label+'\n既存データID：'+duplicate.id+'\n\n「OK」：別データとして保存する\n「キャンセル」：今回の保存を中止して既存データを使う');
    if(!keepBoth){
     document.getElementById('documentSaveStatus').textContent='重複データが見つかったため、今回の保存を中止しました。既存データは変更していません。';
     return false;
