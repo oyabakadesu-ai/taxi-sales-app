@@ -809,6 +809,42 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
+      - name: Test handwritten split amount token joining
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, tempfile
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          h0 = source.find("function buildHandwrittenRowsFromGeometry(")
+          h1 = source.find("\\nfunction ", h0 + 20)
+          n0 = source.find("function normalizeOcrDigits(")
+          n1 = source.find("\\nfunction findLabeledNumber(", n0)
+          if min(h0,h1,n0,n1) < 0:
+              raise SystemExit("Handwritten geometry parser or digit normalizer missing")
+          helper = source[h0:h1]
+          normalizer = source[n0:n1]
+          test = r"""
+          const make=(text,x0,x1,y=189)=>({text,confidence:99,bbox:{x0,x1,y0:y-5,y1:y+5}});
+          const width=1000,height=1500;
+          const sameColumn={words:[make("1",480,488),make("200",490,512)]};
+          const joined=buildHandwrittenRowsFromGeometry(sameColumn,[{data:sameColumn,imageWidth:width,imageHeight:height}]);
+          if(joined.length!==1||joined[0].cashText!=="1200"||joined[0].uncollectedText!=="")
+            throw new Error("Same-column split amount should join to cash 1200: "+JSON.stringify(joined));
+          const separated={words:[make("1",525,535),make("200",536,546)]};
+          const split=buildHandwrittenRowsFromGeometry(separated,[{data:separated,imageWidth:width,imageHeight:height}]);
+          if(split.length!==1||split[0].cashText!=="1"||split[0].uncollectedText!=="200")
+            throw new Error("Cash and uncollected columns must not be joined: "+JSON.stringify(split));
+          const twoRows={words:[make("1",480,488,189),make("200",490,512,218)]};
+          const rows=buildHandwrittenRowsFromGeometry(twoRows,[{data:twoRows,imageWidth:width,imageHeight:height}]);
+          if(rows.length!==2||rows[0].cashText!=="1"||rows[1].cashText!=="200")
+            throw new Error("Tokens on different rows must remain separate: "+JSON.stringify(rows));
+          console.log("Handwritten split amount tests passed: same-column join, cross-column separation, row separation");
+          """
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+              f.write(normalizer + "\\n" + helper + "\\n" + test)
+              f.flush()
+              subprocess.run(["node", f.name], check=True)
+          PY
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
