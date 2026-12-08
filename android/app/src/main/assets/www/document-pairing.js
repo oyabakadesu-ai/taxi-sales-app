@@ -28,7 +28,8 @@
     return rows.map(row=>{
       const direct=integerAmount(row.fare??row.amount??row.total);
       if(direct!==null&&direct>0)return direct;
-      const candidates=Array.isArray(row.amounts)?row.amounts:[];
+      // OCR parser emits amountCandidates; amounts is retained for older saved records.
+      const candidates=[...(Array.isArray(row.amounts)?row.amounts:[]),...(Array.isArray(row.amountCandidates)?row.amountCandidates:[])];
       for(const value of candidates){const n=integerAmount(value);if(n!==null&&n>0)return n;}
       return null;
     });
@@ -56,11 +57,16 @@
         delete hand.pairedDetailId;
       }
       const handSeq=handwrittenSequence(hand);
-      if(!printed.length){
+      // A handwritten page may have no date. Its date is inherited from the
+      // same-day batch, and pairing is restricted to that batch only.
+      const eligiblePrinted=hand.batchGroupId
+        ? printed.filter(doc=>String(doc.batchGroupId||'')===String(hand.batchGroupId))
+        : printed.filter(doc=>String(doc.date||'')===String(hand.date||''));
+      if(!eligiblePrinted.length){
         hand.pairingStatus='waiting_detail';hand.pairingMessage='印字詳細日報待ち';
         outcomes.push({id:hand.id,status:hand.pairingStatus});continue;
       }
-      const usable=printed.map(doc=>({doc,seq:printedSequence(doc)})).filter(x=>x.seq);
+      const usable=eligiblePrinted.map(doc=>({doc,seq:printedSequence(doc)})).filter(x=>x.seq);
       if(!handSeq||!usable.length){
         hand.pairingStatus='needs_data';hand.pairingMessage='1回ごとの金額データが不足';
         if(hand.pairingDateSource==='pairing'){delete hand.pairedDetailId;delete hand.pairingDateSource;}
