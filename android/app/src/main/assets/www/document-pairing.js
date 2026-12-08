@@ -57,11 +57,11 @@
         delete hand.pairedDetailId;
       }
       const handSeq=handwrittenSequence(hand);
-      // Newly imported batch documents must only be paired with printed detail
-      // from the same one-day batch. Never compare against another day's batch.
+      // A handwritten page may have no date. Its date is inherited from the
+      // same-day batch, and pairing is restricted to that batch only.
       const eligiblePrinted=hand.batchGroupId
         ? printed.filter(doc=>String(doc.batchGroupId||'')===String(hand.batchGroupId))
-        : printed;
+        : printed.filter(doc=>String(doc.date||'')===String(hand.date||''));
       if(!eligiblePrinted.length){
         hand.pairingStatus='waiting_detail';hand.pairingMessage='印字詳細日報待ち';
         outcomes.push({id:hand.id,status:hand.pairingStatus});continue;
