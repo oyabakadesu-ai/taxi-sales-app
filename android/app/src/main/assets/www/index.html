@@ -2761,7 +2761,7 @@ function analyzeDocumentText(){
    const no=(line.match(/[①-㉟]/)||[])[0];
    if(no){
     const amounts=(line.match(/[0-9０-９][0-9０-９,，.．]{2,}/g)||[]);
-    parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amountText:amounts.join(' / ')});
+    parsed.handwrittenRows.push({lineNo:no,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts:amounts,amountText:amounts.join(' / ')});
    }
   });
   parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
