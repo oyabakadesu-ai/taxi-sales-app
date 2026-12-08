@@ -1064,6 +1064,7 @@ function clearReportPhotoSelection(){
 }
 function clearReportFilesSelection(){
  const input=document.getElementById('reportFiles');if(input)input.value='';
+ clearStoredReportBatchSelection();
  renderReportFilesPreview();
  const status=document.getElementById('rawFileSaveStatus');if(status)status.textContent='選択ファイルをクリアしました。保存済みファイルは削除されません。';
 }
@@ -1082,11 +1083,79 @@ function renderReportFilesPreview(){
  });
  box.innerHTML='<b>選択したファイル：'+files.length+'件</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-top:8px">'+cards.join('')+'</div>';
 }
+const REPORT_BATCH_SELECTION_KEY='taxiReportBatchSelectionV1';
+let reportBatchSelectionWrite=Promise.resolve();
+async function clearStoredReportBatchSelection(){
+ let meta=[];
+ try{meta=JSON.parse(localStorage.getItem(REPORT_BATCH_SELECTION_KEY)||'[]')}catch(e){}
+ try{
+  const db=await openPhotoDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(PHOTO_STORE_NAME,'readwrite'),store=tx.objectStore(PHOTO_STORE_NAME);
+   meta.forEach((_,i)=>store.delete('__report_batch_selection__'+i));
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+  db.close();
+ }catch(e){console.warn('一括選択ファイルの一時データ消去に失敗',e)}
+ try{localStorage.removeItem(REPORT_BATCH_SELECTION_KEY)}catch(e){}
+}
+async function persistReportBatchSelection(files){
+ const selected=Array.from(files||[]);
+ reportBatchSelectionWrite=reportBatchSelectionWrite.then(async()=>{
+  await clearStoredReportBatchSelection();
+  if(!selected.length)return;
+  const metadata=[];
+  for(let i=0;i<selected.length;i++){
+   const file=selected[i];
+   if(!file||!file.size)continue;
+   if(file.size>40*1024*1024)throw new Error(file.name+' は40MBを超えています');
+   const key='__report_batch_selection__'+i;
+   await storeOriginalPhoto(key,file);
+   metadata.push({key,name:file.name||('日報ファイル'+(i+1)),type:file.type||'application/octet-stream',lastModified:Number(file.lastModified)||Date.now()});
+  }
+  localStorage.setItem(REPORT_BATCH_SELECTION_KEY,JSON.stringify(metadata));
+ });
+ return reportBatchSelectionWrite;
+}
+async function restoreReportBatchSelection(){
+ const input=document.getElementById('reportFiles');
+ if(!input||input.files?.length)return false;
+ let metadata=[];
+ try{metadata=JSON.parse(localStorage.getItem(REPORT_BATCH_SELECTION_KEY)||'[]')}catch(e){metadata=[]}
+ if(!Array.isArray(metadata)||!metadata.length)return false;
+ try{
+  const transfer=new DataTransfer();
+  for(const item of metadata){
+   if(!item||typeof item.key!=='string')continue;
+   const blob=await getOriginalPhoto(item.key);if(!blob)continue;
+   transfer.items.add(new File([blob],String(item.name||'日報ファイル'),{type:String(item.type||blob.type||'application/octet-stream'),lastModified:Number(item.lastModified)||Date.now()}));
+  }
+  if(!transfer.files.length)return false;
+  input.files=transfer.files;
+  renderReportFilesPreview();
+  const status=document.getElementById('rawFileSaveStatus');
+  if(status)status.textContent='前回選択した '+transfer.files.length+' 件のファイルを復元しました。内容を確認して続けられます。';
+  return true;
+ }catch(e){
+  console.warn('一括選択ファイルの復元に失敗',e);
+  const status=document.getElementById('rawFileSaveStatus');
+  if(status)status.textContent='前回の選択を復元できませんでした。写真を選び直してください。';
+  return false;
+ }
+}
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
  input.dataset.previewBound='1';
  const refresh=()=>{setTimeout(renderReportFilesPreview,100);setTimeout(renderReportFilesPreview,500);setTimeout(renderReportFilesPreview,1200)};
- input.addEventListener('change',refresh);input.addEventListener('input',refresh);
+ input.addEventListener('change',()=>{
+  const files=Array.from(input.files||[]);
+  persistReportBatchSelection(files).then(refresh).catch(e=>{
+   const status=document.getElementById('rawFileSaveStatus');
+   if(status)status.textContent='選択状態の保存に失敗しました：'+(e.message||e);
+   refresh();
+  });
+ });
+ input.addEventListener('input',refresh);
  window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 }
@@ -5529,6 +5598,7 @@ updateTsubameStationColor();
 setInterval(updateTsubameStationColor,60000);
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
+restoreReportBatchSelection();
 setupAppNavigation();
 document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
