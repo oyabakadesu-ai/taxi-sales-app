@@ -1,7 +1,7 @@
 {
-  "version": "1.9.200",
-  "versionName": "1.9.200",
-  "versionCode": 287,
+  "version": "1.9.201",
+  "versionName": "1.9.201",
+  "versionCode": 288,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "手書き裏面の金額欄をOCR文字の座標と35行グリッドで対応づけ。"
+  "releaseNotes": "11月27日サンプルに合わせて手書き裏面の現金・未収列座標を修正。"
 }
