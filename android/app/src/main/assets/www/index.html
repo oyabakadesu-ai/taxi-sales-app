@@ -372,6 +372,12 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px">
+   <button type="button" onclick="classifyReportBatchFiles()">3枚を自動判定</button>
+  </div>
+  <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
+  <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
+
+  <div class="row" style="margin-top:9px">
    <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
    <button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button>
   </div>
@@ -1142,6 +1148,58 @@ async function restoreReportBatchSelection(){
   if(status)status.textContent='前回の選択を復元できませんでした。写真を選び直してください。';
   return false;
  }
+}
+let reportBatchClassifyRunning=false;
+function classifyReportOcrText(text){
+ const t=normalizeOcrDigits(String(text||'')).replace(/[\\s　]/g,'');
+ const scores={sales:0,detail:0,handwritten:0};
+ const has=(re)=>re.test(t);
+ if(has(/営業日報|営業報告|日報表面/))scores.sales+=5;
+ if(has(/給与対象営収/))scores.sales+=5;
+ if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=2;
+ if(has(/営業明細|乗車時刻|降車時刻/))scores.detail+=5;
+ if(has(/乗車場所|降車場所|現金|チケット|プリペイド/))scores.detail+=2;
+ if(has(/つばめ|Uber|ＧＯ|GO|DiDi|S[.．]?RIDE/))scores.handwritten+=3;
+ if(has(/迎なし|配車区分|配車会社/))scores.handwritten+=4;
+ const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+ const best=ranked[0],second=ranked[1];
+ const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
+ const enough=best[1]>=5&&(best[1]-second[1])>=2;
+ return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:String(text||'').slice(0,180)};
+}
+async function classifyReportBatchFiles(){
+ if(reportBatchClassifyRunning)return;
+ const input=document.getElementById('reportFiles'),files=Array.from(input?.files||[]);
+ const status=document.getElementById('reportBatchClassifyStatus'),resultBox=document.getElementById('reportBatchClassifyResults');
+ if(!files.length){if(status)status.textContent='先に3枚の写真を選択してください。';return}
+ const imageFiles=files.filter(f=>(f.type||'').startsWith('image/')||/\\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
+ if(imageFiles.length!==3){if(status)status.textContent='現在は画像3枚を対象にしています。選択数は'+imageFiles.length+'枚です。PDF等はまだ自動判定対象外です。';return}
+ reportBatchClassifyRunning=true;
+ const btn=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('onclick')==='classifyReportBatchFiles()');if(btn)btn.disabled=true;
+ if(status)status.textContent='OCRエンジンを準備しています…';
+ if(resultBox)resultBox.innerHTML='';
+ let worker=null;
+ const results=[];
+ try{
+  await loadOcrEngine();
+  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='写真を判定中… '+Math.round((m.progress||0)*100)+'%'}});
+  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1',user_defined_dpi:'300'});
+  for(let i=0;i<imageFiles.length;i++){
+   const file=imageFiles[i];if(status)status.textContent='3枚中 '+(i+1)+'枚目を判定しています…';
+   const url=URL.createObjectURL(file);
+   try{
+    const canvas=await makeOcrCanvas(url,'original');
+    const ocr=await worker.recognize(canvas);
+    const detected=classifyReportOcrText(ocr?.data?.text||'');
+    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt});
+   }finally{URL.revokeObjectURL(url)}
+  }
+  window.reportBatchClassification=results;
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定目安 '+r.confidence+'%）':'')+'</div><small class="muted">自動判定は候補です。読み取り・保存前に必ず内容を確認します。</small></div>').join('');
+  const classified=results.filter(r=>r.type!=='unknown').length;
+  if(status)status.textContent=classified===3?'3枚の種類を判定しました。まだデータ保存はしていません。日付と金額の照合へ進む前に、判定結果を確認してください。':classified+'枚を判定、'+(3-classified)+'枚は判定保留です。誤分類を避けるため自動確定しません。';
+ }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
+ finally{if(worker)try{await worker.terminate()}catch(e){}reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
