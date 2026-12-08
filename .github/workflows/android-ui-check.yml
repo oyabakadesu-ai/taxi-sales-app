@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/document-pairing.js'
       - 'scripts/validate_android_ui.py'
       - '.github/workflows/android-ui-check.yml'
   workflow_dispatch:
