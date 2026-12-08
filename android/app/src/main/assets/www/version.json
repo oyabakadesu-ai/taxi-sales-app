@@ -1,7 +1,7 @@
 {
-  "version": "1.9.202",
-  "versionName": "1.9.202",
-  "versionCode": 289,
+  "version": "1.9.203",
+  "versionName": "1.9.203",
+  "versionCode": 290,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "3帳票の日付一致チェックを追加し、読み取り結果の変更時に古い一括結果を破棄。3枚の端末内OCR・まとめて確認修正保存に対応。"
+  "releaseNotes": "3種類の帳票を端末内OCRで一括処理。結果の確認・修正・一日分保存と日付一致チェックに対応。"
 }
