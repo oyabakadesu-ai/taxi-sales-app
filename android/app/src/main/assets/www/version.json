@@ -1,7 +1,7 @@
 {
-  "version": "1.9.206",
-  "versionName": "1.9.206",
-  "versionCode": 293,
+  "version": "1.9.207",
+  "versionName": "1.9.207",
+  "versionCode": 294,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "印字明細OCRのPSM 4設定宣言位置を修正し、実行時にOCRモードが確実に設定されるよう改善。設定をコメント内に誤って含める回帰をCIで検出。"
+  "releaseNotes": "営業日報表面の未収・現収を独立して固定座標OCRし、両方の読み取りが確定した場合のみ合算して総営収を算出。"
 }
