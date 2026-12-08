@@ -2,7 +2,7 @@
 <!-- Android 1.9.205 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.206 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.207 -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -2542,6 +2542,10 @@ function extractIndexCountsUnderHeaders(data){
   return {operatingCount:null,dispatch:null,reason:'回数見出しの直下にある数字を特定できません'};
  return {operatingCount,dispatch,reason:'上部集計欄の見出し列と直下の数字位置から個別抽出'};
 }
+function calculateTotalRevenueFromCashAndUncollected(uncollected,cash){
+ // 表面の未収・現収が両方とも確定した場合だけ合算する。印字された総営収や明細合計で補完しない。
+ return Number.isInteger(uncollected)&&uncollected>=0&&Number.isInteger(cash)&&cash>=0?uncollected+cash:null;
+}
 function extractSalesSummary(lines,geometryData){
  const raw=lines.join('\n');
  const headerCounts=extractIndexCountsUnderHeaders(geometryData);
@@ -2572,7 +2576,7 @@ function extractSalesSummary(lines,geometryData){
  const uncollectedCoordinate=Number.isInteger(currentOcrCoordinateValues.uncollected_revenue)?currentOcrCoordinateValues.uncollected_revenue:null;
  const cashCoordinate=Number.isInteger(currentOcrCoordinateValues.cash_revenue)?currentOcrCoordinateValues.cash_revenue:null;
  // 総営収は表面の未収＋現収のみを正とする。片方でも未読なら未確定にする。
- const calculatedTotalRevenue=uncollectedCoordinate!==null&&cashCoordinate!==null?uncollectedCoordinate+cashCoordinate:null;
+ const calculatedTotalRevenue=calculateTotalRevenueFromCashAndUncollected(uncollectedCoordinate,cashCoordinate);
  const salaryCoordinate=Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null;
  const operatingFallback=operatingIndexDifference!==null&&operatingIndexDifference<=100?operatingIndexDifference:(operatingCoordinate!==null?operatingCoordinate:operatingCount);
  const totalFallback=calculatedTotalRevenue;
