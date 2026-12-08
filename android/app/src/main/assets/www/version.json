@@ -1,7 +1,7 @@
 {
-  "version": "1.9.197",
-  "versionName": "1.9.197",
-  "versionCode": 284,
+  "version": "1.9.198",
+  "versionName": "1.9.198",
+  "versionCode": 285,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報ページをアッシー中心に再構成。チャッピー送信UIを削除し、保存済み日報・その他ファイルをタップで詳細表示。"
+  "releaseNotes": "手書き裏面OCRの金額候補を印字明細との80％照合に反映。旧保存データの照合形式も維持。"
 }
