@@ -1,7 +1,7 @@
 {
-  "version": "1.9.203",
-  "versionName": "1.9.203",
-  "versionCode": 290,
+  "version": "1.9.204",
+  "versionName": "1.9.204",
+  "versionCode": 291,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "3種類の帳票を端末内OCRで一括処理。結果の確認・修正・一日分保存と日付一致チェックに対応。"
+  "releaseNotes": "3帳票を同一営業日のグループIDで関連付け、保存失敗を検出。日付一致確認後に一日分として保存。"
 }
