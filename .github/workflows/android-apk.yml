@@ -648,7 +648,7 @@ jobs:
           from pathlib import Path
           import re, subprocess, tempfile
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          match = re.search(r"function calculateTotalRevenueFromCashAndUncollected\\(uncollected,cash\\)\\s*\\{.*?\\n\\}", source, re.S)
+          match = re.search(r"function calculateTotalRevenueFromCashAndUncollected\(uncollected,cash\)\s*\{.*?\n\}", source, re.S)
           if not match:
               raise SystemExit("Total revenue calculation helper missing")
           test = match.group(0) + r"""
