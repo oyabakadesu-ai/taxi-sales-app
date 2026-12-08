@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.195 (goal card metric centering and compact target frame)
+// Release build marker: Android 1.9.196 (recent work inline details)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -39,8 +39,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 282
-        versionName '1.9.195'
+        versionCode 283
+        versionName '1.9.196'
     }
 
     signingConfigs {
