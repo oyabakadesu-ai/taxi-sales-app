@@ -1,7 +1,7 @@
 {
-  "version": "1.9.197",
+  "version": "1.9.198",
   "versionName": "1.9.197",
-  "versionCode": 284,
+  "versionCode": 285,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "日報3枚の自動分類を実写真のOCR傾向に合わせて改善。"
+  "releaseNotes": "日報3枚の自動分類で端末内ML Kitを優先し、予備OCRへフォールバック。"
 }
