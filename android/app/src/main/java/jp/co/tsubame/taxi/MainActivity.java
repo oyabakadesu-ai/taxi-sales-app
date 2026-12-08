@@ -1299,17 +1299,65 @@ public class MainActivity extends Activity {
                 .replaceAll("[\\r\\t]+"," ").replaceAll("\\s+"," ").trim();
               String status="unknown";
               String detail="";
-              boolean normal=plain.contains("平常運行")||plain.contains("平常通り運転")||
-                plain.contains("平常通り運行")||plain.contains("通常通り運転")||
-                plain.contains("15分以上の列車の遅れはございません")||
-                plain.contains("１５分以上の列車の遅れはございません")||
-                plain.contains("概ね平常運行しております")||plain.contains("概ね平常運行しています");
-              boolean alert=plain.contains("運転を見合わせております")||plain.contains("運転を見合わせています")||
-                plain.contains("運転を見合わせ")||plain.contains("運転見合わせ")||
-                plain.contains("一部列車に運休")||plain.contains("運休が発生")||
-                plain.contains("遅延が発生")||plain.contains("遅れが発生")||
-                plain.contains("ダイヤが乱れ")||plain.contains("ダイヤ乱れ");
-              if(alert){status="alert";detail=plain.length()>700?plain.substring(0,700)+"…":plain;}
+              boolean normal=false;
+              boolean alert=false;
+              if("近鉄名古屋線".equals(sources[index][0])){
+                // 近鉄ページ全体には遅延証明書の「5分以上」など案内文も含まれる。
+                // 現在の運行情報欄だけを切り出し、案内文の遅延表現を拾わない。
+                String live=plain;
+                int section=live.indexOf("近鉄列車運行情報について");
+                if(section>=0)live=live.substring(0,section);
+                if(live.contains("１５分以上の列車の遅れはございません")||
+                   live.contains("15分以上の列車の遅れはございません")){
+                  normal=true;
+                  detail="現在は15分以上の列車の遅れはございません。";
+                }else if(live.contains("名古屋線")&&
+                   (live.contains("運転を見合わせ")||live.contains("運転見合わせ")||
+                    live.contains("一部列車に運休")||live.contains("運休が発生")||
+                    live.contains("遅延が発生")||live.contains("遅れが発生")||
+                    live.contains("ダイヤが乱れ")||live.contains("ダイヤ乱れ"))){
+                  alert=true;
+                  detail=live.length()>700?live.substring(0,700)+"…":live;
+                }else{
+                  detail="近鉄名古屋線の現在の運行状況を公式ページから判定できませんでした。";
+                }
+              }else if("あおなみ線".equals(sources[index][0])){
+                // あおなみ線の「30分以上の遅れが発生した場合」は更新条件の説明。
+                // 日付付きの現在状況だけを判定し、説明文は判定対象から外す。
+                String live=plain;
+                int disclaimer=live.indexOf("列車の運行に概ね30分以上");
+                if(disclaimer<0)disclaimer=live.indexOf("列車の運行に");
+                if(disclaimer>=0)live=live.substring(0,disclaimer);
+                java.util.regex.Matcher date=java.util.regex.Pattern
+                  .compile("20\\d{2}年\\s*\\d{1,2}月\\s*\\d{1,2}日").matcher(live);
+                if(date.find())live=live.substring(date.start());
+                if(live.contains("ただいま、平常通り運転しております")||
+                   live.contains("ただいま平常通り運転しております")){
+                  normal=true;
+                  detail="ただいま、平常通り運転しております。";
+                }else if(live.contains("運転を見合わせ")||live.contains("運転見合わせ")||
+                   live.contains("一部列車に運休")||live.contains("運休が発生")||
+                   live.contains("遅延が発生")||live.contains("遅れが発生")||
+                   live.contains("ダイヤが乱れ")||live.contains("ダイヤ乱れ")){
+                  alert=true;
+                  detail=live.length()>700?live.substring(0,700)+"…":live;
+                }else{
+                  detail="あおなみ線の現在の運行状況を公式ページから判定できませんでした。";
+                }
+              }else{
+                normal=plain.contains("平常運行")||plain.contains("平常通り運転")||
+                  plain.contains("平常通り運行")||plain.contains("通常通り運転")||
+                  plain.contains("15分以上の列車の遅れはございません")||
+                  plain.contains("１５分以上の列車の遅れはございません")||
+                  plain.contains("概ね平常運行しております")||plain.contains("概ね平常運行しています");
+                alert=plain.contains("運転を見合わせております")||plain.contains("運転を見合わせています")||
+                  plain.contains("運転を見合わせ")||plain.contains("運転見合わせ")||
+                  plain.contains("一部列車に運休")||plain.contains("運休が発生")||
+                  plain.contains("遅延が発生")||plain.contains("遅れが発生")||
+                  plain.contains("ダイヤが乱れ")||plain.contains("ダイヤ乱れ");
+                if(alert)detail=plain.length()>700?plain.substring(0,700)+"…":plain;
+              }
+              if(alert){status="alert";}
               else if(normal){status="normal";}
               else if(plain.contains("JavaScriptが無効")||plain.length()<30){status="unknown";}
               item.put("ok",true);
