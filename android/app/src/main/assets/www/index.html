@@ -2453,7 +2453,13 @@ function buildDetailRowsFromGeometry(candidates){
   const hasAnyPayment=[cash,ticket,card].some(v=>v!==null);
   const paymentComplete=[cash,ticket,card].every(v=>v!==null);
   const rawLine=join(rowWords),isCancelled=/(?:キャンセル|取\s*消|取消|cancel(?:led)?)/i.test(rawLine);
-  if(!boardTime&&!alightTime&&!boardPlace&&!alightPlace&&!hasAnyPayment)continue;
+  // 見出し・注意書き・帳票下部の説明文を乗車行として数えない。
+  // 乗車行は「時刻＋（場所または金額）」、または「金額＋乗降場所」の組合せを必須にする。
+  // 取消行は時刻または取消表記がある場合に限り保持し、売上集計からは除外する。
+  const hasRideTime=!!(boardTime||alightTime);
+  const hasRidePlace=!!(boardPlace||alightPlace);
+  const hasRideSignal=(hasRideTime&&(hasRidePlace||hasAnyPayment))||(hasAnyPayment&&boardPlace&&alightPlace);
+  if(isCancelled?(!hasRideTime&&!/取消|キャンセル/i.test(rawLine)):!hasRideSignal)continue;
   rows.push({rowNo:i+1,lineNo:i+1,boardTime,alightTime,duration:pick('duration'),dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',boardPlace,alightPlace,
    distance:parseNumber(pick('distance')),
    // 読めなかった支払欄を 0 円で埋めない。3欄すべて読めた行だけ合計する。
