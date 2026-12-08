@@ -2906,7 +2906,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const height=Number(source?.imageHeight)||Math.max(...words.map(w=>w.bbox.y1));
  if(!(width>0&&height>0))return [];
  // 35行帳票の実際の罫線位置に合わせた比率。金額欄は「現金」「未収」の2列だけ。
- const first=.118,step=.01845,half=step*.49;
+ const first=.131,step=.0196,half=step*.49;
  const result=[];
  for(let row=1;row<=35;row++){
   const cy=(first+(row-1)*step)*height;
