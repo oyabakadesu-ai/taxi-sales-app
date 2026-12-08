@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.200 build trigger -->
+<!-- Android 1.9.201 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.200 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.201 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -389,7 +389,10 @@ details.analysis-inline-detail:not([open]){display:none!important}
    <input id="reportPhotoBatchInput" type="file" accept="image/*" multiple class="hidden">
    <div id="reportPhotoBatchPreview" style="margin-top:10px"><span class="muted">まだ写真は選択されていません。</span></div>
    <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="clearReportPhotoBatch()">まとめて選択をクリア</button></div>
-   <p id="reportPhotoBatchStatus" class="muted" role="status" style="margin:7px 0 0">写真は最大4枚・合計24MBまで選択できます。</p>
+   <button id="readReportPhotoBatchButton" type="button" style="width:100%;margin-top:9px" onclick="readReportPhotoBatch()" disabled>3枚まとめてアッシーが読み取る</button>
+   <p id="reportPhotoBatchStatus" class="muted" role="status" style="margin:7px 0 0">営業日報表面・運転日報表面・営業明細裏面（印字）の3種類を指定すると読み取りできます。手書き裏面は任意です。</p>
+   <div id="reportPhotoBatchResults" style="margin-top:10px"></div>
+   <button id="saveReportPhotoBatchButton" type="button" class="secondary" style="width:100%;margin-top:8px" onclick="saveReportPhotoBatch()" disabled>読み取り結果を1日分として保存</button>
   </div>
   <div class="row">
    <button type="button" onclick="openGuidedCamera()">1枚ずつカメラで撮影</button>
@@ -1185,10 +1188,123 @@ function renderReportPhotoBatch(){
   return '<div style="min-width:0;padding:6px;border:1px solid #c8d7e0;border-radius:9px;background:#fff"><img src="'+item.url+'" alt="選択写真'+(index+1)+'" style="display:block;width:100%;height:112px;object-fit:cover;border-radius:6px;background:#eef2f5"><b style="display:block;font-size:12px;margin:5px 0 2px">'+(index+1)+'枚目</b><small class="muted" style="display:block;overflow-wrap:anywhere">'+escapeHtml(item.file.name)+' · '+size+'</small><select aria-label="'+(index+1)+'枚目の帳票種類" onchange="setReportPhotoBatchType(\''+item.id+'\',this.value)" style="width:100%;min-width:0;margin-top:6px;padding:6px;font-size:11px">'+options+'</select><button type="button" class="secondary" onclick="removeReportPhotoBatchItem(\''+item.id+'\')" style="width:100%;margin-top:5px;padding:6px;font-size:11px">この写真を外す</button></div>';
  }).join('')+'</div>';
  status.textContent=reportPhotoBatchItems.length+'/4枚選択中 · 合計 '+(total/1024/1024).toFixed(1)+'MB。帳票の種類を確認してください。';
+ const readButton=document.getElementById('readReportPhotoBatchButton');
+ if(readButton)readButton.disabled=reportPhotoBatchReading||!reportPhotoBatchReady();
 }
 if(reportPhotoBatchInput){
  reportPhotoBatchInput.addEventListener('change',()=>addReportPhotoBatchFiles(reportPhotoBatchInput.files));
  reportPhotoBatchInput.addEventListener('cancel',()=>{const status=document.getElementById('reportPhotoBatchStatus');if(status)status.textContent='写真の選択をキャンセルしました。選択済みの写真は残っています。';});
+}
+let reportPhotoBatchResults=[];
+let reportPhotoBatchReading=false;
+function reportPhotoBatchReady(){
+ const required=['sales','driver','detail'];
+ return required.every(type=>reportPhotoBatchItems.filter(item=>item.type===type).length===1);
+}
+function renderReportPhotoBatchResults(){
+ const box=document.getElementById('reportPhotoBatchResults');
+ const save=document.getElementById('saveReportPhotoBatchButton');
+ if(!box||!save)return;
+ if(!reportPhotoBatchResults.length){box.innerHTML='';save.disabled=true;return;}
+ box.innerHTML='<div style="border:1px solid #c8d7e0;border-radius:9px;padding:10px;background:#fff"><b>一日分の読み取り結果</b>'+reportPhotoBatchResults.map((result,index)=>{
+  const d=result.data,typeLabel=REPORT_BATCH_TYPES.find(x=>x.value===result.type)?.label||result.type;
+  const details=d?[
+   ['日付',d.date||'未読'],
+   ...(d.type==='sales'?[['始業',d.startTime||'未読'],['終業',d.endTime||'未読'],['営業回数',d.operatingCount??'未読'],['迎車回数',d.dispatch??'未読'],['総営収',d.totalRevenue??'未読'],['給与対象営収',d.sales??'未読']]:[]),
+   ...(d.type==='detail'?[['明細行',String((d.rows||[]).length)+'行'],['行データ',d.rowReadMode||'未判定']]:[]),
+   ...(d.type==='driver'?[['出庫',d.departureTime||'未読'],['帰庫',d.returnTime||'未読'],['走行距離',d.distance??'未読']]:[]),
+   ...(d.type==='handwritten'?[['手書き行',String((d.handwrittenRows||[]).length)+'行']]:[])
+  ]:[['状態','読み取りできませんでした']];
+  return '<div style="margin-top:8px;padding:8px;border:1px solid #e0e7ec;border-radius:8px"><b>'+(index+1)+'. '+escapeHtml(typeLabel)+'</b><table style="width:100%;font-size:12px;margin-top:5px"><tbody>'+details.map(pair=>'<tr><th style="text-align:left;padding:3px;width:42%">'+escapeHtml(pair[0])+'</th><td style="padding:3px">'+escapeHtml(String(pair[1]))+'</td></tr>').join('')+'</tbody></table><button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="openReportPhotoBatchResult(\''+result.itemId+'\')">この帳票の詳細を確認・修正</button></div>';
+ }).join('')+'</div>';
+ const core=['sales','driver','detail'];
+ save.disabled=reportPhotoBatchReading||!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data));
+}
+async function readReportPhotoBatch(){
+ const status=document.getElementById('reportPhotoBatchStatus');
+ const button=document.getElementById('readReportPhotoBatchButton');
+ if(reportPhotoBatchReading)return;
+ if(!reportPhotoBatchReady()){
+  status.textContent='営業日報表面・運転日報表面・営業明細裏面（印字）を各1枚ずつ指定してください。';
+  return;
+ }
+ const ordered=['sales','driver','detail','handwritten'].map(type=>reportPhotoBatchItems.find(item=>item.type===type)).filter(Boolean);
+ if(ordered.some(item=>item.file.size>8*1024*1024)||ordered.reduce((n,item)=>n+item.file.size,0)>24*1024*1024){
+  status.textContent='写真の容量上限を超えています。写真を選び直してください。';return;
+ }
+ const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId};
+ reportPhotoBatchResults=[];reportPhotoBatchReading=true;button.disabled=true;
+ const save=document.getElementById('saveReportPhotoBatchButton');if(save)save.disabled=true;
+ try{
+  for(let index=0;index<ordered.length;index++){
+   const item=ordered[index],typeLabel=REPORT_BATCH_TYPES.find(x=>x.value===item.type)?.label||item.type;
+   status.textContent='一日分の帳票を読み取り中… '+(index+1)+'/'+ordered.length+'：'+typeLabel;
+   currentPhotoFile=item.file;reportPhotoUrl=item.url;currentDocumentData=null;reanalysisDocumentId=null;
+   document.getElementById('documentType').value=item.type;
+   document.getElementById('documentDate').value='';
+   await readReportPhoto();
+   const data=currentDocumentData?JSON.parse(JSON.stringify(currentDocumentData)):null;
+   reportPhotoBatchResults.push({itemId:item.id,type:item.type,file:item.file,data,readAt:new Date().toISOString()});
+   renderReportPhotoBatchResults();
+  }
+  const failed=reportPhotoBatchResults.filter(x=>!x.data).length;
+  status.textContent=failed
+   ?'読み取り終了。'+(ordered.length-failed)+'枚成功・'+failed+'枚未完了です。未完了の帳票を選び直して再読み取りしてください。'
+   :'全'+ordered.length+'枚の読み取りが完了しました。同じ日付か、金額・回数に食い違いがないか確認してください。';
+ }catch(error){
+  console.error('Report photo batch OCR failed',error);
+  status.textContent='一括読み取りを中断しました：'+(error&&error.message?error.message:String(error));
+ }finally{
+  currentPhotoFile=previous.photo;reportPhotoUrl=previous.url;
+  document.getElementById('documentType').value=previous.type;
+  currentDocumentData=previous.data;reanalysisDocumentId=previous.reanalysis;
+  reportPhotoBatchReading=false;button.disabled=!reportPhotoBatchReady();
+  renderReportPhotoBatchResults();
+ }
+}
+function openReportPhotoBatchResult(itemId){
+ const result=reportPhotoBatchResults.find(x=>x.itemId===itemId);
+ if(!result||!result.data)return;
+ const item=reportPhotoBatchItems.find(x=>x.id===itemId);
+ currentDocumentData=result.data;currentPhotoFile=item?.file||result.file||null;
+ document.getElementById('documentType').value=result.type;
+ document.getElementById('documentDate').value=result.data.date||'';
+ document.getElementById('ocrText').value=result.data.rawText||'';
+ reanalysisDocumentId=null;
+ renderDocumentPreview(currentDocumentData);
+ document.getElementById('documentSaveStatus').textContent='一括読み取り結果を表示中です。修正後は下の「読み取り結果を1日分として保存」を押してください。';
+ document.getElementById('documentPreview').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function saveReportPhotoBatch(){
+ const status=document.getElementById('documentSaveStatus');
+ const core=['sales','driver','detail'];
+ if(!core.every(type=>reportPhotoBatchResults.some(result=>result.type===type&&result.data))){
+  status.textContent='3種類すべての読み取り結果が揃ってから保存してください。';return;
+ }
+ const previous={photo:currentPhotoFile,url:reportPhotoUrl,type:document.getElementById('documentType').value,data:currentDocumentData,reanalysis:reanalysisDocumentId,date:document.getElementById('documentDate').value};
+ let saved=0;
+ try{
+  for(const result of reportPhotoBatchResults){
+   if(!result.data)continue;
+   const item=reportPhotoBatchItems.find(x=>x.id===result.itemId);
+   currentDocumentData=result.data;currentPhotoFile=item?.file||result.file||null;
+   document.getElementById('documentType').value=result.type;
+   document.getElementById('documentDate').value=result.data.date||'';
+   reanalysisDocumentId=null;
+   await saveDocument();
+   saved++;
+  }
+  status.textContent=saved+'帳票を保存しました。営業日報表面の売上は日報集計へ反映され、明細・運転日報は同じ日付で照合できます。日付の不一致や読み取り不足は保存後も確認してください。';
+ }catch(error){
+  console.error('Report photo batch save failed',error);
+  status.textContent='保存中にエラーが発生しました。保存済みの帳票は残っています：'+(error&&error.message?error.message:String(error));
+ }finally{
+  currentPhotoFile=previous.photo;reportPhotoUrl=previous.url;
+  document.getElementById('documentType').value=previous.type;
+  currentDocumentData=previous.data;reanalysisDocumentId=previous.reanalysis;
+  document.getElementById('documentDate').value=previous.date;
+  renderSavedDocuments();
+ }
 }
 function handleReportPhotoFile(file){
  photoPickerPending=false;
