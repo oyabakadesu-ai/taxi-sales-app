@@ -369,8 +369,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
  <section class="panel" id="assistantOcrResultsPanel" style="margin:10px 0;border:2px solid #2878a8;background:#f7fbfe">
   <h3 style="margin:0 0 6px">アッシーの読み取り結果</h3>
-  <p class="muted">写真を読み取った後、「結果を整理して表示」を押すと、認識した項目と営業明細をここで確認・修正できます。読み取り前の写真や、まだ解析していない結果は空欄のままです。</p>
-  <button type="button" onclick="analyzeDocumentText()">読み取り結果を整理して表示</button>
+  <p class="muted">読み取りが完了すると、アッシーが整理した項目と営業明細を自動表示します。各項目はここで確認・修正できます。未読の項目は空欄で表示します。</p>
   <details style="margin-top:10px">
    <summary style="cursor:pointer;font-weight:650">OCRが認識した文字全文を確認</summary>
    <label for="ocrText">認識した文字（確認・修正用）</label>
@@ -428,7 +427,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  </div>
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
  <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー・営業ナビ」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
- <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
+ <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
  <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button><button type="button" class="secondary" onclick="clearAssistantImportData()">入力・取り込み内容をまとめてクリア</button></div>
  <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
  <div id="assistantBatchPreview" class="muted" style="margin-top:8px"></div>
@@ -438,7 +437,6 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <div><label for="assistantStartTime">始業時刻</label><input id="assistantStartTime" type="time"></div>
   <div><label for="assistantEndTime">終業時刻</label><input id="assistantEndTime" type="time"></div>
   <div><label for="assistantOperatingCount">営業回数</label><input id="assistantOperatingCount" type="number" min="0" inputmode="numeric"></div>
-  <div><label for="assistantLandingCount">下車回数</label><input id="assistantLandingCount" type="number" min="0" inputmode="numeric"></div>
   <div><label for="assistantDispatchCount">迎車回数</label><input id="assistantDispatchCount" type="number" min="0" inputmode="numeric"></div>
   <div><label for="assistantTotalRevenue">総営収（円）</label><input id="assistantTotalRevenue" type="number" min="0" inputmode="numeric"></div>
   <div><label for="assistantPayrollRevenue">給与対象営収（円）</label><input id="assistantPayrollRevenue" type="number" min="0" inputmode="numeric"></div>
@@ -917,7 +915,7 @@ function setSavedDocuments(a){
 }
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const documentHelpText={
- sales:'営業日報・表面：営業日・始業終業・営業回数・下車回数・迎車回数・総営収・給与対象営収を読み取ります。',
+ sales:'営業日報・表面：営業日・始業終業・営業回数・迎車回数・総営収・給与対象営収を読み取ります。',
  detail:'営業日報・裏面（印字）：乗車/降車時刻・乗降場所・営業Km・印字された売上明細を読み取ります。',
  handwritten:'手書き日報・裏面：印字裏面と照合し、手書きの配車会社チェックを判定します。手書き金額を別売上として二重計上しません。'
 };
@@ -1170,7 +1168,7 @@ function classifyReportOcrText(text){
  const commaAmounts=(t.match(/[0-9]{1,3}[,，][0-9]{3}/g)||[]).length;
  if(has(/営業日報|営業報告|日報表面/))scores.sales+=6;
  if(has(/給与対象営収/))scores.sales+=5;
- if(has(/総営収|営業回数|迎車回数|下車回数/))scores.sales+=3;
+ if(has(/総営収|営業回数|迎車回数/))scores.sales+=3;
  // 表面は見出しが崩れても「日付＋始業/終業＋少数の時刻・金額」で候補化する。
  if(has(/26\/|20\d{2}[-/.年]/)&&has(/始業|終業|営業時間|氏名|勤務区分/)&&times<45&&commaAmounts>=1)scores.sales+=8;
  if(has(/営業明細|乗車時刻|降車時刻|乗車場所|降車場所/))scores.detail+=6;
@@ -2825,7 +2823,7 @@ function assistantNormalizeResponseObject(obj){
   };
  }):[];
  return {type,date:String(date),startTime:pick('startTime','始業時刻'),endTime:pick('endTime','終業時刻'),
-  operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
+  operatingCount:pick('operatingCount','operating','営業回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
 }
@@ -2834,7 +2832,7 @@ function clearAssistantImportData(){
  // 保存済みの日報・帳票・原本写真、選択中の原本ファイルには触れない。
  const valueIds=[
   'assistantResponseJson','assistantResultDate','assistantStartTime','assistantEndTime',
-  'assistantOperatingCount','assistantLandingCount','assistantDispatchCount',
+  'assistantOperatingCount','assistantDispatchCount',
   'assistantTotalRevenue','assistantPayrollRevenue'
  ];
  valueIds.forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
@@ -2886,7 +2884,7 @@ function importAssistantResponse(){
   document.getElementById('documentType').value=d.type;
   assistantSetField('documentDate',d.date);assistantSetField('assistantResultDate',d.date);
   assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
-  assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
+  assistantSetField('assistantOperatingCount',d.operatingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
   assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);
   status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[d.type])+'です。項目を確認して一括登録できます。';
@@ -2951,7 +2949,7 @@ function receiveChatGPTResult(sharedText){
 }
 window.receiveChatGPTResult=receiveChatGPTResult;
 function copyAssistantJsonTemplate(){
- const template=JSON.stringify({type:'sales',date:'2026-12-05',startTime:'08:00',endTime:'18:00',operatingCount:20,landingCount:20,dispatch:5,totalRevenue:40410,sales:36800,rows:[]},null,2);
+ const template=JSON.stringify({type:'sales',date:'2026-12-05',startTime:'08:00',endTime:'18:00',operatingCount:20,dispatch:5,totalRevenue:40410,sales:36800,rows:[]},null,2);
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(template).then(()=>document.getElementById('assistantImportStatus').textContent='読み取り形式の見本をコピーしました。').catch(()=>{document.getElementById('assistantResponseJson').value=template})}
  else{document.getElementById('assistantResponseJson').value=template;document.getElementById('assistantImportStatus').textContent='見本を入力欄に表示しました。'}
 }
@@ -2961,7 +2959,7 @@ function buildAssistantStructuredDocument(){
  const number=id=>{const v=assistantStructuredValue(id);return v===''?null:Number(v)};
  const d={...(imported||{}),type:imported?.type||'sales',date,rawText:'',
   startTime:assistantStructuredValue('assistantStartTime'),endTime:assistantStructuredValue('assistantEndTime'),
-  operatingCount:number('assistantOperatingCount'),landingCount:number('assistantLandingCount'),dispatch:number('assistantDispatchCount'),
+  operatingCount:number('assistantOperatingCount'),dispatch:number('assistantDispatchCount'),
   totalRevenue:number('assistantTotalRevenue'),sales:number('assistantPayrollRevenue'),source:'chatgpt_import'};
  currentDocumentData=d;document.getElementById('documentDate').value=date;saveOcrDraft();return d;
 }
@@ -3126,7 +3124,7 @@ function analyzeDocumentText(){
 }
 function updateParsedField(field,value){
  if(!currentDocumentData)return;
- const numericFields=['operatingCount','dispatch','totalRevenue','sales','distance'];
+ const numericFields=['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales','distance'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
  saveOcrDraft();
@@ -3151,8 +3149,8 @@ function updateDetailCell(index,field,value){
 }
 function renderDocumentPreview(d){
  const el=document.getElementById('documentPreview');
- const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
- const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
+ const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',uncollectedRevenue:'未収',cashRevenue:'現収',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
+ const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',uncollectedRevenue:'number',cashRevenue:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
   const value=d[field]===null||d[field]===undefined?'':String(d[field]);
@@ -3162,7 +3160,7 @@ function renderDocumentPreview(d){
  let html='<b>整理した内容（入力欄をタップして修正できます）</b><div style="overflow-x:auto"><table><tbody>';
  html+=row('帳票',({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]);
  if(d.type==='sales'){
-  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales'].forEach(field=>html+=editRow(field));
+  ['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'].forEach(field=>html+=editRow(field));
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
   html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
   if(d.dispatchCoordinateCandidate!==null&&d.dispatchCoordinateCandidate!==undefined)html+=row('迎車回数（固定座標候補・要確認）',d.dispatchCoordinateCandidate+' 回');
