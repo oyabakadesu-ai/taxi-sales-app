@@ -1,7 +1,7 @@
 {
-  "version": "1.9.196",
-  "versionName": "1.9.196",
-  "versionCode": 283,
+  "version": "1.9.197",
+  "versionName": "1.9.197",
+  "versionCode": 284,
   "updatedAt": "2026-12-08",
-  "releaseNotes": "最近の勤務実績の日付をタップすると、その日の営業詳細を直下に開閉表示。"
+  "releaseNotes": "日報ページをアッシー中心に再構成。チャッピー送信UIを削除し、保存済み日報・その他ファイルをタップで詳細表示。"
 }
