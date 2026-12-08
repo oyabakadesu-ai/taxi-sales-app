@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.196 build trigger -->
+<!-- Android 1.9.197 build trigger -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.196 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.197 -->
 <!-- detail OCR: preserve Tesseract geometry when ML Kit wins text scoring -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -54,6 +54,28 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .performance-calendar .day .shift{font-size:9px;color:#536575}
 @media(max-width:380px){.performance-calendar{gap:2px}.performance-calendar .day{min-height:60px;padding:4px 1px}.performance-calendar .day .amount{font-size:9px}}
 
+.report-page-heading h2{margin:0 0 5px;font-size:19px}.report-page-heading{margin-bottom:12px}
+.report-work-card,.report-archive-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px;margin:12px 0;box-shadow:0 1px 2px #142c3a0a}
+.report-work-card h3{font-size:15px;margin:0 0 9px;color:var(--navy)}
+.report-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.report-primary-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.report-result-area{margin-top:10px;overflow-x:auto}
+.report-archive-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:4px 2px;background:transparent;color:var(--navy);text-align:left}
+.report-archive-toggle>span{display:flex;flex-direction:column;gap:4px}
+.report-archive-toggle small{font-size:12px;font-weight:400;color:#687982}
+.report-archive-indicator{font-size:22px;line-height:1}
+.report-archive-content{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.saved-doc-entry{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
+.saved-doc-entry>button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:11px;background:#f7fafc;color:var(--text);text-align:left;border-radius:0}
+.saved-doc-entry .saved-doc-title{font-weight:700;overflow-wrap:anywhere}
+.saved-doc-entry .saved-doc-sub{font-size:12px;color:#687982;margin-top:3px}
+.saved-doc-detail{padding:11px;border-top:1px solid var(--line);background:#fff}
+.saved-doc-detail dl{display:grid;grid-template-columns:112px 1fr;gap:7px;margin:0;font-size:13px}
+.saved-doc-detail dt{color:#687982}.saved-doc-detail dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.saved-doc-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:#f5f7f8;padding:9px;border-radius:8px;font-size:12px}
+.saved-doc-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}
+.saved-doc-actions button{padding:9px 6px}
+@media(max-width:380px){.report-form-grid,.report-primary-actions{grid-template-columns:1fr}.saved-doc-detail dl{grid-template-columns:96px 1fr}}
 .saved-thumb{width:76px;min-width:76px;display:flex;flex-direction:column;gap:3px;align-items:center;font-size:10px;color:#536575}
 .saved-thumb img{width:72px;height:88px;object-fit:cover;border:1px solid #d5dee5;border-radius:6px;background:#f5f7f8}
 .saved-thumb span{max-width:76px;overflow-wrap:anywhere;text-align:center;line-height:1.2}
@@ -348,96 +370,83 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
 <section class="panel hidden" id="photo">
- <h2>📥 日報・ファイルの取り込み</h2>
- <p class="muted">撮影・写真・PDF・CSVなどを、読み取りせずに先に保存できます。読み取りは必要なときに後から行います。</p>
- <div class="panel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
-  <b>📷 日報を撮影・写真を選択</b>
-  <p class="muted">アプリ内カメラで日報を撮影できます。緑のガイド枠に合わせて撮影するか、端末の写真一覧から選んでください。</p>
-  <div class="row" style="margin-top:9px">
-   <button type="button" onclick="openGuidedCamera()">📷 カメラで撮影</button>
-   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">🖼️ 写真を選ぶ</button>
+ <div class="report-page-heading">
+  <h2>日報・写真</h2>
+  <p class="muted">アッシーが端末内で日報を読み取り、帳票同士を照合して整理します。写真や帳票データはこの端末内に保存します。</p>
+ </div>
+
+ <section class="report-work-card">
+  <h3>① 日報を取り込む</h3>
+  <div class="report-form-grid">
+   <div><label for="documentDate">営業日</label><input id="documentDate" type="date"></div>
+   <div><label for="documentType">帳票の種類</label><select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業明細・裏面（印字）</option><option value="handwritten">営業明細・裏面（手書き）</option></select></div>
   </div>
-  <p class="muted">読み取り対象は次の3枚です。①営業日報・表面 ②営業日報・裏面（印字） ③手書き日報・裏面。運転日報と手書き表面は対象外です。</p>
- </div>
- <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
-  <b>選択・撮影した写真</b>
-  <img id="photoPreview" alt="選択した日報写真のプレビュー" style="display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px;border-radius:8px;background:#eef2f5">
-  <button type="button" class="secondary" style="margin-top:9px;width:100%" onclick="clearReportPhotoSelection()">この写真をクリア</button>
- </div>
- <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
- <div class="panel" style="margin:10px 0;background:#f5f9fc">
-  <b>ファイルを選んでそのまま保存</b>
-  <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
-  <label for="reportFiles">日報ファイルを選択</label>
+  <p id="documentHelp" class="muted" style="margin:6px 0 10px"></p>
+  <div class="row">
+   <button type="button" onclick="openGuidedCamera()">カメラで撮影</button>
+   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">写真を選ぶ</button>
+  </div>
+  <input id="reportPhoto" type="file" accept="image/*" class="hidden">
+  <div id="photoPreviewWrap" class="hidden" style="margin:12px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
+   <b>取り込んだ原本</b>
+   <img id="photoPreview" alt="選択した日報のプレビュー" style="display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px;border-radius:8px;background:#eef2f5">
+   <button type="button" class="secondary" style="width:100%;margin-top:9px" onclick="clearReportPhotoSelection()">この写真を外す</button>
+  </div>
+  <div class="report-primary-actions">
+   <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>アッシーが読み取る</button>
+   <button type="button" class="secondary" onclick="saveCurrentPhotoWithoutOcr()">原本だけ先に保存</button>
+  </div>
+  <p id="ocrStatus" class="muted" role="status" style="margin:9px 0 0">写真を撮影または選択してください。</p>
+ </section>
+
+ <section class="report-work-card">
+  <h3>② アッシーの読み取り・照合結果</h3>
+  <p class="muted">読み取った項目を確認できます。不明な数字や場所は推測で確定せず、必要な箇所だけ修正してください。</p>
+  <div id="documentPreview" class="report-result-area"><p class="muted">日報を読み取ると、ここに整理した内容が表示されます。</p></div>
+  <textarea id="ocrText" class="hidden" aria-hidden="true"></textarea>
+  <select id="ocrVariant" class="hidden"><option value="">自動</option></select>
+  <label id="ocrVariantLabel" class="hidden" for="ocrVariant">読み取り方式</label>
+  <button type="button" style="width:100%;margin-top:12px" onclick="saveDocument()">確認した帳票データを保存</button>
+  <p id="documentSaveStatus" class="muted" role="status" style="margin:8px 0"></p>
+  <button type="button" class="danger" style="width:100%;margin-top:6px" onclick="resetPhotoWorkData()">未保存の作業をリセット</button>
+  <p class="muted" style="margin:7px 0 0">リセットしても、保存済みの日報・帳票・原本写真は消えません。</p>
+ </section>
+
+ <section class="report-work-card">
+  <h3>ファイルをまとめて取り込む</h3>
+  <p class="muted">写真以外のPDF・CSV・Excel・テキストも保存できます。読み取りは必要なときに後から行えます。</p>
+  <label for="reportFiles">ファイルを選択</label>
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px">
-   <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
-   <button type="button" onclick="saveUnprocessedFiles()">選択したファイルを読み取りなしで保存</button>
+   <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択をクリア</button>
+   <button type="button" onclick="saveUnprocessedFiles()">選択したファイルを保存</button>
   </div>
-  <p id="rawFileSaveStatus" class="muted" role="status"></p>
+  <p id="rawFileSaveStatus" class="muted" role="status" style="margin:8px 0 0"></p>
+ </section>
+
+ <section class="report-archive-card">
+  <button type="button" class="report-archive-toggle" id="savedDailyReportsToggle" aria-expanded="false" onclick="toggleSavedArchive('daily')">
+   <span><b>③ 保存済み日報</b><small id="savedDailyReportsCount">日付別に保存内容を確認</small></span><strong class="report-archive-indicator">＋</strong>
+  </button>
+  <div id="savedDailyReportsWrap" class="hidden report-archive-content"><div id="savedDailyReports"></div></div>
+ </section>
+
+ <section class="report-archive-card">
+  <button type="button" class="report-archive-toggle" id="savedOtherFilesToggle" aria-expanded="false" onclick="toggleSavedArchive('other')">
+   <span><b>④ その他のファイル</b><small id="savedOtherFilesCount">取り込んだファイルを確認</small></span><strong class="report-archive-indicator">＋</strong>
+  </button>
+  <div id="savedOtherFilesWrap" class="hidden report-archive-content"><div id="savedOtherFiles"></div></div>
+ </section>
+
+ <div id="savedDocuments" class="hidden" aria-hidden="true"></div>
+ <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px">
+  <div class="row" style="align-items:center;justify-content:space-between"><b>保存した原本</b><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div>
+  <div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button></div>
+  <img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本">
+  <iframe id="savedFileFrame" class="hidden" title="保存したファイル" style="width:100%;height:75vh;border:0"></iframe>
  </div>
- <div class="panel" id="todayPhotoSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
-  <b>📤 今日撮影・保存した日報をまとめて共有</b>
-  <p class="muted">今日アプリに保存した原本写真を自動で集めます。写真を選び直したり、保存済み一覧の下までスクロールする必要はありません。</p>
-  <button type="button" onclick="shareTodaySavedPhotos()">今日の写真を共有</button>
-  <p id="todayPhotoShareStatus" class="muted" role="status" style="margin:8px 0 0">保存後に押すと、今日撮影した写真を最大9枚まとめて共有できます。</p>
- </div>
- <div class="panel" id="assistantMultiSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
-  <b>🤖 チャッピーに送る（複数ファイル対応）</b>
-  <p class="muted">端末内の写真・PDF・CSV・Excel・テキストを複数選択して、ChatGPTへまとめて渡せます。送信前に選択内容を確認できます。</p>
-  <label for="assistantPhotoSharePicker">送る写真・ファイルを選択</label>
-  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple aria-describedby="assistantSharePickerHint"><p id="assistantSharePickerHint" class="muted" style="margin:6px 0">選択が終わると、このすぐ下に写真のサムネイルとファイル名が表示されます。</p>
-  <div id="assistantShareSelectionPreview" style="margin-top:10px">
-   <b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>
-  </div>
-  <div class="row" style="margin-top:10px">
-   <button type="button" onclick="shareSelectedReportPhotos()">選択したファイルをチャッピーに送る</button>
-   <button type="button" class="secondary" onclick="clearAssistantShareSelection()">選択をクリア</button>
-  </div>
-  <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
-  <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
- </div>
- <div class="hidden" aria-hidden="true">
-  <label for="documentType">帳票の種類</label>
-  <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
-  <p id="documentHelp"></p><label for="documentDate">営業日</label><input id="documentDate" type="date">
-  <input id="reportPhoto" type="file" accept="image/*">
-  <button type="button" id="ocrButton" onclick="readReportPhoto()" disabled>OCR</button>
-  <label id="ocrVariantLabel" for="ocrVariant">OCR</label>
-  <select id="ocrVariant"><option value="">自動</option></select>
-  <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
-  <div id="documentPreview"></div>
- </div>
- <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
- <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー・営業ナビ」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
- <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
- <div class="row" style="margin-top:8px"><button type="button" onclick="importAssistantResponse()">貼り付けた回答を取り込む</button><button type="button" class="secondary" onclick="copyAssistantJsonTemplate()">読み取り形式をコピー</button><button type="button" class="secondary" onclick="clearAssistantImportData()">入力・取り込み内容をまとめてクリア</button></div>
- <div id="assistantImportStatus" class="muted" role="status" style="margin-top:8px"></div>
- <div id="assistantBatchPreview" class="muted" style="margin-top:8px"></div>
- <h3 style="font-size:16px;margin:14px 0 8px">取り込んだ内容（項目別に修正できます）</h3>
- <label for="assistantResultDate">営業日</label><input id="assistantResultDate" type="date">
- <div class="formgrid">
-  <div><label for="assistantStartTime">始業時刻</label><input id="assistantStartTime" type="time"></div>
-  <div><label for="assistantEndTime">終業時刻</label><input id="assistantEndTime" type="time"></div>
-  <div><label for="assistantOperatingCount">営業回数</label><input id="assistantOperatingCount" type="number" min="0" inputmode="numeric"></div>
-  <div><label for="assistantLandingCount">下車回数</label><input id="assistantLandingCount" type="number" min="0" inputmode="numeric"></div>
-  <div><label for="assistantDispatchCount">迎車回数</label><input id="assistantDispatchCount" type="number" min="0" inputmode="numeric"></div>
-  <div><label for="assistantTotalRevenue">総営収（円）</label><input id="assistantTotalRevenue" type="number" min="0" inputmode="numeric"></div>
-  <div><label for="assistantPayrollRevenue">給与対象営収（円）</label><input id="assistantPayrollRevenue" type="number" min="0" inputmode="numeric"></div>
- </div>
- <div id="assistantDetailPreview" style="margin-top:12px"></div>
- <p class="muted">チャッピーの回答を項目ごとに確認・修正してください。不明な項目は空欄のままで構いません。</p>
- <div class="row" style="margin-top:10px">
-  <button type="button" class="secondary" onclick="saveAssistantStructuredDocument()">項目別の帳票データを保存</button>
-  <button type="button" onclick="applyAssistantStructuredReport()">受信した結果を登録して集計へ反映</button>
- </div>
- <div id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></div>
- <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">未保存の写真・入力内容をリセット</button></div>
- <p class="muted">リセットしても保存済みの日報・帳票・原本写真は消えません。</p> <p id="documentSaveStatus" class="muted" role="status"></p>
- <div id="savedDocuments" style="margin-top:16px"></div>
- <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"><iframe id="savedFileFrame" class="hidden" title="保存したPDF" style="width:100%;height:75vh;border:0"></iframe></div>
- <p class="muted">注意：OCR結果は必ず原本と照合してください。営業明細の乗車22件と手書き22件の照合は、時刻・乗降地・料金・支払方法を見ながら行う前提です。配車記号G・ツ・U・本などは原文のまま保存し、意味を推測して変換しません。手書き表は日付とチェック項目のみを集計し、売上集計には加えません。</p>
+</section>
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
@@ -5007,25 +5016,69 @@ async function loadSavedPhotoThumbnails(docs){
   }catch(e){el.textContent='表示不可'}
  }
 }
+function toggleSavedArchive(which){
+ const daily=which==='daily',target=document.getElementById(daily?'savedDailyReportsWrap':'savedOtherFilesWrap');
+ const other=document.getElementById(daily?'savedOtherFilesWrap':'savedDailyReportsWrap');
+ const button=document.getElementById(daily?'savedDailyReportsToggle':'savedOtherFilesToggle');
+ const otherButton=document.getElementById(daily?'savedOtherFilesToggle':'savedDailyReportsToggle');
+ const opening=!!target&&target.classList.contains('hidden');
+ [target,other].forEach(el=>{if(el)el.classList.add('hidden')});
+ [button,otherButton].forEach(el=>{if(el){el.setAttribute('aria-expanded','false');const mark=el.querySelector('.report-archive-indicator');if(mark)mark.textContent='＋'}});
+ if(opening&&target&&button){target.classList.remove('hidden');button.setAttribute('aria-expanded','true');const mark=button.querySelector('.report-archive-indicator');if(mark)mark.textContent='−'}
+}
+function toggleSavedDocDetail(id,button){
+ const current=document.getElementById('saved-doc-detail-'+String(id));
+ if(!current)return;
+ const opening=current.classList.contains('hidden');
+ document.querySelectorAll('#savedDailyReports .saved-doc-detail,#savedOtherFiles .saved-doc-detail').forEach(el=>el.classList.add('hidden'));
+ document.querySelectorAll('#savedDailyReports .saved-doc-entry>button,#savedOtherFiles .saved-doc-entry>button').forEach(el=>{el.setAttribute('aria-expanded','false');const mark=el.querySelector('.saved-doc-chevron');if(mark)mark.textContent='＋'});
+ if(opening){current.classList.remove('hidden');if(button){button.setAttribute('aria-expanded','true');const mark=button.querySelector('.saved-doc-chevron');if(mark)mark.textContent='−'}}
+}
+function savedDocumentSummary(d){
+ if(d.sourceOnly)return d.originalFileName||d.displayName||'取り込みファイル';
+ if(d.type==='sales')return '給与対象営収 '+(d.sales===null||d.sales===undefined?'未読取':yen(d.sales));
+ if(d.type==='detail')return (d.rows||[]).length+'件の営業明細';
+ if(d.type==='handwritten')return d.pairingMessage||'配車チェック・照合用';
+ return d.displayName||'帳票データ';
+}
+function savedDocumentDetailHtml(d){
+ const esc=escapeHtml,kind=d.sourceOnly?'その他ファイル':({sales:'営業日報・表面',detail:'営業明細・裏面（印字）',handwritten:'営業明細・裏面（手書き）',driver:'運転日報'})[d.type]||d.type;
+ const verification=d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認';
+ const facts=[];
+ facts.push(['営業日',d.date||'未確定'],['種類',kind],['状態',verification]);
+ if(d.sourceOnly){facts.push(['ファイル名',d.originalFileName||'名称なし'],['形式',d.mimeType||'不明'],['容量',d.fileSize?assistantFormatFileSize(d.fileSize):'—']);}
+ else if(d.type==='sales'){facts.push(['始業',d.startTime||'—'],['終業',d.endTime||'—'],['営業回数',d.operatingCount??'—'],['迎車回数',d.dispatch??'—'],['総営収',d.totalRevenue===null||d.totalRevenue===undefined?'—':yen(d.totalRevenue)],['給与対象営収',d.sales===null||d.sales===undefined?'—':yen(d.sales)]);}
+ else if(d.type==='detail'){facts.push(['明細件数',(d.rows||[]).length+'件'],['照合',d.pairingMessage||'印字明細']);}
+ else if(d.type==='handwritten'){facts.push(['照合状態',d.pairingMessage||'未照合'],['配車チェック',(d.dispatchMarks||[]).join('・')||'—']);}
+ if(d.displayName)facts.push(['表示名',d.displayName]);
+ const detailRows=(d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length)?'<p class="muted">明細の内容は「明細を修正」から時刻・乗降場所・営Km・配車区分・売上を確認できます。</p>':'';
+ const raw=d.rawText?'<details style="margin-top:9px"><summary style="cursor:pointer;font-weight:650">読み取り原文を表示</summary><pre>'+esc(d.rawText)+'</pre></details>':'';
+ const actions=[];
+ if(d.hasOriginalPhoto)actions.push('<button type="button" class="secondary" onclick="viewSavedPhoto('+Number(d.id)+')">原本を開く</button>');
+ if(d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length)actions.push('<button type="button" class="secondary" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button>');
+ actions.push('<button type="button" class="secondary" onclick="editSavedDocument('+Number(d.id)+')">内容を編集</button>');
+ if(d.hasOriginalPhoto&&!d.sourceOnly)actions.push('<button type="button" class="secondary" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>');
+ actions.push('<button type="button" class="danger" onclick="deleteOneSavedDocument('+Number(d.id)+')">このデータを削除</button>');
+ return '<div class="saved-doc-detail"><dl>'+facts.map(x=>'<dt>'+esc(x[0])+'</dt><dd>'+esc(x[1])+'</dd>').join('')+'</dl>'+detailRows+raw+'<div class="saved-doc-actions">'+actions.join('')+'</div><p class="muted" style="margin:9px 0 0">削除するのはアプリ内に保存したコピーだけです。端末本体やGoogleフォト等の原本は削除しません。</p></div>';
+}
 function renderSavedDocuments(){
  const docs=getSavedDocuments();
  if(window.TSUBAME_DOCUMENT_PAIRING)window.TSUBAME_DOCUMENT_PAIRING.reconcile(docs);
  setSavedDocuments(docs);
- const ordered=docs.slice().reverse();
- document.getElementById('savedDocuments').innerHTML=
- '<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">端末内で順番に再読み取り</button></div>'+
- '<p class="muted">アプリ内に保存した原本写真を選んで共有できます。共有の選択と、編集・削除の選択は別々です。写真は最大9枚ずつ共有します（1枚8MB・合計24MB以内）。</p>'+
- '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">写真全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
- '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectAllSavedDocuments()">保存データ全件選択</button><button class="secondary" onclick="clearSavedDocumentSelection()">編集選択解除</button><button class="danger" onclick="deleteSelectedSavedDocuments()">選択したデータを削除</button></div>'+
- '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除対象はアプリ内に取り込んだコピーだけです。スマホ本体の写真・ファイルやGoogleフォト等の原本は削除しません。登録済みの日報・売上集計データも消えません。</p>'+
- '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の9枚を共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（9枚以内）</button></div>'+
- '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
- (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>共有</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
- '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
- updateSavedPhotoSelectionStatus();
- loadSavedPhotoThumbnails(ordered);
+ const ordered=docs.slice().sort((a,b)=>String(b.savedAt||b.date||'').localeCompare(String(a.savedAt||a.date||'')));
+ const daily=ordered.filter(d=>!d.sourceOnly),other=ordered.filter(d=>d.sourceOnly);
+ const dailyHost=document.getElementById('savedDailyReports'),otherHost=document.getElementById('savedOtherFiles');
+ const dailyCount=document.getElementById('savedDailyReportsCount'),otherCount=document.getElementById('savedOtherFilesCount');
+ if(dailyCount)dailyCount.textContent=daily.length+'件・日付をタップして詳細を表示';
+ if(otherCount)otherCount.textContent=other.length+'件・ファイル名をタップして詳細を表示';
+ const renderList=(items)=>items.length?items.map(d=>{
+  const id=Number(d.id),title=d.sourceOnly?(d.displayName||d.originalFileName||'ファイル'):((d.date||'日付不明')+'　'+({sales:'営業日報・表面',detail:'営業明細・裏面（印字）',handwritten:'営業明細・裏面（手書き）',driver:'運転日報'})[d.type]||'帳票');
+  return '<article class="saved-doc-entry"><button type="button" aria-expanded="false" onclick="toggleSavedDocDetail('+id+',this)"><span><span class="saved-doc-title">'+escapeHtml(title)+'</span><span class="saved-doc-sub">'+escapeHtml(savedDocumentSummary(d))+' ・ '+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</span></span><span class="saved-doc-chevron">＋</span></button><div id="saved-doc-detail-'+id+'" class="saved-doc-detail hidden">'+savedDocumentDetailHtml(d)+'</div></article>';
+ }).join(''):'<p class="empty">まだ保存データはありません。</p>';
+ if(dailyHost)dailyHost.innerHTML=renderList(daily);
+ if(otherHost)otherHost.innerHTML=renderList(other);
 }
+
 function selectedSavedDocumentIds(){return Array.from(document.querySelectorAll('.saved-document-edit-check:checked')).map(x=>String(x.value))}
 function selectAllSavedDocuments(){document.querySelectorAll('.saved-document-edit-check').forEach(x=>x.checked=true)}
 function clearSavedDocumentSelection(){document.querySelectorAll('.saved-document-edit-check').forEach(x=>x.checked=false)}
@@ -5521,7 +5574,6 @@ updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
 updateTsubameStationColor();
 setInterval(updateTsubameStationColor,60000);
-setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 setupAppNavigation();
 document.getElementById('date').value=localDateString();
