@@ -1223,12 +1223,14 @@ function renderReportPhotoBatchResults(){
  if(!reportPhotoBatchResults.length){box.innerHTML='';save.disabled=true;return;}
  box.innerHTML='<div style="border:1px solid #c8d7e0;border-radius:9px;padding:10px;background:#fff"><b>一日分の読み取り結果</b>'+reportPhotoBatchResults.map((result,index)=>{
   const d=result.data,typeLabel=REPORT_BATCH_TYPES.find(x=>x.value===result.type)?.label||result.type;
+  const detailBatch=reportPhotoBatchResults.find(x=>x.type==='detail'&&x.data),handBatch=reportPhotoBatchResults.find(x=>x.type==='handwritten'&&x.data);
+  const reconciliation=detailBatch&&handBatch?reconcileReportBatchRows(detailBatch.data,handBatch.data):null;
   const details=d?[
    ['日付',d.date||'未読'],
    ...(d.type==='sales'?[['始業',d.startTime||'未読'],['終業',d.endTime||'未読'],['営業回数',d.operatingCount??'未読'],['迎車回数',d.dispatch??'未読'],['総営収',d.totalRevenue??'未読'],['給与対象営収',d.sales??'未読']]:[]),
    ...(d.type==='detail'?[['明細行',String((d.rows||[]).length)+'行'],['行データ',d.rowReadMode||'未判定']]:[]),
    
-   ...(d.type==='handwritten'?[['手書き行',String((d.handwrittenRows||[]).length)+'行'],['配車記号',String((d.dispatchMarks||[]).length)+'件']]:[])
+   ...(d.type==='handwritten'?[['手書き行',String((d.handwrittenRows||[]).length)+'行'],['配車記号',String((d.dispatchMarks||[]).length)+'件'],['印字明細との金額一致',reconciliation?(reconciliation.matched+'/'+reconciliation.compared+'行'):'照合待ち']]:[])
   ]:[['状態','読み取りできませんでした']];
   return '<div style="margin-top:8px;padding:8px;border:1px solid #e0e7ec;border-radius:8px"><b>'+(index+1)+'. '+escapeHtml(typeLabel)+'</b><table style="width:100%;font-size:12px;margin-top:5px"><tbody>'+details.map(pair=>'<tr><th style="text-align:left;padding:3px;width:42%">'+escapeHtml(pair[0])+'</th><td style="padding:3px">'+escapeHtml(String(pair[1]))+'</td></tr>').join('')+'</tbody></table><button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="openReportPhotoBatchResult(\''+result.itemId+'\')">この帳票の詳細を確認・修正</button></div>';
  }).join('')+'</div>';
