@@ -2882,19 +2882,24 @@ function buildHandwrittenRowsFromGeometry(candidates){
  }
  const byNo=new Map();anchors.forEach(a=>{if(!byNo.has(a.no))byNo.set(a.no,a)});
  const fit=Array.from(byNo.values()).sort((a,b)=>a.no-b.no);
- let first=.098,step=.0199;
- if(fit.length>=5){
-  const mx=fit.reduce((n,a)=>n+a.no,0)/fit.length,my=fit.reduce((n,a)=>n+a.y,0)/fit.length;
-  const den=fit.reduce((n,a)=>n+(a.no-mx)**2,0);
-  if(den>0){const b=fit.reduce((n,a)=>n+(a.no-mx)*(a.y-my),0)/den,a=my-b*mx;if(b>.015&&b<.026&&a>.07&&a<.13){first=a+b;step=b;}}
- }
+ // 行番号アンカーが十分に検出できない画像では、固定間隔を仮定して行を捏造しない。
+ if(fit.length<5)return null;
+ const mx=fit.reduce((n,a)=>n+a.no,0)/fit.length,my=fit.reduce((n,a)=>n+a.y,0)/fit.length;
+ const den=fit.reduce((n,a)=>n+(a.no-mx)**2,0);
+ if(den<=0)return null;
+ const step=fit.reduce((n,a)=>n+(a.no-mx)*(a.y-my),0)/den;
+ const intercept=my-step*mx;
+ if(!(step>.015&&step<.026&&intercept>.07&&intercept<.13))return null;
+ const first=intercept+step;
+ const anchoredNos=new Set(fit.map(a=>a.no));
  const rows=[];
  const parseAmount=arr=>{
   const text=arr.slice().sort((a,b)=>a.x-b.x).map(w=>w.text).join('').replace(/[，]/g,',');
   const nums=[...text.matchAll(/(?:^|[^0-9])([0-9]{1,2},[0-9]{3}|[0-9]{3,5})(?![0-9])/g)].map(m=>Number(m[1].replace(/,/g,''))).filter(n=>n>=500&&n<=30000);
   return nums.length===1?nums[0]:null;
  };
- for(let no=1;no<=35;no++){
+ for(let no=1;no<=30;no++){
+  if(!anchoredNos.has(no))continue;
   const center=(first+(no-1)*step)*H;
   const row=words.filter(w=>Math.abs(w.y-center)<=H*step*.48);
   if(!row.length)continue;
@@ -2911,8 +2916,8 @@ function buildHandwrittenRowsFromGeometry(candidates){
   if(checked.sride)marks.push('S.RIDE');
   const fareWords=row.filter(w=>w.x0>=.405&&w.x1<=.55);
   const fare=parseAmount(fareWords),amountText=fareWords.map(w=>w.text).join(' ');
-  const hasTripContent=row.some(w=>w.x0>=.195&&w.x1<=.55);
-  if(fare!==null||marks.length||hasTripContent)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,dispatchEvidence:providerCells,dispatchChecked:checked,fare,amountText,fareReadComplete:fare!==null,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_provider_cells',needsReview:marks.length!==1||fare===null});
+  // 説明文や帳票見出しなど、行領域に偶然入った文字だけでは乗車行を生成しない。
+  if(fare!==null||marks.length)rows.push({lineNo:no,rowNo:no,dispatchLabel:marks.length===1?marks[0]:marks.length>1?'要確認':'',dispatchCandidates:marks,dispatchEvidence:providerCells,dispatchChecked:checked,fare,amountText,fareReadComplete:fare!==null,rawLine:row.map(w=>w.text).join(' '),readSource:'handwritten_row_provider_cells',needsReview:marks.length!==1||fare===null});
  }
  return rows.length?{rows,source:source.label,layout:{firstRowRatio:first,rowStepRatio:step}}:null;
 }
