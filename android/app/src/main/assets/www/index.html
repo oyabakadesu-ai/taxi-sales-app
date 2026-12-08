@@ -3017,7 +3017,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    return groups.map(g=>({column:g.column,text:g.parts.join('')}));
   };
   const amountGroups=joinColumn(amountWords);
-  const amounts=amountGroups.map(g=>normalizeOcrDigits(g.text).normalize('NFKC').replace(/[^\\d,，.]/g,'')).filter(v=>v.replace(/[^\\d]/g,'').length>=3);
+  const amounts=amountGroups.map(g=>normalizeOcrDigits(g.text).normalize('NFKC').replace(/[^\d,，.]/g,'')).filter(v=>v.replace(/[^\d]/g,'').length>=3);
   const unique=[...new Set(amounts)];
   if(!unique.length)continue;
   const cash=amountGroups.filter(g=>g.column==='cash').map(g=>g.text).join('');
