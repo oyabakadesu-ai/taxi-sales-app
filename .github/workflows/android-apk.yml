@@ -350,7 +350,13 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
-          # Timetable data is intentionally not bundled; Assy reads official railway sites on demand.
+          # Generated timetable payloads must not be packaged; keep station locations and live-site parsers.
+          for asset in nagoya-subway-end-data.generated.js nagoya-subway-overnight.generated.js meitetsu-last-arrivals.generated.js aonami-last-arrivals.generated.js aichi-loop-last-arrivals.generated.js linimo-last-arrivals.generated.js shinkansen-last-arrivals.generated.js; do
+            if unzip -l "$APK" | grep -F "assets/www/$asset"; then
+              echo "Generated timetable asset must not be bundled: $asset"
+              exit 1
+            fi
+          done
       - name: Build signed release APK
         timeout-minutes: 20
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
