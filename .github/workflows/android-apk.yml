@@ -563,6 +563,17 @@ jobs:
           assert.equal(classify('S', {}), 'S.RIDE');
           assert.equal(classify('', {dispatchStatus:'迎'}), '迎');
           assert.equal(classify('〇', {}), 'つばめ');
+          const rowDetail = {id:'row-detail',type:'detail',date:'2026-11-27',rows:[
+            {rowNo:1,cash:1200,ticket:0,card:0},
+            {rowNo:2,cash:1800,ticket:0,card:0}
+          ]};
+          const rowHand = {id:'row-hand',type:'handwritten',date:'2026-11-27',pairedDetailId:'row-detail',handwrittenRows:[
+            {rowNo:2,dispatchProvider:'Uber'},
+            {rowNo:1,dispatchProvider:'DiDi'}
+          ]};
+          const rowAnalysis = window.TSUBAME_DISPATCH_ANALYSIS.analyze([rowDetail,rowHand]);
+          assert.equal(rowAnalysis.rows[0].provider,'DiDi','handwritten provider must match by printed row number');
+          assert.equal(rowAnalysis.rows[1].provider,'Uber','reversed handwritten OCR order must not shift providers');
           require('./android/app/src/main/assets/www/document-pairing.js');
           const rows = Array.from({length:10}, (_,i)=>({cash:1000+i*100,ticket:0,card:0}));
           const handwrittenRows = rows.map((r,i)=>({amounts:[i<8?1000+i*100:99000+i]}));
