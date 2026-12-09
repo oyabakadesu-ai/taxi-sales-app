@@ -33,7 +33,10 @@
     hands.find(h=>h.date===detail.date&&h.pairingStatus==='matched');
    (detail.rows||[]).forEach((row,index)=>{
     rides++;
-    const mark=hand&&Array.isArray(hand.dispatchMarks)?hand.dispatchMarks[index]:'';
+    const rowNo=Number(row.rowNo??row.lineNo??index+1);
+    const handRow=hand&&Array.isArray(hand.handwrittenRows)?hand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNo):null;
+    const legacyMarks=hand&&Array.isArray(hand.dispatchMarks)&&hand.dispatchMarks.length===(detail.rows||[]).length?hand.dispatchMarks[index]:'';
+    const mark=handRow?.dispatchProvider||legacyMarks||'';
     const provider=classify(mark,row);
     counts[provider]=(counts[provider]||0)+1;
     if(provider==='迎')unclassified++;
@@ -41,7 +44,7 @@
     if(/^(迎|迎車|あり|有)$/.test(dispatchText))dispatchYes++;
     else if(/^(なし|迎なし|無)$/.test(dispatchText))dispatchNo++;
     const paymentComplete=['cash','ticket','card'].every(k=>row[k]!==null&&row[k]!==undefined&&row[k]!=='');
-    rows.push({date:detail.date,index:index+1,provider,providerSource:row.dispatchProvider||row.provider?'明細の明示値':row.providerChecked===false?'外部配車チェックなし':'チェック情報から特定できず',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
+    rows.push({date:detail.date,index:index+1,provider,providerSource:handRow?.dispatchProvider?'手書き裏面の行番号一致':row.dispatchProvider||row.provider?'明細の明示値':row.providerChecked===false?'外部配車チェックなし':'チェック情報から特定できず',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
    });
   });
   return {counts,rides,dispatchYes,dispatchNo,unclassified,rows,details:details.length};
