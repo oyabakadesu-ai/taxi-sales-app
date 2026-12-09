@@ -74,7 +74,28 @@ def extract_direction(page, direction, origin_index, source_url):
  return result
 def main():
  req=urllib.request.Request(SOURCE,headers={'User-Agent':'TsubameTaxiTimetableBuilder/1.0'})
- with urllib.request.urlopen(req,timeout=60) as r: pdf=fitz.open(stream=r.read(),filetype='pdf')
+ pdf_bytes=None
+ last_error=None
+ for attempt,timeout in enumerate((120,120,180),start=1):
+  try:
+   with urllib.request.urlopen(req,timeout=timeout) as r:
+    pdf_bytes=r.read()
+   if not pdf_bytes:
+    raise RuntimeError('official timetable PDF download returned an empty response')
+   print(f'Aichi Loop PDF downloaded: {len(pdf_bytes)} bytes on attempt {attempt}')
+   break
+  except Exception as exc:
+   last_error=exc
+   print(f'WARNING: Aichi Loop PDF download attempt {attempt}/3 failed: {type(exc).__name__}: {exc}',flush=True)
+   if attempt<3:
+    import time
+    time.sleep(10*attempt)
+ if pdf_bytes is None:
+  # Keep the app buildable, but never publish guessed arrival times.
+  OUT.write_text('window.TSUBAME_AICHI_LOOP_ARRIVALS={};\\n',encoding='utf-8')
+  print(f'WARNING: official Aichi Loop PDF unavailable after 3 attempts; wrote safe empty dataset. Last error: {type(last_error).__name__}: {last_error}',flush=True)
+  return
+ pdf=fitz.open(stream=pdf_bytes,filetype='pdf')
  if len(pdf)<2: raise RuntimeError('Aichi Loop full timetable PDF must have two direction pages')
  print('Aichi PDF pages',len(pdf),'metadata',pdf.metadata)
  for pi in range(min(2,len(pdf))):
