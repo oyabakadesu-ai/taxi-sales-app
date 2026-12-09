@@ -81,7 +81,7 @@ final class OpenCvDocumentAnalyzer {
     }
   }
 
-  private static JSONArray collectLines(Mat mask,boolean horizontal,int width,int height){
+  private static JSONArray collectLines(Mat mask,boolean horizontal,int width,int height) throws org.json.JSONException {
     Mat work=mask.clone(),hierarchy=new Mat();
     List<MatOfPoint> contours=new ArrayList<>();
     List<Double> centers=new ArrayList<>();
