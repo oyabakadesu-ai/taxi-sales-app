@@ -1875,7 +1875,7 @@ async function readReportPhoto(){
   // 営業日報は固定座標の数字欄だけを読むため、日本語モデルを読み込まず英数字モデルに限定する。
   // Android WebViewでの初期メモリ・ダウンロード量を抑える。
   ocrStage=type==='sales'?'数字OCRエンジン起動':'日本語OCRエンジン起動';
-  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{
+  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://appassets.androidplatform.net/ocr-data/',logger:m=>{
    if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});
