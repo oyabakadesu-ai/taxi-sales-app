@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.216 (on-device OpenCV document-line analysis)
+// Release build marker: Android 1.9.217 (connect OpenCV line detection to report classification)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -41,8 +41,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 302
-        versionName '1.9.216'
+        versionCode 303
+        versionName '1.9.217'
     }
 
     signingConfigs {
