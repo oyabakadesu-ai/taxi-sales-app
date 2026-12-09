@@ -3068,6 +3068,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  // 右側のGO/Uber/QR/カード等の欄を金額として誤取得しない。
  // 1行目中心は約0.126、35行目中心は約0.785。最大35行を固定ピッチで走査。
  const first=.126,step=.01938;
+ const half=step*.46;
 
  const cashRight=.535,amountLeft=.455,amountRight=.615;
  const result=[];
