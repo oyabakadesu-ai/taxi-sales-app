@@ -15,6 +15,9 @@ import android.os.Environment;
 import android.content.pm.PackageInfo;
 import androidx.core.content.FileProvider;
 import android.webkit.*;
+import androidx.webkit.WebViewAssetLoader;
+import java.util.HashMap;
+import java.util.Map;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -31,6 +34,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private WebViewAssetLoader assetLoader;
   private boolean webPageReady=false;
   private String pendingChatGPTResult;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
@@ -65,11 +69,30 @@ public class MainActivity extends Activity {
   private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
   private static final int MAX_HELPER_BYTES = 1024 * 1024;
 
+
+  private WebResourceResponse openOcrLanguageAsset(String path){
+    if(!"jpn.traineddata.gz".equals(path) && !"eng.traineddata.gz".equals(path)){
+      return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",new HashMap<String,String>(),new ByteArrayInputStream(new byte[0]));
+    }
+    try{
+      Map<String,String> headers=new HashMap<>();
+      headers.put("Access-Control-Allow-Origin","*");
+      headers.put("Cache-Control","public, max-age=31536000");
+      return new WebResourceResponse("application/octet-stream",null,200,"OK",headers,getAssets().open("www/ocr-data/"+path));
+    }catch(IOException e){
+      return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",new HashMap<String,String>(),new ByteArrayInputStream(new byte[0]));
+    }
+  }
+
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().setStatusBarColor(android.graphics.Color.rgb(23,59,87));
     web = new WebView(this);
     web.setBackgroundColor(android.graphics.Color.rgb(243,246,248));
+    // Serve packaged OCR language data through an HTTPS-like local origin with CORS enabled.
+    assetLoader = new WebViewAssetLoader.Builder()
+      .addPathHandler("/ocr-data/", path -> openOcrLanguageAsset(path))
+      .build();
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
@@ -89,6 +112,9 @@ public class MainActivity extends Activity {
     s.setAllowFileAccessFromFileURLs(false);
     s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient(){
+      @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request){
+        return assetLoader.shouldInterceptRequest(request.getUrl());
+      }
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
         webPageReady=true;
