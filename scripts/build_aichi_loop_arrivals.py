@@ -10,6 +10,7 @@ OUT=ROOT/'android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js'
 SOURCE='https://www.aikanrailway.co.jp/pdf/timetable/timetable_UD260314.pdf'
 REVISION='2026年3月14日改正'
 STATIONS=['岡崎','六名','中岡崎','北岡崎','大門','北野桝塚','三河上郷','永覚','末野原','三河豊田','新上挙母','新豊田','愛環梅坪','四郷','貝津','保見','篠原','八草','山口','瀬戸口','瀬戸市','中水野','高蔵寺']
+TARGET_STATIONS=['中水野','瀬戸市','瀬戸口','山口']
 def norm(s:str)->str:return re.sub(r'\s+','',s)
 def minute(t:str)->int:
  h,m=map(int,t.split(':')); n=h*60+m
@@ -92,7 +93,7 @@ def main():
     time.sleep(10*attempt)
  if pdf_bytes is None:
   # Keep the app buildable, but never publish guessed arrival times.
-  OUT.write_text('window.TSUBAME_AICHI_LOOP_ARRIVALS={};\\n',encoding='utf-8')
+  OUT.write_text('window.TSUBAME_AICHI_LOOP_ARRIVALS={};\n',encoding='utf-8')
   print(f'WARNING: official Aichi Loop PDF unavailable after 3 attempts; wrote safe empty dataset. Last error: {type(last_error).__name__}: {last_error}',flush=True)
   return
  pdf=fitz.open(stream=pdf_bytes,filetype='pdf')
@@ -107,13 +108,13 @@ def main():
  toward_kozoji=extract_direction(pdf[0],'岡崎方面から到着',0,SOURCE)
  toward_okazaki=extract_direction(pdf[1],'高蔵寺方面から到着',len(STATIONS)-1,SOURCE)
  data={}
- for name in STATIONS:
+ for name in TARGET_STATIONS:
   trains=[]
   if name in toward_kozoji: trains.append(toward_kozoji[name])
   if name in toward_okazaki: trains.append(toward_okazaki[name])
   if trains: data[name]={'station':name,'line':'愛知環状鉄道線','revision':REVISION,'timetableType':'公式全体時刻表','trains':trains}
- if len(data)<20:
-  print(f'WARNING: only {len(data)} Aichi Loop stations extracted; writing an empty safe dataset so the Android app can still be built without displaying unverified arrival times')
+ if len(data)<len(TARGET_STATIONS):
+  print(f'WARNING: only {len(data)}/{len(TARGET_STATIONS)} target Aichi Loop stations extracted; writing an empty safe dataset rather than publishing incomplete arrival times')
   data={}
  for name,item in data.items():
   if not item['trains'] or any(not re.fullmatch(r'\d{2}:\d{2}',t['time']) for t in item['trains']): raise RuntimeError(f'Invalid arrival data: {name}')
