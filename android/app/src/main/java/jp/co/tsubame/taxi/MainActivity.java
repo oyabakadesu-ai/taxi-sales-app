@@ -320,8 +320,11 @@ public class MainActivity extends Activity {
           "Release通常URLが404のため、資産API経由に切り替えます: "+apkAssetApiUrl);
       downloadToFile(apkAssetApiUrl,apk,120*1024*1024,"application/octet-stream");
     }
+    // Android 9/10 では APK アーカイブの SigningInfo が null になる端末差があるため、
+    // 新旧両方の署名情報を同じ PackageInfo に要求する。
     int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
-        ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        ?(PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.GET_SIGNATURES)
+        :PackageManager.GET_SIGNATURES;
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
     if(info==null || !getPackageName().equals(info.packageName) ||
        compareVersions(latestVersion,info.versionName)!=0) {
@@ -552,12 +555,12 @@ public class MainActivity extends Activity {
         }
         return;
       }
-      // SigningInfo が片側でも null の場合のみ、旧署名 API で再取得する。
+      // SigningInfo が null の場合は、最初の取得時に同時要求した旧署名情報を使う。
+      // APKアーカイブを再解析すると Android 10 で PackageInfo 自体が null になる場合がある。
       int legacyFlags=PackageManager.GET_SIGNATURES;
       installed=getPackageManager().getPackageInfo(getPackageName(),legacyFlags);
-      archive=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),legacyFlags);
-      if(archive==null || !getPackageName().equals(archive.packageName))
-        throw new SecurityException("更新APKの署名情報を再取得できません（"+modernStatus+"）");
+      if(installed==null || !getPackageName().equals(installed.packageName))
+        throw new SecurityException("インストール済みアプリの旧署名情報を取得できません（"+modernStatus+"）");
     }
 
     android.content.pm.Signature[] currentSignatures=installed.signatures;
