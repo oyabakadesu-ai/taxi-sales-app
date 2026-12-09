@@ -3032,8 +3032,10 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  // 2026-11-27の実帳票で列位置を再計測。
  // 写真全幅に対して現金列は約0.455～0.535、未収列は約0.535～0.615。
  // 右側のGO/Uber/QR/カード等の欄を金額として誤取得しない。
- // 1行目中心は約0.126、35行目中心は約0.785。最大35行を固定ピッチで走査。
- const first=.126,step=.01938,half=step*.46;
+ // 2026-11-27/28の全ページ画像（高さ1536px）を基準に、表の実際の行中心を再計測。
+ // 1行目中心は約0.183、35行目中心は約0.785。従来の.126は見出し帯を指していたため修正。
+ // 1～35行を固定ピッチで走査し、写真の余白やタイトル領域を行番号に混ぜない。
+ const first=.183,step=.01772,half=step*.46;
  const cashRight=.535,amountLeft=.455,amountRight=.615;
  const result=[];
  for(let row=1;row<=35;row++){
