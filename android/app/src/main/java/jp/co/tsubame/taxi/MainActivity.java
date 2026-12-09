@@ -32,7 +32,6 @@ import java.net.URL;
 public class MainActivity extends Activity {
   private WebView web;
   private boolean webPageReady=false;
-  private String pendingChatGPTResult;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
   private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
@@ -73,7 +72,6 @@ public class MainActivity extends Activity {
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
-    web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
@@ -91,7 +89,6 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
         webPageReady=true;
-        deliverPendingChatGPTResult();
       }
     });
     web.setWebChromeClient(new WebChromeClient(){
@@ -130,47 +127,12 @@ public class MainActivity extends Activity {
     });
     setContentView(web);
     loadCachedOrBundled();
-    handleIncomingShare(getIntent());
     String previousUpdateError=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
     if(previousUpdateError!=null && !previousUpdateError.trim().isEmpty()){
       showUpdateFailure(previousUpdateError);
     }else{
       checkForUpdates();
     }
-  }
-
-  private void handleIncomingShare(Intent intent){
-    if(intent==null || !(Intent.ACTION_SEND.equals(intent.getAction()) || "android.intent.action.PROCESS_TEXT".equals(intent.getAction()))) return;
-    String incoming=null;
-    try{
-      CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-      if(text!=null) incoming=text.toString();
-      if((incoming==null || incoming.trim().isEmpty()) && intent.hasExtra(Intent.EXTRA_PROCESS_TEXT)){
-        CharSequence selected=intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
-        if(selected!=null) incoming=selected.toString();
-      }
-    }catch(Exception ignored){}
-    if(incoming==null || incoming.trim().isEmpty()) return;
-    if(incoming.length()>2*1024*1024){
-      showUpdateStatus("ChatGPTの回答が大きすぎます。2MB以内のJSON結果を共有してください");
-      return;
-    }
-    pendingChatGPTResult=incoming;
-    deliverPendingChatGPTResult();
-  }
-
-  private void deliverPendingChatGPTResult(){
-    if(!webPageReady || web==null || pendingChatGPTResult==null) return;
-    final String payload=pendingChatGPTResult;
-    pendingChatGPTResult=null;
-    String script="if(typeof window.receiveChatGPTResult==='function'){window.receiveChatGPTResult("+org.json.JSONObject.quote(payload)+");}";
-    web.post(() -> web.evaluateJavascript(script,null));
-  }
-
-  @Override protected void onNewIntent(Intent intent){
-    super.onNewIntent(intent);
-    setIntent(intent);
-    handleIncomingShare(intent);
   }
 
   private void loadCachedOrBundled() {
@@ -1656,7 +1618,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         try{
           Uri tree=Uri.parse(raw);
-          String name="つばめタクシー日報_ChatGPT用データ.json";
+          String name="つばめタクシー日報_バックアップ.json";
           Uri fileUri=null;
           String parentId=android.provider.DocumentsContract.getTreeDocumentId(tree);
           Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);
@@ -1683,7 +1645,7 @@ public class MainActivity extends Activity {
 
   private void syncLatestCloudBackup(){
     if(web==null)return;
-    web.post(() -> web.evaluateJavascript("(function(){if(typeof buildCloudBackupJson==='function' && window.AndroidCloudBackupBridge){AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_ChatGPT用データ.json');}})();",null));
+    web.post(() -> web.evaluateJavascript("(function(){if(typeof buildCloudBackupJson==='function' && window.AndroidCloudBackupBridge){AndroidCloudBackupBridge.saveJson(buildCloudBackupJson(),'つばめタクシー日報_バックアップ.json');}})();",null));
   }
   private void notifyCloudBackupStatus(boolean ok,String message){
     String script="if(typeof cloudBackupStatus==='function')cloudBackupStatus("+ok+","+org.json.JSONObject.quote(message)+");";
@@ -1706,38 +1668,6 @@ public class MainActivity extends Activity {
           startActivityForResult(create,CREATE_BACKUP_FILE);
         }catch(Exception e){pendingBackupJson=null;showUpdateStatus("保存先を開けませんでした: "+e.getMessage());}
       });
-    }
-  }
-
-  private class ShareBridge {
-    @JavascriptInterface public void shareImages(String payload) {
-      try {
-        org.json.JSONArray items=new org.json.JSONArray(payload);
-        if(items.length()<1 || items.length()>9) throw new IllegalArgumentException("共有できるファイルは1〜9件です");
-        File dir=new File(getCacheDir(),"shared");
-        if(!dir.exists() && !dir.mkdirs()) throw new IOException("共有用フォルダを作成できません");
-        File[] old=dir.listFiles(); if(old!=null) for(File f:old) try{f.delete();}catch(Exception ignored){}
-        java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
-        long total=0;
-        for(int i=0;i<items.length();i++){
-          org.json.JSONObject item=items.getJSONObject(i); String encoded=item.getString("data");
-          total+=encoded.length();
-          if(encoded.length()>28000000 || total>56000000) throw new IllegalArgumentException("ファイルの合計サイズが大きすぎます");
-          byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
-          if(bytes.length==0 || bytes.length>20*1024*1024) throw new IllegalArgumentException("ファイルサイズが上限を超えています");
-          String name=item.optString("name","report_"+(i+1)+".dat").replaceAll("[^a-zA-Z0-9._-]","_");
-          if(name.length()>100) name=name.substring(name.length()-100);
-          File out=new File(dir,String.format(java.util.Locale.US,"%02d_%s",i+1,name));
-          try(FileOutputStream stream=new FileOutputStream(out)){stream.write(bytes);stream.flush();}
-          uris.add(FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",out));
-        }
-        Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("*/*");
-        send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
-        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後にJSONコードブロックを1つ付けてください。同じ営業日の複数帳票はdocuments配列にまとめてください。営業日報はtype=sales、date、startTime、endTime、operatingCount、landingCount、dispatch、totalRevenue、salesを出力してください。営業明細はtype=detail、date、rows配列を出力してください。各行にはlineNo、boardTime、alightTime、duration、boardPlace、alightPlace、distance、dispatchLabel、cash、ticket、card、fare、isCancelledを含めてください。現収+チケット+カードまたはプリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報データ",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
-        runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報データを共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
-      } catch(Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this,"ファイルの共有に失敗しました："+e.getMessage(),Toast.LENGTH_LONG).show()); }
     }
   }
 
