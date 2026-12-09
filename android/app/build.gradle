@@ -28,6 +28,20 @@ def signingKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
 def hasReleaseSigning = signingStoreFile && signingStorePassword && signingKeyAlias && signingKeyPassword && file(signingStoreFile).exists()
 
 android {
+    // Exclude pre-generated timetable payloads from the APK; retain station locations and live parsers.
+    sourceSets {
+        main {
+            assets {
+                exclude 'www/nagoya-subway-end-data.generated.js'
+                exclude 'www/nagoya-subway-overnight.generated.js'
+                exclude 'www/meitetsu-last-arrivals.generated.js'
+                exclude 'www/aonami-last-arrivals.generated.js'
+                exclude 'www/aichi-loop-last-arrivals.generated.js'
+                exclude 'www/linimo-last-arrivals.generated.js'
+                exclude 'www/shinkansen-last-arrivals.generated.js'
+            }
+        }
+    }
     namespace 'jp.co.tsubame.taxi'
     compileSdk 35
 
@@ -41,8 +55,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 303
-        versionName '1.9.217'
+        versionCode 304
+        versionName '1.9.218'
     }
 
     signingConfigs {
