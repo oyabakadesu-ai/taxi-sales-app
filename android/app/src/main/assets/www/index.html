@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.216 build: on-device OpenCV document geometry bridge -->
+<!-- Android 1.9.217 build: OpenCV geometry connected to report batch classification -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.216 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.217 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -1220,6 +1220,37 @@ function classifyReportOcrText(text){
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
+async function analyzeDocumentImageWithOpenCV(file){
+ if(!window.AndroidDocumentAnalysisBridge||!file)return null;
+ const url=URL.createObjectURL(file);
+ try{
+  const source=await makeOcrCanvas(url,'original');
+  const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(source.width*scale));
+  canvas.height=Math.max(1,Math.round(source.height*scale));
+  canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+  const base64=canvas.toDataURL('image/jpeg',0.88).split(',')[1]||'';
+  if(!base64)return null;
+  const raw=await new Promise(resolve=>{
+   const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+   window.__documentAnalysisCallbacks=window.__documentAnalysisCallbacks||{};
+   let settled=false,timer=null;
+   const finish=(value,error)=>{
+    if(settled)return;settled=true;
+    if(timer)window.clearTimeout(timer);
+    delete window.__documentAnalysisCallbacks[callbackId];
+    resolve({value:String(value||''),error:String(error||'')});
+   };
+   window.__documentAnalysisCallbacks[callbackId]=finish;
+   timer=window.setTimeout(()=>finish('','OpenCV画像解析がタイムアウトしました'),20000);
+   try{window.AndroidDocumentAnalysisBridge.analyze(base64,callbackId)}
+   catch(e){finish('',String(e&&e.message||e))}
+  });
+  if(!raw.value)return {error:raw.error||'OpenCV解析結果がありません'};
+  try{return JSON.parse(raw.value)}catch(e){return {error:'OpenCV解析結果の形式が不正です'}}
+ }finally{URL.revokeObjectURL(url)}
+}
 async function recognizeReportBatchWithNativeMlKit(file,status){
  if(!window.AndroidJapaneseOcrBridge)return null;
  const url=URL.createObjectURL(file);
@@ -1315,10 +1346,10 @@ async function classifyReportBatchFiles(){
   for(let i=0;i<imageFiles.length;i++){
    const file=imageFiles[i];
    if(status)status.textContent='3枚中 '+(i+1)+'枚目を端末内AIで判定しています…';
-   let text='',engine='端末内AI・ML Kit',nativeGeometry=null;
+   let text='',engine='端末内AI・ML Kit',nativeGeometry=null,openCvGeometry=null;\n   // 文字認識とは別に、端末内OpenCVで表の罫線・領域を検出する。
    // Androidでは無料・端末内のML Kitを先に使い、通信型AIへ写真を送らない。
    try{
-    const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
+    const cvPromise=analyzeDocumentImageWithOpenCV(file).catch(error=>({error:String(error&&error.message||error)}));\n    const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);\n    openCvGeometry=await cvPromise;
     if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
     else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
@@ -1349,7 +1380,7 @@ async function classifyReportBatchFiles(){
    const geometryRows=nativeGeometry&&detected.type==='handwritten'
     ?buildHandwrittenRowsFromGeometry(nativeGeometry.data,[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
@@ -1365,7 +1396,7 @@ async function classifyReportBatchFiles(){
   }
   window.reportBatchClassification=results;
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
    ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
