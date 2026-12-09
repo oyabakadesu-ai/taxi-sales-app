@@ -732,9 +732,9 @@ function analysisCompanyLabel(row,handRow){
  if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,row);
  const raw=String(mark||row.dispatchProvider||row.dispatchMark||row.dispatch||row.company||'').trim();
  if(/uber/i.test(raw))return 'Uber';
- if(/s\\.?ride/i.test(raw))return 'S.RIDE';
+ if(/s\.?ride/i.test(raw))return 'S.RIDE';
  if(/didi/i.test(raw))return 'DiDi';
- if(/\\bgo\\b/i.test(raw)||raw==='GO')return 'GO';
+ if(/\bgo\b/i.test(raw)||raw==='GO')return 'GO';
  if(/迎/.test(raw))return '迎';
  return 'つばめ';
 }
