@@ -1,3 +1,87 @@
+name: Build Android APK
+concurrency:
+  group: android-apk-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'android/app/src/main/assets/www/index.html'
+      - 'scripts/build_meitetsu_arrivals.py'
+      - 'scripts/build_shinkansen_arrivals.py'
+      - 'android/app/src/main/assets/www/shinkansen-last-arrivals.js'
+      - 'scripts/build_aonami_arrivals.py'
+      - 'scripts/build_aichi_loop_arrivals.py'
+      - 'android/app/src/main/assets/www/aichi-loop-last-arrivals.js'
+      - 'android/app/src/main/assets/www/linimo-last-arrivals.js'
+      - 'scripts/build_linimo_arrivals.py'
+      - 'android/app/src/main/assets/www/rail-arrival-estimator.js'
+      - 'scripts/build_area_railway_inventory.py'
+      - 'scripts/build_area_subway_inventory.py'
+      - 'scripts/build_station_data.py'
+      - 'scripts/inspect_nagoya_subway_end_pages.py'
+      - 'scripts/build_nagoya_subway_end_data.py'
+      - 'scripts/build_nagoya_subway_overnight_data.py'
+      - 'android/app/src/main/assets/www/nagoya-subway-end-data.generated.js'
+      - 'android/app/src/main/assets/www/nagoya-subway-overnight.generated.js'
+      - 'android/app/src/main/assets/www/nagoya-subway-arrivals.js'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: tsubame-release
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      # Verify release signing before the remaining app checks.
+      # The final APK is rebuilt and checked again after validation.
+      - name: Configure signing for early certificate check
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release-early.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release-early.jks" >> "$GITHUB_ENV"
+      - name: Build signed APK early to verify certificate
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        timeout-minutes: 20
+        run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
+      - name: Verify early APK package and signing certificate
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          test -n "$APKSIGNER"
+          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
+          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          "$APKSIGNER" verify --verbose "$APK"
+          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\\n' "$CERT_OUTPUT"
+          CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
+          unzip -t "$APK"
+      # Railway timetable fetching, PDF extraction, and timetable assertions are temporarily paused.
+      # Existing railway UI/code/assets remain bundled; daily-report checks and APK signing stay active.
+      - name: Validate core app JavaScript and JSON assets
+        run: |
+          node --check android/app/src/main/assets/www/ocr-coordinate-map.js
+          node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           # Railway timetable JavaScript/data assertions are paused with the network generation steps.
           node --check android/app/src/main/assets/www/station-data.js
