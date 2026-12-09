@@ -1,7 +1,7 @@
 {
-  "version": "1.9.217",
-  "versionName": "1.9.217",
-  "versionCode": 303,
+  "version": "1.9.218",
+  "versionName": "1.9.218",
+  "versionCode": 304,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "端末内OpenCV画像解析を日報3枚の自動判定に接続。写真ごとに横罫線・縦罫線の検出数を確認できるようにし、文字認識とは別系統で画像構造を解析。"
+  "releaseNotes": "駅時刻表の生成済みデータをAPKから除外。駅カラー・駅位置データ・日報読み取り機能は維持。"
 }
