@@ -1,7 +1,7 @@
 {
-  "version": "1.9.216",
-  "versionName": "1.9.216",
-  "versionCode": 302,
+  "version": "1.9.217",
+  "versionName": "1.9.217",
+  "versionCode": 303,
   "updatedAt": "2026-12-09",
-  "releaseNotes": "端末内OpenCVによる帳票画像解析基盤を追加。文字認識とは分離して罫線・表領域の検出結果を取得できるAndroidブリッジを追加。"
+  "releaseNotes": "端末内OpenCV画像解析を日報3枚の自動判定に接続。写真ごとに横罫線・縦罫線の検出数を確認できるようにし、文字認識とは別系統で画像構造を解析。"
 }
