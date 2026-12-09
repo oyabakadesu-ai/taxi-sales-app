@@ -727,25 +727,33 @@ function analysisFare(row){
  return null;
 }
 function analysisDistanceText(value){const raw=String(value??'').trim();if(!raw)return '—';return /km$/i.test(raw)?raw:raw+'km';}
-function analysisCompanyLabel(row){
- const raw=String(row.dispatchMark||row.dispatch||row.company||'').trim();
+function analysisCompanyLabel(row,handRow){
+ const mark=String(handRow?.dispatchProvider||'').trim();
+ if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,row);
+ const raw=String(mark||row.dispatchProvider||row.dispatchMark||row.dispatch||row.company||'').trim();
  if(/uber/i.test(raw))return 'Uber';
- if(/s\.?ride/i.test(raw))return 'S.RIDE';
+ if(/s\\.?ride/i.test(raw))return 'S.RIDE';
  if(/didi/i.test(raw))return 'DiDi';
- if(/\bgo\b/i.test(raw)||raw==='GO')return 'GO';
+ if(/\\bgo\\b/i.test(raw)||raw==='GO')return 'GO';
  if(/迎/.test(raw))return '迎';
  return 'つばめ';
 }
 function analysisRideRows(rs,p){
  const byDate=new Map(rs.map(r=>[r.date,r]));
- const docs=getSavedDocuments().filter(d=>d.type==='detail'&&byDate.has(d.date)&&Array.isArray(d.rows));
+ const allDocs=getSavedDocuments(),hands=allDocs.filter(d=>d.type==='handwritten');
+ const docs=allDocs.filter(d=>d.type==='detail'&&byDate.has(d.date)&&Array.isArray(d.rows));
  const rides=[];
- docs.forEach(doc=>doc.rows.forEach((row,index)=>{
-  const fare=analysisFare(row),record=byDate.get(doc.date);
-  if(fare===null||!record||!['日勤','夜勤'].includes(record.shift))return;
-  const duration=durationMinutes(row.boardTime||'',row.alightTime||'');
-  rides.push({date:doc.date,shift:record.shift,row,index,fare,duration,company:analysisCompanyLabel(row)});
- }));
+ docs.forEach(doc=>{
+  const hand=hands.find(h=>String(h.pairedDetailId)===String(doc.id))||hands.find(h=>h.date===doc.date&&h.pairingStatus==='matched');
+  doc.rows.forEach((row,index)=>{
+   const fare=analysisFare(row),record=byDate.get(doc.date);
+   if(fare===null||!record||!['日勤','夜勤'].includes(record.shift))return;
+   const rowNo=Number(row.rowNo??row.lineNo??index+1);
+   const handRow=hand&&Array.isArray(hand.handwrittenRows)?hand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNo):null;
+   const duration=durationMinutes(row.boardTime||'',row.alightTime||'');
+   rides.push({date:doc.date,shift:record.shift,row,index,fare,duration,company:analysisCompanyLabel(row,handRow)});
+  });
+ });
  return rides;
 }
 function renderDailyShiftRanking(rs,shift){
