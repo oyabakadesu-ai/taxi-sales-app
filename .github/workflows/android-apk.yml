@@ -350,9 +350,7 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
-          unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-arrivals.js'
-          unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-end-data.generated.js'
-          unzip -l "$APK" | grep -F 'assets/www/nagoya-subway-overnight.generated.js'
+          # Timetable data is intentionally not bundled; Assy reads official railway sites on demand.
       - name: Build signed release APK
         timeout-minutes: 20
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
