@@ -1346,10 +1346,13 @@ async function classifyReportBatchFiles(){
   for(let i=0;i<imageFiles.length;i++){
    const file=imageFiles[i];
    if(status)status.textContent='3枚中 '+(i+1)+'枚目を端末内AIで判定しています…';
-   let text='',engine='端末内AI・ML Kit',nativeGeometry=null,openCvGeometry=null;\n   // 文字認識とは別に、端末内OpenCVで表の罫線・領域を検出する。
+   let text='',engine='端末内AI・ML Kit',nativeGeometry=null,openCvGeometry=null;
+   // 文字認識とは別に、端末内OpenCVで表の罫線・領域を検出する。
    // Androidでは無料・端末内のML Kitを先に使い、通信型AIへ写真を送らない。
    try{
-    const cvPromise=analyzeDocumentImageWithOpenCV(file).catch(error=>({error:String(error&&error.message||error)}));\n    const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);\n    openCvGeometry=await cvPromise;
+    const cvPromise=analyzeDocumentImageWithOpenCV(file).catch(error=>({error:String(error&&error.message||error)}));
+    const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
+    openCvGeometry=await cvPromise;
     if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
     else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
