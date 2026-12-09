@@ -640,11 +640,31 @@ function performanceDateButton(r,hasRecord){
  const selected=r.date===performanceSelectedDate;
  return `<button class="${selected?'':'secondary'}" style="width:100%;display:flex;justify-content:space-between;align-items:center;margin:5px 0;text-align:left" onclick="selectPerformanceDate('${r.date}')"><span>${Number(r.date.slice(5,7))}月${Number(r.date.slice(8,10))}日（${w}） ${hasRecord?'・'+(r.shift||'勤務'): '・日報なし'}</span><b>${hasRecord?yen(r.sales):'—'}　›</b></button>`;
 }
+function getDailyDocumentBundle(date,allDocuments){
+ const docs=Array.isArray(allDocuments)?allDocuments:getSavedDocuments();
+ const sales=docs.filter(x=>x.type==='sales'&&x.date===date);
+ const details=docs.filter(x=>x.type==='detail'&&x.date===date);
+ const hands=docs.filter(x=>x.type==='handwritten'&&(x.date===date||details.some(d=>String(d.id)===String(x.pairedDetailId))));
+ const handForDetail=detail=>hands.find(h=>String(h.pairedDetailId)===String(detail.id))||
+  hands.find(h=>h.date===date&&h.pairingStatus==='matched')||null;
+ return {sales,details,hands,handForDetail};
+}
 function renderPerformanceDayDetail(date,monthRecords,targetElement){
  const detail=targetElement||document.getElementById('performanceDetail'),r=records.find(x=>x.date===date);
- const docs=typeof getSavedDocuments==='function'?getSavedDocuments().filter(x=>x.date===date):[];
- const detailDocs=docs.filter(x=>x.type==='detail');
+ const allDocs=typeof getSavedDocuments==='function'?getSavedDocuments():[];
+ const bundle=getDailyDocumentBundle(date,allDocs);
+ const docs=allDocs.filter(x=>x.date===date);
+ const detailDocs=bundle.details;
  let html=`<div class="panel" style="background:#f7fafc"><b>${date} の実績詳細</b>`;
+ const salesDoc=bundle.sales.slice().sort((a,b)=>String(b.savedAt||'').localeCompare(String(a.savedAt||'')))[0]||null;
+ const handwrittenMatched=bundle.hands.some(h=>h.pairingStatus==='matched'&&bundle.details.some(d=>String(d.id)===String(h.pairedDetailId)));
+ const handwrittenStatus=bundle.hands.length?(handwrittenMatched?'金額照合済み':bundle.hands.map(h=>h.pairingMessage||'照合待ち').join('／')):'未登録';
+ html+=`<div class="panel" style="margin-top:10px;background:#fff"><b>日報3帳票の統合状況</b><div class="formgrid" style="margin-top:8px">
+  <div><span class="muted">営業日報・表面</span><b>${salesDoc?'登録済み':'未登録'}</b></div>
+  <div><span class="muted">営業明細・印字裏面</span><b>${detailDocs.length}件／${detailDocs.reduce((n,d)=>n+(Array.isArray(d.rows)?d.rows.length:0),0)}行</b></div>
+  <div><span class="muted">運転日報・手書き裏面</span><b>${escapeHtml(handwrittenStatus)}</b></div>
+  <div><span class="muted">3帳票の状態</span><b>${salesDoc&&detailDocs.length&&handwrittenMatched?'照合完了': '確認・未登録あり'}</b></div>
+ </div>${salesDoc?`<small>表面の総営収 ${salesDoc.totalRevenue===null||salesDoc.totalRevenue===undefined?'未確認':yen(salesDoc.totalRevenue)}／給与対象営収 ${salesDoc.sales===null||salesDoc.sales===undefined?'未確認':yen(salesDoc.sales)}</small>`:''}</div>`;
  if(!r)html+='<p class="muted">この日の基本日報は未登録です。</p>';
  else html+=`<div class="formgrid" style="margin-top:9px">
   <div><span class="muted">勤務区分</span><b>${escapeHtml(r.shift||'—')}</b></div>
@@ -658,9 +678,12 @@ function renderPerformanceDayDetail(date,monthRecords,targetElement){
  detailDocs.forEach(doc=>{
   const rows=Array.isArray(doc.rows)?doc.rows:[];
   if(!rows.length){html+='<p class="muted">営業明細の帳票データは保存されています（乗車行の詳細表示は未対応の形式です）。</p>';return}
-  html+='<div style="overflow-x:auto"><table><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>迎</th><th>乗車地</th><th>降車地</th><th>km</th><th>売上</th></tr></thead><tbody>';
+  html+='<div style="overflow-x:auto"><table style="min-width:620px"><thead><tr><th>No.</th><th>乗車時刻</th><th>降車時刻</th><th>配車区分</th><th>乗車場所</th><th>降車場所</th><th>売上</th></tr></thead><tbody>';
+  const pairedHand=bundle.handForDetail(doc);
   rows.forEach((row,i)=>{const fare=row.fare??(row.cash!==null&&row.cash!==undefined&&row.ticket!==null&&row.ticket!==undefined&&row.card!==null&&row.card!==undefined?Number(row.cash)+Number(row.ticket)+Number(row.card):null);
-   html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(row.dispatchMark||'')}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${row.distance??'—'}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
+   const handMark=pairedHand&&Array.isArray(pairedHand.dispatchMarks)?pairedHand.dispatchMarks[i]:'';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row)||row.dispatchMark||'つばめ';
+   html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(dispatchLabel)}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
   });
   html+='</tbody></table></div>';
  });
