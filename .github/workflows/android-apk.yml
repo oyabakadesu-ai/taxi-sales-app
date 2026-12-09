@@ -48,6 +48,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      # Verify the release signing setup before any slow railway-data network jobs.
+      # The final APK is rebuilt and checked again after generated data is ready.
+      - name: Configure signing for early certificate check
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release-early.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release-early.jks" >> "$GITHUB_ENV"
+      - name: Build signed APK early to verify certificate before railway data
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        timeout-minutes: 20
+        run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
+      - name: Verify early APK package and signing certificate
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          test -n "$APKSIGNER"
+          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
+          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          "$APKSIGNER" verify --verbose "$APK"
+          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\\n' "$CERT_OUTPUT"
+          CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
+          unzip -t "$APK"
       - name: Inspect official subway voice timetable search form
         run: |
           python3 - <<'PY'
