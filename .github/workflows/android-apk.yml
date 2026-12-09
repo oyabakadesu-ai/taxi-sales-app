@@ -78,6 +78,38 @@ jobs:
           unzip -t "$APK"
       # Railway timetable fetching, PDF extraction, and timetable assertions are temporarily paused.
       # Existing railway UI/code/assets remain bundled; daily-report checks and APK signing stay active.
+      # Keep station-location and taxi-service-area datasets; these are not train-time data.
+      - name: Generate station location data
+        run: python3 scripts/build_station_data.py
+      - name: Build railway inventory limited to taxi service area
+        run: python3 scripts/build_area_railway_inventory.py
+      - name: Build subway station inventory limited to taxi service area
+        run: python3 scripts/build_area_subway_inventory.py
+      # Temporarily replace train timetable datasets with safe empty data.
+      # Railway cards and scripts remain present; unverified times are not shown.
+      - name: Create temporary empty railway timetable datasets
+        run: |
+          cat > android/app/src/main/assets/www/nagoya-subway-end-data.generated.js <<'EOF'
+          window.TSUBAME_NAGOYA_SUBWAY_END_DATA={lines:{}};
+          EOF
+          cat > android/app/src/main/assets/www/nagoya-subway-overnight.generated.js <<'EOF'
+          window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA={lines:{},serviceDateStart:null,serviceDateEnd:null};
+          EOF
+          cat > android/app/src/main/assets/www/meitetsu-last-arrivals.generated.js <<'EOF'
+          window.TSUBAME_MEITETSU_GENERATED={};
+          EOF
+          cat > android/app/src/main/assets/www/shinkansen-last-arrivals.generated.js <<'EOF'
+          window.TSUBAME_SHINKANSEN_GENERATED={status:'paused',arrivals:{}};
+          EOF
+          cat > android/app/src/main/assets/www/aonami-last-arrivals.generated.js <<'EOF'
+          window.TSUBAME_AONAMI_GENERATED={};
+          EOF
+          cat > android/app/src/main/assets/www/aichi-loop-last-arrivals.generated.js <<'EOF'
+          window.TSUBAME_AICHI_LOOP_ARRIVALS={};
+          EOF
+          cat > android/app/src/main/assets/www/linimo-last-arrivals.generated.js <<'EOF'
+          window.TSUBAME_LINIMO_GENERATED={};
+          EOF
       - name: Validate core app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
