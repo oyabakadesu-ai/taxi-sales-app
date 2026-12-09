@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
+    web.addJavascriptInterface(new DocumentAnalysisBridge(), "AndroidDocumentAnalysisBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
     web.addJavascriptInterface(new SubwayOfficialBridge(), "AndroidSubwayOfficialBridge");
@@ -1514,6 +1515,44 @@ public class MainActivity extends Activity {
         +"var f=window.__nativeOcrCallbacks['"+callbackId+"'];delete window.__nativeOcrCallbacks['"+callbackId+"'];"
         +"f("+org.json.JSONObject.quote(text)+","+org.json.JSONObject.quote(err)+");}";
       runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+  }
+
+
+  // OpenCVによる帳票画像解析。文字認識とは分離し、罫線・表領域の座標だけを端末内で返す。
+  private class DocumentAnalysisBridge {
+    @JavascriptInterface public void analyze(String base64,String callbackId) {
+      if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
+        deliverAnalysis(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
+      }
+      new Thread(() -> {
+        Bitmap bitmap=null;
+        try {
+          byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+          Bitmap decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+          if(decoded==null){deliverAnalysis(callbackId,"","画像を開けませんでした");return;}
+          int maxSide=1800;
+          float scale=Math.min(1f,(float)maxSide/Math.max(decoded.getWidth(),decoded.getHeight()));
+          if(scale<1f){
+            bitmap=Bitmap.createScaledBitmap(decoded,Math.max(1,Math.round(decoded.getWidth()*scale)),Math.max(1,Math.round(decoded.getHeight()*scale)),true);
+            decoded.recycle();
+          }else bitmap=decoded;
+          org.json.JSONObject result=OpenCvDocumentAnalyzer.analyze(bitmap);
+          deliverAnalysis(callbackId,result.toString(),"");
+        } catch(Exception e) {
+          android.util.Log.e("TsubameDocumentCV","帳票画像解析に失敗しました",e);
+          deliverAnalysis(callbackId,"","画像解析に失敗しました: "+e.getClass().getSimpleName());
+        } finally {
+          if(bitmap!=null && !bitmap.isRecycled())bitmap.recycle();
+        }
+      }).start();
+    }
+    private void deliverAnalysis(String callbackId,String value,String error) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,20}"))return;
+      String script="if(window.__documentAnalysisCallbacks&&window.__documentAnalysisCallbacks['"+callbackId+"']){"
+        +"var f=window.__documentAnalysisCallbacks['"+callbackId+"'];delete window.__documentAnalysisCallbacks['"+callbackId+"'];"
+        +"f("+org.json.JSONObject.quote(value==null?"":value)+","+org.json.JSONObject.quote(error==null?"":error)+");}";
+      runOnUiThread(() -> {if(web!=null)web.evaluateJavascript(script,null);});
     }
   }
 
