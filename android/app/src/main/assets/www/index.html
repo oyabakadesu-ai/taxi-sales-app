@@ -2869,12 +2869,12 @@ function renderDocumentPreview(d){
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+'<td><select aria-label="配車区分" onchange="updateDetailCell('+i+',\'dispatchLabel\',this.value)">'+['','つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+((x.dispatchLabel||x.dispatchMark||'')===v?'selected':'')+'>'+(v||'—')+'</option>').join('')+'</select></td>'+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
-   html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
+   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+'<td><select aria-label="配車区分" onchange="updateDetailCell('+i+',\'dispatchLabel\',this.value)">'+['','つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+((x.dispatchLabel||x.dispatchMark||'')===v?'selected':'')+'>'+(v||'—')+'</option>').join('')+'</select></td>'+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'</tr><tr><td colspan="7"><details><summary>支払内訳・取消・OCR原文</summary><div>現収 '+cell(i,'cash',x.cash,'number')+' チケット '+cell(i,'ticket',x.ticket,'number')+' カード／プリペイド '+cell(i,'card',x.card,'number')+' <label><input type="checkbox" aria-label="取消" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"> 取消</label></div><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></details></td></tr>';
+   html+=' ';
   });
   const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
   const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
-  html+='</tbody><tfoot><tr><th colspan="12">入力済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
+  html+='</tbody><tfoot><tr><th colspan="6">入力済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
