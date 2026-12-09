@@ -681,8 +681,10 @@ function renderPerformanceDayDetail(date,monthRecords,targetElement){
   html+='<div style="overflow-x:auto"><table style="min-width:620px"><thead><tr><th>No.</th><th>乗車時刻</th><th>降車時刻</th><th>配車区分</th><th>乗車場所</th><th>降車場所</th><th>売上</th></tr></thead><tbody>';
   const pairedHand=bundle.handForDetail(doc);
   rows.forEach((row,i)=>{const fare=row.fare??(row.cash!==null&&row.cash!==undefined&&row.ticket!==null&&row.ticket!==undefined&&row.card!==null&&row.card!==undefined?Number(row.cash)+Number(row.ticket)+Number(row.card):null);
-   const handMark=pairedHand&&Array.isArray(pairedHand.dispatchMarks)?pairedHand.dispatchMarks[i]:'';
-   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row)||row.dispatchMark||'つばめ';
+   const rowNumber=Number(row.rowNo??row.lineNo??i+1);
+   const handRow=pairedHand&&Array.isArray(pairedHand.handwrittenRows)?pairedHand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNumber):null;
+   const handMark=handRow?.dispatchProvider||row.dispatchProvider||'';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row)||handMark||row.dispatchMark||'つばめ';
    html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(dispatchLabel)}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
   });
   html+='</tbody></table></div>';
@@ -3223,8 +3225,8 @@ function renderDocumentPreview(d){
   const handwrittenRows=d.handwrittenRows||[];
   html+=row('行番号候補',handwrittenRows.length+'行');
   if(handwrittenRows.length){
-   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:520px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th></tr></thead><tbody>';
-   handwrittenRows.forEach((x,i)=>{html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td></tr>';});
+   html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:620px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th><th>配車区分</th></tr></thead><tbody>';
+   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select></td></tr>';});
    html+='</tbody></table></div></td></tr>';
   }
   html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
