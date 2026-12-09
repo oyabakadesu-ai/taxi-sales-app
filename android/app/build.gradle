@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.214 (fix Android versionCode downgrade)
+// Release build marker: Android 1.9.216 (on-device OpenCV document-line analysis)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -17,6 +17,8 @@ dependencies {
     implementation 'androidx.core:core:1.15.0'
     // 日本語帳票の端末内OCR。写真を外部サービスへ送信せずに認識する。
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    // OpenCV image analysis runs locally; it detects table rules and row/column geometry, not text.
+    implementation 'org.opencv:opencv:4.13.0'
 }
 
 def signingStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
@@ -39,8 +41,8 @@ android {
         applicationId 'jp.co.tsubame.taxi'
         minSdk 23
         targetSdk 28
-        versionCode 301
-        versionName '1.9.215'
+        versionCode 302
+        versionName '1.9.216'
     }
 
     signingConfigs {
