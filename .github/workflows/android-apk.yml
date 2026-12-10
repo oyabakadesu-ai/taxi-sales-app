@@ -96,6 +96,7 @@ jobs:
       - name: Build subway station inventory limited to taxi service area
         run: python3 scripts/build_area_subway_inventory.py
       - name: Verify generated railway station inventory and service-area boundaries
+        # Checks actual GIS-generated assets before packaging.
         run: python3 scripts/test_station_inventory.py --verify-generated
       - name: Inspect official Nagoya subway end timetable tables
         run: python3 scripts/inspect_nagoya_subway_end_pages.py
