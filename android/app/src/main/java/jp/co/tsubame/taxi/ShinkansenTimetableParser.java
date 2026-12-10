@@ -46,7 +46,7 @@ final class ShinkansenTimetableParser {
     if(!urls.containsKey("tokyo")||!urls.containsKey("osaka"))
       throw new IOException("JR東海公式ページから東西両方向の最新版PDFを確認できませんでした");
 
-    JSONObject arrivals=new JSONObject();
+    JSONObject arrivals=new JSONObject().put("weekday",new JSONObject()).put("holiday",new JSONObject());
     JSONObject departures=new JSONObject()
       .put("to_osaka",new JSONObject().put("weekday",new JSONArray()).put("holiday",new JSONArray()))
       .put("to_tokyo",new JSONObject().put("weekday",new JSONArray()).put("holiday",new JSONArray()));
@@ -60,17 +60,16 @@ final class ShinkansenTimetableParser {
           parsed+=parsePage(document,page,direction,dayValues,departureValues,urls.get(direction));
       }
       if(parsed==0)throw new IOException("名古屋駅の時刻欄を公式PDFから検出できませんでした: "+direction);
-      JSONObject directionResult=new JSONObject();
       for(String day:new String[]{"weekday","holiday"}){
         JSONObject last=dayValues.optJSONObject(day);
         if(last==null||!last.has("time"))throw new IOException("名古屋駅の最終到着候補が不足しています: "+direction+" "+day);
-        directionResult.put(day,last);
+        arrivals.getJSONObject(day).put(direction,last);
         JSONArray rows=departureValues.getJSONArray(day);
         if(rows.length()==0)throw new IOException("名古屋駅の発車行を確認できません: "+direction+" "+day);
         String key="tokyo".equals(direction)?"to_osaka":"to_tokyo";
         departures.getJSONObject(key).put(day,sortDepartures(rows));
       }
-      arrivals.put(direction,directionResult);
+
     }
     String note="JR東海公式の基本時刻表から抽出。臨時列車・季節・イベント等による変更や、基本時刻表に掲載されない列車は公式ページで確認してください。";
     return new JSONObject().put("ok",true).put("status","available").put("revision","公式サイト掲載最新版")
