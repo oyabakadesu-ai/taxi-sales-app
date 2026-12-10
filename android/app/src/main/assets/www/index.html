@@ -140,10 +140,10 @@ details.analysis-inline-detail:not([open]){display:none!important}
 <div id="headerDateTime" aria-live="off"></div>
 <nav id="appNav" aria-label="メインメニュー">
  <button type="button" data-page="home" aria-current="page">ホーム</button>
- <button type="button" data-page="performance">実績一覧</button>
- <button type="button" data-page="analysis">実績分析</button>
- <button type="button" data-page="reports">日報・写真</button>
  <button type="button" data-page="events">イベント</button>
+ <button type="button" data-page="reports">日報・写真</button>
+ <button type="button" data-page="analysis">実績分析</button>
+ <button type="button" data-page="performance">実績一覧</button>
  <button type="button" data-page="settings">設定</button>
 </nav>
 <main>
@@ -4218,8 +4218,8 @@ function venueTimeCapture(context,labels){
 }
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
- const label=(value)=>value||(times.matched?'未発表':'読み取り失敗');
- return '開始時刻：'+label(times.start)+' ／ 終了時刻：'+label(times.end)+(times.open?'（開場 '+times.open+'）':'');
+ const label=(value,unpublished)=>value||(unpublished?'未発表':'読み取り失敗');
+ return '開始時刻：'+label(times.start,times.startUnpublished)+' ／ 終了時刻：'+label(times.end,times.endUnpublished)+(times.open?'（開場 '+times.open+'）':'');
 }
 function venueParseMultiDayHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
@@ -4269,45 +4269,82 @@ function venueParseMultiDayHtml(html,existing){
 function venueEventStructuredTimes(source,event){
  const raw=String(source||''),title=String(event&&event.title||''),dateKey=String(event&&event.dateKey||'');
  let context='',matched=false,schemaStart='',schemaEnd='';
+ const hasDate=text=>{
+  if(!dateKey)return true;
+  const mmdd=dateKey.slice(5).replace('-','/'),month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
+  return text.includes(dateKey)||text.includes(mmdd)||text.includes(month+'月'+day+'日');
+ };
+ const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|終演|終了|未定|未発表|TBA)/i;
+ const contexts=[];
  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
    const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
-   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>(node.textContent||'').replace(/\s+/g,' ').trim())
-    .filter(text=>title&&text.includes(title)&&text.length<=1800);
-   const dated=candidates.filter(text=>!dateKey||text.includes(dateKey)||text.includes(dateKey.slice(5).replace('-','/'))||text.includes(Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日'));
-   const pool=dated.length?dated:candidates;
-   pool.sort((a,b)=>a.length-b.length);
-   if(pool.length){context=pool[0];matched=true;}
-   if(!context&&title){
+   const candidates=Array.from(doc.querySelectorAll(selectors)).filter(node=>title&&(node.textContent||'').includes(title));
+   matched=candidates.length>0;
+   candidates.forEach(node=>{
+    let current=node;
+    for(let depth=0;current&&current!==doc.body&&depth<=3;depth++,current=current.parentElement){
+     const text=(current.textContent||'').replace(/\s+/g,' ').trim();
+     if(text.length>1800||!text.includes(title))continue;
+     contexts.push({text,dated:hasDate(text),hasTime:timeMarker.test(text)});
+    }
+   });
+   if(!matched&&title){
     const body=(doc.body&&doc.body.textContent||'').replace(/\s+/g,' ').trim(),at=body.indexOf(title);
-    if(at>=0){context=body.slice(Math.max(0,at-220),Math.min(body.length,at+900));matched=true;}
+    if(at>=0){contexts.push({text:body.slice(Math.max(0,at-300),Math.min(body.length,at+1300)),dated:false,hasTime:false});matched=true;}
    }
-   const visit=v=>{
-    if(!v||typeof v!=='object')return;
-    if(Array.isArray(v)){v.forEach(visit);return;}
-    const name=String(v.name||'').trim();
-    if(title&&name&&(name.includes(title)||title.includes(name))){schemaStart=String(v.startDate||schemaStart);schemaEnd=String(v.endDate||schemaEnd);matched=true;}
-    Object.keys(v).forEach(k=>visit(v[k]));
+   const visit=value=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){value.forEach(visit);return;}
+    const name=String(value.name||'').trim();
+    if(title&&name&&(name.includes(title)||title.includes(name))){schemaStart=String(value.startDate||schemaStart);schemaEnd=String(value.endDate||schemaEnd);matched=true;}
+    Object.keys(value).forEach(key=>visit(value[key]));
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(script=>{try{visit(JSON.parse(script.textContent||''))}catch(e){}});
   }catch(e){}
  }else if(title){
   const at=raw.indexOf(title);
-  if(at>=0){context=raw.slice(Math.max(0,at-220),Math.min(raw.length,at+900));matched=true;}
+  if(at>=0){contexts.push({text:raw.slice(Math.max(0,at-300),Math.min(raw.length,at+1300)),dated:hasDate(raw),hasTime:false});matched=true;}
  }
+ contexts.sort((a,b)=>(Number(b.dated)-Number(a.dated))||(Number(b.hasTime)-Number(a.hasTime))||a.text.length-b.text.length);
+ context=(contexts.find(x=>x.dated&&x.hasTime)||contexts.find(x=>x.hasTime)||contexts.find(x=>x.dated)||contexts[0]||{}).text||'';
  const iso=value=>{
   const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);
   return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
  };
+ const explicitUnpublished=labels=>{
+  const pattern='(?:\[\s*(?:'+labels+')\s*\]|(?:'+labels+'))\s*[:：]?\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
+  return new RegExp(pattern,'i').test(context);
+ };
  const combined=context.match(/(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*((?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))\s*[／/]\s*((?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))/i);
+ const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\s*TIME)?');
+ const start=combined?normalizeVenueClock(combined[2]):(venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\s*TIME)?|STARTS?')||iso(schemaStart));
+ const end=venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\s*TIME)?|ENDS?')||iso(schemaEnd);
  return {
-  open:combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
-  start:combined?normalizeVenueClock(combined[2]):(venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart)),
-  end:venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd),
-  matched:matched
+  open,start,end,matched,
+  openUnpublished:!open&&explicitUnpublished('開場(?:時刻|時間)?|OPEN(?:\s*TIME)?'),
+  startUnpublished:!start&&explicitUnpublished('開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\s*TIME)?|STARTS?'),
+  endUnpublished:!end&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\s*TIME)?|ENDS?')
  };
 }
+function venueFindEventDetailPage(detailPages,event){
+ if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
+ const title=String(event.title||''),dateKey=String(event.dateKey||'');
+ const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
+ let best=null,bestScore=0;
+ detailPages.forEach(detail=>{
+  try{
+   const text=(new DOMParser().parseFromString(String(detail.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');
+   if(!title||!text.includes(title))return;
+   const dateMatch=text.includes(dateKey)||text.includes(dateKey.slice(5).replace('-','/'))||text.includes(month+'月'+day+'日');
+   const score=(dateMatch?10:1)+(timeMarkerForDetail(text)?2:0);
+   if(score>bestScore){best=detail;bestScore=score;}
+  }catch(e){}
+ });
+ return best;
+}
+function timeMarkerForDetail(text){return /(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|終演|終了|未定|未発表|TBA)/i.test(String(text||''));}
 function venueParseGrampusHtml(html){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html'),out=[],seen=new Set(),now=new Date();
  const rows=Array.from(doc.querySelectorAll('tr'));
@@ -4437,20 +4474,15 @@ function renderVenueEventPages(payload){
    const category=eventCategory(title,source.venue);if(category==='催事')return;
    if(/セミナー|講演会|研修会|説明会|相談会|小ホール|発表会/.test(title)&&!/フェス|ライブ|コンサート|EXPO|展示会|見本市/.test(title))return;
    let timeSource=activePage&&(activePage.html||activePage.text)||'';
-   if(source.venue==='IGアリーナ'&&activePage&&Array.isArray(activePage.detailPages)){
-    const detail=activePage.detailPages.find(d=>{
-     try{const text=(new DOMParser().parseFromString(String(d.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');return text.includes(title);}
-     catch(e){return false;}
-    });
-    if(detail)timeSource=detail.html;
-   }
+   const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title});
+   if(detail)timeSource=detail.html;
    const times=venueEventStructuredTimes(timeSource,{...ev,title});
    const startTime=times.start||ev.startTime||'';
    const eventMatched=times.matched||!!ev.startTime;
    const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category,open:times.open,start:startTime,end:times.end,
-    openStatus:times.open?'available':(eventMatched?'unpublished':'unreadable'),
-    startStatus:startTime?'available':(eventMatched?'unpublished':'unreadable'),
-    endStatus:times.end?'available':(eventMatched?'unpublished':'unreadable'),
+    openStatus:times.open?'available':(times.openUnpublished?'unpublished':'unreadable'),
+    startStatus:startTime?'available':(times.startUnpublished?'unpublished':'unreadable'),
+    endStatus:times.end?'available':(times.endUnpublished?'unpublished':'unreadable'),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
    if(!allEvents.some(x=>x.id===item.id))allEvents.push(item);
@@ -4460,7 +4492,7 @@ function renderVenueEventPages(payload){
   let content='';
   if(stale&&snippets.length)content='<p class="muted" style="margin:7px 0">最新情報の取得に失敗したため、前回取得した公式情報を表示しています。</p>';
   else if(page&&page.error&&!stale)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page.error)+'。公式ページで確認してください。</p>';
-  if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'<div class="muted" style="margin-top:3px">'+eventEscape(venueEventTimeInfo((source.venue==='IGアリーナ'&&activePage&&Array.isArray(activePage.detailPages)&&(activePage.detailPages.find(d=>{try{return (new DOMParser().parseFromString(String(d.html||''),'text/html').body.textContent||'').includes(String(x.title||''))}catch(e){return false}})||{}).html)||activePage.html||activePage.text,x))+'</div></li>').join('')+'</ul>';
+  if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'<div class="muted" style="margin-top:3px">'+eventEscape(venueEventTimeInfo((venueFindEventDetailPage(activePage&&activePage.detailPages,x)||{}).html||activePage.html||activePage.text,x))+'</div></li>').join('')+'</ul>';
   else if(!content&&pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
   else if(!content)content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、今後の開催日とイベント名を組み合わせられませんでした。公式情報を開いて確認してください。</p>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
