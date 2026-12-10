@@ -4582,7 +4582,7 @@ function renderVenueEventPages(payload){
    item.status=eventCancellationStatus(pageText,title);
    item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
    // 同一会場・同一イベントの開催日変更は旧日付を残さず、最新日程に置き換える。
-   const normalizeEventTitle=value=>String(value||'').normalize('NFKC').replace(/[\\s　・:：「」『』（）()【】]/g,'').toLowerCase();
+   const normalizeEventTitle=value=>String(value||'').normalize('NFKC').replace(/[\s　・:：「」『』（）()【】]/g,'').toLowerCase();
    const previousIndex=allEvents.findIndex(x=>x.venue===item.venue&&x.dateKey.slice(0,7)===targetMonth&&normalizeEventTitle(x.title)===normalizeEventTitle(item.title));
    if(previousIndex>=0)allEvents.splice(previousIndex,1);
    const sameIndex=allEvents.findIndex(x=>x.id===item.id);
