@@ -1,7 +1,7 @@
 {
-  "version": "1.9.222",
-  "versionName": "1.9.222",
-  "versionCode": 308,
+  "version": "1.9.223",
+  "versionName": "1.9.223",
+  "versionCode": 309,
   "updatedAt": "2026-12-10",
-  "releaseNotes": "イベント情報の表示先をイベントページに修正。アプリ内更新の旧版サイズ制限に対応したARM 64bit・32bit向けAPKを維持。"
+  "releaseNotes": "アプリ内更新の署名情報取得を改善。Android端末で新方式の署名情報を取得できない場合も旧方式で証明書を照合し、安全性を維持して更新できるよう修正。"
 }
