@@ -1368,7 +1368,7 @@ async function classifyReportBatchFiles(){
     if(status)status.textContent='端末内AIの結果が不足したため、予備OCRで判定しています… '+(i+1)+'/3';
     if(!worker){
      await loadOcrEngine();
-     worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='予備OCRで判定中… '+Math.round((m.progress||0)*100)+'%'}});
+     worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://appassets.androidplatform.net/ocr-data/',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='予備OCRで判定中… '+Math.round((m.progress||0)*100)+'%'}});
      await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
     }
     const url=URL.createObjectURL(file);
@@ -1888,7 +1888,7 @@ async function readReportPhoto(){
   // 営業日報は固定座標の数字欄だけを読むため、日本語モデルを読み込まず英数字モデルに限定する。
   // Android WebViewでの初期メモリ・ダウンロード量を抑える。
   ocrStage=type==='sales'?'数字OCRエンジン起動':'日本語OCRエンジン起動';
-  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{
+  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://appassets.androidplatform.net/ocr-data/',logger:m=>{
    if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
    else if(m.status)status.textContent='準備中：'+m.status;
   }});

@@ -15,6 +15,8 @@ configurations.configureEach {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
+    // Tesseract language assets are served from packaged APK assets; no runtime language-data CDN request.
+    implementation 'androidx.webkit:webkit:1.12.1'
     // 日本語帳票の端末内OCR。写真を外部サービスへ送信せずに認識する。
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     // OpenCV image analysis runs locally; it detects table rules and row/column geometry, not text.
@@ -87,3 +89,56 @@ android {
     }
 }
 // CI trigger: Android 1.9.214 must be installable over 1.9.212 (versionCode 299).
+
+
+// Package the same Tesseract 4.0.0 Japanese/English traineddata used by the current OCR setup.
+// The public model files are fetched only while building the APK, never with report photos or user data.
+def tesseractLanguageAssetDir = file("$projectDir/src/main/assets/www/ocr-data")
+def tesseractLanguageDownloads = [
+    "jpn.traineddata.gz": "https://tessdata.projectnaptha.com/4.0.0/jpn.traineddata.gz",
+    "eng.traineddata.gz": "https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz"
+]
+
+tasks.register("prepareTesseractLanguageData") {
+    outputs.files(tesseractLanguageDownloads.keySet().collect { new File(tesseractLanguageAssetDir, it) })
+    outputs.upToDateWhen {
+        tesseractLanguageDownloads.keySet().every {
+            def f = new File(tesseractLanguageAssetDir, it)
+            f.exists() && f.length() > 0
+        }
+    }
+    doLast {
+        tesseractLanguageAssetDir.mkdirs()
+        tesseractLanguageDownloads.each { name, sourceUrl ->
+            def target = new File(tesseractLanguageAssetDir, name)
+            if (target.exists() && target.length() > 0) {
+                logger.lifecycle("Tesseract language asset already present: " + name)
+            } else {
+                def temporary = new File(tesseractLanguageAssetDir, name + ".download")
+                def connection = new URL(sourceUrl).openConnection()
+                connection.connectTimeout = 20000
+                connection.readTimeout = 120000
+                connection.connect()
+                connection.inputStream.withCloseable { input ->
+                    temporary.withOutputStream { output -> output << input }
+                }
+                def header = new byte[2]
+                new FileInputStream(temporary).withCloseable { input ->
+                    if (input.read(header) != 2 || (header[0] & 0xff) != 0x1f || (header[1] & 0xff) != 0x8b) {
+                        temporary.delete()
+                        throw new GradleException("Downloaded Tesseract model is not a valid gzip file: " + name)
+                    }
+                }
+                if (!temporary.renameTo(target)) {
+                    temporary.delete()
+                    throw new GradleException("Could not install Tesseract language asset: " + name)
+                }
+                logger.lifecycle("Packaged Tesseract language asset: " + name + " (" + target.length() + " bytes)")
+            }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareTesseractLanguageData")
+}
