@@ -3991,7 +3991,7 @@ function venueParseOfficialHtml(html,venue){
   if(yearHint&&yearHint>=nowYear-1)return yearHint;
   const oldest=new Date(today);oldest.setDate(oldest.getDate()-90);
   const newest=new Date(today);newest.setDate(newest.getDate()+365);
-  const candidates=[nowYear-1,nowYear,nowYear+1].map(year=>new Date(year,month-1,1));
+  const candidates=[nowYear-1,nowYear,nowYear+1].map(year=>new Date(year,month-1,15));
   const eligible=candidates.filter(date=>date>=new Date(oldest.getFullYear(),oldest.getMonth(),1)&&date<=new Date(newest.getFullYear(),newest.getMonth()+1,0));
   eligible.sort((a,b)=>Math.abs(a-today)-Math.abs(b-today));
   return eligible.length?eligible[0].getFullYear():(yearHint||nowYear);
@@ -4303,9 +4303,13 @@ function venueParseMultiDayHtml(html,existing){
  const parseToken=(value,yearHint)=>{
   const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(][日月火水木金土祝][)）])?$/);
   if(!m)return null;
-  let year=m[1]?Number(m[1]):(yearHint||new Date().getFullYear());
   const month=Number(m[2]),day=Number(m[3]);
-  if(!m[1]&&yearHint===undefined){const now=new Date();if(month<now.getMonth())year++;}
+  let year=m[1]?Number(m[1]):(yearHint||new Date().getFullYear());
+  if(!m[1]&&yearHint===undefined){
+   const now=new Date(),oldest=new Date(now),newest=new Date(now);oldest.setDate(oldest.getDate()-90);newest.setDate(newest.getDate()+365);
+   const candidates=[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].map(y=>new Date(y,month-1,day)).filter(d=>d.getMonth()===month-1&&d.getDate()===day&&d>=new Date(oldest.getFullYear(),oldest.getMonth(),oldest.getDate())&&d<=new Date(newest.getFullYear(),newest.getMonth(),newest.getDate()));
+   candidates.sort((a,b)=>Math.abs(a-now)-Math.abs(b-now));if(candidates.length)year=candidates[0].getFullYear();
+  }
   const date=new Date(year,month-1,day);
   return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day?date:null;
  };
