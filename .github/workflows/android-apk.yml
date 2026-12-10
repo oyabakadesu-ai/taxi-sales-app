@@ -8,6 +8,10 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'scripts/build_station_data.py'
+      - 'scripts/build_area_railway_inventory.py'
+      - 'scripts/build_area_subway_inventory.py'
+      - 'scripts/test_station_inventory.py'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -34,6 +38,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Generate railway-only station data for the taxi service area
+        run: python3 scripts/build_station_data.py
+      - name: Build railway inventory with all line memberships
+        run: python3 scripts/build_area_railway_inventory.py
+      - name: Build subway station inventory limited to taxi service area
+        run: python3 scripts/build_area_subway_inventory.py
+      - name: Verify generated railway stations, route memberships, and service area
+        run: python3 scripts/test_station_inventory.py --verify-generated
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
