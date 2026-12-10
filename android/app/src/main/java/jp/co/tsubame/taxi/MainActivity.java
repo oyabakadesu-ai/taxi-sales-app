@@ -1293,7 +1293,7 @@ public class MainActivity extends Activity {
             "if(window.receiveAonamiTimetableData)window.receiveAonamiTimetableData(" +
             org.json.JSONObject.quote(payload) + ");", null);
         });
-      }).start();
+      }, "AonamiTimetableFetch").start();
     }
   }
 
