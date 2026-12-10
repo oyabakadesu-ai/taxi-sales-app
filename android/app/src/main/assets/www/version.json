@@ -1,7 +1,7 @@
 {
-  "version": "1.9.221",
-  "versionName": "1.9.221",
-  "versionCode": 307,
+  "version": "1.9.222",
+  "versionName": "1.9.222",
+  "versionCode": 308,
   "updatedAt": "2026-12-10",
-  "releaseNotes": "アプリ内更新の旧版サイズ制限に対応するため、Androidスマートフォン向けAPKをARM 64bit・32bitに最適化。日報読み取り・営業分析・イベント情報などの機能は維持。Intel系Android端末は対象外。"
+  "releaseNotes": "イベント情報の表示先をイベントページに修正。アプリ内更新の旧版サイズ制限に対応したARM 64bit・32bit向けAPKを維持。"
 }
