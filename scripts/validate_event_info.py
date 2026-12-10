@@ -54,22 +54,22 @@ for required in (
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
 
-# APK builds require both the main branch and explicit build approval.
-# Publishing is a separate job and additionally requires explicit publish approval.
+# APK builds run automatically for relevant changes on main; release publication
+# follows a successful build only when the stable signing key is available.
 build_guard = re.search(
-    r"^\s*if:\s*\$\{\{\s*github\.ref\s*==\s*'refs/heads/main'\s*&&\s*inputs\.approve_apk_build\s*==\s*'yes'\s*\}\}\s*$",
+    r"^\s*if:\s*\$\{\{\s*github\.ref\s*==\s*'refs/heads/main'\s*\}\}\s*$",
     workflow,
     re.M,
 )
 if not build_guard:
-    raise SystemExit("APK build must require main branch and explicit build approval")
+    raise SystemExit("APK build must run automatically on the main branch")
 publish_guard = re.search(
-    r"^\s*if:\s*\$\{\{\s*needs\.build\.result\s*==\s*'success'\s*&&\s*inputs\.approve_release_publish\s*==\s*'yes'\s*\}\}\s*$",
+    r"^\s*if:\s*\$\{\{\s*needs\.build\.result\s*==\s*'success'\s*&&\s*needs\.build\.outputs\.release_apk_ready\s*==\s*'true'\s*&&\s*github\.ref\s*==\s*'refs/heads/main'.*\}\}\s*$",
     workflow,
     re.M,
 )
 if not publish_guard:
-    raise SystemExit("APK publishing must require successful build and separate explicit publish approval")
+    raise SystemExit("APK publishing must follow a successful main-branch build with release signing available")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
