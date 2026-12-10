@@ -20,6 +20,7 @@ on:
       - 'scripts/build_area_railway_inventory.py'
       - 'scripts/build_area_subway_inventory.py'
       - 'scripts/build_station_data.py'
+      - 'scripts/test_station_inventory.py'
       - 'scripts/inspect_nagoya_subway_end_pages.py'
       - 'scripts/inspect_higashiyama_pocket_timetable_zip.py'
       - 'scripts/build_nagoya_subway_end_data.py'
@@ -94,6 +95,8 @@ jobs:
         run: python3 scripts/build_area_railway_inventory.py
       - name: Build subway station inventory limited to taxi service area
         run: python3 scripts/build_area_subway_inventory.py
+      - name: Verify generated railway station inventory and service-area boundaries
+        run: python3 scripts/test_station_inventory.py --verify-generated
       - name: Inspect official Nagoya subway end timetable tables
         run: python3 scripts/inspect_nagoya_subway_end_pages.py
       - name: Extract all official Nagoya subway end timetable rows
