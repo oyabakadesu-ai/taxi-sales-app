@@ -68,4 +68,28 @@ function get(st,date){
  };
 }
 window.TSUBAME_LINIMO_ARRIVALS={get,getNextDepartures,scheduleKey};
+window.receiveLinimoTimetableData=function(raw){
+ try{
+  const result=typeof raw==='string'?JSON.parse(raw):raw;
+  if(!result||!result.ok||!result.stations||!result.departures||Object.keys(result.stations).length!==9)
+   throw new Error(result&&result.error?result.error:'リニモ公式時刻表の駅別データが不足しています');
+  window.TSUBAME_LINIMO_GENERATED=result;
+  window.TSUBAME_LINIMO_RETRIEVED_AT=result.retrievedAt||Date.now();
+  window.TSUBAME_LINIMO_FETCH_ERROR=null;
+  if(typeof refresh==='function')refresh();
+ }catch(error){
+  delete window.TSUBAME_LINIMO_GENERATED;
+  window.TSUBAME_LINIMO_FETCH_ERROR=error&&error.message?error.message:String(error);
+  console.warn('リニモ公式時刻表の取得・解析に失敗:',error);
+  if(typeof refresh==='function')refresh();
+ }
+};
+let linimoLastRequestAt=0;
+window.requestLinimoTimetables=function(force){
+ if(!force&&Date.now()-linimoLastRequestAt<30*60*1000)return;
+ linimoLastRequestAt=Date.now();
+ const bridge=window.AndroidLinimoTimetableBridge;
+ if(bridge&&bridge.fetchLinimoTimetables)bridge.fetchLinimoTimetables();
+};
+window.requestLinimoTimetables(false);
 })();
