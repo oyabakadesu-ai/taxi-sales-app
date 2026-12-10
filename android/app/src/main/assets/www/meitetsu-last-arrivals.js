@@ -6,6 +6,19 @@
 (function(){
  'use strict';
  const SOURCE_ROOT='https://www.meitetsu.co.jp/train/timetable/__icsFiles/afieldfile/2026/02/25/';
+ const CACHE_KEY='tsubame_meitetsu_timetable_cache_v1';
+ // 以前に正常取得した公式時刻表があれば、通信前に端末内キャッシュから復元する。
+ try{
+  const cachedText=window.localStorage?window.localStorage.getItem(CACHE_KEY):null;
+  if(cachedText){
+   const cached=JSON.parse(cachedText);
+   if(cached&&cached._departures){
+    window.TSUBAME_MEITETSU_GENERATED=cached;
+    window.TSUBAME_MEITETSU_CACHE_STALE=true;
+    window.TSUBAME_MEITETSU_RETRIEVED_AT=cached.retrievedAt||null;
+   }
+  }
+ }catch(error){console.warn('名鉄時刻表の端末内キャッシュを読み込めません:',error);}
  const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{});
  const holidays2026=new Set([
   '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
@@ -95,6 +108,7 @@
   const rows=Array.isArray(item[type])?item[type]:(type==='holiday'?(item.weekday||[]):[]);
   let queryTotal=d.getHours()*60+d.getMinutes()+(d.getHours()<4?1440:0);
   if(d.getSeconds()>0||d.getMilliseconds()>0)queryTotal++;
+  const retrievedAt=window.TSUBAME_MEITETSU_RETRIEVED_AT||(window.TSUBAME_MEITETSU_GENERATED||{}).retrievedAt||null;
   return rows.map(row=>{
    const times=(row.times||[]).map(time=>{
     const match=String(time).match(/^(\d{1,2}):(\d{2})$/);
@@ -109,7 +123,9 @@
     next:future.length?future[0].time:null,
     isLast:future.length===1,
     hasSchedule:times.length>0,
-    sourceUrl:row.sourceUrl||''
+    sourceUrl:row.sourceUrl||'',
+    stale:window.TSUBAME_MEITETSU_CACHE_STALE===true,
+    retrievedAt:retrievedAt
    };
   });
  }
@@ -145,7 +161,10 @@
    const result=typeof raw==='string'?JSON.parse(raw):raw;
    if(!result||!result.ok||!result._departures)throw new Error(result&&result.error?result.error:'名鉄時刻表を取得できませんでした');
    window.TSUBAME_MEITETSU_GENERATED=result;
+   window.TSUBAME_MEITETSU_CACHE_STALE=false;
    window.TSUBAME_MEITETSU_RETRIEVED_AT=result.retrievedAt||Date.now();
+   try{if(window.localStorage)window.localStorage.setItem(CACHE_KEY,JSON.stringify(result));}
+   catch(cacheError){console.warn('名鉄時刻表を端末内に保存できません:',cacheError);}
    if(typeof refresh==='function')refresh();
   }catch(error){console.warn('名鉄公式時刻表の取得・解析に失敗:',error);}
  };
