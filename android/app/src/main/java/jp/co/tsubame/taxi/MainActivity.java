@@ -774,25 +774,33 @@ public class MainActivity extends Activity {
                 html=downloadVenueHtml(pages[index][1]);
               }
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
-              if("IGアリーナ".equals(pages[index][0])){
-                org.json.JSONArray detailPages=new org.json.JSONArray();
-                java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
-                java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
-                  .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]*/events/\\d+/?(?:\\?[^'\\\"]*)?)['\\\"]")
-                  .matcher(html);
-                while(detailMatcher.find()&&detailUrls.size()<12){
-                  String href=detailMatcher.group(1).replace("&amp;","&");
-                  try{detailUrls.add(new URL(new URL(pages[index][1]),href).toString());}catch(Exception ignored){}
-                }
-                for(String detailUrl:detailUrls){
-                  try{
-                    org.json.JSONObject detail=new org.json.JSONObject();
-                    detail.put("url",detailUrl);detail.put("html",downloadVenueHtml(detailUrl));
-                    detailPages.put(detail);
-                  }catch(Exception ignored){}
-                }
-                item.put("detailPages",detailPages);
+              org.json.JSONArray detailPages=new org.json.JSONArray();
+              java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
+              URL baseUrl=new URL(pages[index][1]);
+              java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
+                .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
+                .matcher(html);
+              while(detailMatcher.find()&&detailUrls.size()<6){
+                String href=detailMatcher.group(1).replace("&amp;","&").trim();
+                if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
+                try{
+                  URL detailUrl=new URL(baseUrl,href);
+                  if(!baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost()))continue;
+                  String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
+                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/).*"))continue;
+                  if(baseUrl.getPath().equals(detailUrl.getPath())&&
+                     (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;
+                  detailUrls.add(detailUrl.toString());
+                }catch(Exception ignored){}
               }
+              for(String detailUrl:detailUrls){
+                try{
+                  org.json.JSONObject detail=new org.json.JSONObject();
+                  detail.put("url",detailUrl);detail.put("html",downloadVenueHtml(detailUrl));
+                  detailPages.put(detail);
+                }catch(Exception ignored){}
+              }
+              item.put("detailPages",detailPages);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }
