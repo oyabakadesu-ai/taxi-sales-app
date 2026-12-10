@@ -3952,7 +3952,7 @@ function venueUpcomingSnippets(raw,venue){
 function venueParseOfficialHtml(html,venue){
  const today=new Date();today.setHours(0,0,0,0);
  const nowYear=today.getFullYear(),nowMonth=today.getMonth()+1,found=[];
- let contextYear=nowYear,contextMonth=0;
+ let contextYear=0,contextMonth=0;
  const fullRe=/(20\d{2})\s*[./年-]\s*(\d{1,2})[./月-]\s*(\d{1,2})日?/;
  const zeppDateRe=/(20\d{2})\s+(\d{1,2})[./](\d{1,2})/;
  const monthDayRe=/(?<![\d])([0-1]?\d)[./月]([0-3]?\d)日?/;
