@@ -6,19 +6,8 @@
 (function(){
  'use strict';
  const SOURCE_ROOT='https://www.meitetsu.co.jp/train/timetable/__icsFiles/afieldfile/2026/02/25/';
- const CACHE_KEY='tsubame_meitetsu_timetable_cache_v1';
- // 以前に正常取得した公式時刻表があれば、通信前に端末内キャッシュから復元する。
- try{
-  const cachedText=window.localStorage?window.localStorage.getItem(CACHE_KEY):null;
-  if(cachedText){
-   const cached=JSON.parse(cachedText);
-   if(cached&&cached._departures){
-    window.TSUBAME_MEITETSU_GENERATED=cached;
-    window.TSUBAME_MEITETSU_CACHE_STALE=true;
-    window.TSUBAME_MEITETSU_RETRIEVED_AT=cached.retrievedAt||null;
-   }
-  }
- }catch(error){console.warn('名鉄時刻表の端末内キャッシュを読み込めません:',error);}
+ // 時刻表データは公式サイトから取得し、アプリ実行中のメモリだけで扱う。
+ // APK・assetsへ時刻表データを同梱せず、端末にも永続保存しない。
  const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{});
  const holidays2026=new Set([
   '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
@@ -124,7 +113,7 @@
     isLast:future.length===1,
     hasSchedule:times.length>0,
     sourceUrl:row.sourceUrl||'',
-    stale:window.TSUBAME_MEITETSU_CACHE_STALE===true,
+    stale:false,
     retrievedAt:retrievedAt
    };
   });
@@ -134,7 +123,7 @@
   const d=date instanceof Date?date:new Date(date||Date.now());
   // 公式路線別時刻表は現在も2026年3月14日改正として掲載。現行データを表示する。
   const name=normalizeName(st.name);
-  const item=schedules[name];
+  const item=(window.TSUBAME_MEITETSU_GENERATED||schedules)[name];
   if(!item)return null;
   const op=[st.operator,st.network,st.line,st.brand].filter(Boolean).join(' ');
   if(!/名古屋鉄道|名鉄|Meitetsu/i.test(op))return null;
@@ -161,12 +150,13 @@
    const result=typeof raw==='string'?JSON.parse(raw):raw;
    if(!result||!result.ok||!result._departures)throw new Error(result&&result.error?result.error:'名鉄時刻表を取得できませんでした');
    window.TSUBAME_MEITETSU_GENERATED=result;
-   window.TSUBAME_MEITETSU_CACHE_STALE=false;
    window.TSUBAME_MEITETSU_RETRIEVED_AT=result.retrievedAt||Date.now();
-   try{if(window.localStorage)window.localStorage.setItem(CACHE_KEY,JSON.stringify(result));}
-   catch(cacheError){console.warn('名鉄時刻表を端末内に保存できません:',cacheError);}
+   window.TSUBAME_MEITETSU_FETCH_ERROR=null;
    if(typeof refresh==='function')refresh();
-  }catch(error){console.warn('名鉄公式時刻表の取得・解析に失敗:',error);}
+  }catch(error){
+   window.TSUBAME_MEITETSU_FETCH_ERROR=error&&error.message?error.message:String(error);
+   console.warn('名鉄公式時刻表の取得・解析に失敗:',error);
+  }
  };
  let meitetsuLastRequestAt=0;
  window.requestMeitetsuTimetables=function(force){
