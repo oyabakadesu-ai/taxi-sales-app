@@ -4279,12 +4279,15 @@ function venueEventDateMatches(value,dateKey){
  const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
  const full=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
  if(full.test(text))return true;
- // 一部の公式月間予定表は「2026年12月」の見出しと「12日」の行を分けている。
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
- if(!heading)return false;
- const tail=heading[1];
- if(/(?:20\d{2}[年./-]|(?:^|[^0-9])\d{1,2}[./月-]\d{1,2})/.test(tail))return false;
- return new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tail);
+ if(heading){
+  const tail=heading[1];
+  if(/(?:20\d{2}[年./-]|(?:^|[^0-9])\d{1,2}[./月-]\d{1,2})/.test(tail))return false;
+  if(new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tail))return true;
+ }
+ // 年が省略された会場独自ページは、別年表記がない場合に限り月日を照合する。
+ if(/20\d{2}/.test(text))return false;
+ return new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'日?(?=$|[^0-9])').test(text);
 }
 function venueEventStructuredTimes(source,event){
  const raw=String(source||''),title=String(event&&event.title||''),dateKey=String(event&&event.dateKey||'');
@@ -4298,9 +4301,7 @@ function venueEventStructuredTimes(source,event){
   const values=[];
   const addAttrs=el=>{
    if(!el||!el.getAttribute)return;
-   ['datetime','content','aria-label','title','data-start','data-end','data-start-time','data-end-time'].forEach(key=>{
-    const value=el.getAttribute(key);if(value)values.push(value);
-   });
+   ['datetime','content','aria-label','title','data-start','data-end','data-start-time','data-end-time'].forEach(key=>{const value=el.getAttribute(key);if(value)values.push(value);});
   };
   addAttrs(node);
   if(node&&node.querySelectorAll)node.querySelectorAll('[datetime],[content],[aria-label],[data-start],[data-end],[data-start-time],[data-end-time]').forEach(addAttrs);
@@ -4348,10 +4349,10 @@ function venueEventStructuredTimes(source,event){
  };
  const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
  const combined=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i').exec(context);
- const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
- let start=combined?normalizeVenueClock(combined[2]):(venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
- let finish=venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
- // ラベルなしの時刻は明示された時間範囲だけ採用し、周辺の無関係な時刻を流用しない。
+ const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
+ const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
+ let start=combined?normalizeVenueClock(combined[2]):(venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||beforeLabel('試合開始|TIP\\s*OFF')||iso(schemaStart));
+ let finish=venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||beforeLabel('試合終了|終演|終了')||iso(schemaEnd);
  const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
  if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
  let endInvalid=false;
@@ -4361,7 +4362,8 @@ function venueEventStructuredTimes(source,event){
  }
  return {
   open,start,end:finish,matched,endInvalid,
-  openUnpublished:!open&&explicitUnpublished('開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
+  endType:/最終入場/.test(context)?'last-admission':'',
+  openUnpublished:!open&&explicitUnpublished('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
   startUnpublished:!start&&explicitUnpublished('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?'),
   endUnpublished:!finish&&!endInvalid&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')
  };
@@ -4437,7 +4439,7 @@ function loadEventCalendarCache(){
 }
 function eventTimeLabel(event,key){
  const value=String(event&&event[key]||'').trim();
- if(value)return value;
+ if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':value;
  const status=event&&event[key+'Status'];
  if(status==='unreadable')return '取得失敗';
  if(status==='invalid')return '時刻情報に不整合';
@@ -4526,7 +4528,7 @@ function renderVenueEventPages(payload){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
-   const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,open:times.open,start:startTime,end:endTime,
+   const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
     openStatus:times.open?'available':(times.openUnpublished?'unpublished':'unreadable'),
     startStatus:startTime?'available':(times.startUnpublished?'unpublished':'unreadable'),
     endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished?'unpublished':'unreadable')),
