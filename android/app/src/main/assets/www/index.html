@@ -4266,15 +4266,18 @@ function venueParseMultiDayHtml(html,existing){
  }
  return result.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
 }
+function venueEventDateMatches(value,dateKey){
+ const text=String(value||''),key=String(dateKey||'');
+ const match=key.match(/^(20\d{2})-(\d{2})-(\d{2})$/);
+ if(!match)return false;
+ const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
+ const pattern=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
+ return pattern.test(text);
+}
 function venueEventStructuredTimes(source,event){
  const raw=String(source||''),title=String(event&&event.title||''),dateKey=String(event&&event.dateKey||'');
  let context='',matched=false,schemaStart='',schemaEnd='';
- const hasDate=text=>{
-  if(!dateKey)return false;
-  const value=String(text||''),month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
-  return value.includes(dateKey)||value.includes(dateKey.slice(5).replace('-','/'))||
-   value.includes(month+'月'+day+'日')||value.includes(month+'/'+day)||value.includes(month+'.'+day);
- };
+ const hasDate=text=>venueEventDateMatches(text,dateKey);
  const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|終演|終了|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-))/i;
  const contexts=[];
  const attrText=node=>{
@@ -4373,15 +4376,13 @@ function venueEventStructuredTimes(source,event){
 function venueFindEventDetailPage(detailPages,event){
  if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
  const title=String(event.title||''),dateKey=String(event.dateKey||'');
- const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
  if(!title||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return null;
  let best=null,bestScore=-1;
  detailPages.forEach(detail=>{
   try{
    const text=(new DOMParser().parseFromString(String(detail.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');
    if(!text.includes(title))return;
-   const dateMatch=text.includes(dateKey)||text.includes(dateKey.slice(5).replace('-','/'))||
-    text.includes(month+'月'+day+'日')||text.includes(month+'/'+day)||text.includes(month+'.'+day);
+   const dateMatch=venueEventDateMatches(text,dateKey);
    if(!dateMatch)return;
    const score=(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
    if(score>bestScore){best=detail;bestScore=score;}
