@@ -136,9 +136,9 @@ final class LinimoTimetableParser {
           for(HourMark mark:hours)if(Math.abs(mark.y-row.y)<Math.abs(nearest.y-row.y))nearest=mark;
           for(MinuteColor value:row.values){
             int service=nearest.hour*60+value.minute+(nearest.hour<4?1440:0);
-            if("black".equals(value.color)){result.weekday1.add(service);result.weekday2.add(service);result.holiday.add(service);}
-            else if("green".equals(value.color))result.weekday1.add(service);
-            else if("red".equals(value.color)){result.weekday2.add(service);result.holiday.add(service);}
+            if("black".equals(value.color)){result.blackCount++;result.weekday1.add(service);result.weekday2.add(service);result.holiday.add(service);}
+            else if("green".equals(value.color)){result.greenCount++;result.weekday1.add(service);}
+            else if("red".equals(value.color)){result.redCount++;result.weekday2.add(service);result.holiday.add(service);}
           }
         }
       }finally{bitmap.recycle();}
@@ -146,6 +146,8 @@ final class LinimoTimetableParser {
     result.normalize();
     if(result.weekday1.isEmpty()||result.weekday2.isEmpty()||result.holiday.isEmpty())
       throw new IOException("リニモ時刻表の平日・土休日3種類をすべて確認できませんでした");
+    if(result.greenCount==0||result.redCount==0)
+      throw new IOException("リニモ時刻表の赤・緑の色分けを判別できませんでした。誤ったダイヤを表示しないため停止します");
     return result;
   }
 
@@ -211,6 +213,7 @@ final class LinimoTimetableParser {
   private static final class TimeRow{final float y;final List<MinuteColor> values=new ArrayList<>();TimeRow(float y){this.y=y;}}
   private static final class ScheduleSet{
     final List<Integer> weekday1=new ArrayList<>(),weekday2=new ArrayList<>(),holiday=new ArrayList<>();
+    int redCount=0,greenCount=0,blackCount=0;
     void normalize(){sortUnique(weekday1);sortUnique(weekday2);sortUnique(holiday);}
     List<Integer> forKey(String key){return "weekday1".equals(key)?weekday1:"weekday2".equals(key)?weekday2:holiday;}
     private static void sortUnique(List<Integer> values){Collections.sort(values);for(int i=values.size()-1;i>0;i--)if(values.get(i).equals(values.get(i-1)))values.remove(i);}
