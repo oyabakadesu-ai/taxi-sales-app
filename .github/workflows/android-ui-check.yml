@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/app/src/main/assets/www/index.html'
       - 'scripts/validate_android_ui.py'
+      - 'scripts/validate_event_info.py'
       - '.github/workflows/android-ui-check.yml'
   workflow_dispatch:
 
@@ -22,3 +23,5 @@ jobs:
           node-version: '20'
       - name: Validate inline analysis and ranking behavior
         run: python3 scripts/validate_android_ui.py
+      - name: Validate event time parsing and detail drill-down
+        run: python3 scripts/validate_event_info.py
