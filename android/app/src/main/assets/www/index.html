@@ -4352,7 +4352,7 @@ function venueEventStructuredTimes(source,event){
  const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
  let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
- let finish=beforeLabel('試合終了|終演|終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
+ let finish=beforeLabel('試合終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
  const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
  if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
  let endInvalid=false;
