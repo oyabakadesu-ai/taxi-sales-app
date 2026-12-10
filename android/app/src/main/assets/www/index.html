@@ -4369,7 +4369,7 @@ function venueEventStructuredTimes(source,event){
  };
 }
 function venueEventTitleMatchScore(source,title){
- const normalize=value=>String(value||'').normalize('NFKC').replace(/システムインテグレーション/g,'SI').toLowerCase().replace(/[\\s　、。，．・：:;；!！?？「」『』（）()\\[\\]【】〈〉《》'\"’“”〜～ー‐‑–—_／/]/g,'');
+ const normalize=value=>String(value||'').normalize('NFKC').replace(/システムインテグレーション/g,'SI').toLowerCase().replace(/[\s　、。，．・：:;；!！?？「」『』（）()\[\]【】〈〉《》'"’“”〜～ー‐‑–—_／/]/g,'');
  const parts=String(title||'').split(/[／/]/).map(normalize).filter(x=>x.length>=4);
  const raw=String(source||'');
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
