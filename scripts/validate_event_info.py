@@ -116,6 +116,7 @@ assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
 assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
 assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
+assert.strictEqual(eventTimeLabel({end:'20:00',endType:'last-admission'}, 'end'), '20:00（最終入場）');
 
 const cases = [
   {
