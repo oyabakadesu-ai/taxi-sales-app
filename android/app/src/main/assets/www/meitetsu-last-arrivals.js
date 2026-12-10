@@ -6,41 +6,7 @@
 (function(){
  'use strict';
  const SOURCE_ROOT='https://www.meitetsu.co.jp/train/timetable/__icsFiles/afieldfile/2026/02/25/';
- const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{}, {
-  '徳重・名古屋芸大':{
-   line:'犬山線',
-   weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_W2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_W1.pdf'}
-   ],
-   holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:40',pdf:'20260314_IY_H2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'23:57',pdf:'20260314_IY_H1.pdf'}
-   ]
-  },
-  '西春':{
-   line:'犬山線',
-   weekday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:43',pdf:'20260314_IY_W2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'00:08',pdf:'20260314_IY_W1.pdf'}
-   ],
-   holiday:[
-    {direction:'名鉄岐阜方面から到着',time:'23:42',pdf:'20260314_IY_H2.pdf'},
-    {direction:'名鉄名古屋方面から到着',time:'00:08',pdf:'20260314_IY_H1.pdf'}
-   ]
-  },
-  '渕高':{
-   line:'尾西線',
-   weekday:[
-    {direction:'津島方面から到着',time:'23:37',pdf:'20260314_BS_W2.pdf'},
-    {direction:'名鉄一宮方面から到着',time:'23:52',pdf:'20260314_BS_W1.pdf'}
-   ],
-   holiday:[
-    {direction:'津島方面から到着',time:'23:36',pdf:'20260314_BS_H2.pdf'},
-    {direction:'名鉄一宮方面から到着',time:'23:51',pdf:'20260314_BS_H1.pdf'}
-   ]
-  }
- });
+ const schedules=Object.assign({},window.TSUBAME_MEITETSU_GENERATED||{});
  const holidays2026=new Set([
   '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
   '2026-04-29','2026-05-03','2026-05-04','2026-05-05','2026-05-06',
@@ -174,4 +140,22 @@
   };
  }
  window.TSUBAME_MEITETSU_ARRIVALS={get:get,getNextDepartures:getNextDepartures,dayType:dayType,selectSchedule:selectSchedule};
+ window.receiveMeitetsuTimetableData=function(raw){
+  try{
+   const result=typeof raw==='string'?JSON.parse(raw):raw;
+   if(!result||!result.ok||!result._departures)throw new Error(result&&result.error?result.error:'名鉄時刻表を取得できませんでした');
+   window.TSUBAME_MEITETSU_GENERATED=result;
+   window.TSUBAME_MEITETSU_RETRIEVED_AT=result.retrievedAt||Date.now();
+   if(typeof refresh==='function')refresh();
+  }catch(error){console.warn('名鉄公式時刻表の取得・解析に失敗:',error);}
+ };
+ window.requestMeitetsuTimetables=function(){
+  const bridge=window.AndroidMeitetsuTimetableBridge;
+  const stations=window.TSUBAME_STATION_DATA&&Array.isArray(window.TSUBAME_STATION_DATA.stations)
+   ?window.TSUBAME_STATION_DATA.stations.filter(st=>/名古屋鉄道|名鉄|Meitetsu/i.test([st.operator,st.network,st.line,st.brand].filter(Boolean).join(' '))).map(st=>String(st.name||'').replace(/駅$/,'').trim()).filter(Boolean)
+   :[];
+  const names=Array.from(new Set(stations));
+  if(bridge&&names.length)bridge.fetchMeitetsuTimetables(JSON.stringify(names));
+ };
+ window.requestMeitetsuTimetables();
 })();
