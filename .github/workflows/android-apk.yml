@@ -29,6 +29,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Generate offline station locations and service-area railway inventory
+        run: |
+          python3 scripts/build_station_data.py
+          python3 scripts/build_area_railway_inventory.py
+          test -s android/app/src/main/assets/www/station-data.js
+          test -s android/app/src/main/assets/www/area-railway-inventory.generated.js
+          echo "Offline station data and service-area railway inventory generated"
       - name: Test Meitetsu online-only timetable processing
         run: |
           node scripts/test_meitetsu_last_arrivals.js
@@ -362,6 +369,8 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           unzip -l "$APK" | grep -F 'assets/www/index.html'
           unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
+          unzip -l "$APK" | grep -F 'assets/www/station-data.js'
+          unzip -l "$APK" | grep -F 'assets/www/area-railway-inventory.generated.js'
           # Generated timetable payloads must not be packaged; keep station locations and live-site parsers.
           for asset in nagoya-subway-end-data.generated.js nagoya-subway-overnight.generated.js meitetsu-last-arrivals.generated.js aonami-last-arrivals.generated.js aichi-loop-last-arrivals.generated.js linimo-last-arrivals.generated.js shinkansen-last-arrivals.generated.js; do
             if unzip -l "$APK" | grep -F "assets/www/$asset"; then
