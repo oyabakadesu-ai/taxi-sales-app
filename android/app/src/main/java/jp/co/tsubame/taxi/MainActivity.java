@@ -735,10 +735,26 @@ public class MainActivity extends Activity {
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
+    // 会場ページからリンクされた、確認済みの公式主催者・自治体ドメインのみ追加取得する。
+    private boolean isTrustedVenueEventHost(String venue,String baseHost,String candidateHost){
+      String base=baseHost==null?"":baseHost.toLowerCase(java.util.Locale.ROOT);
+      String host=candidateHost==null?"":candidateHost.toLowerCase(java.util.Locale.ROOT);
+      if(host.equals(base))return true;
+      String[] allowed=new String[0];
+      if("Aichi Sky Expo".equals(venue))
+        allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
+      else if("IGアリーナ".equals(venue))
+        allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
+      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
+        allowed=new String[]{"fuyusupo.jp"};
+      for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
+      return false;
+    }
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
@@ -770,25 +786,36 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<6){
+              while(detailMatcher.find()&&detailUrls.size()<3){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
                   URL detailUrl=new URL(baseUrl,href);
-                  if(!baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost()))continue;
+                  if(!("http".equalsIgnoreCase(detailUrl.getProtocol())||"https".equalsIgnoreCase(detailUrl.getProtocol())))continue;
+                  boolean sameHost=baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost());
+                  if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),detailUrl.getHost()))continue;
                   String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
-                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/).*"))continue;
+                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/|/contents/|/press-release/|/calendar/|/site/|/lp/|/challenge/|/competition/|/news/|/article/|/topics/).*"))continue;
+                  if(!sameHost&&path.equals("/"))continue;
                   if(baseUrl.getPath().equals(detailUrl.getPath())&&
                      (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;
                   detailUrls.add(detailUrl.toString());
                 }catch(Exception ignored){}
               }
+              java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
               for(String detailUrl:detailUrls){
-                try{
+                final String requestedDetailUrl=detailUrl;
+                detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
-                  detail.put("url",detailUrl);detail.put("html",downloadVenueHtml(detailUrl));
-                  detailPages.put(detail);
-                }catch(Exception ignored){}
+                  detail.put("url",requestedDetailUrl);
+                  detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
+                  return detail;
+                }));
+              }
+              for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
+                try{
+                  detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
+                }catch(Exception ignored){future.cancel(true);}
               }
               item.put("detailPages",detailPages);
             }catch(Exception e){
@@ -798,6 +825,7 @@ public class MainActivity extends Activity {
           }).start();
         }
         try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
         final String payload=array.toString();
@@ -1037,17 +1065,31 @@ public class MainActivity extends Activity {
   // 会場ごとのHTML構造を端末内WebViewで解析するため、テキスト化前のHTMLを返す。
   // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
   private String downloadVenueHtml(String address) throws IOException {
+    return downloadVenueHtml(address,20000,25000);
+  }
+
+  private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
-    String host=parsed.getHost();
-    if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
-       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"www.aichiskyexpo.com".equals(host)||"aichiskyexpo.com".equals(host)||"portmesse.com".equals(host)||"www.portmesse.com".equals(host)||"nagoya-grampus.jp".equals(host)||"www.nagoya-grampus.jp".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
-      throw new IOException("許可されていない情報源です");
-    HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
-    c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
-    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-    c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+    HttpURLConnection c=null;
     try{
-      int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("HTTP "+code);
+      for(int redirect=0;redirect<=5;redirect++){
+        if(!"https".equalsIgnoreCase(parsed.getProtocol()))throw new IOException("HTTPS以外への接続・転送は許可されていません");
+        if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
+        c=(HttpURLConnection)parsed.openConnection();
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+        c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+        int code=c.getResponseCode();
+        if(code==301||code==302||code==303||code==307||code==308){
+          String location=c.getHeaderField("Location");c.disconnect();c=null;
+          if(location==null||location.trim().isEmpty())throw new IOException("転送先URLがありません");
+          if(redirect==5)throw new IOException("転送回数が上限を超えました");
+          parsed=new java.net.URL(parsed,location);continue;
+        }
+        if(code<200||code>=300)throw new IOException("HTTP "+code);
+        break;
+      }
+      if(c==null)throw new IOException("公式ページの転送先を確認できませんでした");
       int declared=c.getContentLength();if(declared>700000)throw new IOException("ページが大きすぎます");
       ByteArrayOutputStream out=new ByteArrayOutputStream();
       try(InputStream in=c.getInputStream()){
@@ -1081,7 +1123,16 @@ public class MainActivity extends Activity {
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
-    }finally{c.disconnect();}
+    }finally{if(c!=null)c.disconnect();}
+  }
+
+
+  private boolean isAllowedVenueEventDownloadHost(String host){
+    if(host==null)return false;
+    String h=host.toLowerCase(java.util.Locale.ROOT);
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    for(String domain:allowed)if(h.equals(domain))return true;
+    return false;
   }
 
   // 地下鉄全線の終発情報を、アプリ内アッシーが名古屋市交通局の公式サイトから直接取得する。

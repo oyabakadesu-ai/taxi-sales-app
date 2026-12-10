@@ -36,10 +36,10 @@ for field in ("boardTime", "alightTime", "boardPlace", "alightPlace", "distance"
         raise SystemExit(f"Ride ranking is missing inline detail field: {field}")
 
 # Ignore script-like snippets embedded in HTML templates; they are not executable blocks.
-scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script\\s*>", source, re.I | re.S)
+scripts = re.findall(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
 checked = 0
 for index, (attrs, js) in enumerate(scripts):
-    if re.search(r"\\bsrc\\s*=", attrs, re.I) or not js.strip() or "<script" in js.lower():
+    if re.search(r"\bsrc\s*=", attrs, re.I) or not js.strip() or "<script" in js.lower():
         continue
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tmp:
         tmp.write(js)
