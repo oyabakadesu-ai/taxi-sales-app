@@ -15,7 +15,7 @@ AREA = {"name": "test", "rings": [[[136.0, 34.0], [138.0, 34.0],
                                       [136.0, 34.0]]]}
 
 EXPECTED_MEMBERSHIPS = {
-    ("須ケ口", "名古屋鉄道", "津島線"),
+    ("須ヶ口", "名古屋鉄道", "津島線"),
     ("津島", "名古屋鉄道", "津島線"),
     ("神宮前", "名古屋鉄道", "常滑線"),
     ("大江", "名古屋鉄道", "常滑線"),
@@ -97,13 +97,13 @@ class RailwayStationMembershipTests(unittest.TestCase):
             for name, operator, line in sorted(EXPECTED_MEMBERSHIPS)
         ]
         features.extend([
-            feature("須ケ口", "名古屋鉄道", "名古屋本線"),
+            feature("須ヶ口", "名古屋鉄道", "名古屋本線"),
             feature("津島", "名古屋鉄道", "尾西線"),
             feature("神宮前", "名古屋鉄道", "名古屋本線"),
             feature("大江", "名古屋鉄道", "築港線"),
             feature("金山", "名古屋市", "2号線名城線"),
             feature("名古屋", "東海旅客鉄道", "東海道線"),
-            feature("須ケ口", "名古屋鉄道", "津島線"),
+            feature("須ヶ口", "名古屋鉄道", "津島線"),
         ])
         records = build_station_records(features, [AREA])
         memberships = {(item["name"], item["operator"], item["network"]) for item in records}
