@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
     web.addJavascriptInterface(new SubwayOfficialBridge(), "AndroidSubwayOfficialBridge");
     web.addJavascriptInterface(new MeitetsuTimetableBridge(), "AndroidMeitetsuTimetableBridge");
+    web.addJavascriptInterface(new AonamiTimetableBridge(), "AndroidAonamiTimetableBridge");
     web.addJavascriptInterface(new RailDisruptionBridge(), "AndroidRailDisruptionBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
@@ -1267,6 +1268,29 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
           if (web != null) web.evaluateJavascript(
             "if(window.receiveMeitetsuTimetableData)window.receiveMeitetsuTimetableData(" +
+            org.json.JSONObject.quote(payload) + ");", null);
+        });
+      }).start();
+    }
+  }
+
+  // あおなみ線の公式時刻表PDFをオンライン取得し、解析は端末内で行う。
+  private class AonamiTimetableBridge {
+    @JavascriptInterface public void fetchAonamiTimetables() {
+      new Thread(() -> {
+        org.json.JSONObject result = new org.json.JSONObject();
+        try {
+          result = AonamiTimetableParser.fetchAndParse(MainActivity.this);
+        } catch (Exception e) {
+          try {
+            result.put("ok", false);
+            result.put("error", e.getMessage() == null ? "あおなみ線公式時刻表を解析できませんでした" : e.getMessage());
+          } catch (org.json.JSONException ignored) {}
+        }
+        final String payload = result.toString();
+        runOnUiThread(() -> {
+          if (web != null) web.evaluateJavascript(
+            "if(window.receiveAonamiTimetableData)window.receiveAonamiTimetableData(" +
             org.json.JSONObject.quote(payload) + ");", null);
         });
       }).start();
