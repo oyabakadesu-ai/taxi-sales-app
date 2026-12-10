@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
   private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
   private static final int MAX_HELPER_BYTES = 1024 * 1024;
+  // APK includes native OCR/image-processing libraries; allow room for the full standalone package.
+  private static final int MAX_APK_DOWNLOAD_BYTES = 256 * 1024 * 1024;
 
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
@@ -306,7 +308,7 @@ public class MainActivity extends Activity {
     if(!dir.exists() && !dir.mkdirs()) throw new IOException("更新フォルダを作成できません");
     File apk=new File(dir,"tsubame-update.apk");
     showApkDownloadProgress(latestVersion);
-    downloadToFile(apkUrl,apk,120*1024*1024);
+    downloadToFile(apkUrl,apk,MAX_APK_DOWNLOAD_BYTES);
     int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
         ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
