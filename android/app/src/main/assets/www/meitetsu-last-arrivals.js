@@ -149,7 +149,10 @@
    if(typeof refresh==='function')refresh();
   }catch(error){console.warn('名鉄公式時刻表の取得・解析に失敗:',error);}
  };
- window.requestMeitetsuTimetables=function(){
+ let meitetsuLastRequestAt=0;
+ window.requestMeitetsuTimetables=function(force){
+  if(!force&&Date.now()-meitetsuLastRequestAt<30*60*1000)return;
+  meitetsuLastRequestAt=Date.now();
   const bridge=window.AndroidMeitetsuTimetableBridge;
   const stations=window.TSUBAME_STATION_DATA&&Array.isArray(window.TSUBAME_STATION_DATA.stations)
    ?window.TSUBAME_STATION_DATA.stations.filter(st=>/名古屋鉄道|名鉄|Meitetsu/i.test([st.operator,st.network,st.line,st.brand].filter(Boolean).join(' '))).map(st=>String(st.name||'').replace(/駅$/,'').trim()).filter(Boolean)
@@ -157,5 +160,5 @@
   const names=Array.from(new Set(stations));
   if(bridge&&names.length)bridge.fetchMeitetsuTimetables(JSON.stringify(names));
  };
- window.requestMeitetsuTimetables();
+ window.requestMeitetsuTimetables(false);
 })();
