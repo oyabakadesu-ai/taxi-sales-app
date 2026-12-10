@@ -31,10 +31,16 @@ for required in (
     if required not in html:
         raise SystemExit("Event detail drill-down contract missing: " + required)
 
-# Detail pages must match both the event title and the selected calendar date.
+# Detail pages and parser context must match the complete year-month-day, not month/day alone.
+date_matcher = extract_function("venueEventDateMatches")
+if "year=match[1]" not in date_matcher or "return pattern.test(text);" not in date_matcher:
+    raise SystemExit("Event date matcher must require the full year-month-day")
 finder = extract_function("venueFindEventDetailPage")
-if "if(!dateMatch)return;" not in finder:
-    raise SystemExit("Event detail page selection must reject title-only / wrong-date matches")
+if "venueEventDateMatches(text,dateKey)" not in finder or "if(!dateMatch)return;" not in finder:
+    raise SystemExit("Event detail page selection must reject title-only, wrong-date and wrong-year matches")
+parser = extract_function("venueEventStructuredTimes")
+if "venueEventDateMatches(text,dateKey)" not in parser:
+    raise SystemExit("Event time parser must require the complete selected date")
 
 # Only approved organizer / government hosts may be followed off the venue domain.
 for required in (
@@ -53,13 +59,13 @@ if "if: ${{ github.ref == 'refs/heads/main' }}" not in workflow:
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventStructuredTimes", "eventTimeLabel")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventStructuredTimes", "eventTimeLabel")
 )
 tests = helpers + r"""
 const assert = require('assert');
 const title = 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」';
 let result = venueEventStructuredTimes(
-  '12/12(土) ' + title + ' 開場 16:00 開演 17:00',
+  '2026/12/12(土) ' + title + ' 開場 16:00 開演 17:00',
   { title, dateKey: '2026-12-12' }
 );
 assert.strictEqual(result.matched, true);
@@ -69,7 +75,7 @@ assert.strictEqual(result.end, '');
 assert.strictEqual(result.endUnpublished, true);
 
 result = venueEventStructuredTimes(
-  '12/11(金) ' + title + ' 開場 16:00 開演 17:00 終演 20:00',
+  '2026/12/11(金) ' + title + ' 開場 16:00 開演 17:00 終演 20:00',
   { title, dateKey: '2026-12-12' }
 );
 assert.strictEqual(result.matched, false);
@@ -77,7 +83,7 @@ assert.strictEqual(result.start, '');
 assert.strictEqual(result.end, '');
 
 result = venueEventStructuredTimes(
-  '12/12(土) ' + title + ' 開演 17:00 終演 13:00',
+  '2026/12/12(土) ' + title + ' 開演 17:00 終演 13:00',
   { title, dateKey: '2026-12-12' }
 );
 assert.strictEqual(result.start, '17:00');
@@ -85,7 +91,7 @@ assert.strictEqual(result.end, '');
 assert.strictEqual(result.endInvalid, true);
 
 result = venueEventStructuredTimes(
-  '12/12(土) ' + title + ' 13:00～17:00',
+  '2026/12/12(土) ' + title + ' 13:00～17:00',
   { title, dateKey: '2026-12-12' }
 );
 assert.strictEqual(result.start, '13:00');
@@ -95,6 +101,13 @@ assert.strictEqual(result.endInvalid, false);
 assert.strictEqual(eventTimeLabel({ endStatus: 'unreadable' }, 'end'), '取得失敗');
 assert.strictEqual(eventTimeLabel({ endStatus: 'invalid' }, 'end'), '時刻情報に不整合');
 assert.strictEqual(eventTimeLabel({ endStatus: 'unpublished' }, 'end'), '公式未掲載');
+
+assert.strictEqual(venueEventDateMatches('2026-12-12 公演情報', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('2026/12/12 公演情報', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('2026年12月12日 公演情報', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('2025/12/12 公演情報', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('12/12 公演情報', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('2026/12/11 公演情報', '2026-12-12'), false);
 console.log('Event parser and status regression tests passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
