@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new MeitetsuTimetableBridge(), "AndroidMeitetsuTimetableBridge");
     web.addJavascriptInterface(new AonamiTimetableBridge(), "AndroidAonamiTimetableBridge");
     web.addJavascriptInterface(new AichiLoopTimetableBridge(), "AndroidAichiLoopTimetableBridge");
+    web.addJavascriptInterface(new ShinkansenTimetableBridge(), "AndroidShinkansenTimetableBridge");
     web.addJavascriptInterface(new RailDisruptionBridge(), "AndroidRailDisruptionBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
@@ -1318,6 +1319,30 @@ public class MainActivity extends Activity {
             org.json.JSONObject.quote(payload) + ");", null);
         });
       }, "AichiLoopTimetableFetch").start();
+    }
+  }
+
+  // JR東海の東海道新幹線公式PDFを取得し、名古屋駅の時刻を端末内で解析する。
+  private class ShinkansenTimetableBridge {
+    @JavascriptInterface public void fetchShinkansenTimetables() {
+      new Thread(() -> {
+        org.json.JSONObject result = new org.json.JSONObject();
+        try {
+          result = ShinkansenTimetableParser.fetchAndParse(MainActivity.this);
+        } catch (Exception e) {
+          try {
+            result.put("ok", false);
+            result.put("status", "unavailable");
+            result.put("error", e.getMessage() == null ? "新幹線公式時刻表を解析できませんでした" : e.getMessage());
+          } catch (org.json.JSONException ignored) {}
+        }
+        final String payload = result.toString();
+        runOnUiThread(() -> {
+          if (web != null) web.evaluateJavascript(
+            "if(window.receiveShinkansenTimetableData)window.receiveShinkansenTimetableData(" +
+            org.json.JSONObject.quote(payload) + ");", null);
+        });
+      }, "ShinkansenTimetableFetch").start();
     }
   }
 
