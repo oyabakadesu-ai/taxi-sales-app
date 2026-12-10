@@ -4314,7 +4314,7 @@ function venueEventStructuredTimes(source,event){
   return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
  };
  const explicitUnpublished=labels=>{
-  const pattern='(?:\[\s*(?:'+labels+')\s*\]|(?:'+labels+'))\s*[:：]?\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
+  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
   return new RegExp(pattern,'i').test(context);
  };
  const combined=context.match(/(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*((?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))\s*[／/]\s*((?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))/i);
