@@ -386,7 +386,7 @@ jobs:
           import re
           import zipfile
           source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
-          match = re.search(r"MAX_APK_DOWNLOAD_BYTES\s*=\s*(\d+)\s*\\*\s*1024\s*\\*\s*1024", source)
+          match = re.search(r"MAX_APK_DOWNLOAD_BYTES\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024", source)
           if not match:
               raise SystemExit("APK download size limit constant missing or not expressed in MiB")
           current_limit = int(match.group(1)) * 1024 * 1024
