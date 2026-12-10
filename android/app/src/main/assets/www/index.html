@@ -4390,12 +4390,15 @@ function venueParseGrampusHtml(html){
  }
  return out.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
 }
-function eventCategory(title){
- const s=String(title||'');
+function eventCategory(title,venue){
+ const s=String(title||''),v=String(venue||'');
  if(/プロレス|格闘技|ボクシング|RIZIN|K-1/i.test(s))return '格闘技';
- if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス/i.test(s))return 'スポーツ';
- if(/ライブ|コンサート|TOUR|ツアー|LIVE|FES|フェス|アイドル|ファンミーティング/i.test(s))return '音楽';
- if(/展示会|見本市|EXPO|ショー|フェア|商談会|技術展|モーターショー/i.test(s))return '大型催事';
+ if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス|ドルフィンズ|ファイティングイーグルス/i.test(s))return 'スポーツ';
+ if(/ライブ|コンサート|TOUR|ツアー|LIVE|FES|フェス|アイドル|ファンミーティング|MERRY ROCK PARADE|オーケストラ|交響楽団|クラシック|吹奏楽|合唱|オペラ|バレエ|ミュージカル|演奏会/i.test(s))return '音楽';
+ if(/展示会|見本市|EXPO|ショー|フェア|商談会|技術展|モーターショー|インターンシップ|キャリア発見/i.test(s))return '大型催事';
+ if(/Zepp Nagoya|日本ガイシホール/.test(v))return '音楽';
+ if(/バンテリンドーム|IGアリーナ|愛知県武道館|パロマ瑞穂スタジアム/.test(v))return 'スポーツ';
+ if(/Port Messe Nagoya|Aichi Sky Expo/.test(v))return '大型催事';
  return '催事';
 }
 function eventPriorityScore(event){
@@ -4403,7 +4406,7 @@ function eventPriorityScore(event){
  if(/Aichi Sky Expo|Port Messe Nagoya|パロマ瑞穂スタジアム|バンテリンドーム|IGアリーナ|日本ガイシホール/.test(event.venue))score+=3;
  if(event.category==='音楽'||event.category==='スポーツ'||event.category==='格闘技')score+=3;
  if(event.category==='大型催事')score+=2;
- if(/全国|国際|ワールド|チャンピオン|ツアー|TOUR|フェス|FES|ドーム|日本代表|世界選手権/i.test(event.title))score+=3;
+ if(/全国|国際|ワールド|チャンピオン|ツアー|TOUR|フェス|FES|MERRY ROCK PARADE|ドーム|日本代表|世界選手権/i.test(event.title))score+=3;
  return score;
 }
 let eventCalendarMonthOffset=0,eventCalendarSelectedDate='';
@@ -4483,7 +4486,7 @@ function renderVenueEventPages(payload){
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
    const times=venueEventStructuredTimes(activePage&&(activePage.html||activePage.text)||'',{...ev,title});
-   const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category:eventCategory(title),open:times.open,start:times.start||ev.startTime||'',end:times.end,periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
+   const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category:eventCategory(title,source.venue),open:times.open,start:times.start||ev.startTime||'',end:times.end,periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
    if(!allEvents.some(x=>x.id===item.id))allEvents.push(item);
   });
