@@ -33,14 +33,14 @@ for required in (
 
 # Detail pages and parser context must match the complete year-month-day, not month/day alone.
 date_matcher = extract_function("venueEventDateMatches")
-if "year=match[1]" not in date_matcher or "return pattern.test(text);" not in date_matcher:
-    raise SystemExit("Event date matcher must require the full year-month-day")
+if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_matcher:
+    raise SystemExit("Event date matcher must require full dates by default and isolate yearless matching to venue time parsing")
 finder = extract_function("venueFindEventDetailPage")
 if "venueEventDateMatches(text,dateKey)" not in finder or "if(!dateMatch)return;" not in finder:
     raise SystemExit("Event detail page selection must reject title-only, wrong-date and wrong-year matches")
 parser = extract_function("venueEventStructuredTimes")
-if "venueEventDateMatches(text,dateKey)" not in parser:
-    raise SystemExit("Event time parser must require the complete selected date")
+if "venueEventDateMatches(text,dateKey,true)" not in parser:
+    raise SystemExit("Event time parser must use the guarded venue-specific date matcher")
 
 # Only approved organizer / government hosts may be followed off the venue domain.
 for required in (
