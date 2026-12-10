@@ -1,7 +1,7 @@
 {
-  "version": "1.9.225",
-  "versionName": "1.9.225",
-  "versionCode": 311,
+  "version": "1.9.226",
+  "versionName": "1.9.226",
+  "versionCode": 312,
   "updatedAt": "2026-12-10",
-  "releaseNotes": "全会場の公式イベント詳細ページも照合し、時刻の未発表と読み取り失敗を正確に区別。メインメニューの並び順を修正。"
+  "releaseNotes": "APK更新時の不完全な一時ファイル再利用を防止。APK検証エラーの原因表示を改善。"
 }
