@@ -48,7 +48,7 @@ for required in (
     'allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"}',
     'allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"}',
     'allowed=new String[]{"fuyusupo.jp"}',
-    "detailUrls.size()<8",
+    "detailUrls.size()<32",
 ):
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
@@ -59,10 +59,37 @@ if "if: ${{ github.ref == 'refs/heads/main' }}" not in workflow:
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventStructuredTimes", "eventTimeLabel")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventTitleMatchScore", "venueEventStructuredTimes", "eventTimeLabel")
 )
 tests = helpers + r"""
 const assert = require('assert');
+
+// Detail-page title matching tolerates organizer abbreviations and punctuation variants,
+// while the full event date must still match exactly.
+global.DOMParser = class {
+  parseFromString(raw) {
+    const text = String(raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    return { body: { textContent: text } };
+  }
+};
+const titleMatchCases = [
+  ['M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」', '<h1>M!LK ARENA TOUR 2026-2027 シャカリキ レボリューション</h1>'],
+  ['第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス', '<h1>第5回 高校生ロボットSI競技会</h1>'],
+  ['冬スポ!! WINTER SPORTS FESTA SEASON 26', '<h1>冬スポ WINTER SPORTS FESTA 2026</h1>'],
+  ['第14回全国少年少女チャレンジ創造コンテスト', '<h1>全国少年少女チャレンジ創造コンテスト</h1>'],
+  ['りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ', '<h1>名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ</h1>'],
+  ['NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”', '<h1>NMIXX JAPAN DEBUT SHOWCASE N MIXX</h1>']
+];
+for (const [eventTitle, heading] of titleMatchCases) {
+  assert(venueEventTitleMatchScore(heading, eventTitle) > 0, 'abbreviated detail title should match: ' + eventTitle);
+  const page = {url:'https://official.example/event', html:heading + '<p>2026年12月12日(土) 開場17:00 開演18:00</p>'};
+  assert.strictEqual(venueFindEventDetailPage([page], {title:eventTitle,dateKey:'2026-12-12'}), page,
+    'dated official detail page should be selected: ' + eventTitle);
+  const wrongYear = {url:page.url, html:heading + '<p>2025年12月12日 開場17:00</p>'};
+  assert.strictEqual(venueFindEventDetailPage([wrongYear], {title:eventTitle,dateKey:'2026-12-12'}), null,
+    'wrong-year page must be rejected: ' + eventTitle);
+}
+
 const title = 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」';
 let result = venueEventStructuredTimes(
   '2026/12/12(土) ' + title + ' 開場 16:00 開演 17:00',
