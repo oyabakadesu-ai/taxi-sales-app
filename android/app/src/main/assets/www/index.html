@@ -3848,6 +3848,8 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
  {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
  {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/event/'},
+ {venue:'Port Messe Nagoya',url:'https://portmesse.com/events/upcoming'},
+ {venue:'パロマ瑞穂スタジアム',url:'https://nagoya-grampus.jp/game/fixtures-results/'},
  {venue:'Aichi Sky Expo',url:'https://www.aichiskyexpo.com/ase-event/'},
  {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'}
 ];
@@ -4292,7 +4294,7 @@ function venueEventTimeInfo(source,event){
   :'';
  return '開始時刻：'+(start||'未掲載')+' ／ 終了時刻：'+(end||'未掲載')+(openMatch?'（開場 '+openMatch[1].replace('：',':')+'）':'')+missingNote;
 }
-function venueParseSkyExpoHtml(html,existing){
+function venueParseMultiDayHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
@@ -4358,17 +4360,43 @@ function venueEventStructuredTimes(source,event){
  const find=labels=>{const m=new RegExp('(?:'+labels+')\\s*[:：]?\\s*'+time,'i').exec(context);return m?m[1].replace('：',':'):'';};
  return {open:find('開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),start:find('開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?'),end:find('終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?')};
 }
+function venueParseGrampusHtml(html){
+ const doc=new DOMParser().parseFromString(String(html||''),'text/html'),out=[],seen=new Set(),now=new Date();
+ const rows=Array.from(doc.querySelectorAll('tr'));
+ for(const row of rows){
+  const text=(row.textContent||'').replace(/\s+/g,' ').trim();
+  if(!text.includes('パロマ瑞穂スタジアム'))continue;
+  const dateMatch=text.match(/([01]?\d)[.．]\s*([0-3]?\d)\s+[A-Za-z]{3}\s*\/\s*([0-2]?\d:[0-5]\d)/);
+  if(!dateMatch)continue;
+  const month=Number(dateMatch[1]),day=Number(dateMatch[2]),startTime=dateMatch[3];
+  const candidates=[now.getFullYear()-1,now.getFullYear(),now.getFullYear()+1].map(y=>new Date(y,month-1,day));
+  const oldest=new Date(now);oldest.setDate(oldest.getDate()-90);const newest=new Date(now);newest.setDate(newest.getDate()+365);
+  const eligible=candidates.filter(d=>d.getMonth()===month-1&&d.getDate()===day&&d>=new Date(oldest.getFullYear(),oldest.getMonth(),oldest.getDate())&&d<=new Date(newest.getFullYear(),newest.getMonth(),newest.getDate()));
+  eligible.sort((a,b)=>Math.abs(a-now)-Math.abs(b-now));if(!eligible.length)continue;
+  const date=eligible[0],dateKey=localDateString(date);
+  const imageNames=Array.from(row.querySelectorAll('img[alt]')).map(x=>String(x.alt||'').trim()).filter(Boolean);
+  let opponent='';
+  const vs=text.match(/名古屋グランパス\s*VS\s*(.+?)(?:\s+(?:試合情報|チケット購入|DAZN|放送)|$)/i);
+  if(vs)opponent=vs[1].trim();
+  if(!opponent){const other=imageNames.find(x=>x&&!/名古屋グランパス/.test(x));if(other)opponent=other;}
+  if(!opponent)continue;
+  const title='名古屋グランパス vs '+opponent;
+  if(seen.has(dateKey+'|'+title))continue;seen.add(dateKey+'|'+title);
+  out.push({dateKey,title,label:dateKey+'　'+title,startTime,periodStart:dateKey,periodEnd:dateKey});
+ }
+ return out.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
+}
 function eventCategory(title){
  const s=String(title||'');
  if(/プロレス|格闘技|ボクシング|RIZIN|K-1/i.test(s))return '格闘技';
- if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン/i.test(s))return 'スポーツ';
+ if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス/i.test(s))return 'スポーツ';
  if(/ライブ|コンサート|TOUR|ツアー|LIVE|FES|フェス|アイドル|ファンミーティング/i.test(s))return '音楽';
  if(/展示会|見本市|EXPO|ショー|フェア|商談会|技術展|モーターショー/i.test(s))return '大型催事';
  return '催事';
 }
 function eventPriorityScore(event){
  let score=0;
- if(/Aichi Sky Expo|バンテリンドーム|IGアリーナ|日本ガイシホール/.test(event.venue))score+=3;
+ if(/Aichi Sky Expo|Port Messe Nagoya|パロマ瑞穂スタジアム|バンテリンドーム|IGアリーナ|日本ガイシホール/.test(event.venue))score+=3;
  if(event.category==='音楽'||event.category==='スポーツ'||event.category==='格闘技')score+=3;
  if(event.category==='大型催事')score+=2;
  if(/全国|国際|ワールド|チャンピオン|ツアー|TOUR|フェス|FES|ドーム|日本代表|世界選手権/i.test(event.title))score+=3;
@@ -4440,18 +4468,18 @@ function renderVenueEventPages(payload){
   }
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-   events=venueParseOfficialHtml(activePage.html,source.venue);
-   if(source.venue==='Aichi Sky Expo')events=venueParseSkyExpoHtml(activePage.html,events);
+   events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.html):venueParseOfficialHtml(activePage.html,source.venue);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);
   }else if(activePage&&activePage.text){
-   pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
-   if(source.venue==='Aichi Sky Expo')events=venueParseSkyExpoHtml(activePage.text,events);
+   pageText=activePage.text;events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.text):venueUpcomingSnippets(activePage.text,source.venue);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);
   }
   if(page&&(page.html||page.text))success++;
   if(events.length)parsedVenues++;
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
    const times=venueEventStructuredTimes(activePage&&(activePage.html||activePage.text)||'',{...ev,title});
-   const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category:eventCategory(title),open:times.open,start:times.start,end:times.end,periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
+   const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category:eventCategory(title),open:times.open,start:times.start||ev.startTime||'',end:times.end,periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
    if(!allEvents.some(x=>x.id===item.id))allEvents.push(item);
   });
