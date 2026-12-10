@@ -3,18 +3,29 @@ concurrency:
   group: android-apk-${{ github.run_id }}
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 on:
-  push:
-    paths:
-      - 'android/**'
-      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
+    inputs:
+      approve_apk_build:
+        description: 'APKを手動承認してビルドする'
+        required: true
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
+      approve_release_publish:
+        description: '署名済みAPKの公開を別途承認する'
+        required: true
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
 
 jobs:
   build:
     # Feature branches must not build or publish APKs; only an explicitly approved main-branch release may do so.
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.approve_apk_build == 'yes' }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -407,7 +418,7 @@ jobs:
           print(f"Legacy updater compatibility verified: APK {size:,} bytes / 120MiB; native ABIs={sorted(abis)}")
           PY
       - name: Publish APK for in-app updates
-        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ inputs.approve_release_publish == 'yes' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
