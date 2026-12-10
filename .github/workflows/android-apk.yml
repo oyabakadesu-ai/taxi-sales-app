@@ -34,6 +34,8 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node scripts/test_meitetsu_last_arrivals.js
           python3 - <<'PY'
           import json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
