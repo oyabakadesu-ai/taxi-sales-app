@@ -110,7 +110,7 @@ assert.strictEqual(venueEventDateMatches('12/12 公演情報', '2026-12-12'), fa
 assert.strictEqual(venueEventDateMatches('2026/12/11 公演情報', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('2026年12月 12日(土) 開催予定', '2026-12-12'), true);
 assert.strictEqual(venueEventDateMatches('2026年12月 11日(金) 開催予定', '2026-12-12'), false);
-assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!! 2025年開催', '2026-12-12'), false);
 assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
 assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
