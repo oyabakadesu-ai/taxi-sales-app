@@ -4272,7 +4272,7 @@ function venueParseMultiDayHtml(html,existing){
  }
  return result.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
 }
-function venueEventDateMatches(value,dateKey){
+function venueEventDateMatches(value,dateKey,allowYearless){
  const text=String(value||''),key=String(dateKey||'');
  const match=key.match(/^(20\d{2})-(\d{2})-(\d{2})$/);
  if(!match)return false;
@@ -4285,8 +4285,8 @@ function venueEventDateMatches(value,dateKey){
   if(/(?:20\d{2}[年./-]|(?:^|[^0-9])\d{1,2}[./月-]\d{1,2})/.test(tail))return false;
   if(new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tail))return true;
  }
- // 年が省略された会場独自ページは、別年表記がない場合に限り月日を照合する。
- if(/20\d{2}/.test(text))return false;
+ // 年省略の照合は、イベント名まで一致した会場公式ページの時刻解析時だけ許可する。
+ if(!allowYearless||/20\d{2}/.test(text))return false;
  return new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'日?(?=$|[^0-9])').test(text);
 }
 function venueEventStructuredTimes(source,event){
@@ -4294,7 +4294,7 @@ function venueEventStructuredTimes(source,event){
  let context='',matched=false,schemaStart='',schemaEnd='';
  const titleParts=title.split(/[／/]/).map(x=>x.trim()).filter(x=>x.length>=8);
  const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part)));
- const hasDate=text=>venueEventDateMatches(text,dateKey);
+ const hasDate=text=>venueEventDateMatches(text,dateKey,true);
  const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
  const contexts=[];
  const attrText=node=>{
