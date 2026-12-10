@@ -4472,12 +4472,14 @@ function eventCancellationStatus(source,title){
  const raw=String(source||''),name=String(title||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(!name)return '';
  const normalized=raw.normalize('NFKC').replace(/\s+/g,' ');
- const at=normalized.indexOf(name);
- if(at<0)return '';
- const context=normalized.slice(Math.max(0,at-260),Math.min(normalized.length,at+Math.max(name.length,1)+420));
- if(/開催中止|公演中止|イベント中止|中止となりました|中止のお知らせ|開催を中止|中止/.test(context))return 'cancelled';
- if(/開催日変更|日程変更|開催日が変更|日程を変更|振替公演|開催日を変更/.test(context))return 'date-changed';
- if(/延期|開催を延期/.test(context))return 'postponed';
+ let at=normalized.indexOf(name);
+ while(at>=0){
+  const context=normalized.slice(Math.max(0,at-260),Math.min(normalized.length,at+Math.max(name.length,1)+420));
+  if(/開催中止|公演中止|イベント中止|中止となりました|中止のお知らせ|開催を中止|中止/.test(context))return 'cancelled';
+  if(/開催日変更|日程変更|開催日が変更|日程を変更|振替公演|開催日を変更/.test(context))return 'date-changed';
+  if(/延期|開催を延期/.test(context))return 'postponed';
+  at=normalized.indexOf(name,at+name.length);
+ }
  return '';
 }
 function loadEventCalendarCache(){
@@ -4597,8 +4599,9 @@ function renderVenueEventPages(payload){
   });
   // 公式ページにイベント名と中止・延期の明記がある場合は、保存済み記録にも状態を反映する。
   if(page&&(page.html||page.text))allEvents.forEach(saved=>{
-   if(saved.venue!==source.venue||saved.dateKey.slice(0,7)!==targetMonth)return;
-   const state=eventCancellationStatus(pageText,saved.title);
+   if(saved.venue!==source.venue)return;
+   const savedDetail=venueFindEventDetailPage(activePage&&activePage.detailPages,saved);
+   const state=eventCancellationStatus([pageText,savedDetail&&savedDetail.html||''].join('\\n'),saved.title);
    if(state)saved.status=state;
   });
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
