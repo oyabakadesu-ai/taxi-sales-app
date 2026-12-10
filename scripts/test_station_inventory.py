@@ -53,9 +53,11 @@ def verify_generated_assets():
 
     if any("ガイドウェイバス" in str(item.get("operator") or "") for item in stations):
         raise AssertionError("Guideway Bus records remain in station-data.js")
-    if any("ガイドウェイバス" in str(item.get("name") or "") for op in inventory.get("operators", [])
-           for line in op.get("lines", []) for item in line.get("stations", [])):
-        raise AssertionError("Guideway Bus stops remain in railway inventory")
+    if any("ガイドウェイバス" in str(op.get("name") or "") for op in inventory.get("operators", [])):
+        raise AssertionError("Guideway Bus operator remains in railway inventory")
+    if any("ガイドウェイバス" in str(line.get("name") or "")
+           for op in inventory.get("operators", []) for line in op.get("lines", [])):
+        raise AssertionError("Guideway Bus line remains in railway inventory")
 
     for station in stations:
         if not any(point_in_rings(float(station["lon"]), float(station["lat"]), area["rings"])
