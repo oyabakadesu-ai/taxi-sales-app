@@ -4302,9 +4302,10 @@ function venueEventStructuredTimes(source,event){
   const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);
   return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
  };
+ const combined=context.match(/(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*((?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))\\s*[／/]\\s*((?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))/i);
  return {
-  open:venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
-  start:venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart),
+  open:combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
+  start:combined?normalizeVenueClock(combined[2]):(venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart)),
   end:venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd),
   matched:matched
  };
