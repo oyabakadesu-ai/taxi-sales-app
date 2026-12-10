@@ -23,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test railway-only station data and shared-line memberships
+        # Verifies multi-line interchanges, guideway-bus exclusion, and service-area clipping.
         run: |
           python3 -m py_compile scripts/build_station_data.py scripts/build_area_railway_inventory.py scripts/test_station_inventory.py
           python3 scripts/test_station_inventory.py
