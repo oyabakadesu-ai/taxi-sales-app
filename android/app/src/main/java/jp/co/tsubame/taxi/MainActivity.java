@@ -732,6 +732,7 @@ public class MainActivity extends Activity {
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
+      {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
     @JavascriptInterface public void fetchUpcomingEvents(){
@@ -1012,7 +1013,7 @@ public class MainActivity extends Activity {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
     if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
-       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
+       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"www.aichiskyexpo.com".equals(host)||"aichiskyexpo.com".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
     c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
@@ -1330,7 +1331,7 @@ public class MainActivity extends Activity {
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
-          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host);
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www.aichiskyexpo.com".equals(host) || "aichiskyexpo.com".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) || "map.kotsu.city.nagoya.jp".equals(host) || "prd.kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
