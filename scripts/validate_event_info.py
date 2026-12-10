@@ -57,14 +57,14 @@ for required in (
 # APK builds run automatically for relevant changes on main; release publication
 # follows a successful build only when the stable signing key is available.
 build_guard = re.search(
-    r"^\\s*if:\\s*\\$\\{\\{\\s*github\\.ref\\s*==\\s*'refs/heads/main'\\s*\\}\\}\\s*$",
+    r"^\s*if:\s*\$\{\{\s*github\.ref\s*==\s*'refs/heads/main'\s*\}\}\s*$",
     workflow,
     re.M,
 )
 if not build_guard:
     raise SystemExit("APK build must run automatically on the main branch")
 publish_guard = re.search(
-    r"^\\s*if:\\s*\\$\\{\\{\\s*needs\\.build\\.result\\s*==\\s*'success'\\s*&&\\s*needs\\.build\\.outputs\\.release_apk_ready\\s*==\\s*'true'\\s*&&\\s*github\\.ref\\s*==\\s*'refs/heads/main'.*\\}\\}\\s*$",
+    r"^\s*if:\s*\$\{\{\s*needs\.build\.result\s*==\s*'success'\s*&&\s*needs\.build\.outputs\.release_apk_ready\s*==\s*'true'\s*&&\s*github\.ref\s*==\s*'refs/heads/main'.*\}\}\s*$",
     workflow,
     re.M,
 )
