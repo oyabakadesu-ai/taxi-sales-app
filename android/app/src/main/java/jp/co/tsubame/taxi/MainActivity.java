@@ -315,10 +315,17 @@ public class MainActivity extends Activity {
     if(android.os.Build.VERSION.SDK_INT>=28)
       signatureFlags|=PackageManager.GET_SIGNING_CERTIFICATES;
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
-    if(info==null || !getPackageName().equals(info.packageName) ||
-       compareVersions(latestVersion,info.versionName)!=0) {
+    if(info==null) {
       apk.delete();
-      throw new IOException("更新APKのアプリIDまたはバージョンが一致しません");
+      throw new IOException("取得したファイルをAndroidがAPKとして解析できませんでした。ダウンロード内容が破損している可能性があります");
+    }
+    if(!getPackageName().equals(info.packageName)) {
+      apk.delete();
+      throw new IOException("更新APKのアプリIDが一致しません。期待値="+getPackageName()+"、取得値="+info.packageName);
+    }
+    if(info.versionName==null || compareVersions(latestVersion,info.versionName)!=0) {
+      apk.delete();
+      throw new IOException("更新APKのバージョン名が一致しません。期待値="+latestVersion+"、取得値="+info.versionName);
     }
     // Android installer rejects an APK whose internal versionCode is not newer.
     // Check it here so the user receives a useful explanation instead of the
@@ -350,16 +357,19 @@ public class MainActivity extends Activity {
     });
   }
 
-  // Release build trigger: Android 1.9.92.
-  // APK通信が途中で切れても、.partを保持して最大3回再試行し、HTTP Rangeで続きから取得する。
+  // APKは毎回先頭から取得する。古い版や別URLの .part を再利用すると、
+  // Range応答の不整合で異なるAPK断片が結合され、PackageManagerの検証に失敗するため。
+  // 失敗時も一時ファイルを破棄し、次の試行は必ず新しいファイルから開始する。
   private void downloadToFile(String address,File target,int maxBytes) throws IOException {
     File temp=new File(target.getParentFile(),target.getName()+".part");
+    if(temp.exists() && !temp.delete())
+      throw new IOException("前回の不完全な更新ファイルを削除できません");
     IOException lastError=null;
     for(int attempt=0;attempt<=3;attempt++) {
       HttpURLConnection c=null;
       try {
-        long offset=temp.exists()?temp.length():0L;
-        if(offset>maxBytes) { temp.delete(); offset=0L; }
+        if(temp.exists() && !temp.delete())
+          throw new IOException("不完全な更新ファイルを削除できません");
         c=(HttpURLConnection)new URL(address).openConnection();
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(15000);
@@ -367,41 +377,19 @@ public class MainActivity extends Activity {
         c.setRequestProperty("Cache-Control","no-cache");
         c.setRequestProperty("Accept-Encoding","identity");
         c.setRequestProperty("User-Agent","TsubameTaxiAndroid");
-        if(offset>0) c.setRequestProperty("Range","bytes="+offset+"-");
 
         int response=c.getResponseCode();
-        if(response==416) {
-          temp.delete();
-          throw new IOException("再開位置を確認できませんでした。最初から再取得します");
-        }
-        if(offset>0 && response==HttpURLConnection.HTTP_OK) {
-          // 配信側がRangeに対応しない場合は、古い断片を捨てて先頭から取得する。
-          temp.delete();
-          offset=0L;
-        } else if(response!=HttpURLConnection.HTTP_OK && response!=HttpURLConnection.HTTP_PARTIAL) {
+        if(response!=HttpURLConnection.HTTP_OK)
           throw new IOException("ダウンロード先の応答エラー (HTTP "+response+")");
-        }
 
         long declared=c.getContentLength();
-        if(declared>maxBytes-offset) throw new IOException("APKが上限サイズを超えています");
-        long expectedTotal=declared>=0?offset+declared:-1L;
-        String contentRange=c.getHeaderField("Content-Range");
-        if(response==HttpURLConnection.HTTP_PARTIAL) {
-          java.util.regex.Matcher range=java.util.regex.Pattern
-              .compile("(?i)bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)")
-              .matcher(contentRange==null?"":contentRange);
-          if(!range.find()) throw new IOException("再開ダウンロードの範囲情報が不正です");
-          long rangeStart=Long.parseLong(range.group(1));
-          if(rangeStart!=offset) throw new IOException("再開位置が一致しません");
-          if(!"*".equals(range.group(3))) expectedTotal=Long.parseLong(range.group(3));
-        }
-        if(expectedTotal>maxBytes) throw new IOException("APKが上限サイズを超えています");
-
-        long total=offset;
+        if(declared>maxBytes) throw new IOException("APKが上限サイズを超えています");
+        long expectedTotal=declared>=0?declared:-1L;
+        long total=0L;
         int lastPercent=-1;
-        updateApkDownloadProgress(expectedTotal>0?(int)Math.min(99L,total*100L/expectedTotal):-1);
+        updateApkDownloadProgress(expectedTotal>0?0:-1);
         try(InputStream in=c.getInputStream();
-            FileOutputStream out=new FileOutputStream(temp,offset>0)) {
+            FileOutputStream out=new FileOutputStream(temp,false)) {
           byte[] buf=new byte[16384];
           int n;
           while((n=in.read(buf))!=-1) {
@@ -421,19 +409,21 @@ public class MainActivity extends Activity {
         if(temp.length()!=total) throw new IOException("一時ファイルのサイズが一致しません");
         if(target.exists() && !target.delete()) throw new IOException("古い更新ファイルを置き換えられません");
         if(!temp.renameTo(target)) {
-          try(InputStream in=new FileInputStream(temp); FileOutputStream out=new FileOutputStream(target)) {
+          try(InputStream in=new FileInputStream(temp); FileOutputStream out=new FileOutputStream(target,false)) {
             byte[] buf=new byte[16384]; int n;
             while((n=in.read(buf))!=-1) out.write(buf,0,n);
             out.getFD().sync();
           }
-          temp.delete();
+          if(!temp.delete()) throw new IOException("一時更新ファイルを削除できません");
         }
         updateApkDownloadProgress(100);
         return;
       } catch(Exception e) {
         lastError=e instanceof IOException?(IOException)e:new IOException("APKを取得できませんでした",e);
+        if(temp.exists() && !temp.delete())
+          android.util.Log.e("TsubameUpdater","失敗した一時APKを削除できませんでした: "+temp.getAbsolutePath());
         android.util.Log.w("TsubameUpdater",
-            "APKダウンロード失敗。再試行 "+attempt+"/3、受信済み="+(temp.exists()?temp.length():0),e);
+            "APKダウンロード失敗。先頭から再試行 "+attempt+"/3、受信済み="+(temp.exists()?temp.length():0),e);
         if(attempt>=3) break;
         try { Thread.sleep(1000L*(attempt+1)); }
         catch(InterruptedException interrupted) {
