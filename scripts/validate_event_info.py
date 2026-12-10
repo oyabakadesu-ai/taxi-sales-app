@@ -59,7 +59,7 @@ if "if: ${{ github.ref == 'refs/heads/main' }}" not in workflow:
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventTitleMatchScore", "venueEventStructuredTimes", "eventTimeLabel")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueEventStructuredTimes", "eventTimeLabel")
 )
 tests = helpers + r"""
 const assert = require('assert');
