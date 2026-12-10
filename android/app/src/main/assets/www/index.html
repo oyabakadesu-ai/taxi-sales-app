@@ -4294,7 +4294,7 @@ function venueParseSkyExpoHtml(html,existing){
  const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?)';
  const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*'+token,'g');
  const parseToken=(value,yearHint)=>{
-  const m=String(value||'').match(/^(?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?$/);
+  const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?$/);
   if(!m)return null;
   let year=m[1]?Number(m[1]):(yearHint||new Date().getFullYear());
   const month=Number(m[2]),day=Number(m[3]);
@@ -4303,11 +4303,11 @@ function venueParseSkyExpoHtml(html,existing){
   return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day?date:null;
  };
  for(const node of nodes){
-  const text=(node.textContent||'').replace(/\\s+/g,' ').trim();
+  const text=(node.textContent||'').replace(/\s+/g,' ').trim();
   if(text.length<12||text.length>1800||/アクセス|お問い合わせ|プライバシー|施設案内/i.test(text))continue;
   const titleNode=node.querySelector('h1,h2,h3,h4,h5,[class*="title"],[class*="name"]');
   const anchor=node.querySelector('a[href]');
-  const title=(titleNode&&titleNode.textContent||anchor&&anchor.textContent||'').replace(/\\s+/g,' ').trim();
+  const title=(titleNode&&titleNode.textContent||anchor&&anchor.textContent||'').replace(/\s+/g,' ').trim();
   if(!title||title.length<4||title.length>180||/^(詳細|こちら|イベント一覧|もっと見る|公式サイト)$/i.test(title))continue;
   let match,rangeFound=false;
   while((match=rangeRe.exec(text))){
@@ -4334,14 +4334,14 @@ function venueEventStructuredTimes(source,event){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
    const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
-   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>({node,text:(node.textContent||'').replace(/\\s+/g,' ').trim()})).filter(x=>title&&x.text.includes(title)&&x.text.length<=1800);
+   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>({node,text:(node.textContent||'').replace(/\s+/g,' ').trim()})).filter(x=>title&&x.text.includes(title)&&x.text.length<=1800);
    const dated=candidates.filter(x=>!dateKey||x.text.includes(dateKey)||x.text.includes(dateKey.slice(5).replace('-','/'))||x.text.includes(Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日'));
    const pool=dated.length?dated:candidates;pool.sort((a,b)=>a.text.length-b.text.length);if(pool.length)context=pool[0].text;
-   if(!context&&title){const a=Array.from(doc.querySelectorAll('a')).find(x=>(x.textContent||'').replace(/\\s+/g,' ').trim().includes(title));for(let n=a,depth=0;n&&depth<6;n=n.parentElement,depth++){const t=(n.textContent||'').replace(/\\s+/g,' ').trim();if(t.length<=1800&&/(開場|開演|終演|終了|OPEN|START|END)/i.test(t)){context=t;break;}}}
+   if(!context&&title){const a=Array.from(doc.querySelectorAll('a')).find(x=>(x.textContent||'').replace(/\s+/g,' ').trim().includes(title));for(let n=a,depth=0;n&&depth<6;n=n.parentElement,depth++){const t=(n.textContent||'').replace(/\s+/g,' ').trim();if(t.length<=1800&&/(開場|開演|終演|終了|OPEN|START|END)/i.test(t)){context=t;break;}}}
    let schemaStart='',schemaEnd='';
    const visit=v=>{if(!v||typeof v!=='object')return;if(Array.isArray(v)){v.forEach(visit);return;}const name=String(v.name||'');if(title&&(name.includes(title)||title.includes(name))){schemaStart=String(v.startDate||schemaStart);schemaEnd=String(v.endDate||schemaEnd);}Object.keys(v).forEach(k=>visit(v[k]));};
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{try{visit(JSON.parse(s.textContent||''))}catch(e){}});
-   const iso=v=>{const m=String(v||'').match(/T([0-2]?\\d):([0-5]\\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
+   const iso=v=>{const m=String(v||'').match(/T([0-2]?\d):([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
    const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
    const find=labels=>{const m=new RegExp('(?:'+labels+')\\s*[:：]?\\s*'+time,'i').exec(context);return m?m[1].replace('：',':'):'';};
    return {open:find('開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),start:find('開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?')||iso(schemaStart),end:find('終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?')||iso(schemaEnd)};
@@ -4372,7 +4372,7 @@ let eventCalendarMonthOffset=0,eventCalendarSelectedDate='';
 let tsubameEventRecords=[];
 const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 function loadEventCalendarCache(){
- try{const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');if(Array.isArray(value))tsubameEventRecords=value.filter(x=>x&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.dateKey)&&x.title&&x.venue);}catch(e){tsubameEventRecords=[];}
+ try{const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');if(Array.isArray(value))tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue);}catch(e){tsubameEventRecords=[];}
 }
 function renderEventCalendar(){
  const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate'),detail=document.getElementById('eventCalendarDetail');
