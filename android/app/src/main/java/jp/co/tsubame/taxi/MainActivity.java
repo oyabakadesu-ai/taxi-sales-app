@@ -732,6 +732,8 @@ public class MainActivity extends Activity {
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
+      {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
+      {"パロマ瑞穂スタジアム","https://nagoya-grampus.jp/game/fixtures-results/"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
@@ -1013,7 +1015,7 @@ public class MainActivity extends Activity {
     java.net.URL parsed=new java.net.URL(address);
     String host=parsed.getHost();
     if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
-       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"www.aichiskyexpo.com".equals(host)||"aichiskyexpo.com".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
+       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"www.zepp.co.jp".equals(host)||"www.aichiskyexpo.com".equals(host)||"aichiskyexpo.com".equals(host)||"portmesse.com".equals(host)||"www.portmesse.com".equals(host)||"nagoya-grampus.jp".equals(host)||"www.nagoya-grampus.jp".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
       throw new IOException("許可されていない情報源です");
     HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
     c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
