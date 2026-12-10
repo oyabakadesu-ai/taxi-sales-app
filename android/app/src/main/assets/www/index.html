@@ -3824,6 +3824,7 @@ function onTsubameLocationError(message){
  const stationBox=document.getElementById('nearbyStationsList');if(stationBox)stationBox.textContent='位置情報を取得できません。位置情報の許可を確認して、駅の「情報を更新」を押してください。';
 }
 function requestNearbyEventLocation(silent){
+ if(window.requestMeitetsuTimetables)window.requestMeitetsuTimetables(true);
  const status=document.getElementById('nearbyStationsStatus');if(status)status.textContent='駅情報用に現在地を取得しています…';
  if(window.AndroidLocationBridge){if(silent&&!AndroidLocationBridge.hasPermission())return;AndroidLocationBridge.requestLocation();return}
  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
