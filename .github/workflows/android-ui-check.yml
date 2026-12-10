@@ -32,7 +32,7 @@ jobs:
           required = [
               "  push:",
               "      - main",
-              "if: ${{ github.ref == 'refs/heads/main' }}",
+              "github.ref == 'refs/heads/main'",
               "release_apk_ready:",
               "needs.build.outputs.release_apk_ready == 'true'",
               "contents: write",
