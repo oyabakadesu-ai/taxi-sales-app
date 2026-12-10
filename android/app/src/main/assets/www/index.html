@@ -4218,10 +4218,8 @@ function venueTimeCapture(context,labels){
 }
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
- const missing=!times.start&&!times.end
-  ?(times.matched?'（公式掲載情報内に時刻記載なし）':'（イベント情報との紐付けに失敗。公式ページで要確認）')
-  :'';
- return '開始時刻：'+(times.start||'未発表')+' ／ 終了時刻：'+(times.end||'未発表')+(times.open?'（開場 '+times.open+'）':'')+missing;
+ const label=(value)=>value||(times.matched?'未発表':'読み取り失敗');
+ return '開始時刻：'+label(times.start)+' ／ 終了時刻：'+label(times.end)+(times.open?'（開場 '+times.open+'）':'');
 }
 function venueParseMultiDayHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
@@ -4448,10 +4446,11 @@ function renderVenueEventPages(payload){
    }
    const times=venueEventStructuredTimes(timeSource,{...ev,title});
    const startTime=times.start||ev.startTime||'';
+   const eventMatched=times.matched||!!ev.startTime;
    const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category,open:times.open,start:startTime,end:times.end,
-    openStatus:times.open?'available':(times.matched?'unpublished':'unreadable'),
-    startStatus:startTime?'available':(times.matched?'unpublished':'unreadable'),
-    endStatus:times.end?'available':(times.matched?'unpublished':'unreadable'),
+    openStatus:times.open?'available':(eventMatched?'unpublished':'unreadable'),
+    startStatus:startTime?'available':(eventMatched?'unpublished':'unreadable'),
+    endStatus:times.end?'available':(eventMatched?'unpublished':'unreadable'),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
    if(!allEvents.some(x=>x.id===item.id))allEvents.push(item);
