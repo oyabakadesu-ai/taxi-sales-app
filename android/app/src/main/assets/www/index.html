@@ -4319,7 +4319,8 @@ function venueParseSkyExpoHtml(html,existing){
    rangeFound=true;
    for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    if(seen.has(key+'|'+title))continue;
+    const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
+    if(existingIndex>=0){result[existingIndex].periodStart=localDateString(from);result[existingIndex].periodEnd=localDateString(to);continue;}
     seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to)});
    }
   }
