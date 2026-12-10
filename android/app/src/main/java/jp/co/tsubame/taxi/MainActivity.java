@@ -754,6 +754,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
@@ -785,7 +786,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<32){
+              while(detailMatcher.find()&&detailUrls.size()<3){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -801,12 +802,20 @@ public class MainActivity extends Activity {
                   detailUrls.add(detailUrl.toString());
                 }catch(Exception ignored){}
               }
+              java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
               for(String detailUrl:detailUrls){
-                try{
+                final String requestedDetailUrl=detailUrl;
+                detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
-                  detail.put("url",detailUrl);detail.put("html",downloadVenueHtml(detailUrl));
-                  detailPages.put(detail);
-                }catch(Exception ignored){}
+                  detail.put("url",requestedDetailUrl);
+                  detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
+                  return detail;
+                }));
+              }
+              for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
+                try{
+                  detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
+                }catch(Exception ignored){future.cancel(true);}
               }
               item.put("detailPages",detailPages);
             }catch(Exception e){
@@ -816,6 +825,7 @@ public class MainActivity extends Activity {
           }).start();
         }
         try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
         final String payload=array.toString();
@@ -1055,6 +1065,10 @@ public class MainActivity extends Activity {
   // 会場ごとのHTML構造を端末内WebViewで解析するため、テキスト化前のHTMLを返す。
   // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
   private String downloadVenueHtml(String address) throws IOException {
+    return downloadVenueHtml(address,20000,25000);
+  }
+
+  private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     HttpURLConnection c=null;
     try{
@@ -1062,7 +1076,7 @@ public class MainActivity extends Activity {
         if(!"https".equalsIgnoreCase(parsed.getProtocol()))throw new IOException("HTTPS以外への接続・転送は許可されていません");
         if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
         c=(HttpURLConnection)parsed.openConnection();
-        c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(25000);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
         c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
         c.setRequestProperty("Accept","text/html,application/xhtml+xml");
         int code=c.getResponseCode();
