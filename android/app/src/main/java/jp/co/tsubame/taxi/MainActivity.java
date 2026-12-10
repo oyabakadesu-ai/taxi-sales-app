@@ -735,6 +735,21 @@ public class MainActivity extends Activity {
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
+    // 会場ページからリンクされた、確認済みの公式主催者・自治体ドメインのみ追加取得する。
+    private boolean isTrustedVenueEventHost(String venue,String baseHost,String candidateHost){
+      String base=baseHost==null?"":baseHost.toLowerCase(java.util.Locale.ROOT);
+      String host=candidateHost==null?"":candidateHost.toLowerCase(java.util.Locale.ROOT);
+      if(host.equals(base))return true;
+      String[] allowed=new String[0];
+      if("Aichi Sky Expo".equals(venue))
+        allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
+      else if("IGアリーナ".equals(venue))
+        allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
+      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
+        allowed=new String[]{"fuyusupo.jp"};
+      for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
+      return false;
+    }
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
@@ -770,14 +785,17 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<6){
+              while(detailMatcher.find()&&detailUrls.size()<8){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
                   URL detailUrl=new URL(baseUrl,href);
-                  if(!baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost()))continue;
+                  if(!("http".equalsIgnoreCase(detailUrl.getProtocol())||"https".equalsIgnoreCase(detailUrl.getProtocol())))continue;
+                  boolean sameHost=baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost());
+                  if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),detailUrl.getHost()))continue;
                   String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
-                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/).*"))continue;
+                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/|/contents/|/press-release/|/calendar/|/site/|/lp/|/challenge/|/competition/|/news/|/article/|/topics/).*"))continue;
+                  if(!sameHost&&path.equals("/"))continue;
                   if(baseUrl.getPath().equals(detailUrl.getPath())&&
                      (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;
                   detailUrls.add(detailUrl.toString());
