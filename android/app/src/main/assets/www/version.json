@@ -1,7 +1,7 @@
 {
-  "version": "1.9.226",
-  "versionName": "1.9.226",
-  "versionCode": 312,
+  "version": "1.9.227",
+  "versionName": "1.9.227",
+  "versionCode": 313,
   "updatedAt": "2026-12-10",
-  "releaseNotes": "APK更新時の不完全な一時ファイル再利用を防止。APK検証エラーの原因表示を改善。"
+  "releaseNotes": "イベント終了時刻の読み取り補完を改善。以前のHTML属性・時刻範囲からの抽出仕様を復活。"
 }
