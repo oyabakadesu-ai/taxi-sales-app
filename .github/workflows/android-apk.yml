@@ -32,12 +32,14 @@ jobs:
       - name: Test Meitetsu online-only timetable processing
         run: |
           node scripts/test_meitetsu_last_arrivals.js
+          node scripts/test_aonami_last_arrivals.js
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/meitetsu-last-arrivals.js
+          node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           python3 - <<'PY'
           import json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
