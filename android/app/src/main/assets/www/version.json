@@ -1,7 +1,7 @@
 {
-  "version": "1.9.227",
-  "versionName": "1.9.227",
-  "versionCode": 313,
-  "updatedAt": "2026-12-10",
-  "releaseNotes": "イベント終了時刻の読み取り補完を改善。以前のHTML属性・時刻範囲からの抽出仕様を復活。"
+  "version": "1.9.228",
+  "versionName": "1.9.228",
+  "versionCode": 314,
+  "updatedAt": "2026-12-11",
+  "releaseNotes": "PR #26のイベント情報改善を含む更新。"
 }
