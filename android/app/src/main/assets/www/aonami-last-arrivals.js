@@ -59,4 +59,28 @@
   });
  }
  window.TSUBAME_AONAMI_ARRIVALS={get,dayType,getNextDepartures};
+ window.receiveAonamiTimetableData=function(raw){
+  try{
+   const result=typeof raw==='string'?JSON.parse(raw):raw;
+   if(!result||!result.ok||!result.stations||!result.departures)throw new Error(result&&result.error?result.error:'あおなみ線公式時刻表を取得できませんでした');
+   window.TSUBAME_AONAMI_GENERATED=result;
+   window.TSUBAME_AONAMI_RETRIEVED_AT=result.retrievedAt||Date.now();
+   window.TSUBAME_AONAMI_FETCH_ERROR=null;
+   if(typeof refresh==='function')refresh();
+  }catch(error){
+   // Do not continue showing a previously loaded timetable as current after a failed refresh.
+   delete window.TSUBAME_AONAMI_GENERATED;
+   window.TSUBAME_AONAMI_FETCH_ERROR=error&&error.message?error.message:String(error);
+   console.warn('あおなみ線公式時刻表の取得・解析に失敗:',error);
+   if(typeof refresh==='function')refresh();
+  }
+ };
+ let aonamiLastRequestAt=0;
+ window.requestAonamiTimetables=function(force){
+  if(!force&&Date.now()-aonamiLastRequestAt<30*60*1000)return;
+  aonamiLastRequestAt=Date.now();
+  const bridge=window.AndroidAonamiTimetableBridge;
+  if(bridge&&bridge.fetchAonamiTimetables)bridge.fetchAonamiTimetables();
+ };
+ window.requestAonamiTimetables(false);
 })();
