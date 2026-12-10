@@ -309,8 +309,11 @@ public class MainActivity extends Activity {
     File apk=new File(dir,"tsubame-update.apk");
     showApkDownloadProgress(latestVersion);
     downloadToFile(apkUrl,apk,MAX_APK_DOWNLOAD_BYTES);
-    int signatureFlags=android.os.Build.VERSION.SDK_INT>=28
-        ?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+    // Android 9+でも一部端末ではアーカイブAPKのSigningInfoがnullになるため、
+    // 新旧両方の署名情報を要求し、下の検証処理で安全にフォールバックする。
+    int signatureFlags=PackageManager.GET_SIGNATURES;
+    if(android.os.Build.VERSION.SDK_INT>=28)
+      signatureFlags|=PackageManager.GET_SIGNING_CERTIFICATES;
     PackageInfo info=getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),signatureFlags);
     if(info==null || !getPackageName().equals(info.packageName) ||
        compareVersions(latestVersion,info.versionName)!=0) {
@@ -505,10 +508,10 @@ public class MainActivity extends Activity {
   // 既存アプリと更新APKの署名証明書を比較する。異なる署名のAPKで既存データを危険にさらさない。
   private void verifyUpdateApkSignature(PackageInfo archive,int flags) throws Exception {
     PackageInfo installed=getPackageManager().getPackageInfo(getPackageName(),flags);
-    if(android.os.Build.VERSION.SDK_INT>=28) {
+    if(android.os.Build.VERSION.SDK_INT>=28 &&
+       installed.signingInfo!=null && archive.signingInfo!=null) {
       android.content.pm.SigningInfo current=installed.signingInfo;
       android.content.pm.SigningInfo update=archive.signingInfo;
-      if(current==null || update==null) throw new SecurityException("署名情報を読み取れません");
       if(current.hasMultipleSigners() || update.hasMultipleSigners()) {
         if(!current.hasMultipleSigners() || !update.hasMultipleSigners() ||
            !signatureDigestSet(current.getApkContentsSigners()).equals(signatureDigestSet(update.getApkContentsSigners()))) {
@@ -526,14 +529,17 @@ public class MainActivity extends Activity {
         }
         if(!found) throw new SecurityException("現在の署名証明書が更新APKの署名履歴にありません");
       }
-    } else {
-      android.content.pm.Signature[] current=installed.signatures;
-      android.content.pm.Signature[] update=archive.signatures;
-      if(current==null || update==null ||
-         !signatureDigestSet(current).equals(signatureDigestSet(update))) {
-        throw new SecurityException("署名証明書が一致しません");
-      }
+      return;
     }
+
+    // SigningInfoが取得できないAndroid実装向けの安全な互換経路。
+    // GET_SIGNATURESも同時に要求済み。両方の証明書集合が完全一致しない限り拒否する。
+    android.content.pm.Signature[] current=installed.signatures;
+    android.content.pm.Signature[] update=archive.signatures;
+    if(current==null || current.length==0 || update==null || update.length==0)
+      throw new SecurityException("新旧いずれの方式でも署名証明書を読み取れません");
+    if(!signatureDigestSet(current).equals(signatureDigestSet(update)))
+      throw new SecurityException("署名証明書が一致しません");
   }
 
   private java.util.Set<String> signatureDigestSet(android.content.pm.Signature[] signatures) throws Exception {
