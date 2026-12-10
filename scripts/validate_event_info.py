@@ -72,7 +72,7 @@ assert.strictEqual(result.matched, true);
 assert.strictEqual(result.open, '16:00');
 assert.strictEqual(result.start, '17:00');
 assert.strictEqual(result.end, '');
-assert.strictEqual(result.endUnpublished, true);
+assert.strictEqual(result.endUnpublished, false);
 
 result = venueEventStructuredTimes(
   '2026/12/11(金) ' + title + ' 開場 16:00 開演 17:00 終演 20:00',
@@ -108,6 +108,75 @@ assert.strictEqual(venueEventDateMatches('2026年12月12日 公演情報', '2026
 assert.strictEqual(venueEventDateMatches('2025/12/12 公演情報', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('12/12 公演情報', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('2026/12/11 公演情報', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('2026年12月 12日(土) 開催予定', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('2026年12月 11日(金) 開催予定', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), true);
+assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!! 2025年開催', '2026-12-12'), false);
+assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
+assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
+assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
+assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
+
+const cases = [
+  {
+    name: 'M!LK',
+    title: 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',
+    source: '2026年12月12日(土) M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」 開場16:00 開演17:00',
+    open: '16:00', start: '17:00', end: ''
+  },
+  {
+    name: 'ロボットSI競技会',
+    title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
+    source: '2026年12月12日(土) 第5回高校生ロボットシステムインテグレーション競技会 午前9時30分から午後5時まで',
+    open: '', start: '09:30', end: '17:00'
+  },
+  {
+    name: 'あいちロボフェス',
+    title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
+    source: '2026年12月12日(土) あいちロボフェス 10:00〜17:00',
+    open: '', start: '10:00', end: '17:00'
+  },
+  {
+    name: 'チャレンジ創造コンテスト',
+    title: '第14回全国少年少女チャレンジ創造コンテスト',
+    source: '2026年12月12日(土) 第14回全国少年少女チャレンジ創造コンテスト 午前9時50分から午後5時まで 一般来場者開場：午前9時',
+    open: '09:00', start: '09:50', end: '17:00'
+  },
+  {
+    name: '冬スポ',
+    title: '冬スポ!! WINTER SPORTS FESTA SEASON 26',
+    source: '12.12 土 冬スポ!! WINTER SPORTS FESTA SEASON 26 11:00-20:00 上記の終了時刻は最終入場時刻です。',
+    open: '', start: '11:00', end: '20:00', endType: 'last-admission'
+  },
+  {
+    name: 'B.LEAGUE',
+    title: 'りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ',
+    source: '2026.12.12 りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ 13:05 TIP OFF 15:10頃 試合終了',
+    open: '', start: '13:05', end: '15:10'
+  },
+  {
+    name: 'NMIXX',
+    title: 'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',
+    source: '2026年12月12日(土) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 開場17:00 開演18:00',
+    open: '17:00', start: '18:00', end: ''
+  }
+];
+for (const item of cases) {
+  const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:'2026-12-12'});
+  assert.strictEqual(parsed.matched, true, item.name + ' date/title match');
+  assert.strictEqual(parsed.open, item.open, item.name + ' opening');
+  assert.strictEqual(parsed.start, item.start, item.name + ' start');
+  assert.strictEqual(parsed.end, item.end, item.name + ' end');
+  if (item.endType) assert.strictEqual(parsed.endType, item.endType, item.name + ' end type');
+}
+result = venueEventStructuredTimes(
+  '2026/12/12 ' + title + ' 17:00 unrelated timestamp 13:00',
+  { title, dateKey: '2026-12-12' }
+);
+assert.strictEqual(result.start, '');
+assert.strictEqual(result.end, '');
+assert.strictEqual(result.endInvalid, false);
+console.log('Six Dec 12 event fixtures, Japanese AM/PM, split dates and time-range safety passed');
 console.log('Event parser and status regression tests passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
