@@ -15,6 +15,8 @@ configurations.configureEach {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
+    // 名鉄公式PDFを端末内で解析する（時刻表データ自体はAPKに含めない）。
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
     // 日本語帳票の端末内OCR。写真を外部サービスへ送信せずに認識する。
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     // OpenCV image analysis runs locally; it detects table rules and row/column geometry, not text.
