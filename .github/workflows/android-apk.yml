@@ -378,22 +378,31 @@ jobs:
           CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
           test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
           unzip -t "$APK"
-      - name: Verify APK size fits in-app updater limit
+      - name: Verify APK fits legacy updater and contains ARM ABIs only
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
+          import zipfile
           source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
-          match = re.search(r"MAX_APK_DOWNLOAD_BYTES\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024", source)
+          match = re.search(r"MAX_APK_DOWNLOAD_BYTES\\s*=\\s*(\\d+)\\s*\\*\\s*1024\\s*\\*\\s*1024", source)
           if not match:
               raise SystemExit("APK download size limit constant missing or not expressed in MiB")
-          limit = int(match.group(1)) * 1024 * 1024
+          current_limit = int(match.group(1)) * 1024 * 1024
+          legacy_limit = 120 * 1024 * 1024
           apk = Path("android/app/build/outputs/apk/release/app-release.apk")
           size = apk.stat().st_size
-          if size > limit:
-              raise SystemExit(f"Release APK exceeds in-app updater limit: {size} > {limit} bytes")
-          print(f"In-app updater limit verified: APK {size:,} bytes / limit {limit:,} bytes")
+          if size > current_limit:
+              raise SystemExit(f"Release APK exceeds current updater limit: {size} > {current_limit} bytes")
+          if size > legacy_limit:
+              raise SystemExit(f"Bootstrap APK exceeds v1.9.219 legacy 120MiB limit: {size} > {legacy_limit} bytes")
+          allowed = {"arm64-v8a", "armeabi-v7a"}
+          with zipfile.ZipFile(apk) as z:
+              abis = {name.split("/")[1] for name in z.namelist() if name.startswith("lib/") and name.count("/") >= 2 and name.endswith(".so")}
+          if not abis or not abis.issubset(allowed) or abis != allowed:
+              raise SystemExit(f"Unexpected native ABIs; expected both ARM ABIs only, got {sorted(abis)}")
+          print(f"Legacy updater compatibility verified: APK {size:,} bytes / 120MiB; native ABIs={sorted(abis)}")
           PY
       - name: Publish APK for in-app updates
         if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
