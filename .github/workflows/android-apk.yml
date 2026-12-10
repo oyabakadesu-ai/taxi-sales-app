@@ -22,6 +22,10 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Test railway-only station data and shared-line memberships
+        run: |
+          python3 -m py_compile scripts/build_station_data.py scripts/build_area_railway_inventory.py scripts/test_station_inventory.py
+          python3 scripts/test_station_inventory.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
