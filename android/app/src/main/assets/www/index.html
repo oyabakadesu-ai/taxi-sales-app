@@ -4368,6 +4368,27 @@ function venueEventStructuredTimes(source,event){
   endUnpublished:!finish&&!endInvalid&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')
  };
 }
+function venueEventTitleMatchScore(source,title){
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s　、。，．・：:;；!！?？「」『』（）()\[\]【】〈〉《》'"’“”〜～ー‐‑–—_／/]/g,'');
+ const parts=String(title||'').split(/[／/]/).map(normalize).filter(x=>x.length>=4);
+ const raw=String(source||'');
+ const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
+ const candidates=[plain,...Array.from(raw.matchAll(/<(?:h1|h2|h3|title)[^>]*>([\s\S]*?)<\/(?:h1|h2|h3|title)>/gi),m=>m[1].replace(/<[^>]+>/g,' '))].map(normalize).filter(x=>x.length>=4);
+ let best=0;
+ for(const part of parts){
+  if(candidates.some(candidate=>candidate.includes(part)||part.includes(candidate)))best=Math.max(best,1);
+  const grams=value=>{const out=new Set();for(let i=0;i<value.length-1;i++)out.add(value.slice(i,i+2));return out;};
+  const sourceGrams=grams(part);
+  for(const candidate of candidates){
+   const candidateGrams=grams(candidate);
+   let overlap=0;sourceGrams.forEach(g=>{if(candidateGrams.has(g))overlap++;});
+   const coverage=overlap/Math.max(1,sourceGrams.size);
+   const dice=(2*overlap)/Math.max(1,sourceGrams.size+candidateGrams.size);
+   if(overlap>=7&&coverage>=0.55&&dice>=0.20)best=Math.max(best,coverage);
+  }
+ }
+ return best;
+}
 function venueFindEventDetailPage(detailPages,event){
  if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
  const title=String(event.title||''),dateKey=String(event.dateKey||'');
@@ -4375,11 +4396,13 @@ function venueFindEventDetailPage(detailPages,event){
  let best=null,bestScore=-1;
  detailPages.forEach(detail=>{
   try{
-   const text=(new DOMParser().parseFromString(String(detail.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');
-   if(!text.includes(title))return;
+   const raw=String(detail.html||'');
+   const text=(new DOMParser().parseFromString(raw,'text/html').body.textContent||'').replace(/\s+/g,' ');
+   const titleScore=venueEventTitleMatchScore(raw,title);
+   if(titleScore<=0)return;
    const dateMatch=venueEventDateMatches(text,dateKey);
    if(!dateMatch)return;
-   const score=(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
+   const score=titleScore*10+(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
    if(score>bestScore){best=detail;bestScore=score;}
   }catch(e){}
  });
