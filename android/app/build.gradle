@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.222 (ARM-only APK for legacy updater compatibility)
+// Release build marker: Android 1.9.223 (ARM-only APK for legacy updater compatibility)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
