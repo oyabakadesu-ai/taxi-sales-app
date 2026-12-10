@@ -76,6 +76,40 @@ def point_in_rings(lon, lat, rings):
     return sum(1 for ring in rings if len(ring) >= 4 and point_in_ring(lon, lat, ring)) % 2 == 1
 
 
+def build_station_records(station_features, areas):
+    """Keep each operator/line membership while deduplicating repeated GIS features."""
+    unique = {}
+    for feature in station_features:
+        attrs = feature.get("attributes") or {}
+        geom = feature.get("geometry") or {}
+        lon, lat = geom.get("x"), geom.get("y")
+        if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+            continue
+        if not any(point_in_rings(lon, lat, area["rings"]) for area in areas):
+            continue
+        name = attrs.get("N02_005") or attrs.get("NAME")
+        operator = attrs.get("N02_004") or ""
+        # Guideway Bus is a dedicated-road transit system, not a railway.
+        # It is intentionally excluded from this railway-only station dataset.
+        if not name or "ガイドウェイバス" in operator:
+            continue
+        network = attrs.get("N02_003") or ""
+        item = {
+            "name": name,
+            "operator": operator,
+            "network": network,
+            "line": network,
+            "lat": round(float(lat), 7),
+            "lon": round(float(lon), 7),
+        }
+        # A physical station may belong to multiple lines of one operator.
+        # Include the line/network in the key so interchange memberships survive.
+        key = (item["name"], item["operator"], item["network"],
+               round(item["lat"], 5), round(item["lon"], 5))
+        unique[key] = item
+    return sorted(unique.values(), key=lambda x: (x["name"], x["operator"], x["network"]))
+
+
 def main():
     city_names = ",".join("'" + name.replace("'", "''") + "'" for name in ALLOWED)
     city_where = "KEN='愛知県' AND (SEIREI='名古屋市' OR SIKUCHOSON IN (" + city_names + "))"
@@ -102,29 +136,7 @@ def main():
         "spatialRel": "esriSpatialRelIntersects",
         "outFields": "N02_003,N02_004,N02_005,NAME",
     })
-    unique = {}
-    for feature in station_raw:
-        attrs = feature.get("attributes") or {}
-        geom = feature.get("geometry") or {}
-        lon, lat = geom.get("x"), geom.get("y")
-        if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
-            continue
-        if not any(point_in_rings(lon, lat, area["rings"]) for area in areas):
-            continue
-        name = attrs.get("N02_005") or attrs.get("NAME")
-        if not name:
-            continue
-        item = {
-            "name": name,
-            "operator": attrs.get("N02_004") or "",
-            "network": attrs.get("N02_003") or "",
-            "line": attrs.get("N02_003") or "",
-            "lat": round(float(lat), 7),
-            "lon": round(float(lon), 7),
-        }
-        key = (item["name"], item["operator"], round(item["lat"], 5), round(item["lon"], 5))
-        unique[key] = item
-    stations = list(unique.values())
+    stations = build_station_records(station_raw, areas)
     if len(stations) < 20:
         raise RuntimeError("営業圏内の駅データが不足しています（" + str(len(stations)) + "件）。誤った範囲でAPKを作らないためビルドを停止します")
     data = {
