@@ -8,6 +8,7 @@ on:
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
       - '.github/workflows/android-ui-check.yml'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -22,6 +23,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Validate automatic APK workflow configuration
+        run: |
+          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow = Path(".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+          required = [
+              "  push:",
+              "      - main",
+              "if: ${{ github.ref == 'refs/heads/main' }}",
+              "release_apk_ready:",
+              "needs.build.outputs.release_apk_ready == 'true'",
+              "contents: write",
+          ]
+          missing = [item for item in required if item not in workflow]
+          if missing:
+              raise SystemExit("Automatic APK workflow is missing required safeguards: " + ", ".join(missing))
+          if "inputs.approve_apk_build" in workflow or "inputs.approve_release_publish" in workflow:
+              raise SystemExit("Manual per-stage approval gates remain in the automatic workflow")
+          print("Automatic APK workflow YAML and safety gates validated")
+          PY
       - name: Validate inline analysis and ranking behavior
         run: python3 scripts/validate_android_ui.py
       - name: Validate event time parsing and detail drill-down
