@@ -4593,7 +4593,7 @@ function renderVenueEventPages(payload){
    item.priority=eventPriorityScore(item);
    // 旧日程の履歴化は、公式ページに日程変更の明記がある場合だけ行う。
    // 同名イベントが別日に開催されるケースを、日程変更と誤認しない。
-   const normalizeEventTitle=value=>String(value||'').normalize('NFKC').replace(/[\\s　・:：「」『』（）()【】]/g,'').toLowerCase();
+   const normalizeEventTitle=value=>String(value||'').normalize('NFKC').replace(/[\s　・:：「」『』（）()【】]/g,'').toLowerCase();
    if(detectedStatus==='date-changed'){
     const previousIndex=allEvents.findIndex(x=>x.venue===item.venue&&x.dateKey!==item.dateKey&&normalizeEventTitle(x.title)===normalizeEventTitle(item.title)&&x.status!=='cancelled');
     if(previousIndex>=0){
@@ -4625,11 +4625,12 @@ function renderVenueEventPages(payload){
  try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
  tsubameEventRecords=allEvents.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
- const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
+ const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
  list.classList.remove('events-collapsed');
  const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
  list.innerHTML=top.length?top.map(e=>'<section class="event-top-card"><b>'+eventEscape(e.title)+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+(e.venue==='Aichi Sky Expo'?'<br>名古屋方面へ戻る乗客の需要にも注目':'')+'</div><a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報</a></section>').join(''):(success||usingCache?'<div class="empty">本日の注目イベントはありません（取得できた公式掲載情報の範囲）。</div>':'<div class="empty">公式イベント情報を取得できませんでした。再度更新してください。</div>');
- // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。\n  if(success===NAGOYA_VENUE_SOURCES.length){try{localStorage.setItem(EVENT_MONTHLY_COLLECTION_KEY,targetMonth)}catch(e){}}
+ // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。
+  if(success===NAGOYA_VENUE_SOURCES.length){try{localStorage.setItem(EVENT_MONTHLY_COLLECTION_KEY,targetMonth)}catch(e){}}
  if(status)status.textContent='当月 '+targetMonth+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 保存イベント '+tsubameEventRecords.filter(e=>e.dateKey.slice(0,7)===targetMonth).length+' 件。過去月の記録は保持しています。';
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
  renderEventCalendar();renderEventAssistantAdvice();
