@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression checks for official event source matching, times and drill-down UI."""
+# Includes abbreviated organizer-title matching and wrong-year rejection.
 from pathlib import Path
 import re
 import subprocess
