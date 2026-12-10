@@ -4420,7 +4420,7 @@ function renderVenueEventPages(payload){
  const cacheKey='tsubame_nagoya_venue_events_v1';
  let cached=[];try{cached=JSON.parse(localStorage.getItem(cacheKey)||'[]')}catch(e){}
  if(!Array.isArray(cached))cached=[];
- let success=0,parsedVenues=0,usingCache=0;const cards=[],nextCache=[...cached];
+ let success=0,parsedVenues=0,usingCache=0;const cards=[],nextCache=[...cached],allEvents=[];
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
   let activePage=page,pageText='',events=[],stale=false;
@@ -4435,11 +4435,20 @@ function renderVenueEventPages(payload){
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
    events=venueParseOfficialHtml(activePage.html,source.venue);
+   if(source.venue==='Aichi Sky Expo')events=venueParseSkyExpoHtml(activePage.html,events);
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
+   if(source.venue==='Aichi Sky Expo')events=venueParseSkyExpoHtml(activePage.text,events);
   }
   if(page&&(page.html||page.text))success++;
   if(events.length)parsedVenues++;
+  events.forEach(ev=>{
+   const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
+   const times=venueEventStructuredTimes(activePage&&(activePage.html||activePage.text)||'',{...ev,title});
+   const item={dateKey:ev.dateKey,title,venue:source.venue,url:source.url,category:eventCategory(title),open:times.open,start:times.start,end:times.end,periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
+   item.id=[item.dateKey,item.venue,item.title].join('|');item.priority=eventPriorityScore(item);
+   if(!allEvents.some(x=>x.id===item.id))allEvents.push(item);
+  });
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
   const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
@@ -4451,10 +4460,15 @@ function renderVenueEventPages(payload){
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
- list.innerHTML=cards.join('');
- list.classList.add('events-collapsed');
- updateNagoyaEventsMoreButton();
- if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+'/'+NAGOYA_VENUE_SOURCES.length+' 会場'+(usingCache?' ／ 前回取得分 '+usingCache+' 会場を表示':'')+'。会場別に日付とイベント名を端末内で照合し、各会場の直近2開催日を表示します。';
+ tsubameEventRecords=allEvents.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
+ try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
+ const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
+ list.classList.remove('events-collapsed');
+ const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
+ list.innerHTML=top.length?top.map(e=>'<section class="event-top-card"><b>'+eventEscape(e.title)+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>開場 '+eventEscape(e.open||'未発表')+' ／ 開始 '+eventEscape(e.start||'未発表')+' ／ 終了 '+eventEscape(e.end||'未発表')+(e.venue==='Aichi Sky Expo'?'<br>名古屋方面へ戻る乗客の需要にも注目':'')+'</div><a href="#" onclick="openVenueEventSource(\\''+eventEscape(e.url)+'\\');return false">公式情報</a></section>').join(''):(success||usingCache?'<div class="empty">本日の注目イベントはありません（取得できた公式掲載情報の範囲）。</div>':'<div class="empty">公式イベント情報を取得できませんでした。再度更新してください。</div>');
+ if(status)status.textContent='公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 対象イベント '+tsubameEventRecords.length+' 件。来場者数は公表情報がある場合のみ別途表示し、未公表値は推測しません。';
+ const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
+ renderEventCalendar();renderEventAssistantAdvice();
 }
 
 function updateNagoyaEventsMoreButton(){
@@ -5258,7 +5272,18 @@ function checkTsubameTaxiArea(location){
  const inRings=(lon,lat,rings)=>rings.reduce((count,ring)=>count+(Array.isArray(ring)&&ring.length>=4&&inRing(lon,lat,ring)?1:0),0)%2===1;
  return dataset.areas.some(area=>Array.isArray(area.rings)&&inRings(location.lon,location.lat,area.rings));
 }
-async function assistantRefreshCurrentAdvice(){const el=document.getElementById('currentAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';return}if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);return}const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);const inside=await checkTsubameTaxiArea(location);if(!el||!document.getElementById('currentAdvice'))return;if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';return}window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,getSavedDocuments());}
+async function assistantRefreshCurrentAdvice(){
+ const el=document.getElementById('currentAdvice');
+ if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='営業アドバイス機能を読み込めませんでした。';renderEventAssistantAdvice();return}
+ if(!nagoyaLastLocation){window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),null,null);renderEventAssistantAdvice();return}
+ const location=nagoyaLastLocation;window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,null);
+ const inside=await checkTsubameTaxiArea(location);
+ if(!el||!document.getElementById('currentAdvice'))return;
+ if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}
+ if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';renderEventAssistantAdvice();return}
+ window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,getSavedDocuments());
+ renderEventAssistantAdvice();
+}
 async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
@@ -5783,7 +5808,7 @@ function restoreEntryDraft(){
 }
 let activeAppPage='home';
 function setAppPage(page,addHistory=true){
- const allowed=['home','performance','analysis','reports','settings'];
+ const allowed=['home','performance','analysis','reports','events','settings'];
  if(!allowed.includes(page))page='home';
  activeAppPage=page;
  if(page==='analysis'&&typeof closeAnalysisDetail==='function')closeAnalysisDetail();
@@ -5817,6 +5842,7 @@ function setupAppNavigation(){
   performance:['performanceCalendarPanel'],
   analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel'],
   reports:['entry','records','photo'],
+  events:['eventCalendarPanel'],
   settings:[]
  };
  const pages={};
@@ -5864,6 +5890,7 @@ function setupAppNavigation(){
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
+ loadEventCalendarCache();renderEventCalendar();
  setAppPage('home',false);
 }
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');}
