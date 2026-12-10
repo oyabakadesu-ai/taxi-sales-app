@@ -4225,7 +4225,7 @@ function venueTimeCapture(context,labels){
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
  const label=(value,unpublished,invalid)=>value||(invalid?'時刻情報に不整合':(unpublished?'公式未掲載':'取得失敗'));
- return '開始時刻：'+label(times.start,times.startUnpublished,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endInvalid)+(times.open?'（開場 '+times.open+'）':'');
+ return '開始時刻：'+label(times.start,times.startUnpublished,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endInvalid)+(times.endType==='last-admission'?'（最終入場）':'')+(times.open?'（開場 '+times.open+'）':'');
 }
 function venueParseMultiDayHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
