@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
     web.addJavascriptInterface(new SubwayOfficialBridge(), "AndroidSubwayOfficialBridge");
+    web.addJavascriptInterface(new MeitetsuTimetableBridge(), "AndroidMeitetsuTimetableBridge");
     web.addJavascriptInterface(new RailDisruptionBridge(), "AndroidRailDisruptionBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
@@ -1246,6 +1247,31 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void fetchHigashiyamaEndPage(){fetchNagoyaSubwayEndPages();}
   }
 
+
+  // 名鉄公式PDFをオンライン取得し、解析はAndroid端末内で実行する。
+  private class MeitetsuTimetableBridge {
+    @JavascriptInterface public void fetchMeitetsuTimetables(String stationNamesJson) {
+      new Thread(() -> {
+        org.json.JSONObject result = new org.json.JSONObject();
+        try {
+          org.json.JSONArray names = new org.json.JSONArray(stationNamesJson == null ? "[]" : stationNamesJson);
+          result = MeitetsuTimetableParser.fetchAndParse(MainActivity.this, names);
+          result.put("ok", true);
+        } catch (Exception e) {
+          try {
+            result.put("ok", false);
+            result.put("error", e.getMessage() == null ? "名鉄公式時刻表を解析できませんでした" : e.getMessage());
+          } catch (org.json.JSONException ignored) {}
+        }
+        final String payload = result.toString();
+        runOnUiThread(() -> {
+          if (web != null) web.evaluateJavascript(
+            "if(window.receiveMeitetsuTimetableData)window.receiveMeitetsuTimetableData(" +
+            org.json.JSONObject.quote(payload) + ");", null);
+        });
+      }).start();
+    }
+  }
 
   // 営業圏に関係する鉄道と東海道新幹線の公式運行情報を取得する。
   // HTMLは端末内で判定し、外部AIや有料APIには送信しない。
