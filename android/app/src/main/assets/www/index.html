@@ -4205,94 +4205,23 @@ function venueParseOfficialHtml(html,venue){
   return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
  }catch(e){return [];}
 }
+function normalizeVenueClock(value){
+ const m=String(value||'').match(/^([01]?\d|2[0-3])(?:(?:[:：]([0-5]\d))|(?:時([0-5]?\d)?分?))$/);
+ if(!m)return '';
+ return String(Number(m[1])).padStart(2,'0')+':'+String(Number(m[2]!==undefined?m[2]:(m[3]||'0'))).padStart(2,'0');
+}
+function venueTimeCapture(context,labels){
+ const clock='((?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
+ const re=new RegExp('(?:\\\\[\\\\s*(?:'+labels+')\\\\s*\\\\]|(?:'+labels+'))\\\\s*[:：]?\\\\s*'+clock,'i');
+ const m=re.exec(String(context||''));
+ return m?normalizeVenueClock(m[1]):'';
+}
 function venueEventTimeInfo(source,event){
- let context='',schemaStart='',schemaEnd='',contextMatched=false;
- const raw=String(source||''),title=String(event&&event.title||'').trim();
- const timePattern=/(?:開場|開演|開始|終了|終演|OPEN|START|END|\b\d{1,2}[:：]\d{2}\b)/i;
- const attrText=node=>{
-  const values=[];
-  const addAttrs=el=>{
-   if(!el||!el.getAttribute)return;
-   ['datetime','content','aria-label','title','data-start','data-end','data-start-time','data-end-time'].forEach(k=>{
-    const v=el.getAttribute(k);if(v)values.push(v);
-   });
-  };
-  addAttrs(node);
-  if(node&&node.querySelectorAll)node.querySelectorAll('[datetime],[content],[aria-label],[data-start],[data-end],[data-start-time],[data-end-time]').forEach(addAttrs);
-  return values.join(' ');
- };
- const datePattern=event&&event.dateKey?new RegExp(
-  '(?:'+Number(String(event.dateKey).slice(5,7))+'[./月-]'+Number(String(event.dateKey).slice(8,10))+'日?|'+String(event.dateKey).replace(/-/g,'[./年-]')+')'
- ):null;
- if(raw.trim().startsWith('<')){
-  try{
-   const doc=new DOMParser().parseFromString(raw,'text/html');
-   const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
-   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>{
-    const text=(node.textContent||'').replace(/\s+/g,' ').trim();
-    const meta=attrText(node);
-    return {text,meta,all:text+' '+meta};
-   }).filter(x=>title&&x.text.includes(title)&&x.text.length<=1800);
-   const dated=candidates.filter(x=>!datePattern||datePattern.test(x.text));
-   const withTimes=(dated.length?dated:candidates).filter(x=>timePattern.test(x.all));
-   const pool=withTimes.length?withTimes:(dated.length?dated:candidates);
-   pool.sort((x,y)=>x.all.length-y.all.length);
-   if(pool.length){context=pool[0].all;contextMatched=dated.length>0;}
-   if(!contextMatched&&title){
-    const link=Array.from(doc.querySelectorAll('a')).find(el=>(el.textContent||'').replace(/\s+/g,' ').trim().includes(title));
-    let node=link;
-    for(let depth=0;node&&depth<6;depth++,node=node.parentElement){
-     const text=(node.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(node);
-     if(text.length<=1800&&timePattern.test(all)){context=all;contextMatched=true;break;}
-    }
-   }
-   const visit=value=>{
-    if(!value||typeof value!=='object')return;
-    if(Array.isArray(value)){value.forEach(visit);return;}
-    const name=String(value.name||'').trim();
-    if(title&&name&&(name.includes(title)||title.includes(name))){
-     if(value.startDate)schemaStart=String(value.startDate);
-     if(value.endDate)schemaEnd=String(value.endDate);
-     contextMatched=true;
-    }
-    Object.keys(value).forEach(k=>visit(value[k]));
-   };
-   doc.querySelectorAll('script[type="application/ld+json"]').forEach(script=>{
-    try{visit(JSON.parse(script.textContent||''))}catch(e){}
-   });
-  }catch(e){}
- }else{
-  const at=title?raw.indexOf(title):-1;
-  context=at>=0?raw.slice(Math.max(0,at-220),Math.min(raw.length,at+700)):'';
-  contextMatched=at>=0;
- }
- const isoTime=value=>{
-  const m=String(value||'').match(/T(\d{1,2}):([0-5]\d)/);
-  return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
- };
- let start=schemaStart?isoTime(schemaStart):'',end=schemaEnd?isoTime(schemaEnd):'';
- const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
- const startMatch=new RegExp('(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?)\\s*[:：]?\\s*'+time,'i').exec(context);
- const endMatch=new RegExp('(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?|ENDS?)\\s*[:：]?\\s*'+time,'i').exec(context);
- const openMatch=new RegExp('(?:開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?)\\s*[:：]?\\s*'+time,'i').exec(context);
- if(!start&&startMatch)start=startMatch[1].replace('：',':');
- if(!end&&endMatch)end=endMatch[1].replace('：',':');
- if(!start||!end){
-  const range=new RegExp(time+'\\s*(?:〜|～|~|－|–|—|-)\\s*'+time).exec(context);
-  if(range){if(!start)start=range[1].replace('：',':');if(!end)end=range[2].replace('：',':');}
- }
- if(!start||!end){
-  const allTimes=Array.from(context.matchAll(/(?:^|[^\d])([01]?\d|2[0-3])[:：]([0-5]\d)(?!\d)/g))
-   .map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
-  const openTime=openMatch?openMatch[1].replace('：',':'):'';
-  const usable=allTimes.filter((v,i,arr)=>v!==openTime&&arr.indexOf(v)===i);
-  if(!start&&usable.length)start=usable[0];
-  if(!end&&usable.length>1)end=usable[usable.length-1];
- }
- const missingNote=!start&&!end
-  ?(contextMatched?'（公式掲載情報内に時刻記載を確認できません）':'（時刻をイベント情報に紐付けて抽出できず、公式ページで要確認）')
+ const times=venueEventStructuredTimes(source,event);
+ const missing=!times.start&&!times.end
+  ?(times.matched?'（公式掲載情報内に時刻記載なし）':'（イベント情報との紐付けに失敗。公式ページで要確認）')
   :'';
- return '開始時刻：'+(start||'未掲載')+' ／ 終了時刻：'+(end||'未掲載')+(openMatch?'（開場 '+openMatch[1].replace('：',':')+'）':'')+missingNote;
+ return '開始時刻：'+(times.start||'未発表')+' ／ 終了時刻：'+(times.end||'未発表')+(times.open?'（開場 '+times.open+'）':'')+missing;
 }
 function venueParseMultiDayHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
@@ -4341,28 +4270,44 @@ function venueParseMultiDayHtml(html,existing){
 }
 function venueEventStructuredTimes(source,event){
  const raw=String(source||''),title=String(event&&event.title||''),dateKey=String(event&&event.dateKey||'');
- let context='';
+ let context='',matched=false,schemaStart='',schemaEnd='';
  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
    const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
-   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>({node,text:(node.textContent||'').replace(/\s+/g,' ').trim()})).filter(x=>title&&x.text.includes(title)&&x.text.length<=1800);
-   const dated=candidates.filter(x=>!dateKey||x.text.includes(dateKey)||x.text.includes(dateKey.slice(5).replace('-','/'))||x.text.includes(Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日'));
-   const pool=dated.length?dated:candidates;pool.sort((a,b)=>a.text.length-b.text.length);if(pool.length)context=pool[0].text;
-   if(!context&&title){const a=Array.from(doc.querySelectorAll('a')).find(x=>(x.textContent||'').replace(/\s+/g,' ').trim().includes(title));for(let n=a,depth=0;n&&depth<6;n=n.parentElement,depth++){const t=(n.textContent||'').replace(/\s+/g,' ').trim();if(t.length<=1800&&/(開場|開演|終演|終了|OPEN|START|END)/i.test(t)){context=t;break;}}}
-   let schemaStart='',schemaEnd='';
-   const visit=v=>{if(!v||typeof v!=='object')return;if(Array.isArray(v)){v.forEach(visit);return;}const name=String(v.name||'');if(title&&(name.includes(title)||title.includes(name))){schemaStart=String(v.startDate||schemaStart);schemaEnd=String(v.endDate||schemaEnd);}Object.keys(v).forEach(k=>visit(v[k]));};
-   doc.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{try{visit(JSON.parse(s.textContent||''))}catch(e){}});
-   const iso=v=>{const m=String(v||'').match(/T([0-2]?\d):([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
-   const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
-   const find=labels=>{const m=new RegExp('(?:'+labels+')\\s*[:：]?\\s*'+time,'i').exec(context);return m?m[1].replace('：',':'):'';};
-   return {open:find('開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),start:find('開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?')||iso(schemaStart),end:find('終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?')||iso(schemaEnd)};
+   const candidates=Array.from(doc.querySelectorAll(selectors)).map(node=>(node.textContent||'').replace(/\s+/g,' ').trim())
+    .filter(text=>title&&text.includes(title)&&text.length<=1800);
+   const dated=candidates.filter(text=>!dateKey||text.includes(dateKey)||text.includes(dateKey.slice(5).replace('-','/'))||text.includes(Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日'));
+   const pool=dated.length?dated:candidates;
+   pool.sort((a,b)=>a.length-b.length);
+   if(pool.length){context=pool[0];matched=true;}
+   if(!context&&title){
+    const body=(doc.body&&doc.body.textContent||'').replace(/\s+/g,' ').trim(),at=body.indexOf(title);
+    if(at>=0){context=body.slice(Math.max(0,at-220),Math.min(body.length,at+900));matched=true;}
+   }
+   const visit=v=>{
+    if(!v||typeof v!=='object')return;
+    if(Array.isArray(v)){v.forEach(visit);return;}
+    const name=String(v.name||'').trim();
+    if(title&&name&&(name.includes(title)||title.includes(name))){schemaStart=String(v.startDate||schemaStart);schemaEnd=String(v.endDate||schemaEnd);matched=true;}
+    Object.keys(v).forEach(k=>visit(v[k]));
+   };
+   doc.querySelectorAll('script[type="application/ld+json"]').forEach(script=>{try{visit(JSON.parse(script.textContent||''))}catch(e){}});
   }catch(e){}
+ }else if(title){
+  const at=raw.indexOf(title);
+  if(at>=0){context=raw.slice(Math.max(0,at-220),Math.min(raw.length,at+900));matched=true;}
  }
- if(!context&&title){const at=raw.indexOf(title);if(at>=0)context=raw.slice(Math.max(0,at-200),at+600);}
- const time='((?:[01]?\\d|2[0-3])[:：][0-5]\\d)';
- const find=labels=>{const m=new RegExp('(?:'+labels+')\\s*[:：]?\\s*'+time,'i').exec(context);return m?m[1].replace('：',':'):'';};
- return {open:find('開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),start:find('開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?'),end:find('終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?')};
+ const iso=value=>{
+  const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);
+  return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';
+ };
+ return {
+  open:venueTimeCapture(context,'開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
+  start:venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart),
+  end:venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd),
+  matched:matched
+ };
 }
 function venueParseGrampusHtml(html){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html'),out=[],seen=new Set(),now=new Date();
