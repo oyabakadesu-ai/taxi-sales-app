@@ -4988,7 +4988,16 @@ function renderNextDeparturePanel(title,items){
   const time=item.next?eventEscape(item.next):(item.hasSchedule?'本日の運行終了':(item.error?'取得失敗':'時刻未確認'));
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #dce4e9"><span>'+eventEscape(item.direction||'方面未確認')+(item.isLast?' <b style="color:#c62828">終電</b>':'')+'</span><b style="white-space:nowrap;font-size:20px;font-variant-numeric:tabular-nums">'+time+'</b></div>';
  }).join('');
- return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+'<div style="font-size:13px;margin-top:6px;line-height:1.45">アプリを開いた時刻（手動更新時は更新した時刻）を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
+ const sourceMeta=directions.find(item=>item&&item.retrievedAt);
+ let freshness='';
+ if(sourceMeta){
+  const d=new Date(sourceMeta.retrievedAt);
+  if(!Number.isNaN(d.getTime())){
+   const stamp=d.toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+   freshness='<div style="font-size:12px;margin-top:5px;color:'+(sourceMeta.stale?'#9a5b00':'#52705e')+'">'+(sourceMeta.stale?'端末保存データ・最終取得：':'公式時刻表取得：')+eventEscape(stamp)+'</div>';
+  }
+ }
+ return '<div class="muted" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#f3f8f5;border:1px solid #d7e8dc"><b>'+eventEscape(title)+'</b>'+(rows||'<div style="padding:7px 0">次発時刻を確認しています…</div>')+freshness+'<div style="font-size:13px;margin-top:6px;line-height:1.45">アプリを開いた時刻（手動更新時は更新した時刻）を基準に、駅から出る各方向の次の1本を表示します。午前4時に運行日を切り替えます。</div></div>';
 }
 function getNagoyaOvernightNextDepartures(station,line,openedAt){
  const root=window.TSUBAME_NAGOYA_SUBWAY_OVERNIGHT_DATA;
