@@ -54,8 +54,22 @@ for required in (
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
 
-if "if: ${{ github.ref == 'refs/heads/main' }}" not in workflow:
-    raise SystemExit("APK workflow must be disabled on feature branches")
+# APK builds require both the main branch and explicit build approval.
+# Publishing is a separate job and additionally requires explicit publish approval.
+build_guard = re.search(
+    r"^\s*if:\s*\$\{\{\s*github\.ref\s*==\s*'refs/heads/main'\s*&&\s*inputs\.approve_apk_build\s*==\s*'yes'\s*\}\}\s*$",
+    workflow,
+    re.M,
+)
+if not build_guard:
+    raise SystemExit("APK build must require main branch and explicit build approval")
+publish_guard = re.search(
+    r"^\s*if:\s*\$\{\{\s*needs\.build\.result\s*==\s*'success'\s*&&\s*inputs\.approve_release_publish\s*==\s*'yes'\s*\}\}\s*$",
+    workflow,
+    re.M,
+)
+if not publish_guard:
+    raise SystemExit("APK publishing must require successful build and separate explicit publish approval")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
