@@ -35,6 +35,7 @@ jobs:
           node scripts/test_aonami_last_arrivals.js
           node scripts/test_aichi_loop_last_arrivals.js
           node scripts/test_shinkansen_last_arrivals.js
+          node scripts/test_linimo_last_arrivals.js
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -44,6 +45,7 @@ jobs:
           node --check android/app/src/main/assets/www/aonami-last-arrivals.js
           node --check android/app/src/main/assets/www/aichi-loop-last-arrivals.js
           node --check android/app/src/main/assets/www/shinkansen-last-arrivals.js
+          node --check android/app/src/main/assets/www/linimo-last-arrivals.js
           python3 - <<'PY'
           import json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
