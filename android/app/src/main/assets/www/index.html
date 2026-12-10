@@ -4308,7 +4308,7 @@ function venueEventStructuredTimes(source,event){
     const name=String(value.name||'').trim();
     if(title&&name&&(name.includes(title)||title.includes(name))){
      const start=String(value.startDate||''),end=String(value.endDate||'');
-     const inRange=start.slice(0,10)<=dateKey&&(!end||end.slice(0,10)>=dateKey);
+     const inRange=!!start&&start.slice(0,10)<=dateKey&&(!end||end.slice(0,10)>=dateKey);
      if(inRange){
       schemaStart=start;schemaEnd=end;matched=true;
       contexts.push({text:[name,start,end,String(value.description||'')].join(' '),dated:true,hasTime:true});
