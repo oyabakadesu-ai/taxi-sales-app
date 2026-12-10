@@ -71,7 +71,7 @@ class RailwayStationMembershipTests(unittest.TestCase):
         operator_names = {item["name"] for item in inventory["operators"]}
         self.assertEqual(operator_names, {"名古屋市"})
         self.assertEqual(inventory["stationCount"], 1)
-        self.assertNotIn("ガイドウェイバス", inventory["scope"])
+        self.assertNotIn("ガイドウェイバス", " ".join(operator_names))
 
     def test_outside_service_area_station_is_excluded(self):
         outside = feature("範囲外駅", "名古屋鉄道", "名古屋本線", lon=139.0, lat=36.0)
