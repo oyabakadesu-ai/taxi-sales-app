@@ -47,7 +47,7 @@ for required in (
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
 
-if "if: \${{ github.ref == 'refs/heads/main' }}" not in workflow:
+if "if: ${{ github.ref == 'refs/heads/main' }}" not in workflow:
     raise SystemExit("APK workflow must be disabled on feature branches")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
