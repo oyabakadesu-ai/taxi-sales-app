@@ -1056,16 +1056,26 @@ public class MainActivity extends Activity {
   // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
   private String downloadVenueHtml(String address) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
-    String host=parsed.getHost();
-    if(!("www.kotsu.city.nagoya.jp".equals(host)||"kotsu.city.nagoya.jp".equals(host)||"map.kotsu.city.nagoya.jp".equals(host)||"prd.kotsu.city.nagoya.jp".equals(host)||"www.ig-arena.jp".equals(host)||"ig-arena.jp".equals(host)||"aichi-budo.sakura.ne.jp".equals(host)||
-       "www.nagoya-dome.co.jp".equals(host)||"www.nespa.or.jp".equals(host)||"www-stage.aac.pref.aichi.jp".equals(host)||"pref.aichi.jp".equals(host)||"www.pref.aichi.jp".equals(host)||"sd-milk.com".equals(host)||"www.sd-milk.com".equals(host)||"jarsia.jp".equals(host)||"www.jarsia.jp".equals(host)||"sileague.aichi.jp".equals(host)||"www.sileague.aichi.jp".equals(host)||"nagoya-dolphins.jp".equals(host)||"www.nagoya-dolphins.jp".equals(host)||"bleague.jp".equals(host)||"www.bleague.jp".equals(host)||"fuyusupo.jp".equals(host)||"www.fuyusupo.jp".equals(host)||"www.zepp.co.jp".equals(host)||"www.aichiskyexpo.com".equals(host)||"aichiskyexpo.com".equals(host)||"portmesse.com".equals(host)||"www.portmesse.com".equals(host)||"nagoya-grampus.jp".equals(host)||"www.nagoya-grampus.jp".equals(host)||"traininfo.jr-central.co.jp".equals(host)||"top.meitetsu.co.jp".equals(host)||"www.kintetsu.jp".equals(host)||"kintetsu.jp".equals(host)||"www.aonamiline.co.jp".equals(host)))
-      throw new IOException("許可されていない情報源です");
-    HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
-    c.setInstanceFollowRedirects(true);c.setConnectTimeout(20000);c.setReadTimeout(25000);
-    c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-    c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+    HttpURLConnection c=null;
     try{
-      int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("HTTP "+code);
+      for(int redirect=0;redirect<=5;redirect++){
+        if(!"https".equalsIgnoreCase(parsed.getProtocol()))throw new IOException("HTTPS以外への接続・転送は許可されていません");
+        if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
+        c=(HttpURLConnection)parsed.openConnection();
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(20000);c.setReadTimeout(25000);
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+        c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+        int code=c.getResponseCode();
+        if(code==301||code==302||code==303||code==307||code==308){
+          String location=c.getHeaderField("Location");c.disconnect();c=null;
+          if(location==null||location.trim().isEmpty())throw new IOException("転送先URLがありません");
+          if(redirect==5)throw new IOException("転送回数が上限を超えました");
+          parsed=new java.net.URL(parsed,location);continue;
+        }
+        if(code<200||code>=300)throw new IOException("HTTP "+code);
+        break;
+      }
+      if(c==null)throw new IOException("公式ページの転送先を確認できませんでした");
       int declared=c.getContentLength();if(declared>700000)throw new IOException("ページが大きすぎます");
       ByteArrayOutputStream out=new ByteArrayOutputStream();
       try(InputStream in=c.getInputStream()){
@@ -1099,7 +1109,16 @@ public class MainActivity extends Activity {
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
-    }finally{c.disconnect();}
+    }finally{if(c!=null)c.disconnect();}
+  }
+
+
+  private boolean isAllowedVenueEventDownloadHost(String host){
+    if(host==null)return false;
+    String h=host.toLowerCase(java.util.Locale.ROOT);
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    for(String domain:allowed)if(h.equals(domain))return true;
+    return false;
   }
 
   // 地下鉄全線の終発情報を、アプリ内アッシーが名古屋市交通局の公式サイトから直接取得する。
