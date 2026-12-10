@@ -56,4 +56,28 @@ function get(st,date){
  };
 }
 window.TSUBAME_SHINKANSEN_ARRIVALS={get,getNextDepartures};
+window.receiveShinkansenTimetableData=function(raw){
+ try{
+  const result=typeof raw==='string'?JSON.parse(raw):raw;
+  if(!result||!result.ok||result.status!=='available'||!result.arrivals||!result.departures)
+   throw new Error(result&&result.error?result.error:'JR東海公式時刻表を確認できませんでした');
+  window.TSUBAME_SHINKANSEN_GENERATED=result;
+  window.TSUBAME_SHINKANSEN_RETRIEVED_AT=result.retrievedAt||Date.now();
+  window.TSUBAME_SHINKANSEN_FETCH_ERROR=null;
+  if(typeof refresh==='function')refresh();
+ }catch(error){
+  delete window.TSUBAME_SHINKANSEN_GENERATED;
+  window.TSUBAME_SHINKANSEN_FETCH_ERROR=error&&error.message?error.message:String(error);
+  console.warn('JR東海新幹線公式時刻表の取得・解析に失敗:',error);
+  if(typeof refresh==='function')refresh();
+ }
+};
+let shinkansenLastRequestAt=0;
+window.requestShinkansenTimetables=function(force){
+ if(!force&&Date.now()-shinkansenLastRequestAt<30*60*1000)return;
+ shinkansenLastRequestAt=Date.now();
+ const bridge=window.AndroidShinkansenTimetableBridge;
+ if(bridge&&bridge.fetchShinkansenTimetables)bridge.fetchShinkansenTimetables();
+};
+window.requestShinkansenTimetables(false);
 })();
