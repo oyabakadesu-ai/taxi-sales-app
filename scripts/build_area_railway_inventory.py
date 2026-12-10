@@ -41,15 +41,15 @@ def build_inventory(stations):
 
 def main():
     source = SOURCE.read_text(encoding="utf-8")
-    match = re.search(r"window\\.TSUBAME_STATION_DATA\\s*=\\s*(\\{.*\\})\\s*;", source, re.S)
+    match = re.search(r"window\.TSUBAME_STATION_DATA\s*=\s*(\{.*\})\s*;", source, re.S)
     if not match:
         raise RuntimeError("station-data.js の駅データを読み取れません")
     data = json.loads(match.group(1))
     result = build_inventory(data.get("stations") or [])
     OUTPUT.write_text(
-        "/* Generated only from the service-area-clipped railway station-data.js. */\\n"
+        "/* Generated only from the service-area-clipped railway station-data.js. */\n"
         "window.TSUBAME_AREA_RAILWAY_INVENTORY=" +
-        json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\\n",
+        json.dumps(result, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
     print("営業圏内の鉄道対象:", result["operatorCount"], "社 /",
