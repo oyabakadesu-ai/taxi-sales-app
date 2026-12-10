@@ -1,0 +1,18 @@
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const source = fs.readFileSync('android/app/src/main/assets/www/aichi-loop-last-arrivals.js', 'utf8');
+assert(!/localStorage|sessionStorage/.test(source), 'timetable data must not be persisted');
+const window = {};
+vm.runInNewContext(source, { window, Date, console });
+const names = ['岡崎','六名','中岡崎','北岡崎','大門','北野桝塚','三河上郷','永覚','末野原','三河豊田','新上挙母','新豊田','愛環梅坪','四郷','貝津','保見','篠原','八草','山口','瀬戸口','瀬戸市','中水野','高蔵寺'];
+const stations = {};
+for (const name of names) stations[name] = {station:name,line:'愛知環状鉄道線',revision:'公式サイト掲載最新版',timetableType:'公式全体時刻表',trains:[{direction:'高蔵寺方面から到着',time:'23:10',sourceUrl:'official.pdf',sourceType:'公式時刻表'}]};
+window.receiveAichiLoopTimetableData(JSON.stringify({ok:true,stations,retrievedAt:Date.now()}));
+const arrival = window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get({operator:'愛知環状鉄道',name:'岡崎'});
+assert.strictEqual(arrival.station,'岡崎');
+assert.strictEqual(arrival.trains[0].time,'23:10');
+window.receiveAichiLoopTimetableData(JSON.stringify({ok:false,error:'official page unavailable'}));
+assert.strictEqual(window.TSUBAME_AICHI_LOOP_ARRIVALS_API.get({operator:'愛知環状鉄道',name:'岡崎'}),null,'failed refresh must clear old data');
+assert(window.TSUBAME_AICHI_LOOP_FETCH_ERROR.includes('official page unavailable'));
+console.log('Aichi Loop online timetable callback, station coverage, and no-stale-data tests passed');
