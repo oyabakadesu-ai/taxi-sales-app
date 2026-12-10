@@ -3827,6 +3827,7 @@ function requestNearbyEventLocation(silent){
  if(window.requestMeitetsuTimetables)window.requestMeitetsuTimetables(true);
  if(window.requestAonamiTimetables)window.requestAonamiTimetables(true);
  if(window.requestAichiLoopTimetables)window.requestAichiLoopTimetables(true);
+ if(window.requestShinkansenTimetables)window.requestShinkansenTimetables(true);
  const status=document.getElementById('nearbyStationsStatus');if(status)status.textContent='駅情報用に現在地を取得しています…';
  if(window.AndroidLocationBridge){if(silent&&!AndroidLocationBridge.hasPermission())return;AndroidLocationBridge.requestLocation();return}
  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>onTsubameLocation(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>onTsubameLocationError('現在地を取得できませんでした'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
