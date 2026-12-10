@@ -4291,10 +4291,10 @@ function venueParseSkyExpoHtml(html,existing){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
- const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?)';
+ const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?)';
  const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*'+token,'g');
  const parseToken=(value,yearHint)=>{
-  const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?$/);
+  const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(][日月火水木金土祝][)）])?$/);
   if(!m)return null;
   let year=m[1]?Number(m[1]):(yearHint||new Date().getFullYear());
   const month=Number(m[2]),day=Number(m[3]);
