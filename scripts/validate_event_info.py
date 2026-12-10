@@ -49,7 +49,7 @@ for required in (
     'allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"}',
     'allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"}',
     'allowed=new String[]{"fuyusupo.jp"}',
-    "detailUrls.size()<32",
+    "detailUrls.size()<3",
 ):
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
