@@ -3986,8 +3986,13 @@ function venueParseOfficialHtml(html,venue){
    .replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：／/\-\s]+/,'').trim();
  }
  function normalizeYear(month,yearHint){
-  if(yearHint&&yearHint>=nowYear)return yearHint;
-  return month<nowMonth-1?nowYear+1:(yearHint||nowYear);
+  if(yearHint&&yearHint>=nowYear-1)return yearHint;
+  const oldest=new Date(today);oldest.setDate(oldest.getDate()-90);
+  const newest=new Date(today);newest.setDate(newest.getDate()+365);
+  const candidates=[nowYear-1,nowYear,nowYear+1].map(year=>new Date(year,month-1,1));
+  const eligible=candidates.filter(date=>date>=new Date(oldest.getFullYear(),oldest.getMonth(),1)&&date<=new Date(newest.getFullYear(),newest.getMonth()+1,0));
+  eligible.sort((a,b)=>Math.abs(a-today)-Math.abs(b-today));
+  return eligible.length?eligible[0].getFullYear():(yearHint||nowYear);
  }
  function dateFrom(value,yearHint,monthHint){
   const s=decodeText(value).replace(/\s+/g,' ').trim();
