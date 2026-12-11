@@ -847,8 +847,11 @@ public class MainActivity extends Activity {
             }finally{
               results[index]=item;
               int completed=completedVenues.incrementAndGet();
+              final String venuePayload=item.toString();
               mainHandler.post(() -> {
-                if(web!=null)web.evaluateJavascript("if(window.updateVenueEventProgress)window.updateVenueEventProgress("+completed+","+pages.length+");",null);
+                if(web!=null)web.evaluateJavascript(
+                    "if(window.receiveVenueEventPage)window.receiveVenueEventPage("+org.json.JSONObject.quote(venuePayload)+","+completed+","+pages.length+");"+
+                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+completed+","+pages.length+");",null);
               });
               latch.countDown();
             }
