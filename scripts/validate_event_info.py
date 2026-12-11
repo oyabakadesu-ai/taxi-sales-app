@@ -119,6 +119,15 @@ if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
 if "eventRecordKey(x)===eventRecordKey(item)" not in event_renderer:
     raise SystemExit("Event upsert must use the normalized date/venue/title key")
+# The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
+if "title.includes('ellowbucks')&&title.includes('zeptour2026')" not in html:
+    raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
+if "flex-direction:column;justify-content:center;align-items:center" not in html:
+    raise SystemExit("Calendar normal/seasonal counts must be stacked for phone readability")
+if 'data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
+    raise SystemExit("Seasonal event official links must use the Android external-link bridge")
+if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
+    raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
 if "venue:source.venue" not in event_renderer:
     raise SystemExit("Official time parsing must receive the venue context")
 if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
@@ -241,6 +250,13 @@ const winterOfficialTimes = venueEventStructuredTimes(winterOfficialPage.html,wi
 assert.strictEqual(winterOfficialTimes.start,'15:00');
 assert.strictEqual(winterOfficialTimes.end,'20:00');
 assert.strictEqual(winterOfficialTimes.endType,'last-admission');
+const winterSourceUrlOnly = venueWinterSportsTimes(
+  '12/12（土） 11:00～20:00',
+  {title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',dateKey:'2026-12-12',sourceUrl:'https://www.fuyusupo.jp/event/18_aichi2/'}
+);
+assert.strictEqual(winterSourceUrlOnly.matched,true);
+assert.strictEqual(winterSourceUrlOnly.start,'11:00');
+assert.strictEqual(winterSourceUrlOnly.end,'20:00');
 
 // Existing duplicate records must collapse to one event while retaining verified times.
 const duplicateRecords = dedupeVenueEventRecords([
@@ -250,6 +266,12 @@ const duplicateRecords = dedupeVenueEventRecords([
 assert.strictEqual(duplicateRecords.length,1);
 assert.strictEqual(duplicateRecords[0].open,'18:00');
 assert.strictEqual(duplicateRecords[0].start,'19:00');
+const yellowBucksCrossSource = dedupeVenueEventRecords([
+  {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026',venue:'Zepp Nagoya',open:'18:00',start:'19:00'},
+  {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya（別表記）',open:'',start:''}
+]);
+assert.strictEqual(yellowBucksCrossSource.length,1);
+assert.strictEqual(yellowBucksCrossSource[0].start,'19:00');
 
 // The official Winter Sports page lists the exact date and hours in its venue section.
 const actualWinterOfficialText = '開催会場 愛知 バンテリンドーム ナゴヤ アリーナ 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。';

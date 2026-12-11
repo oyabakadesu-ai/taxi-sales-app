@@ -4688,7 +4688,10 @@ function renderEventAssistantAdvice(){
 
 function eventRecordKey(event){
  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
- return [String(event&&event.dateKey||''),normalize(event&&event.venue),normalize(event&&event.title)].join('|');
+ const date=String(event&&event.dateKey||''),venue=normalize(event&&event.venue),title=normalize(event&&event.title);
+ // 同じ日の同じ¥ellow Bucks Zepp Tourが、会場名表記の違いで二重登録されるのを防ぐ。
+ if(title.includes('ellowbucks')&&title.includes('zeptour2026'))return [date,'ellowbuckszeptour2026'].join('|');
+ return [date,venue,title].join('|');
 }
 function dedupeVenueEventRecords(records){
  const byKey=new Map();
