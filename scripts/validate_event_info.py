@@ -144,7 +144,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -276,6 +276,20 @@ const yellowBucksCrossSource = dedupeVenueEventRecords([
 ]);
 assert.strictEqual(yellowBucksCrossSource.length,1);
 assert.strictEqual(yellowBucksCrossSource[0].start,'19:00');
+const portMesseAliasDuplicates = dedupeVenueEventRecords([
+  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',open:'',start:'',startStatus:'unreadable'},
+  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',open:'',start:'',startStatus:'unpublished'}
+]);
+assert.strictEqual(portMesseAliasDuplicates.length,1);
+assert.strictEqual(portMesseAliasDuplicates[0].startStatus,'unpublished');
+const artistMerge = dedupeVenueEventRecords([
+  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',artists:'04 Limited Sazabys'},
+  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',artists:''}
+]);
+assert.strictEqual(artistMerge.length,1);
+assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
+assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
+assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
 const nmixxVenueAlias = dedupeVenueEventRecords([
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'日本ガイシホール',open:'',start:'',startStatus:'unreadable'},
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール',open:'17:00',start:'18:00'}
