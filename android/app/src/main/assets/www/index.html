@@ -4587,8 +4587,43 @@ function seasonalEventsForMonth(prefix){
 function seasonalEventForDate(key){
  return SEASONAL_EVENT_CANDIDATES.filter(e=>e.startDate&&e.endDate&&e.startDate<=key&&e.endDate>=key).map(e=>({title:e.title,venue:e.venue,category:'季節イベント',dateKey:key,start:'',open:'',end:'',url:e.url,description:e.description,priority:100,seasonal:true,status:'scheduled'}));
 }
+function venueEventArtistNames(source,event){
+ const raw=String(source||''),title=String(event&&event.title||'').trim(),found=[];
+ const add=value=>{
+  const values=Array.isArray(value)?value:[value];
+  values.forEach(item=>{
+   const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
+   const clean=String(name||'').replace(/\\s+/g,' ').trim();
+   if(clean&&clean.length<=100&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
+  });
+ };
+ if(raw.trim().startsWith('<')){
+  try{
+   const doc=new DOMParser().parseFromString(raw,'text/html');
+   const visit=value=>{
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){value.forEach(visit);return;}
+    const name=String(value.name||'').trim();
+    const matches=title&&(name===title||venueEventTitleMatchScore(name,title)>=0.85);
+    if(matches){add(value.performer);add(value.performers);add(value.artist);add(value.artists);}
+    Object.keys(value).forEach(key=>visit(value[key]));
+   };
+   doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
+   if(!found.length&&title){
+    const text=(doc.body&&doc.body.textContent||'').replace(/\\s+/g,' ');
+    const at=text.indexOf(title);
+    if(at>=0){
+     const context=text.slice(Math.max(0,at-260),Math.min(text.length,at+title.length+900));
+     const m=/(?:出演者|出演アーティスト|アーティスト|Artist|出演)\\s*[：:]\\s*([^。\\n]{2,100})/i.exec(context);
+     if(m)add(m[1].split(/[、,／/|｜]/).map(x=>x.trim()).filter(Boolean));
+    }
+   }
+  }catch(e){}
+ }
+ return found.join('、');
+}
 function eventDetailMarkup(event){
- return '<div class="event-inline-detail" data-event-detail><b>詳細</b><p class="muted" style="margin:6px 0">会場：'+eventEscape(event.venue)+'<br>開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'<br>分類：'+eventEscape(event.category)+'</p>'+(event.description?'<p class="muted">'+eventEscape(event.description)+'</p>':'')+'<div style="border-top:1px solid #dce4e9;padding-top:8px;margin-top:8px"><b>開催時刻</b><p class="muted" style="margin:5px 0">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(event,'end'))+'</p></div>'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式情報源の確認が必要</span>')+'</div>';
+ return '<div class="event-inline-detail" data-event-detail><b>詳細</b><p class="muted" style="margin:6px 0">会場：'+eventEscape(event.venue)+'<br>開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'<br>分類：'+eventEscape(event.category)+'</p>'+(event.description?'<p class="muted">'+eventEscape(event.description)+'</p>':'')+(event.artists?'<p class="muted"><b>出演アーティスト：</b>'+eventEscape(event.artists)+'</p>':'')+'<div style="border-top:1px solid #dce4e9;padding-top:8px;margin-top:8px"><b>開催時刻</b><p class="muted" style="margin:5px 0">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(event,'end'))+'</p></div>'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式情報源の確認が必要</span>')+'</div>';
 }
 function renderSeasonalEventNotice(prefix){
  const button=document.getElementById('eventCalendarSeasonNotice'),list=document.getElementById('eventCalendarSeasonList'),count=document.getElementById('eventCalendarSeasonCount');
@@ -4622,7 +4657,7 @@ function renderEventCalendar(){
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
- const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).concat(seasonalEventForDate(eventCalendarSelectedDate)).sort((a,b)=>(b.priority||0)-(a.priority||0)||a.title.localeCompare(b.title,'ja'));
+ const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).concat(seasonalEventForDate(eventCalendarSelectedDate)).sort((a,b)=>Number(!!a.seasonal)-Number(!!b.seasonal)||(b.priority||0)-(a.priority||0)||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
  dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button>'+eventDetailMarkup(e)+'</div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
  dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>{const box=button.parentElement.querySelector('[data-event-detail]');if(box)box.classList.toggle('open');}));
@@ -4730,10 +4765,12 @@ function renderVenueEventPages(payload){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
-   const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched,false),
-    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched,false),
-    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched,endInvalid),
+   const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
+   const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue});
+   const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
+    openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched||!detail,false),
+    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!detail,false),
+    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!detail,endInvalid),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
