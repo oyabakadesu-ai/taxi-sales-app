@@ -34,7 +34,7 @@ for required in (
     if required not in html:
         raise SystemExit("Inline event accordion contract missing: " + required)
 
-# Seasonal month notice and each candidate's detail must also expand inline.
+# Seasonal notice must sit beside the month label; the day grid stays readable on phones.
 for required in (
     "const SEASONAL_EVENT_CANDIDATES=[",
     "function renderSeasonalEventNotice(prefix)",
@@ -42,14 +42,28 @@ for required in (
     'id="eventCalendarSeasonList"',
     "data-season-open",
     "data-season-detail",
+    "event-month-navigation",
+    "event-month-center",
+    "grid-template-columns:repeat(7,minmax(34px,1fr))",
 ):
     if required not in html:
         raise SystemExit("Seasonal event calendar contract missing: " + required)
+month_row = re.search(r'<div class="row event-month-navigation".*?</div>\s*<div id="eventCalendarSeasonList"', html, re.S)
+if not month_row:
+    raise SystemExit("Seasonal event notice must be placed in the month navigation row")
+month_markup = month_row.group(0)
+if month_markup.index('id="eventCalendarMonth"') > month_markup.index('id="eventCalendarSeasonNotice"'):
+    raise SystemExit("Seasonal event notice must appear beside the displayed month label")
 
 # Detail pages and parser context must match the complete year-month-day, not month/day alone.
 date_matcher = extract_function("venueEventDateMatches")
 if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_matcher:
     raise SystemExit("Event date matcher must require full dates by default and isolate yearless matching to venue time parsing")
+if "function venueTextHasExplicitDate(value)" not in html:
+    raise SystemExit("Event detail time parser must detect conflicting dates")
+cache_loader = extract_function("loadEventCalendarCache")
+if "eventCategory(x.title,x.venue)" not in cache_loader:
+    raise SystemExit("Saved event categories must be recalculated when loading the local cache")
 finder = extract_function("venueFindEventDetailPage")
 if "venueEventDateMatches(text,dateKey)" not in finder or "if(!dateMatch)return;" not in finder:
     raise SystemExit("Event detail page selection must reject title-only, wrong-date and wrong-year matches")
@@ -88,7 +102,7 @@ if not publish_guard:
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueEventStructuredTimes", "eventTimeLabel")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueEventStructuredTimes", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -173,6 +187,29 @@ assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
 assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
 assert.strictEqual(eventTimeLabel({end:'20:00',endType:'last-admission'}, 'end'), '20:00（最終入場）');
+
+// A detail page may omit its date if the event title matches exactly.
+// Its official times remain usable, while a conflicting date must be rejected.
+const winterTitle = '冬スポ!! WINTER SPORTS FESTA SEASON 26';
+const winterEvent = {title:winterTitle,dateKey:'2026-12-12'};
+const winterNoDate = {url:'https://official.example/winter-sports',html:'<article><h1>'+winterTitle+'</h1><p>11:00～20:00</p></article>'};
+assert.strictEqual(venueFindEventDetailPage([winterNoDate],winterEvent),winterNoDate);
+const winterTimes = venueEventStructuredTimes(winterNoDate.html,winterEvent);
+assert.strictEqual(winterTimes.start,'11:00');
+assert.strictEqual(winterTimes.end,'20:00');
+const winterWrongDate = {url:'https://official.example/winter-sports',html:'<article><h1>'+winterTitle+'</h1><p>2025/12/12 11:00～20:00</p></article>'};
+assert.strictEqual(venueFindEventDetailPage([winterWrongDate],winterEvent),null);
+assert.strictEqual(venueEventStructuredTimes(winterWrongDate.html,winterEvent).start,'');
+
+// Repair old cached classifications without waiting for another network refresh.
+const EVENT_CALENDAR_STORAGE_KEY = 'tsubameEventRecordsV1';
+let storedEventCache = JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
+const localStorage = {getItem:()=>storedEventCache,setItem:(key,value)=>{storedEventCache=value;}};
+let tsubameEventRecords = [];
+loadEventCalendarCache();
+assert.strictEqual(eventCategory(winterTitle,'バンテリンドーム ナゴヤ'),'スポーツ');
+assert.strictEqual(tsubameEventRecords[0].category,'スポーツ');
+assert.strictEqual(JSON.parse(storedEventCache)[0].category,'スポーツ');
 
 const cases = [
   {
