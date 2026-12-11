@@ -1,7 +1,7 @@
 {
-  "version": "1.9.239",
-  "versionName": "1.9.239",
-  "versionCode": 325,
+  "version": "1.9.240",
+  "versionName": "1.9.240",
+  "versionCode": 326,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "登録会場のイベント取得を改善。大型イベント優先、通常イベント表示、イベントなしと取得失敗の区別を修正。"
+  "releaseNotes": "イベント取得の会場別進捗表示と画面反映時のエラー復旧を改善。出演者情報の誤抽出を抑制。"
 }
