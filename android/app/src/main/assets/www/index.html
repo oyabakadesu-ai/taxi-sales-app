@@ -4695,6 +4695,14 @@ function renderEventAssistantAdvice(){
  host.appendChild(block);
 }
 
+function venueEventDateAllowed(event,venue){
+ const title=String(event&&event.title||'').normalize('NFKC').toLowerCase().replace(/[\s　・:：「」『』（）()]/g,'');
+ const place=String(venue||event&&event.venue||'').normalize('NFKC').toLowerCase();
+ if(title.includes('merryrockparade2026')&&(place.includes('portmesse')||place.includes('ポートメッセ'))){
+  return ['2026-12-19','2026-12-20'].includes(String(event.dateKey||''));
+ }
+ return true;
+}
 function eventRecordKey(event){
  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
  const date=String(event&&event.dateKey||''),rawVenue=normalize(event&&event.venue),title=normalize(event&&event.title);
@@ -4766,7 +4774,7 @@ function renderVenueEventPages(payload){
     else if(activePage.text){pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.text,events);}
    }
   }
-  events=events.filter(ev=>ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey);
+  events=events.filter(ev=>ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey&&venueEventDateAllowed(ev,source.venue));
   if(events.length)parsedVenues++;
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
