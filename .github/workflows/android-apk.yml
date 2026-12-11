@@ -5,26 +5,12 @@ concurrency:
 permissions:
   contents: read
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'android/**'
-      - 'scripts/**'
+  # APK作成は、テスト完了後に明示的に手動起動する。
   workflow_dispatch:
-    inputs:
-      build_mode:
-        description: '確認用は非公開、通常更新は自動公開'
-        required: true
-        type: choice
-        options:
-          - verify
-          - release
-        default: verify
 
 jobs:
   build:
-    # APK builds run automatically only after relevant changes reach main.
+    # 正式なAPK作成はmain上での手動起動だけに限定する。
     if: ${{ github.ref == 'refs/heads/main' }}
     outputs:
       release_apk_ready: ${{ steps.signing_status.outputs.available }}
@@ -435,35 +421,15 @@ jobs:
           name: tsubame-taxi-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      - name: Prepare stable in-app update APK filename
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/tsubame-taxi.apk
+          test -s android/app/build/outputs/apk/release/tsubame-taxi.apk
       - uses: actions/upload-artifact@v4
         if: ${{ always() && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/tsubame-taxi.apk
           retention-days: 30
 
-  publish:
-    needs: build
-    # Publish automatically for main pushes; manual runs publish only when explicitly set to release.
-    if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release')) && !contains(github.event.head_commit.message || '', '[skip-release]') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: tsubame-taxi-release-apk
-          path: release-artifact
-      - name: Publish APK for in-app updates
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
-          TAG="v$VERSION"
-          APK=release-artifact/app-release.apk
-          test -s "$APK"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
-          fi
-          gh release upload "$TAG" "$APK" --clobber
