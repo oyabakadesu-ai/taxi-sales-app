@@ -1,6 +1,8 @@
 name: Android UI regression checks
 
 on:
+  # GitHub ActionsからUIチェックだけを単独起動する。
+  workflow_dispatch:
   # APK公開ワークフローから必須ジョブとして呼び出す。
   workflow_call:
 
