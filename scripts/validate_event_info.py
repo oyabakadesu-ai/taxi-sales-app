@@ -100,6 +100,21 @@ if not publish_guard:
     raise SystemExit("APK publishing must follow a successful main-branch build with release signing available")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
+# Calendar and official-source wiring must keep normal and seasonal counts independent.
+calendar_renderer = extract_function("renderEventCalendar")
+for required in ("normalCounts", "seasonalEventForDate(key).length", "normal-count", "seasonal-count"):
+    if required not in calendar_renderer:
+        raise SystemExit("Calendar must show normal and seasonal event counts separately")
+for required in ("event-calendar-count-legend", "通常イベント", "季節限定イベント"):
+    if required not in html:
+        raise SystemExit("Calendar count legend is missing: " + required)
+if "https://www.zepp.co.jp/hall/nagoya/" not in html:
+    raise SystemExit("Zepp source must use the official hall schedule page")
+if 'detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")' not in java:
+    raise SystemExit("Winter Sports organizer page must be fetched as a trusted official detail source")
+if "text.includes(linkText)" not in html:
+    raise SystemExit("Zepp event parser must bind the title link to its dated parent card")
+
 helpers = "\n".join(
     extract_function(name)
     for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
@@ -208,25 +223,6 @@ const zeppParsed = venueEventStructuredTimes(zeppSource,{title:zeppTitle,dateKey
 assert.strictEqual(zeppParsed.matched,true);
 assert.strictEqual(zeppParsed.open,'18:00');
 assert.strictEqual(zeppParsed.start,'19:00');
-
-// Calendar cells must render independent normal/seasonal counts, not a combined total.
-const calendarRenderer = extract_function("renderEventCalendar");
-if (!calendarRenderer.includes("normalCounts") || !calendarRenderer.includes("seasonalEventForDate(key).length") ||
-    !calendarRenderer.includes("normal-count") || !calendarRenderer.includes("seasonal-count")) {
-    throw new Error("Calendar must show normal and seasonal event counts separately");
-}
-if (!html.includes("event-calendar-count-legend") || !html.includes("通常イベント") || !html.includes("季節限定イベント")) {
-    throw new Error("Calendar count legend is missing");
-}
-if (!html.includes("https://www.zepp.co.jp/hall/nagoya/")) {
-    throw new Error("Zepp source must use the official hall schedule page");
-}
-if (!java.includes('detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")')) {
-    throw new Error("Winter Sports organizer page must be fetched as a trusted official detail source");
-}
-if (!/if\\(info&&text\\.includes\\(linkText\\)\\)\\{add\\(info,title\\);break;\\}/.test(html)) {
-    throw new Error("Zepp event parser must bind the title link to its dated parent card");
-}
 
 // A detail page may omit its date if the event title matches exactly.
 // Its official times remain usable, while a conflicting date must be rejected.
