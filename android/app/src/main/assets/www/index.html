@@ -3884,16 +3884,36 @@ const SEASONAL_EVENT_CANDIDATES=[
  {id:'sakae-meieki-light',season:'冬',title:'栄・名駅周辺の冬イルミネーション',venue:'栄・名駅・大須・金山など',description:'複数会場のイルミネーション。個別会場と期間を公式情報で確認',startDate:'2026-11-11',endDate:'2027-02-28',url:'https://www.nagoya-info.jp/feature/detail/9/'},
  {id:'nagoya-winter',season:'冬',title:'名古屋城 冬まつり',venue:'名古屋城',description:'新春イベント',startDate:'2027-01-02',endDate:'2027-01-11',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'}
 ];
+function renderNagoyaHomeEventTop3(emptyMessage){
+ const list=document.getElementById('nagoyaVenueEventsList');if(!list)return;
+ const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
+ list.classList.remove('events-collapsed');
+ const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
+ list.innerHTML=top.length?top.map((e,i)=>{
+  const detailId='homeEventDetail'+i;
+  return '<section class="event-top-card"><div><b>'+eventEscape(e.title)+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+(e.venue==='Aichi Sky Expo'?'<br>名古屋方面へ戻る乗客の需要にも注目':'')+'</div></div><button type="button" class="event-home-toggle" aria-expanded="false" aria-controls="'+detailId+'" onclick="toggleNagoyaHomeEventDetail(this)" style="width:100%;margin-top:9px;padding:9px 12px;text-align:left;background:#edf4f8;color:#173b57;border:1px solid #d5e2e9">詳細を見る　⌄</button><div id="'+detailId+'" class="event-home-detail" hidden style="margin-top:9px;padding-top:9px;border-top:1px solid #dce4e9"><div class="meta">開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>会場：'+eventEscape(e.venue)+'<br>開場：'+eventEscape(eventTimeLabel(e,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(e,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(e,'end'))+(e.artists&&e.artists.length?'<br>出演：'+eventEscape(e.artists.join('、')):'')+(e.description?'<br>内容：'+eventEscape(e.description):'')+'</div>'+(e.url?'<a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式リンク未取得</span>')+'</div></section>';
+ }).join(''):(emptyMessage||'<div class="empty">本日の注目イベントはありません（保存済み情報の範囲）。</div>');
+}
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
  const status=document.getElementById('nagoyaLocalEventHint');
  const list=document.getElementById('nagoyaVenueEventsList');
  if(status)status.textContent='今日から1か月先まで、全会場の公式情報を最新確認しています…';
- if(list)list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
+ // 更新中も前回のTOP3を消さず、取得が終わるまで表示を維持する。
+ if(list&&!list.querySelector('.event-top-card'))list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
+ if(nagoyaEventsFetchTimeout)clearTimeout(nagoyaEventsFetchTimeout);
+ nagoyaEventsFetchTimeout=setTimeout(()=>{
+  nagoyaEventsFetchTimeout=null;
+  if(!nagoyaEventsFetchInFlight)return;
+  nagoyaEventsFetchInFlight=false;
+  if(status)status.textContent='公式情報の取得に時間がかかっています。保存済み情報を表示しています。しばらくしてから再度更新してください。';
+  if(list&&!list.querySelector('.event-top-card'))list.innerHTML='<div class="empty">最新情報の取得が完了していません。保存済みの月間情報はそのまま利用できます。</div>';
+ },70000);
  if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents();return}
+ clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;
  nagoyaEventsFetchInFlight=false;
  if(status)status.textContent='このアプリの更新が必要です。最新版に更新してから再度お試しください。';
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
@@ -4553,6 +4573,7 @@ function eventPriorityScore(event){
 let eventCalendarMonthOffset=0,eventCalendarSelectedDate='';
 let tsubameEventRecords=[];
 let nagoyaEventsFetchInFlight=false;
+let nagoyaEventsFetchTimeout=null;
 const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 const EVENT_MONTHLY_COLLECTION_KEY='tsubameEventMonthlyCollectionV1';
 function localEventMonthKey(date=new Date()){
@@ -4762,6 +4783,7 @@ function dedupeVenueEventRecords(records){
 }
 function renderVenueEventPages(payload){
  nagoyaEventsFetchInFlight=false;
+ if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
@@ -4868,13 +4890,7 @@ function renderVenueEventPages(payload){
  try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
  tsubameEventRecords=dedupeVenueEventRecords(allEvents).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
- const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
- list.classList.remove('events-collapsed');
- const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
- list.innerHTML=top.length?top.map((e,i)=>{
-  const detailId='homeEventDetail'+i;
-  return '<section class="event-top-card"><div><b>'+eventEscape(e.title)+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+(e.venue==='Aichi Sky Expo'?'<br>名古屋方面へ戻る乗客の需要にも注目':'')+'</div></div><button type="button" class="event-home-toggle" aria-expanded="false" aria-controls="'+detailId+'" onclick="toggleNagoyaHomeEventDetail(this)" style="width:100%;margin-top:9px;padding:9px 12px;text-align:left;background:#edf4f8;color:#173b57;border:1px solid #d5e2e9">詳細を見る　⌄</button><div id="'+detailId+'" class="event-home-detail" hidden style="margin-top:9px;padding-top:9px;border-top:1px solid #dce4e9"><div class="meta">開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>会場：'+eventEscape(e.venue)+'<br>開場：'+eventEscape(eventTimeLabel(e,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(e,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(e,'end'))+(e.artists&&e.artists.length?'<br>出演：'+eventEscape(e.artists.join('、')):'')+(e.description?'<br>内容：'+eventEscape(e.description):'')+'</div>'+(e.url?'<a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を開く ↗</a>':'<span class="muted">公式リンク未取得</span>')+'</div></section>';
- }).join(''):(success||usingCache?'<div class="empty">本日の注目イベントはありません（取得できた公式掲載情報の範囲）。</div>':'<div class="empty">公式イベント情報を取得できませんでした。再度更新してください。</div>');
+ renderNagoyaHomeEventTop3(success||usingCache?'<div class="empty">本日の注目イベントはありません（取得できた公式掲載情報の範囲）。</div>':'<div class="empty">公式イベント情報を取得できませんでした。再度更新してください。</div>');
  // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。
  if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+(usingCache-parseFallback)+'・抽出失敗 '+parseFallback+'）。';
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
@@ -6312,7 +6328,7 @@ function setupAppNavigation(){
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
- loadEventCalendarCache();renderEventCalendar();
+ loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();
  setAppPage('home',false);
 }
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');}

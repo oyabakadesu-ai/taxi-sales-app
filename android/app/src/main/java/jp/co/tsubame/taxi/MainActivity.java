@@ -758,7 +758,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
-        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(18);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
@@ -786,7 +786,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<12){
+              while(detailMatcher.find()&&detailUrls.size()<4){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -812,22 +812,35 @@ public class MainActivity extends Activity {
                   return detail;
                 }));
               }
+              // 会場ごとの詳細ページ取得は全体で最大26秒。リンクが多い会場に待ち時間を奪われないようにする。
+              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(26);
               for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
                 try{
-                  detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
+                  long remaining=detailDeadline-System.nanoTime();
+                  if(remaining<=0){future.cancel(true);continue;}
+                  detailPages.put(future.get(remaining,java.util.concurrent.TimeUnit.NANOSECONDS));
                 }catch(Exception ignored){future.cancel(true);}
               }
               item.put("detailPages",detailPages);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
+            }finally{
+              results[index]=item;
+              latch.countDown();
             }
-            results[index]=item;latch.countDown();
           }).start();
         }
-        try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(70,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
-        for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
+        for(int i=0;i<results.length;i++){
+          if(results[i]!=null){array.put(results[i]);continue;}
+          try{
+            org.json.JSONObject timeout=new org.json.JSONObject();
+            timeout.put("venue",pages[i][0]);timeout.put("url",pages[i][1]);timeout.put("error","取得に時間がかかっています");
+            array.put(timeout);
+          }catch(Exception ignored){}
+        }
         final String payload=array.toString();
         runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
