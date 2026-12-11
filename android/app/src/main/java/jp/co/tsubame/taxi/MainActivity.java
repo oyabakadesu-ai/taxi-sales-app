@@ -824,7 +824,6 @@ public class MainActivity extends Activity {
               item.put("detailPages",detailPages);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
-            }
             }finally{
               results[index]=item;
               latch.countDown();
