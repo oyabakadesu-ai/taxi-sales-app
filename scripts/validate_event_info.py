@@ -102,7 +102,7 @@ if not publish_guard:
 # Run the actual production parsing helpers against representative plain-text official snippets.
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueEventStructuredTimes", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -180,6 +180,8 @@ assert.strictEqual(venueEventDateMatches('12/12 公演情報', '2026-12-12'), fa
 assert.strictEqual(venueEventDateMatches('2026/12/11 公演情報', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('2026年12月 12日(土) 開催予定', '2026-12-12'), true);
 assert.strictEqual(venueEventDateMatches('2026年12月 11日(金) 開催予定', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('2026 12.11 FRI ¥ellow Bucks Zepp Tour 2026', '2026-12-11'), true);
+assert.strictEqual(venueEventDateMatches('2026 12.12 SAT ¥ellow Bucks Zepp Tour 2026', '2026-12-11'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!! 2025年開催', '2026-12-12'), false);
 assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
@@ -187,6 +189,44 @@ assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
 assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
 assert.strictEqual(eventTimeLabel({end:'20:00',endType:'last-admission'}, 'end'), '20:00（最終入場）');
+
+// The organizer page for Winter Sports lists date-specific ranges without a year.
+// The parser must bind the matching date only and label 20:00 as the last admission time.
+const winterSource = 'バンテリンドーム ナゴヤ 冬スポ!! WINTER SPORTS FESTA 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。';
+const winterParsed = venueWinterSportsTimes(winterSource,{title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',venue:'バンテリンドーム ナゴヤ',dateKey:'2026-12-11'});
+assert.strictEqual(winterParsed.matched,true);
+assert.strictEqual(winterParsed.start,'15:00');
+assert.strictEqual(winterParsed.end,'20:00');
+assert.strictEqual(winterParsed.endType,'last-admission');
+const winterWrongDay = venueWinterSportsTimes(winterSource,{title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',venue:'バンテリンドーム ナゴヤ',dateKey:'2026-12-12'});
+assert.strictEqual(winterWrongDay.matched,false);
+
+// Zepp's official page writes dates as "2026 12.11", then puts OPEN/START beside the event.
+const zeppTitle = '¥ellow Bucks Zepp Tour 2026 Zepp Nagoya';
+const zeppSource = '2026 12.11 FRI ¥ellow Bucks '+zeppTitle+' [OPEN] 18:00 [START] 19:00';
+const zeppParsed = venueEventStructuredTimes(zeppSource,{title:zeppTitle,dateKey:'2026-12-11'});
+assert.strictEqual(zeppParsed.matched,true);
+assert.strictEqual(zeppParsed.open,'18:00');
+assert.strictEqual(zeppParsed.start,'19:00');
+
+// Calendar cells must render independent normal/seasonal counts, not a combined total.
+const calendarRenderer = extract_function("renderEventCalendar");
+if (!calendarRenderer.includes("normalCounts") || !calendarRenderer.includes("seasonalEventForDate(key).length") ||
+    !calendarRenderer.includes("normal-count") || !calendarRenderer.includes("seasonal-count")) {
+    throw new Error("Calendar must show normal and seasonal event counts separately");
+}
+if (!html.includes("event-calendar-count-legend") || !html.includes("通常イベント") || !html.includes("季節限定イベント")) {
+    throw new Error("Calendar count legend is missing");
+}
+if (!html.includes("https://www.zepp.co.jp/hall/nagoya/")) {
+    throw new Error("Zepp source must use the official hall schedule page");
+}
+if (!java.includes('detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")')) {
+    throw new Error("Winter Sports organizer page must be fetched as a trusted official detail source");
+}
+if (!/if\\(info&&text\\.includes\\(linkText\\)\\)\\{add\\(info,title\\);break;\\}/.test(html)) {
+    throw new Error("Zepp event parser must bind the title link to its dated parent card");
+}
 
 // A detail page may omit its date if the event title matches exactly.
 // Its official times remain usable, while a conflicting date must be rejected.
