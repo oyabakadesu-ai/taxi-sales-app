@@ -19,6 +19,16 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
+# Keep the Android fetch targets and WebView's registered venue list exactly aligned.
+js_venues_match = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
+java_venues_match = re.search(r"private final String\[\]\[\] pages=\{(.*?)\n    \};", java, re.S)
+if not js_venues_match or not java_venues_match:
+    raise SystemExit("Registered event venue list is missing from Android or WebView")
+js_venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", js_venues_match.group(1))
+java_venues = re.findall(r'\{"([^"]+)","([^"]+)"\}', java_venues_match.group(1))
+if len(js_venues) != 9 or js_venues != java_venues:
+    raise SystemExit("Android and WebView must register the same nine official event venues in the same order")
+
 # Android event requests report per-venue progress, and the WebView renderer
 # releases its in-flight lock even when parsing/rendering throws.
 for required in (
@@ -176,6 +186,12 @@ if "e.stale" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in
     raise SystemExit("Fresh venue results must replace stale fallback records")
 if "前回取得情報・再確認中" not in html:
     raise SystemExit("Stale fallback events must be visibly labeled for re-verification")
+
+event_renderer = extract_function("renderVenueEventPages")
+if "list.innerHTML=cards.join('')" not in event_renderer or "updateNagoyaEventsMoreButton()" not in event_renderer:
+    raise SystemExit("Registered venue cards are built but must be rendered into the event page")
+if "cards.push(" not in event_renderer:
+    raise SystemExit("Event page must build one status card for each registered venue")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 # Calendar and official-source wiring must keep normal and seasonal counts independent.
