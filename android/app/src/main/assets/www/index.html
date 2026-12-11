@@ -45,7 +45,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 
 .detail-editor-backdrop{position:fixed;inset:0;z-index:10020;background:#07131ebd;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}.detail-editor-card{width:min(720px,100%);margin:auto;background:#fff;border-radius:14px;padding:16px;box-shadow:0 12px 40px #0005;max-height:calc(100vh - 28px);overflow:auto}.detail-editor-list{display:grid;gap:10px}.detail-editor-row{border:1px solid var(--line);border-radius:11px;padding:12px;background:#f8fafb}.detail-editor-row .formgrid{grid-template-columns:1fr 1fr}.detail-editor-row label{margin-top:7px}@media(max-width:390px){.detail-editor-backdrop{padding:7px}.detail-editor-card{padding:12px}.detail-editor-row .formgrid{grid-template-columns:1fr 1fr}}
 /* 実績一覧：月間カレンダー */
-.event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{font-size:10px;line-height:1.2;color:#17633b;font-weight:700}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
+.season-event-notice{width:100%;margin:0 0 8px;padding:10px 12px;text-align:left;background:#eaf5ee;color:#17633b;border:1px solid #b9d8c2;border-radius:10px;font-weight:750}.season-event-list{display:grid;gap:8px;margin:0 0 10px;padding:10px;background:#f4f8f5;border:1px solid #d4e4d8;border-radius:10px}.season-event-card{background:#fff;border:1px solid #dce4e9;border-radius:9px;padding:10px}.season-event-card button{width:100%;padding:0;text-align:left;background:transparent;color:var(--text)}.season-event-card .season-meta{font-size:12px;color:#687982;margin-top:4px;line-height:1.5}.season-event-card .season-detail{font-size:13px;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail.open{display:block}.event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{font-size:10px;line-height:1.2;color:#17633b;font-weight:700}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
 .performance-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
 .performance-calendar .weekday{font-size:12px;text-align:center;font-weight:700;padding:5px 0;color:#536575}
 .performance-calendar .day{min-width:0;min-height:68px;padding:5px 2px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
@@ -163,6 +163,8 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">イベント情報・月間カレンダー</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">公式情報を更新</button></div>
  <p id="eventCalendarUpdated" class="muted">公式会場情報を取得して端末内で整理します。</p>
  <div class="row" style="align-items:center;margin:8px 0"><button type="button" class="secondary" onclick="changeEventCalendarMonth(-1)">‹ 前月</button><b id="eventCalendarMonth" style="flex:1;text-align:center">----</b><button type="button" class="secondary" onclick="changeEventCalendarMonth(1)">翌月 ›</button></div>
+ <button id="eventCalendarSeasonNotice" type="button" class="season-event-notice" style="display:none" aria-expanded="false">季節限定イベント開催中 <span id="eventCalendarSeasonCount"></span>　⌄</button>
+ <div id="eventCalendarSeasonList" class="season-event-list hidden" style="display:none"></div>
  <button type="button" class="secondary" style="width:100%" onclick="goEventCalendarToday()">今日に戻る</button>
  <div id="eventCalendarGrid" class="event-calendar-grid" aria-label="イベント月間カレンダー"></div>
  <h3 style="font-size:15px;margin:15px 0 5px">選択日のイベント</h3><p id="eventCalendarSelectedDate" class="muted">日付を選択してください。</p>
@@ -3853,6 +3855,25 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'Niterra日本特殊陶業市民会館',url:'https://nagoya-shimin.hall-info.jp/kaikan/event/'},
  {venue:'センチュリーホール',url:'https://nagoya-congress-center.jp/'}
 ];
+const SEASONAL_EVENT_CANDIDATES=[
+ {id:'nagoya-spring',season:'春',title:'名古屋城 春まつり',venue:'名古屋城',description:'春の催し・桜のライトアップ',startDate:'2026-03-20',endDate:'2026-05-06',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'},
+ {id:'tsuruma-sakura',season:'春',title:'鶴舞公園 桜まつり',venue:'鶴舞公園',description:'桜・ライトアップ・キッチンカー',startDate:'2026-03-20',endDate:'2026-04-12',url:'https://www.city.nagoya.jp/'},
+ {id:'higashiyama-spring',season:'春',title:'東山動植物園 春まつり',venue:'東山動植物園',description:'春の園内イベント・桜の回廊ライトアップ',startDate:'2026-03-14',endDate:'2026-05-06',url:'https://www.higashiyama.city.nagoya.jp/calendar/'},
+ {id:'arakogawa-sakura',season:'春',title:'荒子川公園 さくらまつり',venue:'荒子川公園',description:'桜並木・春の公園イベント',startDate:'',endDate:'',url:''},
+ {id:'domatsuri',season:'夏',title:'にっぽんど真ん中祭り',venue:'久屋大通公園・名古屋市内各所',description:'踊りチームが集まる大型祭り',startDate:'2026-08-28',endDate:'2026-08-30',url:'https://www.domatsuri.com/overview/gaiyo/index.html'},
+ {id:'nagoya-summer',season:'夏',title:'名古屋城 夏まつり',venue:'名古屋城',description:'大盆踊り大会・夏の催し',startDate:'2026-08-08',endDate:'2026-08-16',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'},
+ {id:'tokoname-fireworks',season:'夏',title:'常滑りんくうビーチ サンセット花火',venue:'常滑りんくうビーチ（営業圏外特別枠）',description:'海辺の花火イベント。名古屋方面への帰宅需要も参考情報として扱う',startDate:'2026-06-13',endDate:'2026-06-13',url:'https://tokoname-kankou.net/event/detail/654/'},
+ {id:'nisshin-yume',season:'秋',title:'にっしん夢まつり・花火',venue:'日進市役所周辺・野方町地内',description:'夢おどり・屋台・花火。秋開催の候補',startDate:'2026-11-22',endDate:'2026-11-22',url:'https://www.aichinow.pref.aichi.jp/features/detail/105/'},
+ {id:'nagoya-festival',season:'秋',title:'名古屋まつり',venue:'久屋大通公園・名古屋城など',description:'市内各所で開催される秋の大型祭り',startDate:'2026-10-17',endDate:'2026-10-18',url:'https://www.city.nagoya.jp/houdou/pressr7/3002889/3003980.html'},
+ {id:'osu-festival',season:'秋',title:'大須大道町人祭',venue:'大須商店街',description:'大道芸・おいらん道中',startDate:'2026-10-10',endDate:'2026-10-11',url:'https://osu.nagoya/ja/calender.php?y=2026'},
+ {id:'nagoya-autumn',season:'秋',title:'名古屋城 秋まつり',venue:'名古屋城',description:'秋の催し・ライトアップ',startDate:'2026-09-19',endDate:'2026-11-23',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'},
+ {id:'tsuruma-autumn',season:'秋',title:'鶴舞公園 秋まつり',venue:'鶴舞公園',description:'公園内の秋イベント・体験企画',startDate:'2026-10-10',endDate:'2026-11-15',url:'https://www.nagoya-info.jp/feature/detail/14/'},
+ {id:'isogai-fireworks',season:'冬',title:'ISOGAI花火劇場 in 名古屋港',venue:'名古屋港ガーデンふ頭',description:'音楽と花火の演出。打上予定時刻は公式情報を確認',startDate:'2026-12-26',endDate:'2026-12-26',url:'https://www.nagoya-info.jp/feature/detail/9/'},
+ {id:'christmas-market',season:'冬',title:'名古屋クリスマスマーケット',venue:'久屋大通公園',description:'クリスマス屋台・ステージ',startDate:'2026-12-04',endDate:'2026-12-25',url:'https://www.nagoya-info.jp/event'},
+ {id:'port-winter-light',season:'冬',title:'NAGOYA PORT WINTER ILLUMINATION',venue:'名古屋港JETTY広場・名古屋港水族館正面入口階段',description:'港周辺の冬季イルミネーション',startDate:'2026-12-04',endDate:'2026-12-25',url:'https://www.nagoya-info.jp/feature/detail/9/'},
+ {id:'sakae-meieki-light',season:'冬',title:'栄・名駅周辺の冬イルミネーション',venue:'栄・名駅・大須・金山など',description:'複数会場のイルミネーション。個別会場と期間を公式情報で確認',startDate:'2026-11-11',endDate:'2027-02-28',url:'https://www.nagoya-info.jp/feature/detail/9/'},
+ {id:'nagoya-winter',season:'冬',title:'名古屋城 冬まつり',venue:'名古屋城',description:'新春イベント',startDate:'2027-01-02',endDate:'2027-01-11',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'}
+];
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
@@ -4494,23 +4515,46 @@ function eventTimeLabel(event,key){
  if(status==='invalid')return '時刻情報に不整合';
  return '公式未掲載';
 }
+function seasonalEventsForMonth(prefix){
+ const year=Number(prefix.slice(0,4)),month=Number(prefix.slice(5,7)),monthStart=prefix+'-01',monthEnd=year+'-'+String(month).padStart(2,'0')+'-'+String(new Date(year,month,0).getDate()).padStart(2,'0');
+ return SEASONAL_EVENT_CANDIDATES.filter(e=>e.startDate&&e.endDate&&e.startDate<=monthEnd&&e.endDate>=monthStart);
+}
+function seasonalEventForDate(key){
+ return SEASONAL_EVENT_CANDIDATES.filter(e=>e.startDate&&e.endDate&&e.startDate<=key&&e.endDate>=key).map(e=>({title:e.title,venue:e.venue,category:'季節イベント',dateKey:key,start:'',open:'',end:'',url:e.url,description:e.description,priority:100,seasonal:true,status:'scheduled'}));
+}
+function eventDetailMarkup(event){
+ return '<div class="event-inline-detail" data-event-detail><b>詳細</b><p class="muted" style="margin:6px 0">会場：'+eventEscape(event.venue)+'<br>開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'<br>分類：'+eventEscape(event.category)+'</p>'+(event.description?'<p class="muted">'+eventEscape(event.description)+'</p>':'')+'<div style="border-top:1px solid #dce4e9;padding-top:8px;margin-top:8px"><b>開催時刻</b><p class="muted" style="margin:5px 0">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(event,'end'))+'</p></div>'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式情報源の確認が必要</span>')+'</div>';
+}
+function renderSeasonalEventNotice(prefix){
+ const button=document.getElementById('eventCalendarSeasonNotice'),list=document.getElementById('eventCalendarSeasonList'),count=document.getElementById('eventCalendarSeasonCount');
+ if(!button||!list)return;
+ const events=seasonalEventsForMonth(prefix);
+ button.style.display=events.length?'block':'none';
+ if(!events.length){list.style.display='none';list.classList.add('hidden');return;}
+ if(count)count.textContent=events.length+'件';
+ list.innerHTML=events.map(e=>'<div class="season-event-card"><button type="button" data-season-open="'+eventEscape(e.id)+'"><b>'+eventEscape(e.title)+'</b><span style="float:right">⌄</span><div class="season-meta">'+eventEscape(e.venue)+'<br>'+eventEscape(e.startDate.replace(/-/g,'/'))+(e.startDate!==e.endDate?' ～ '+eventEscape(e.endDate.replace(/-/g,'/')):'')+'</div></button><div class="season-detail" data-season-detail="'+eventEscape(e.id)+'" style="display:none">'+eventEscape(e.description)+'<br><span class="muted">開場・開始・終了：公式掲載を確認できた場合のみ表示</span>'+(e.url?'<br><a href="'+eventEscape(e.url)+'" target="_blank" rel="noopener">公式情報を確認 ↗</a>':'<br><span class="muted">公式情報源の確認が必要</span>')+'</div></div>').join('');
+ button.onclick=()=>{const open=list.style.display!=='none';list.style.display=open?'none':'grid';list.classList.toggle('hidden',open);button.setAttribute('aria-expanded',String(!open));};
+ list.querySelectorAll('[data-season-open]').forEach(b=>b.addEventListener('click',()=>{const d=list.querySelector('[data-season-detail="'+b.dataset.seasonOpen+'"]');if(d)d.style.display=d.style.display==='none'?'block':'none';}));
+}
 function renderEventCalendar(){
  const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate'),detail=document.getElementById('eventCalendarDetail');
  if(!grid||!monthLabel||!dayList||!selectedLabel)return;
  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+eventCalendarMonthOffset);
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
  monthLabel.textContent=year+'年'+(month+1)+'月';
+ renderSeasonalEventNotice(prefix);
  const counts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))counts[e.dateKey]=(counts[e.dateKey]||0)+1;});
+ seasonalEventsForMonth(prefix).forEach(e=>{const a=new Date(e.startDate+'T12:00:00'),z=new Date(e.endDate+'T12:00:00');for(let d=new Date(a);d<=z;d.setDate(d.getDate()+1)){const k=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');counts[k]=(counts[k]||0)+1;}});
  let cells=['日','月','火','水','木','金','土'].map(w=>'<div class="weekday">'+w+'</div>');
  for(let i=0;i<first;i++)cells.push('<div class="day empty"></div>');
  for(let d=1;d<=days;d++){const key=prefix+'-'+String(d).padStart(2,'0'),count=counts[key]||0,selected=key===eventCalendarSelectedDate;cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+(count?count+'件':'')+'</span></button>');}
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
- const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
+ const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).concat(seasonalEventForDate(eventCalendarSelectedDate)).sort((a,b)=>(b.priority||0)-(a.priority||0)||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
- dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
- dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>showEventCalendarDetail(dayEvents[Number(button.dataset.eventIndex)])));
+ dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button>'+eventDetailMarkup(e)+'</div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
+ dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>{const box=button.parentElement.querySelector('[data-event-detail]');if(box)box.classList.toggle('open');}));
  if(detail)detail.innerHTML='';
 }
 function changeEventCalendarMonth(delta){eventCalendarMonthOffset+=Number(delta)||0;eventCalendarSelectedDate='';renderEventCalendar();}
