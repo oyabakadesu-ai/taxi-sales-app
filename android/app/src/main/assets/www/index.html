@@ -4653,7 +4653,8 @@ function venueEventArtistNames(source,event){
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
    const clean=String(name||'').replace(/\s+/g,' ').trim();
-   if(clean&&clean.length<=100&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
+   const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ)/i;
+   if(clean&&clean.length<=100&&!noise.test(clean)&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
  if(raw.trim().startsWith('<')){
@@ -4796,9 +4797,12 @@ function dedupeVenueEventRecords(records){
  });
  return Array.from(byKey.values());
 }
+function updateVenueEventProgress(completed,total){
+ const status=document.getElementById('nagoyaLocalEventHint');
+ if(status&&nagoyaEventsFetchInFlight)status.textContent='公式会場情報を取得中… '+completed+'/'+total+' 会場の取得が完了しました。';
+}
 function renderVenueEventPages(payload){
- nagoyaEventsFetchInFlight=false;
- if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
+ try{
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
  if(!list)return;
@@ -4896,7 +4900,7 @@ function renderVenueEventPages(payload){
   const nearestDates=[...new Set(events.map(x=>x.dateKey))].sort().slice(0,2),nearestSet=new Set(nearestDates);
   const snippets=events.filter(x=>nearestSet.has(x.dateKey));
   let content='';
-  if(stale)content='<p class="muted" style="margin:7px 0">最新ページの取得または日程抽出に失敗したため、前回取得した公式情報を表示しています。</p>';
+  if(stale){const savedAt=previous&&previous.savedAt?new Date(previous.savedAt).toLocaleString('ja-JP'):'取得日時不明';content='<p class="muted" style="margin:7px 0">最新ページの取得または日程抽出に失敗したため、前回取得した公式情報を表示しています（前回取得：'+eventEscape(savedAt)+'）。</p>';}
   else if(!freshPage)content='<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page&&page.error?page.error:'Androidから取得結果を受け取れませんでした')+'。公式ページで確認してください。</p>';
   else if(!parsedEventCount&&pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
   else if(!parsedEventCount)content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、開催日とイベント名を読み取れませんでした。公式ページで確認してください。</p>';
@@ -4915,6 +4919,15 @@ function renderVenueEventPages(payload){
  if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。';
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
  renderEventCalendar();renderEventAssistantAdvice();
+ }catch(error){
+  const status=document.getElementById('nagoyaLocalEventHint');
+  const list=document.getElementById('nagoyaVenueEventsList');
+  if(status)status.textContent='イベント情報の画面反映中にエラーが発生しました。保存済み情報は保持しています。再度更新してください。';
+  if(list&&!list.children.length)list.innerHTML='<div class="empty">イベント情報を表示できませんでした。再度更新してください。</div>';
+ }finally{
+  nagoyaEventsFetchInFlight=false;
+  if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
+ }
 }
 
 function updateNagoyaEventsMoreButton(){
