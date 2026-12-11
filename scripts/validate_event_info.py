@@ -38,8 +38,8 @@ if "renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResult
     raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
-if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "isRecentVenueEventRecord(x)" not in html or "verifiedAt:new Date().toISOString()" not in html:
-    raise SystemExit("Persisted home/calendar event records must also expire after 24 hours")
+if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
+    raise SystemExit("Persisted home/calendar event records must track freshness and stale fallback state")
 if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in html:
     raise SystemExit("Partial rendering must keep the fetch lock until the final response")
 artist_parser = extract_function("venueEventArtistNames")
