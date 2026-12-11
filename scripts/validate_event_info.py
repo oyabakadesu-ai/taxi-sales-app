@@ -130,6 +130,10 @@ if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)'
     raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
 if 'detailUrls.add("https://sd-milk.com/contents/1135525")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java:
     raise SystemExit("Known M!LK and NMIXX official event detail pages must be fetched directly")
+if 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10015")' not in java:
+    raise SystemExit("NMIXX official event detail pages must be fetched directly")
+if '"merryrockparade.jp"' not in java:
+    raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
 if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
 if "venue:source.venue" not in event_renderer:
@@ -144,7 +148,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -290,6 +294,14 @@ assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
 assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
+assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
+assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'ポートメッセなごや'),true);
+const nmixx13 = venueEventStructuredTimes('2026年12月13日(日) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 愛知・クロコくんホール 開場16:00 開演17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-13'});
+assert.strictEqual(nmixx13.open,'16:00');
+assert.strictEqual(nmixx13.start,'17:00');
+const merry19 = venueEventStructuredTimes('MERRY ROCK PARADE 2026 2026年12月19日(土) & 12月20日(日) 両日とも：開場9:00／開演11:00',{title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'});
+assert.strictEqual(merry19.open,'09:00');
+assert.strictEqual(merry19.start,'11:00');
 const nmixxVenueAlias = dedupeVenueEventRecords([
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'日本ガイシホール',open:'',start:'',startStatus:'unreadable'},
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール',open:'17:00',start:'18:00'}
