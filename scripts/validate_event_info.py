@@ -19,18 +19,32 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
-# Calendar date -> day list -> tapped event -> individual detail panel.
+# Calendar date -> same-day event list -> inline accordion detail.
+# Event details must open within their own row; no separate detail page is used.
 for required in (
     'data-event-index="',
-    "button.addEventListener('click',()=>showEventCalendarDetail(dayEvents[Number(button.dataset.eventIndex)]))",
-    'id="eventCalendarDetail"',
-    "function showEventCalendarDetail(event)",
-    "event-detail-card",
+    "function eventDetailMarkup(event)",
+    'data-event-detail',
+    "class="event-inline-detail"",
+    "button.parentElement.querySelector('[data-event-detail]')",
+    "box.classList.toggle('open')",
     "開催時刻",
-    "公式情報の掲載ページを開く",
+    "公式情報を確認",
 ):
     if required not in html:
-        raise SystemExit("Event detail drill-down contract missing: " + required)
+        raise SystemExit("Inline event accordion contract missing: " + required)
+
+# Seasonal month notice and each candidate's detail must also expand inline.
+for required in (
+    "const SEASONAL_EVENT_CANDIDATES=[",
+    "function renderSeasonalEventNotice(prefix)",
+    'id="eventCalendarSeasonNotice"',
+    'id="eventCalendarSeasonList"',
+    "data-season-open",
+    "data-season-detail",
+):
+    if required not in html:
+        raise SystemExit("Seasonal event calendar contract missing: " + required)
 
 # Detail pages and parser context must match the complete year-month-day, not month/day alone.
 date_matcher = extract_function("venueEventDateMatches")
