@@ -168,8 +168,8 @@ publish_guard = re.search(
 if not publish_guard:
     raise SystemExit("APK publishing must follow a successful main-branch build with release signing available")
 
-const cacheLoader = extract_function("loadEventCalendarCache");
-if ("sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')" not in cacheLoader or "isRecentVenueEventRecord(x)||x.stale" not in cacheLoader):
+cache_loader = extract_function("loadEventCalendarCache")
+if "sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')" not in cache_loader or "isRecentVenueEventRecord(x)||x.stale" not in cache_loader:
     raise SystemExit("Legacy and expired event records must remain available as stale fallback")
 event_renderer = extract_function("renderVenueEventPages")
 if "e.stale" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in event_renderer:
