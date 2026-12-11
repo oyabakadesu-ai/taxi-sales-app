@@ -1,0 +1,87 @@
+name: Publish Existing Android APK
+
+on:
+  # 正式公開は、APKビルド成功後に別途承認して手動起動する。
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "成功済みAPKビルドのRun ID"
+        required: true
+        type: string
+      version:
+        description: "公開するアプリのバージョン（例: 1.9.229）"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-existing-apk:
+    name: Publish saved APK without rebuilding
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate source workflow run and artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          VERSION: ${{ inputs.version }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then echo "::error::Invalid Run ID"; exit 1; fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Invalid version"; exit 1; fi
+          RUN_JSON=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID")
+          [[ $(jq -r '.status' <<< "$RUN_JSON") == completed ]] || { echo "::error::Source run is not completed"; exit 1; }
+          [[ $(jq -r '.conclusion' <<< "$RUN_JSON") == success ]] || { echo "::error::Source run did not succeed"; exit 1; }
+          [[ $(jq -r '.event' <<< "$RUN_JSON") == workflow_dispatch ]] || { echo "::error::Source run was not manually approved"; exit 1; }
+          [[ $(jq -r '.path' <<< "$RUN_JSON") == .github/workflows/android-apk.yml ]] || { echo "::error::Source run was not the APK build workflow"; exit 1; }
+          [[ $(jq -r '.head_branch' <<< "$RUN_JSON") == main ]] || { echo "::error::Source run was not from main"; exit 1; }
+          [[ $(jq -r '.head_repository.full_name' <<< "$RUN_JSON") == "$REPOSITORY" ]] || { echo "::error::Wrong source repository"; exit 1; }
+          SOURCE_SHA=$(jq -r '.head_sha' <<< "$RUN_JSON")
+          ARTIFACTS=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts")
+          MATCH_COUNT=$(jq '[.artifacts[] | select(.name == "tsubame-taxi-release-apk" and .expired == false)] | length' <<< "$ARTIFACTS")
+          [[ $MATCH_COUNT == 1 ]] || { echo "::error::Expected exactly one unexpired APK artifact"; exit 1; }
+          VERSION_FILE=$(gh api "repos/$REPOSITORY/contents/android/app/src/main/assets/www/version.json?ref=$SOURCE_SHA")
+          VERSION_CONTENT=$(jq -r '.content' <<< "$VERSION_FILE" | base64 --decode)
+          SOURCE_VERSION=$(jq -r '.version // .versionName // empty' <<< "$VERSION_CONTENT")
+          [[ $SOURCE_VERSION == "$VERSION" ]] || { echo "::error::Version mismatch with source commit"; exit 1; }
+          echo "source_sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download saved APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tsubame-taxi-release-apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: downloaded-apk
+
+      - name: Verify updater APK filename and package
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="downloaded-apk/tsubame-taxi.apk"
+          [[ -s "$APK_PATH" ]] || { echo "::error::Expected tsubame-taxi.apk in saved artifact"; exit 1; }
+          APK_COUNT=$(find downloaded-apk -type f -name '*.apk' | wc -l)
+          [[ $APK_COUNT -eq 1 ]] || { echo "::error::Expected exactly one APK file"; exit 1; }
+          unzip -t "$APK_PATH" >/dev/null
+          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release and upload saved APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.source.outputs.tag }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::Release $TAG already exists; refusing to overwrite"; exit 1; fi
+          gh release create "$TAG" "$APK_PATH" --target "$SOURCE_SHA" --title "つばめタクシー日報 $TAG" --notes "Saved APK from successful manually dispatched build run $RUN_ID. No rebuild or retest was performed by this workflow."
