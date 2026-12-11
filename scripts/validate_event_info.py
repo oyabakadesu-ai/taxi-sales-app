@@ -22,7 +22,7 @@ def extract_function(name):
 # Android event requests report per-venue progress, and the WebView renderer
 # releases its in-flight lock even when parsing/rendering throws.
 for required in (
-    "function updateVenueEventProgress(completed,total)",
+    "function updateVenueEventProgress(requestId,completed,total)",
     "公式会場情報を取得中…",
     "}catch(error){",
     "}finally{",
@@ -34,7 +34,7 @@ if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventPr
     raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
 if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
     raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-"renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
+if "renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
     raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
