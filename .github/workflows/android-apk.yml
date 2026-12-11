@@ -11,7 +11,7 @@ on:
     paths:
       - 'android/**'
       - 'scripts/**'
-      - '.github/workflows/android-apk.yml'
+      - '.github/workflows/**'
   workflow_dispatch:
     inputs:
       build_mode:
@@ -436,11 +436,14 @@ jobs:
           name: tsubame-taxi-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      - name: Prepare updater APK filename
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/tsubame-taxi.apk
       - uses: actions/upload-artifact@v4
         if: ${{ always() && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/tsubame-taxi.apk
           retention-days: 30
 
   publish:
@@ -462,7 +465,7 @@ jobs:
         run: |
           VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
           TAG="v$VERSION"
-          APK=release-artifact/app-release.apk
+          APK=release-artifact/tsubame-taxi.apk
           test -s "$APK"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
