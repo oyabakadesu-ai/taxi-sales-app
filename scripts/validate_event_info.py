@@ -23,7 +23,9 @@ def extract_function(name):
 for required in (
     "let nagoyaEventsFetchTimeout=null;",
     "function renderNagoyaHomeEventTop3(emptyMessage)",
-    "isHomeCrowdEvent(e)",
+    "function selectNagoyaHomeEventTop3(events,today)",
+    "failedVenues>0",
+    "本日のイベントはありません。",
     "nagoyaEventsFetchTimeout=setTimeout(",
     "if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}",
     "loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();",
@@ -108,6 +110,8 @@ for required in (
     "detailDeadline=System.nanoTime()",
     "latch.await(70,java.util.concurrent.TimeUnit.SECONDS)",
     'timeout.put("error","取得に時間がかかっています")',
+    'merryrockparade.jp',
+    'latch.await(58,java.util.concurrent.TimeUnit.SECONDS)',
 ):
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
@@ -166,6 +170,10 @@ if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
 if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
+if "if(freshPage)success++;else failedVenues++;" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
+    raise SystemExit("Event page must show missing venue responses as acquisition failures")
+if "if(category==='催事')return;" in event_renderer:
+    raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
     raise SystemExit("Official time parsing must receive the venue context")
 if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
@@ -178,7 +186,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isHomeCrowdEvent", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isHomeEligibleEvent", "isHomeLargeEvent", "selectNagoyaHomeEventTop3", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isHomeCrowdEvent", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -209,12 +217,23 @@ for (const [eventTitle, heading] of titleMatchCases) {
     'wrong-year page must be rejected: ' + eventTitle);
 }
 
-assert.strictEqual(isHomeCrowdEvent({category:'音楽'}), true);
-assert.strictEqual(isHomeCrowdEvent({category:'スポーツ'}), true);
-assert.strictEqual(isHomeCrowdEvent({category:'大型催事'}), true);
-assert.strictEqual(isHomeCrowdEvent({category:'催事'}), false);
-assert.strictEqual(isHomeCrowdEvent({category:'季節イベント',seasonal:true}), false);
-assert.strictEqual(isHomeCrowdEvent({category:'音楽',seasonal:true}), false);
+assert.strictEqual(isHomeEligibleEvent({category:'催事'}), true, 'ordinary registered-venue events remain eligible');
+assert.strictEqual(isHomeEligibleEvent({category:'季節イベント',seasonal:true}), false);
+assert.strictEqual(isHomeEligibleEvent({category:'音楽',seasonal:true}), false);
+assert.strictEqual(isHomeEligibleEvent({category:'音楽',status:'cancelled'}), false);
+const homeDate='2026-12-12';
+const largeHomeEvent={dateKey:homeDate,title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',category:'音楽',priority:6};
+const normalHomeEvent={dateKey:homeDate,title:'通常ライブ',venue:'Zepp Nagoya',category:'音楽',priority:3};
+assert.strictEqual(isHomeLargeEvent(largeHomeEvent),true);
+assert.strictEqual(isHomeLargeEvent(normalHomeEvent),false);
+assert.deepStrictEqual(selectNagoyaHomeEventTop3([normalHomeEvent,largeHomeEvent],homeDate).map(x=>x.title),['MERRY ROCK PARADE 2026'],
+  'large events take priority and suppress normal events when present');
+assert.deepStrictEqual(selectNagoyaHomeEventTop3([normalHomeEvent],homeDate).map(x=>x.title),['通常ライブ'],
+  'normal registered-venue events are shown when there is no large event');
+assert.deepStrictEqual(selectNagoyaHomeEventTop3([
+ {...normalHomeEvent,title:'通常1'},{...normalHomeEvent,title:'通常2'},{...normalHomeEvent,title:'通常3'},{...normalHomeEvent,title:'通常4'}
+],homeDate).map(x=>x.title),['通常1','通常2','通常3'],'home list is capped at three');
+assert.deepStrictEqual(selectNagoyaHomeEventTop3([],homeDate),[],'no events returns an empty list');
 
 const title = 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」';
 let result = venueEventStructuredTimes(
