@@ -4453,8 +4453,17 @@ function venueEventTitleMatchScore(source,title){
 }
 function venueFindEventDetailPage(detailPages,event){
  if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
- const title=String(event.title||''),dateKey=String(event.dateKey||'');
+ const title=String(event.title||''),dateKey=String(event.dateKey||''),venue=String(event.venue||'');
  if(!title||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return null;
+ // 冬スポは会場カレンダーから主催者ページへ直接リンクされるが、
+ // ページ内の正式名称に「SEASON 26」が省略されるため、公式URLと開催日で結び付ける。
+ if(/冬スポ|WINTER\s*SPORTS/i.test(title)&&venue==='バンテリンドーム ナゴヤ'){
+  const official=detailPages.find(detail=>String(detail.url||'').startsWith('https://www.fuyusupo.jp/event/18_aichi2/'));
+  if(official){
+   const text=(new DOMParser().parseFromString(String(official.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');
+   if(venueEventDateMatches(text,dateKey,true))return official;
+  }
+ }
  let best=null,bestScore=-1;
  detailPages.forEach(detail=>{
   try{
@@ -4682,7 +4691,7 @@ function renderVenueEventPages(payload){
    const category=eventCategory(title,source.venue);if(category==='催事')return;
    if(/セミナー|講演会|研修会|説明会|相談会|小ホール|発表会/.test(title)&&!/フェス|ライブ|コンサート|EXPO|展示会|見本市/.test(title))return;
    let timeSource=activePage&&(activePage.html||activePage.text)||'';
-   const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title});
+   const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title,venue:source.venue});
    if(detail)timeSource=detail.html;
    const times=venueEventStructuredTimes(timeSource,{...ev,title});
    const startTime=times.start||ev.startTime||'';
