@@ -1,7 +1,7 @@
 {
-  "version": "1.9.231",
-  "versionName": "1.9.231",
-  "versionCode": 317,
+  "version": "1.9.232",
+  "versionName": "1.9.232",
+  "versionCode": 318,
   "updatedAt": "2026-12-11",
-  "releaseNotes": "冬スポ・Zepp公式時刻の取得、通常/季節イベント件数の分離表示を修正。"
+  "releaseNotes": "公式時刻の取得改善、通常/季節イベント件数の分離、未掲載時刻の表示を修正。"
 }
