@@ -168,6 +168,15 @@ publish_guard = re.search(
 if not publish_guard:
     raise SystemExit("APK publishing must follow a successful main-branch build with release signing available")
 
+const cacheLoader = extract_function("loadEventCalendarCache");
+if ("sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')" not in cacheLoader or "isRecentVenueEventRecord(x)||x.stale" not in cacheLoader):
+    raise SystemExit("Legacy and expired event records must remain available as stale fallback")
+event_renderer = extract_function("renderVenueEventPages")
+if "e.stale" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in event_renderer:
+    raise SystemExit("Fresh venue results must replace stale fallback records")
+if "前回取得情報・再確認中" not in html:
+    raise SystemExit("Stale fallback events must be visibly labeled for re-verification")
+
 # Run the actual production parsing helpers against representative plain-text official snippets.
 # Calendar and official-source wiring must keep normal and seasonal counts independent.
 calendar_renderer = extract_function("renderEventCalendar")
@@ -454,19 +463,31 @@ const winterWrongDate = {url:'https://official.example/winter-sports',html:'<art
 assert.strictEqual(venueFindEventDetailPage([winterWrongDate],winterEvent),null);
 assert.strictEqual(venueEventStructuredTimes(winterTitle+' 2025/12/12 11:00～20:00',winterEvent).start,'');
 
-// Repair old cached classifications without waiting for another network refresh.
+// Migrate pre-1.9.242 records and retain expired records as visibly stale until a fresh venue parse replaces them.
 const EVENT_CALENDAR_STORAGE_KEY = 'tsubameEventRecordsV1';
 let storedEventCache = JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date().toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
-const localStorage = {getItem:()=>storedEventCache,setItem:(key,value)=>{storedEventCache=value;}};
+let storedSourceCache = JSON.stringify([{venue:'バンテリンドーム ナゴヤ',savedAt:new Date().toISOString()}]);
+const localStorage = {getItem:key=>key===EVENT_CALENDAR_STORAGE_KEY?storedEventCache:key==='tsubame_nagoya_venue_events_v1'?storedSourceCache:null,setItem:(key,value)=>{if(key===EVENT_CALENDAR_STORAGE_KEY)storedEventCache=value;}};
 let tsubameEventRecords = [];
 loadEventCalendarCache();
 assert.strictEqual(eventCategory(winterTitle,'バンテリンドーム ナゴヤ'),'スポーツ');
 assert.strictEqual(tsubameEventRecords[0].category,'スポーツ');
 assert.strictEqual(JSON.parse(storedEventCache)[0].category,'スポーツ');
+storedEventCache=JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'legacy event without verifiedAt must survive migration');
+assert.strictEqual(tsubameEventRecords[0].stale,false,'legacy record should inherit a recent venue-cache timestamp');
+assert.ok(tsubameEventRecords[0].verifiedAt,'legacy record should receive verifiedAt from the source cache');
 storedEventCache=JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date(Date.now()-EVENT_RECORD_CACHE_MAX_AGE_MS-1000).toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
 loadEventCalendarCache();
-assert.strictEqual(tsubameEventRecords.length,0,'event records older than 24 hours must be removed');
-assert.strictEqual(JSON.parse(storedEventCache).length,0,'expired event records must be removed from persistent storage');
+assert.strictEqual(tsubameEventRecords.length,1,'expired event records must remain available as stale fallback');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'expired event records must be marked stale');
+assert.strictEqual(JSON.parse(storedEventCache)[0].stale,true,'stale marker must persist across launches');
+storedSourceCache='[]';
+storedEventCache=JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ'}]);
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'legacy records without a source timestamp must not disappear');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'legacy records without a source timestamp must be marked for recheck');
 
 const milkOfficialPage = {url:'https://sd-milk.com/contents/1135525',html:'<h1>M!LK ARENA TOUR 2026-2027「シャカリキレボリューション」</h1><p>〖愛知〗Aichi Sky Expo ホールA 2026年12月12日(土) 開場16:00／開演17:00</p>'};
 const milkOfficialEvent = {title:'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',dateKey:'2026-12-12'};
