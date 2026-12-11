@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.229 build: ARM-only APK for legacy updater compatibility -->
+<!-- Android 1.9.230 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.229 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.230 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -45,7 +45,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 
 .detail-editor-backdrop{position:fixed;inset:0;z-index:10020;background:#07131ebd;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto}.detail-editor-card{width:min(720px,100%);margin:auto;background:#fff;border-radius:14px;padding:16px;box-shadow:0 12px 40px #0005;max-height:calc(100vh - 28px);overflow:auto}.detail-editor-list{display:grid;gap:10px}.detail-editor-row{border:1px solid var(--line);border-radius:11px;padding:12px;background:#f8fafb}.detail-editor-row .formgrid{grid-template-columns:1fr 1fr}.detail-editor-row label{margin-top:7px}@media(max-width:390px){.detail-editor-backdrop{padding:7px}.detail-editor-card{padding:12px}.detail-editor-row .formgrid{grid-template-columns:1fr 1fr}}
 /* 実績一覧：月間カレンダー */
-.season-event-notice{width:100%;margin:0 0 8px;padding:10px 12px;text-align:left;background:#eaf5ee;color:#17633b;border:1px solid #b9d8c2;border-radius:10px;font-weight:750}.season-event-list{display:grid;gap:8px;margin:0 0 10px;padding:10px;background:#f4f8f5;border:1px solid #d4e4d8;border-radius:10px}.season-event-card{background:#fff;border:1px solid #dce4e9;border-radius:9px;padding:10px}.season-event-card button{width:100%;padding:0;text-align:left;background:transparent;color:var(--text)}.season-event-card .season-meta{font-size:12px;color:#687982;margin-top:4px;line-height:1.5}.season-event-card .season-detail{font-size:13px;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail.open{display:block}.event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{font-size:10px;line-height:1.2;color:#17633b;font-weight:700}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
+.season-event-notice{width:100%;margin:0 0 8px;padding:10px 12px;text-align:left;background:#eaf5ee;color:#17633b;border:1px solid #b9d8c2;border-radius:10px;font-weight:750}.season-event-list{display:grid;gap:8px;margin:0 0 10px;padding:10px;background:#f4f8f5;border:1px solid #d4e4d8;border-radius:10px}.season-event-card{background:#fff;border:1px solid #dce4e9;border-radius:9px;padding:10px}.season-event-card button{width:100%;padding:0;text-align:left;background:transparent;color:var(--text)}.season-event-card .season-meta{font-size:12px;color:#687982;margin-top:4px;line-height:1.5}.season-event-card .season-detail{font-size:13px;line-height:1.55;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #e1e8ec}.event-inline-detail.open{display:block}.event-month-navigation{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+.event-month-center{min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.event-month-center #eventCalendarMonth{flex:0 0 auto;white-space:nowrap;text-align:center}
+.event-month-center .season-event-notice{width:auto;max-width:100%;margin:0;padding:7px 8px;font-size:10px;line-height:1.25;text-align:center;white-space:normal}
+.event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;margin:10px 0;overflow-x:auto}
+.event-calendar-grid .day .num,.event-calendar-grid .day .count{display:block;width:100%;text-align:center;white-space:nowrap}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{font-size:10px;line-height:1.2;color:#17633b;font-weight:700}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
 .performance-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
 .performance-calendar .weekday{font-size:12px;text-align:center;font-weight:700;padding:5px 0;color:#536575}
 .performance-calendar .day{min-width:0;min-height:68px;padding:5px 2px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
@@ -162,8 +167,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 <section class="panel" id="eventCalendarPanel">
  <div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">イベント情報・月間カレンダー</h2><button class="secondary" type="button" onclick="refreshNagoyaEvents()">公式情報を更新</button></div>
  <p id="eventCalendarUpdated" class="muted">公式会場情報を取得して端末内で整理します。</p>
- <div class="row" style="align-items:center;margin:8px 0"><button type="button" class="secondary" onclick="changeEventCalendarMonth(-1)">‹ 前月</button><b id="eventCalendarMonth" style="flex:1;text-align:center">----</b><button type="button" class="secondary" onclick="changeEventCalendarMonth(1)">翌月 ›</button></div>
- <button id="eventCalendarSeasonNotice" type="button" class="season-event-notice" style="display:none" aria-expanded="false">季節限定イベント開催中 <span id="eventCalendarSeasonCount"></span>　⌄</button>
+ <div class="row event-month-navigation" style="align-items:center;margin:8px 0"><button type="button" class="secondary" onclick="changeEventCalendarMonth(-1)">‹ 前月</button><div class="event-month-center"><b id="eventCalendarMonth">----</b><button id="eventCalendarSeasonNotice" type="button" class="season-event-notice" style="display:none" aria-expanded="false">季節限定イベント開催中 <span id="eventCalendarSeasonCount"></span>　⌄</button></div><button type="button" class="secondary" onclick="changeEventCalendarMonth(1)">翌月 ›</button></div>
  <div id="eventCalendarSeasonList" class="season-event-list hidden" style="display:none"></div>
  <button type="button" class="secondary" style="width:100%" onclick="goEventCalendarToday()">今日に戻る</button>
  <div id="eventCalendarGrid" class="event-calendar-grid" aria-label="イベント月間カレンダー"></div>
@@ -4296,6 +4300,10 @@ function venueParseMultiDayHtml(html,existing){
  }
  return result.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
 }
+function venueTextHasExplicitDate(value){
+ const text=String(value||'');
+ return /(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?)|(?:^|[^0-9])0?\d{1,2}\s*[./月-]\s*0?\d{1,2}\s*日?(?=$|[^0-9])/m.test(text);
+}
 function venueEventDateMatches(value,dateKey,allowYearless){
  const text=String(value||''),key=String(dateKey||'');
  const match=key.match(/^(20\d{2})-(\d{2})-(\d{2})$/);
@@ -4319,6 +4327,7 @@ function venueEventStructuredTimes(source,event){
  const titleParts=title.split(/[／/]/).map(x=>x.trim()).filter(x=>x.length>=8);
  const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part)));
  const hasDate=text=>venueEventDateMatches(text,dateKey,true);
+ const hasConflictingDate=text=>venueTextHasExplicitDate(text)&&!hasDate(text);
  const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
  const contexts=[];
  const attrText=node=>{
@@ -4340,7 +4349,8 @@ function venueEventStructuredTimes(source,event){
     let current=node;
     for(let depth=0;current&&current!==doc.body&&depth<6;depth++,current=current.parentElement){
      const text=(current.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(current);
-     if(text.length>2400||!titleMatches(text)||!hasDate(text))continue;
+     const exactTitle=venueEventTitleMatchScore(text,title)>=1;
+     if(text.length>2400||!titleMatches(text)||hasConflictingDate(text)||(!hasDate(text)&&!exactTitle))continue;
      contexts.push({text:all,dated:true,hasTime:timeMarker.test(all)});
     }
    });
@@ -4361,7 +4371,7 @@ function venueEventStructuredTimes(source,event){
   const positions=[raw.indexOf(title),...titleParts.map(part=>raw.indexOf(part))].filter(x=>x>=0);
   const at=positions.length?Math.min(...positions):0;
   const text=raw.slice(Math.max(0,at-900),Math.min(raw.length,at+2200));
-  if(hasDate(text)){contexts.push({text,dated:true,hasTime:timeMarker.test(text)});matched=true;}
+  if(hasDate(text)||(!venueTextHasExplicitDate(text)&&venueEventTitleMatchScore(text,title)>=1)){contexts.push({text,dated:true,hasTime:timeMarker.test(text)});matched=true;}
  }
  contexts.sort((a,b)=>(Number(b.hasTime)-Number(a.hasTime))||a.text.length-b.text.length);
  const selected=contexts.find(item=>item.dated&&item.hasTime)||contexts.find(item=>item.dated);
@@ -4424,10 +4434,10 @@ function venueFindEventDetailPage(detailPages,event){
    const text=(new DOMParser().parseFromString(raw,'text/html').body.textContent||'').replace(/\s+/g,' ');
    const titleScore=venueEventTitleMatchScore(raw,title);
    if(titleScore<=0)return;
-   const dateMatch=venueEventDateMatches(text,dateKey);
-   if(!dateMatch)return;
-   // 詳細ページ側に日付が再掲されない会場がある。
-   // イベント名が完全一致するページは日付欄がなくても時刻確認候補にする。
+   const dateMatch=venueEventDateMatches(text,dateKey,true);
+   // 日付が明記されているのに別日なら除外。日付欄がない詳細ページは、
+   // イベント名が完全一致する場合だけ時刻取得候補として許可する。
+   if(venueTextHasExplicitDate(text)&&!dateMatch)return;
    if(!dateMatch&&titleScore<1)return;
    const score=titleScore*10+(dateMatch?3:0)+(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
    if(score>bestScore){best=detail;bestScore=score;}
@@ -4505,7 +4515,17 @@ function eventCancellationStatus(source,title){
  return '';
 }
 function loadEventCalendarCache(){
- try{const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');if(Array.isArray(value))tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue);}catch(e){tsubameEventRecords=[];}
+ try{
+  const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
+  if(Array.isArray(value)){
+   tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
+    const category=eventCategory(x.title,x.venue);
+    return {...x,category:category==='催事'?(x.category||category):category};
+   });
+   // 既存端末に残っている古い誤分類も、次回起動後に残らないよう更新する。
+   localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords));
+  }
+ }catch(e){tsubameEventRecords=[];}
 }
 function eventTimeLabel(event,key){
  const value=String(event&&event[key]||'').trim();
@@ -4529,7 +4549,7 @@ function renderSeasonalEventNotice(prefix){
  const button=document.getElementById('eventCalendarSeasonNotice'),list=document.getElementById('eventCalendarSeasonList'),count=document.getElementById('eventCalendarSeasonCount');
  if(!button||!list)return;
  const events=seasonalEventsForMonth(prefix);
- button.style.display=events.length?'block':'none';
+ button.style.display=events.length?'inline-flex':'none';
  if(!events.length){list.style.display='none';list.classList.add('hidden');return;}
  const today=localDateString(),isActive=events.some(e=>e.startDate<=today&&e.endDate>=today),isUpcoming=events.some(e=>e.startDate>today);
  if(button.firstChild)button.firstChild.textContent=(isActive?'季節限定イベント開催中':isUpcoming?'季節限定イベント開催予定':'季節限定イベント開催期間')+' ';
