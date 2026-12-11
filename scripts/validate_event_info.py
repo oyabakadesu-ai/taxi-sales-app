@@ -32,9 +32,9 @@ for required in (
         raise SystemExit("Event pipeline recovery contract missing: " + required)
 if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
     raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
-if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(payload,completed,total)" not in html:
+if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
     raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-if "renderVenueEventPages(JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
+"renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
     raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
@@ -56,6 +56,10 @@ for required in (
     "failedVenues>0",
     "本日のイベントはありません。",
     "nagoyaEventsFetchTimeout=setTimeout(",
+    "nagoyaEventsActiveRequestId=requestId;",
+    "requestId!==nagoyaEventsActiveRequestId",
+    "nagoyaEventsActiveRequestId='';",
+    "公式情報の取得がタイムアウトしました",
     "if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}",
     "loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();",
 ):
@@ -138,6 +142,8 @@ for required in (
     "newFixedThreadPool(18)",
     "detailDeadline=System.nanoTime()",
     "latch.await(58,java.util.concurrent.TimeUnit.SECONDS)",
+    "fetchUpcomingEvents(String requestId)",
+    "JSONObject.quote(eventRequestId)",
     'timeout.put("error","取得に時間がかかっています")',
     'merryrockparade.jp',
     'latch.await(58,java.util.concurrent.TimeUnit.SECONDS)',
