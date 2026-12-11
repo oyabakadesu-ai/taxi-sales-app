@@ -276,6 +276,13 @@ const yellowBucksCrossSource = dedupeVenueEventRecords([
 ]);
 assert.strictEqual(yellowBucksCrossSource.length,1);
 assert.strictEqual(yellowBucksCrossSource[0].start,'19:00');
+const nmixxVenueAlias = dedupeVenueEventRecords([
+  {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'日本ガイシホール',open:'',start:'',startStatus:'unreadable'},
+  {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール',open:'17:00',start:'18:00'}
+]);
+assert.strictEqual(nmixxVenueAlias.length,1);
+assert.strictEqual(nmixxVenueAlias[0].venue,'クロコくんホール');
+assert.strictEqual(nmixxVenueAlias[0].start,'18:00');
 
 // The official Winter Sports page lists the exact date and hours in its venue section.
 const actualWinterOfficialText = '開催会場 愛知 バンテリンドーム ナゴヤ アリーナ 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。';
