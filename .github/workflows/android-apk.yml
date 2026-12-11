@@ -1,6 +1,6 @@
 name: Build Android APK
 concurrency:
-  group: android-apk-main
+  group: android-apk-${{ github.run_id }}
   cancel-in-progress: false
 on:
   # PRがmainへ反映されたときだけ、テストから公開まで自動実行する。
