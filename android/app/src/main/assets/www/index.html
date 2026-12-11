@@ -3843,15 +3843,15 @@ function requestNearbyEventLocation(silent){
  else onTsubameLocationError('この端末では位置情報を利用できません');
 }
 const NAGOYA_VENUE_SOURCES=[
- {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
  {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
- {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
- {venue:'日本ガイシホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
- {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/event/'},
- {venue:'Port Messe Nagoya',url:'https://portmesse.com/events/upcoming'},
- {venue:'パロマ瑞穂スタジアム',url:'https://nagoya-grampus.jp/game/fixtures-results/'},
+ {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
+ {venue:'ポートメッセなごや',url:'https://portmesse.com/events/upcoming'},
  {venue:'Aichi Sky Expo',url:'https://www.aichiskyexpo.com/ase-event/'},
- {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'}
+ {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/'},
+ {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'},
+ {venue:'COMTEC PORTBASE',url:'https://portbase.co.jp/schedule/'},
+ {venue:'Niterra日本特殊陶業市民会館',url:'https://nagoya-shimin.hall-info.jp/kaikan/event/'},
+ {venue:'センチュリーホール',url:'https://nagoya-congress-center.jp/'}
 ];
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
@@ -4557,11 +4557,11 @@ function renderVenueEventPages(payload){
   }
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-   events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.html):venueParseOfficialHtml(activePage.html,source.venue);
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);
+   events=venueParseOfficialHtml(activePage.html,source.venue);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);
   }else if(activePage&&activePage.text){
-   pageText=activePage.text;events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.text):venueUpcomingSnippets(activePage.text,source.venue);
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);
+   pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.text,events);
   }
   // 公式ページの取得成功とイベント抽出成功を分ける。抽出ゼロなら前回の解析可能な公式情報を残す。
   if(freshPage){
@@ -4573,8 +4573,8 @@ function renderVenueEventPages(payload){
    }else if(previous){
     activePage=previous;stale=true;parseFallback++;usingCache++;
     pageText='';
-    if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.html):venueParseOfficialHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);}
-    else if(activePage.text){pageText=activePage.text;events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.text):venueUpcomingSnippets(activePage.text,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);}
+    if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseOfficialHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);}
+    else if(activePage.text){pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.text,events);}
    }
   }
   events=events.filter(ev=>ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey);
