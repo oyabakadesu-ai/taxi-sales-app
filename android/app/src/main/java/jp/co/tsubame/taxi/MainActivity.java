@@ -776,6 +776,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
+        final java.util.concurrent.atomic.AtomicInteger completedVenues=new java.util.concurrent.atomic.AtomicInteger(0);
         final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(18);
         for(int i=0;i<pages.length;i++){
           final int index=i;
@@ -804,7 +805,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<4){
+              while(detailMatcher.find()&&detailUrls.size()<8){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -844,6 +845,10 @@ public class MainActivity extends Activity {
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }finally{
               results[index]=item;
+              int completed=completedVenues.incrementAndGet();
+              mainHandler.post(() -> {
+                if(web!=null)web.evaluateJavascript("if(window.updateVenueEventProgress)window.updateVenueEventProgress("+completed+","+pages.length+");",null);
+              });
               latch.countDown();
             }
           }).start();
