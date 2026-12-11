@@ -19,6 +19,16 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
+# Home TOP3 must expose a dedicated in-place accordion control, separate from its official link.
+for required in (
+    'class="event-home-toggle"',
+    'class="event-home-detail" hidden',
+    "toggleNagoyaHomeEventDetail(this)",
+    "button.textContent=opening?'詳細を閉じる　⌃':'詳細を見る　⌄'",
+):
+    if required not in html:
+        raise SystemExit("Home event accordion contract missing: " + required)
+
 # Calendar date -> same-day event list -> inline accordion detail.
 # Event details must open within their own row; no separate detail page is used.
 for required in (
@@ -236,9 +246,25 @@ assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
 assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
 assert.strictEqual(eventTimeLabel({end:'20:00',endType:'last-admission'}, 'end'), '20:00（最終入場）');
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
-assert.strictEqual(eventTimeStatus('',false,true,false),'unpublished');
+assert.strictEqual(eventTimeStatus('',false,true,false),'unreadable');
+assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished');
 assert.strictEqual(eventTimeStatus('',false,false,false),'unreadable');
 assert.strictEqual(eventTimeStatus('',false,true,true),'invalid');
+
+// Cached and newly parsed events must remain inside their verified event dates.
+assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
+assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'Port Messe Nagoya'),true);
+assert.strictEqual(venueEventDateAllowed({title:'Multi-day event',dateKey:'2026-12-12',periodStart:'2026-12-11',periodEnd:'2026-12-13'},'Aichi Sky Expo'),true);
+assert.strictEqual(venueEventDateAllowed({title:'Multi-day event',dateKey:'2026-12-14',periodStart:'2026-12-11',periodEnd:'2026-12-13'},'Aichi Sky Expo'),false);
+
+// One official detail page may list different times for two dates; each event must use its own row.
+const nmixxTwoDaySource = 'NMIXX JAPAN DEBUT SHOWCASE 2026年12月12日（土） 開場17:00 開演18:00 2026年12月13日（日） 開場16:00 開演17:00';
+const nmixxDay12Times = venueEventStructuredTimes(nmixxTwoDaySource,{title:'NMIXX JAPAN DEBUT SHOWCASE',dateKey:'2026-12-12',detailPageVerified:true});
+const nmixxDay13Times = venueEventStructuredTimes(nmixxTwoDaySource,{title:'NMIXX JAPAN DEBUT SHOWCASE',dateKey:'2026-12-13',detailPageVerified:true});
+assert.strictEqual(nmixxDay12Times.open,'17:00');
+assert.strictEqual(nmixxDay12Times.start,'18:00');
+assert.strictEqual(nmixxDay13Times.open,'16:00');
+assert.strictEqual(nmixxDay13Times.start,'17:00');
 
 
 // The organizer page for Winter Sports lists date-specific ranges without a year.
