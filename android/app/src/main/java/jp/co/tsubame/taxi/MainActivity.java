@@ -853,7 +853,7 @@ public class MainActivity extends Activity {
               mainHandler.post(() -> {
                 if(web!=null)web.evaluateJavascript(
                     "if(window.receiveVenueEventPage)window.receiveVenueEventPage("+org.json.JSONObject.quote(eventRequestId)+","+org.json.JSONObject.quote(venuePayload)+","+completed+","+pages.length+");"+
-                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+completed+","+pages.length+");",null);
+                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+org.json.JSONObject.quote(eventRequestId)+","+completed+","+pages.length+");",null);
               });
               latch.countDown();
             }
