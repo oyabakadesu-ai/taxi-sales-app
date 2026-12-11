@@ -29,7 +29,7 @@ def main() -> int:
         if month in seen_months:
             raise SystemExit(f"Duplicate month key: {month}")
         seen_months.add(month)
-        path = root / month[:4] / month[5:7] / "index.json"
+        path = root / month[:4] / f"{month[5:7]}.json"
         if not path.is_file():
             raise SystemExit(f"Monthly file listed in index is missing: {path}")
         data = json.loads(path.read_text(encoding="utf-8"))
