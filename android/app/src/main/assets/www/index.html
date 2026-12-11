@@ -4697,7 +4697,7 @@ function renderEventAssistantAdvice(){
 
 function venueEventDateAllowed(event,venue){
  const title=String(event&&event.title||'').normalize('NFKC').toLowerCase().replace(/[\s　・:：「」『』（）()]/g,'');
- const place=String(venue||event&&event.venue||'').normalize('NFKC').toLowerCase();
+ const place=String(venue||event&&event.venue||'').normalize('NFKC').toLowerCase().replace(/[\\s　・]/g,'');
  if(title.includes('merryrockparade2026')&&(place.includes('portmesse')||place.includes('ポートメッセ'))){
   return ['2026-12-19','2026-12-20'].includes(String(event.dateKey||''));
  }
