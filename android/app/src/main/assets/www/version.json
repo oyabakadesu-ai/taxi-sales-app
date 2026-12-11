@@ -1,7 +1,7 @@
 {
-  "version": "1.9.234",
-  "versionName": "1.9.234",
-  "versionCode": 320,
-  "updatedAt": "2026-12-11",
-  "releaseNotes": "冬スポ公式時刻の解析、イベント重複整理、公式リンクの起動を修正。"
+  "version": "1.9.235",
+  "versionName": "1.9.235",
+  "versionCode": 321,
+  "updatedAt": "2026-12-12",
+  "releaseNotes": "Port Messe会場表記の統一、MERRY ROCK開催日判定、NMIXX公演時刻・出演者表示を修正。"
 }
