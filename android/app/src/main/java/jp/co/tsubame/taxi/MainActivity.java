@@ -747,8 +747,10 @@ public class MainActivity extends Activity {
         allowed=new String[]{"nmixxjapan.com"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
-      else if("バンテリンドーム ナゴヤ".equals(venue)||"ポートメッセなごや".equals(venue))
+      else if("バンテリンドーム ナゴヤ".equals(venue))
         allowed=new String[]{"fuyusupo.jp"};
+      else if("ポートメッセなごや".equals(venue))
+        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
@@ -773,8 +775,14 @@ public class MainActivity extends Activity {
                 detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/");
               if("Aichi Sky Expo".equals(pages[index][0]))
                 detailUrls.add("https://sd-milk.com/contents/1135525");
-              if("クロコくんホール".equals(pages[index][0]))
+              if("クロコくんホール".equals(pages[index][0])){
                 detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010");
+                detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10015");
+              }
+              if("ポートメッセなごや".equals(pages[index][0])){
+                detailUrls.add("https://www.merryrockparade.jp/about.html");
+                detailUrls.add("https://www.merryrockparade.jp/news.html");
+              }
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
