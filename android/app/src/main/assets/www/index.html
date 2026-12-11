@@ -4336,11 +4336,11 @@ function venueEventDateMatches(value,dateKey,allowYearless){
 }
 function venueWinterSportsTimes(source,event){
  const title=String(event&&event.title||''),venue=String(event&&event.venue||''),dateKey=String(event&&event.dateKey||'');
- if(!/冬スポ|WINTER\\s*SPORTS/i.test(title)||!/バンテリンドーム/.test(venue)||!/^20\\d{2}-\\d{2}-\\d{2}$/.test(dateKey))return {matched:false};
+ if(!/冬スポ|WINTER\s*SPORTS/i.test(title)||!/バンテリンドーム/.test(venue)||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return {matched:false};
  let text=String(source||'');
  if(text.trim().startsWith('<')){try{text=new DOMParser().parseFromString(text,'text/html').body.textContent||'';}catch(e){}}
- text=text.replace(/\\s+/g,' ').trim();
- if(!/冬スポ|WINTER\\s*SPORTS/i.test(text)||!/バンテリンドーム/.test(text))return {matched:false};
+ text=text.replace(/\s+/g,' ').trim();
+ if(!/冬スポ|WINTER\s*SPORTS/i.test(text)||!/バンテリンドーム/.test(text))return {matched:false};
  const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
  const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[日月火水木金土](?:曜)?\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)');
  const match=pattern.exec(text);
