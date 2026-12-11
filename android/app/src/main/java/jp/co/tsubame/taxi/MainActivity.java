@@ -730,7 +730,7 @@ public class MainActivity extends Activity {
       {"ポートメッセなごや","https://portmesse.com/events/upcoming"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"},
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"},
       {"COMTEC PORTBASE","https://portbase.co.jp/schedule/"},
       {"Niterra日本特殊陶業市民会館","https://nagoya-shimin.hall-info.jp/kaikan/event/"},
       {"センチュリーホール","https://nagoya-congress-center.jp/"}
@@ -766,6 +766,9 @@ public class MainActivity extends Activity {
               org.json.JSONArray detailPages=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
               URL baseUrl=new URL(pages[index][1]);
+              // 冬スポの日付別時刻は主催者公式ページに掲載。リンク順・件数上限に左右されないよう先に取得する。
+              if("バンテリンドーム ナゴヤ".equals(pages[index][0]))
+                detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/");
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
