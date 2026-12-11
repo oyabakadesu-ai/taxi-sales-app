@@ -3857,7 +3857,7 @@ const NAGOYA_VENUE_SOURCES=[
 ];
 const SEASONAL_EVENT_CANDIDATES=[
  {id:'nagoya-spring',season:'春',title:'名古屋城 春まつり',venue:'名古屋城',description:'春の催し・桜のライトアップ',startDate:'2026-03-20',endDate:'2026-05-06',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'},
- {id:'tsuruma-sakura',season:'春',title:'鶴舞公園 桜まつり',venue:'鶴舞公園',description:'桜・ライトアップ・キッチンカー',startDate:'2026-03-20',endDate:'2026-04-12',url:'https://www.city.nagoya.jp/'},
+ {id:'tsuruma-sakura',season:'春',title:'鶴舞公園 桜まつり',venue:'鶴舞公園',description:'桜・ライトアップ・キッチンカー',startDate:'2026-03-20',endDate:'2026-04-12',url:''},
  {id:'higashiyama-spring',season:'春',title:'東山動植物園 春まつり',venue:'東山動植物園',description:'春の園内イベント・桜の回廊ライトアップ',startDate:'2026-03-14',endDate:'2026-05-06',url:'https://www.higashiyama.city.nagoya.jp/calendar/'},
  {id:'arakogawa-sakura',season:'春',title:'荒子川公園 さくらまつり',venue:'荒子川公園',description:'桜並木・春の公園イベント',startDate:'',endDate:'',url:''},
  {id:'domatsuri',season:'夏',title:'にっぽんど真ん中祭り',venue:'久屋大通公園・名古屋市内各所',description:'踊りチームが集まる大型祭り',startDate:'2026-08-28',endDate:'2026-08-30',url:'https://www.domatsuri.com/overview/gaiyo/index.html'},
@@ -4531,6 +4531,8 @@ function renderSeasonalEventNotice(prefix){
  const events=seasonalEventsForMonth(prefix);
  button.style.display=events.length?'block':'none';
  if(!events.length){list.style.display='none';list.classList.add('hidden');return;}
+ const today=localDateString(),isActive=events.some(e=>e.startDate<=today&&e.endDate>=today),isUpcoming=events.some(e=>e.startDate>today);
+ if(button.firstChild)button.firstChild.textContent=(isActive?'季節限定イベント開催中':isUpcoming?'季節限定イベント開催予定':'季節限定イベント開催期間')+' ';
  if(count)count.textContent=events.length+'件';
  list.innerHTML=events.map(e=>'<div class="season-event-card"><button type="button" data-season-open="'+eventEscape(e.id)+'"><b>'+eventEscape(e.title)+'</b><span style="float:right">⌄</span><div class="season-meta">'+eventEscape(e.venue)+'<br>'+eventEscape(e.startDate.replace(/-/g,'/'))+(e.startDate!==e.endDate?' ～ '+eventEscape(e.endDate.replace(/-/g,'/')):'')+'</div></button><div class="season-detail" data-season-detail="'+eventEscape(e.id)+'" style="display:none">'+eventEscape(e.description)+'<br><span class="muted">開場・開始・終了：公式掲載を確認できた場合のみ表示</span>'+(e.url?'<br><a href="'+eventEscape(e.url)+'" target="_blank" rel="noopener">公式情報を確認 ↗</a>':'<br><span class="muted">公式情報源の確認が必要</span>')+'</div></div>').join('');
  button.onclick=()=>{const open=list.style.display!=='none';list.style.display=open?'none':'grid';list.classList.toggle('hidden',open);button.setAttribute('aria-expanded',String(!open));};
