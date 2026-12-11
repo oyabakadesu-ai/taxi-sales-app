@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.230 build: ARM-only APK for legacy updater compatibility -->
+<!-- Android 1.9.231 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.230 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.231 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -50,7 +50,12 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .event-month-center #eventCalendarMonth{flex:0 0 auto;white-space:nowrap;text-align:center}
 .event-month-center .season-event-notice{width:auto;max-width:100%;margin:0;padding:7px 8px;font-size:10px;line-height:1.25;text-align:center;white-space:normal}
 .event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;margin:10px 0;overflow-x:auto}
-.event-calendar-grid .day .num,.event-calendar-grid .day .count{display:block;width:100%;text-align:center;white-space:nowrap}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{font-size:10px;line-height:1.2;color:#17633b;font-weight:700}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
+.event-calendar-grid .day .num,.event-calendar-grid .day .count{display:block;width:100%;text-align:center;white-space:nowrap}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{display:flex;justify-content:center;gap:2px;font-size:8px;line-height:1.2;font-weight:700}
+.event-calendar-grid .normal-count{color:#1765a0}
+.event-calendar-grid .seasonal-count{color:#18804b}
+.event-calendar-count-legend{display:flex;justify-content:flex-end;gap:10px;margin:6px 0 2px;font-size:10px;font-weight:700}
+.event-calendar-count-legend .normal-count{color:#1765a0}
+.event-calendar-count-legend .seasonal-count{color:#18804b}.event-event-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}.event-event-card .meta{font-size:12px;color:#687982;margin-top:5px;line-height:1.55}.event-detail-card{border:1px solid #b7d1e0;border-radius:10px;padding:12px;background:#f7fbfd}.event-detail-card h3{margin:0 0 8px;font-size:15px}.event-day-button{width:100%;padding:0;background:transparent;color:var(--text);text-align:left}.event-top-card{border:1px solid #dce4e9;border-radius:10px;padding:10px;background:#fff}.event-top-card b{font-size:14px}.event-top-card .meta{font-size:12px;color:#687982;line-height:1.55;margin-top:5px}@media(max-width:380px){.event-calendar-grid{gap:2px}.event-calendar-grid .day{min-height:50px;padding:3px 0}.event-calendar-grid .day .count{font-size:9px}}
 .performance-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}
 .performance-calendar .weekday{font-size:12px;text-align:center;font-weight:700;padding:5px 0;color:#536575}
 .performance-calendar .day{min-width:0;min-height:68px;padding:5px 2px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px}
@@ -170,6 +175,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <div class="row event-month-navigation" style="align-items:center;margin:8px 0"><button type="button" class="secondary" onclick="changeEventCalendarMonth(-1)">‹ 前月</button><div class="event-month-center"><b id="eventCalendarMonth">----</b><button id="eventCalendarSeasonNotice" type="button" class="season-event-notice" style="display:none" aria-expanded="false">季節限定イベント開催中 <span id="eventCalendarSeasonCount"></span>　⌄</button></div><button type="button" class="secondary" onclick="changeEventCalendarMonth(1)">翌月 ›</button></div>
  <div id="eventCalendarSeasonList" class="season-event-list hidden" style="display:none"></div>
  <button type="button" class="secondary" style="width:100%" onclick="goEventCalendarToday()">今日に戻る</button>
+ <div class="event-calendar-count-legend"><span class="normal-count">通 通常イベント</span><span class="seasonal-count">季 季節限定イベント</span></div>
  <div id="eventCalendarGrid" class="event-calendar-grid" aria-label="イベント月間カレンダー"></div>
  <h3 style="font-size:15px;margin:15px 0 5px">選択日のイベント</h3><p id="eventCalendarSelectedDate" class="muted">日付を選択してください。</p>
  <div id="eventCalendarDayList" style="display:grid;gap:8px"></div><div id="eventCalendarDetail" style="margin-top:12px"></div>
@@ -4192,12 +4198,19 @@ function venueParseOfficialHtml(html,venue){
    add(info,title);
   }
   if(venue==='Zepp Nagoya'){
+   // Zepp公式は日付・開場/開演がカード親要素にあり、リンク文字列は公演名だけ。
+   // 公演名リンクから親カードへたどって、同じカード内の日付と結び付ける。
    for(const a of Array.from(doc.querySelectorAll('a[href]'))){
-    const text=(a.textContent||'').replace(/\s+/g,' ').trim();
-    const info=dateFrom(text,contextYear,contextMonth);
-    if(!info)continue;
-    const title=clean(text);
-    if(validTitle(title))add(info,title);
+    const linkText=(a.textContent||'').replace(/\s+/g,' ').trim();
+    const title=clean(linkText);
+    if(!validTitle(title)||/^(?:READ MORE|MORE SCHEDULE|SCHEDULE)$/i.test(title))continue;
+    let node=a;
+    for(let depth=0;node&&node!==doc.body&&depth<9;depth++,node=node.parentElement){
+     const text=(node.textContent||'').replace(/\s+/g,' ').trim();
+     if(text.length>1800)continue;
+     const info=dateFrom(text,contextYear,contextMonth);
+     if(info&&text.includes(linkText)){add(info,title);break;}
+    }
    }
   }
   const cards=Array.from(doc.querySelectorAll('article,li,[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]'));
@@ -4302,7 +4315,7 @@ function venueParseMultiDayHtml(html,existing){
 }
 function venueTextHasExplicitDate(value){
  const text=String(value||'');
- return /(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?)|(?:^|[^0-9])0?\d{1,2}\s*[./月-]\s*0?\d{1,2}\s*日?(?=$|[^0-9])/m.test(text);
+ return /(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?)|(?:20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}(?=$|[^0-9]))|(?:^|[^0-9])0?\d{1,2}\s*[./月-]\s*0?\d{1,2}\s*日?(?=$|[^0-9])/m.test(text);
 }
 function venueEventDateMatches(value,dateKey,allowYearless){
  const text=String(value||''),key=String(dateKey||'');
@@ -4310,22 +4323,37 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  if(!match)return false;
  const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
  const full=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
- if(full.test(text))return true;
+ const zeppFull=new RegExp('(?:^|[^0-9])'+year+'\\s+0?'+month+'[./-]0?'+day+'(?=$|[^0-9])');
+ if(full.test(text)||zeppFull.test(text))return true;
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
  if(heading){
   const tail=heading[1];
   if(/(?:20\d{2}[年./-]|(?:^|[^0-9])\d{1,2}[./月-]\d{1,2})/.test(tail))return false;
   if(new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tail))return true;
  }
- // 年省略の照合は、イベント名まで一致した会場公式ページの時刻解析時だけ許可する。
  if(!allowYearless||/20\d{2}/.test(text))return false;
  return new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'日?(?=$|[^0-9])').test(text);
 }
+function venueWinterSportsTimes(source,event){
+ const title=String(event&&event.title||''),venue=String(event&&event.venue||''),dateKey=String(event&&event.dateKey||'');
+ if(!/冬スポ|WINTER\\s*SPORTS/i.test(title)||!/バンテリンドーム/.test(venue)||!/^20\\d{2}-\\d{2}-\\d{2}$/.test(dateKey))return {matched:false};
+ let text=String(source||'');
+ if(text.trim().startsWith('<')){try{text=new DOMParser().parseFromString(text,'text/html').body.textContent||'';}catch(e){}}
+ text=text.replace(/\\s+/g,' ').trim();
+ if(!/冬スポ|WINTER\\s*SPORTS/i.test(text)||!/バンテリンドーム/.test(text))return {matched:false};
+ const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
+ const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[日月火水木金土](?:曜)?\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)');
+ const match=pattern.exec(text);
+ if(!match)return {matched:false};
+ return {open:'',start:normalizeVenueClock(match[1]),end:normalizeVenueClock(match[2]),matched:true,endInvalid:false,endType:/最終入場/.test(text)?'last-admission':'',openUnpublished:false,startUnpublished:false,endUnpublished:false};
+}
 function venueEventStructuredTimes(source,event){
+ const winter=venueWinterSportsTimes(source,event);
+ if(winter.matched)return winter;
  const raw=String(source||''),title=String(event&&event.title||''),dateKey=String(event&&event.dateKey||'');
  let context='',matched=false,schemaStart='',schemaEnd='';
  const titleParts=title.split(/[／/]/).map(x=>x.trim()).filter(x=>x.length>=8);
- const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part)));
+ const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part))||venueEventTitleMatchScore(text,title)>=0.55);
  const hasDate=text=>venueEventDateMatches(text,dateKey,true);
  const hasConflictingDate=text=>venueTextHasExplicitDate(text)&&!hasDate(text);
  const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
@@ -4343,11 +4371,11 @@ function venueEventStructuredTimes(source,event){
  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
-   const selectors='article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
+   const selectors='a[href],article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
    const candidates=Array.from(doc.querySelectorAll(selectors)).filter(node=>titleMatches(node.textContent||''));
    candidates.forEach(node=>{
     let current=node;
-    for(let depth=0;current&&current!==doc.body&&depth<6;depth++,current=current.parentElement){
+    for(let depth=0;current&&current!==doc.body&&depth<9;depth++,current=current.parentElement){
      const text=(current.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(current);
      const exactTitle=venueEventTitleMatchScore(text,title)>=1;
      if(text.length>2400||!titleMatches(text)||hasConflictingDate(text)||(!hasDate(text)&&!exactTitle))continue;
@@ -4565,11 +4593,15 @@ function renderEventCalendar(){
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
  monthLabel.textContent=year+'年'+(month+1)+'月';
  renderSeasonalEventNotice(prefix);
- const counts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))counts[e.dateKey]=(counts[e.dateKey]||0)+1;});
- seasonalEventsForMonth(prefix).forEach(e=>{const a=new Date(e.startDate+'T12:00:00'),z=new Date(e.endDate+'T12:00:00');for(let d=new Date(a);d<=z;d.setDate(d.getDate()+1)){const k=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');counts[k]=(counts[k]||0)+1;}});
+ const normalCounts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))normalCounts[e.dateKey]=(normalCounts[e.dateKey]||0)+1;});
  let cells=['日','月','火','水','木','金','土'].map(w=>'<div class="weekday">'+w+'</div>');
  for(let i=0;i<first;i++)cells.push('<div class="day empty"></div>');
- for(let d=1;d<=days;d++){const key=prefix+'-'+String(d).padStart(2,'0'),count=counts[key]||0,selected=key===eventCalendarSelectedDate;cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+(count?count+'件':'')+'</span></button>');}
+ for(let d=1;d<=days;d++){
+  const key=prefix+'-'+String(d).padStart(2,'0');
+  const normalCount=normalCounts[key]||0,seasonalCount=seasonalEventForDate(key).length,count=normalCount+seasonalCount,selected=key===eventCalendarSelectedDate;
+  const countMarkup=(normalCount?'<span class="normal-count">通'+normalCount+'</span>':'')+(seasonalCount?'<span class="seasonal-count">季'+seasonalCount+'</span>':'');
+  cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+countMarkup+'</span></button>');
+ }
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
