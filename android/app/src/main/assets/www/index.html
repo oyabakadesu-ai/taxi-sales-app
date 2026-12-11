@@ -4595,7 +4595,7 @@ function venueEventArtistNames(source,event){
   const values=Array.isArray(value)?value:[value];
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
-   const clean=String(name||'').replace(/\s+/g,' ').trim();
+   const clean=String(name||'').replace(/\\s+/g,' ').trim();
    if(clean&&clean.length<=100&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
@@ -4611,16 +4611,25 @@ function venueEventArtistNames(source,event){
     Object.keys(value).forEach(key=>visit(value[key]));
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
+   const text=String((doc.body&&doc.body.textContent)||'').replace(/\\s+/g,' ').trim();
    if(!found.length&&title){
-    const text=(doc.body&&doc.body.textContent||'').replace(/\s+/g,' ');
-    const at=text.indexOf(title);
+    let at=text.indexOf(title);
+    if(at<0){
+     const words=title.split(/\\s+/).filter(x=>x.length>=4);
+     at=words.length?text.indexOf(words[0]):-1;
+    }
     if(at>=0){
-     const context=text.slice(Math.max(0,at-260),Math.min(text.length,at+title.length+900));
-     const m=/(?:出演者|出演アーティスト|アーティスト|Artist|出演)\s*[：:]\s*([^。\n]{2,100})/i.exec(context);
-     if(m)add(m[1].split(/[、,／/|｜]/).map(x=>x.trim()).filter(Boolean));
+     const context=text.slice(Math.max(0,at-300),Math.min(text.length,at+title.length+1500));
+     const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\\s*UP|出演)\\s*[：:]?\\s*([^。]{2,220})/i.exec(context);
+     if(m)add(m[1].split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
     }
    }
   }catch(e){}
+ }
+ // ツアー・ショーケース名に明記された先頭のアーティスト名をそのまま採用。
+ if(!found.length&&/\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\s*MEETING)\\b/i.test(title)&&!/MERRY\\s*ROCK|PARADE|FESTIVAL|FES/i.test(title)){
+  const match=/^([A-Z][A-Z0-9!&.'’+\\-]{1,15})\\s+(?=(?:ARENA|WORLD|JAPAN|DEBUT|ASIA|TOUR|SHOWCASE|LIVE|CONCERT|FAN))/i.exec(title);
+  if(match)add(match[1]);
  }
  return found.join('、');
 }
@@ -4689,9 +4698,11 @@ function renderEventAssistantAdvice(){
 function eventRecordKey(event){
  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
  const date=String(event&&event.dateKey||''),rawVenue=normalize(event&&event.venue),title=normalize(event&&event.title);
- const venue=rawVenue.includes('日本ガイシホール')||rawVenue.includes('クロコくんホール')?'クロコくんホール':rawVenue;
- // 同じ日の同じ¥ellow Bucks Zepp Tourが、会場名表記の違いで二重登録されるのを防ぐ。
+ const venue=rawVenue.includes('日本ガイシホール')||rawVenue.includes('クロコくんホール')?'クロコくんホール':
+  (rawVenue.includes('portmesse')||rawVenue.includes('ポートメッセ'))?'portmesse':rawVenue;
+ // 同一会場の英語・日本語表記違いを統一し、同じ日の重複イベントを防ぐ。
  if(title.includes('ellowbucks')&&title.includes('zepptour2026'))return [date,'ellowbuckszepptour2026'].join('|');
+ if(title.includes('merryrockparade'))return [date,'portmesse','merryrockparade2026'].join('|');
  return [date,venue,title].join('|');
 }
 function dedupeVenueEventRecords(records){
@@ -4703,7 +4714,7 @@ function dedupeVenueEventRecords(records){
   const score=value=>['open','start','end'].filter(field=>String(value[field]||'').trim()).length;
   const winner=score(source)>score(current)?source:current,other=winner===source?current:source;
   const merged={...other,...winner};
-  ['open','start','end','url','endType'].forEach(field=>{if(!String(merged[field]||'').trim()&&String(other[field]||'').trim())merged[field]=other[field];});
+  ['open','start','end','url','endType','artists'].forEach(field=>{if(!String(merged[field]||'').trim()&&String(other[field]||'').trim())merged[field]=other[field];});
   ['openStatus','startStatus','endStatus'].forEach(field=>{if((!merged[field]||merged[field]==='unreadable')&&other[field])merged[field]=other[field];});
   if(!merged.status&&other.status)merged.status=other.status;
   if(!merged.history&&other.history)merged.history=other.history;
