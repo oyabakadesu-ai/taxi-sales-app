@@ -18,7 +18,7 @@ jobs:
           node-version: '20'
       - name: Validate manual approval workflow configuration
         run: |
-          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"
+          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml'); YAML.load_file('.github/workflows/publish-existing-apk.yml')"
           python3 - <<'PY'
           from pathlib import Path
           workflow = Path(".github/workflows/android-apk.yml").read_text(encoding="utf-8")
