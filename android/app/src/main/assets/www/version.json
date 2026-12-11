@@ -1,7 +1,7 @@
 {
-  "version": "1.9.230",
-  "versionName": "1.9.230",
-  "versionCode": 316,
+  "version": "1.9.231",
+  "versionName": "1.9.231",
+  "versionCode": 317,
   "updatedAt": "2026-12-11",
-  "releaseNotes": "季節イベント通知の配置、イベント時刻取得、分類キャッシュ、カレンダー表示を修正。"
+  "releaseNotes": "冬スポ・Zepp公式時刻の取得、通常/季節イベント件数の分離表示を修正。"
 }
