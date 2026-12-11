@@ -120,7 +120,7 @@ if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
 if "eventRecordKey(x)===eventRecordKey(item)" not in event_renderer:
     raise SystemExit("Event upsert must use the normalized date/venue/title key")
 # The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
-if "title.includes('ellowbucks')&&title.includes('zeptour2026')" not in html:
+if "title.includes('ellowbucks')&&title.includes('zepptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
 if "flex-direction:column;justify-content:center;align-items:center" not in html:
     raise SystemExit("Calendar normal/seasonal counts must be stacked for phone readability")
