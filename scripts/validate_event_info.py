@@ -213,9 +213,9 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-helpers = "\n".join(
+helpers = "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\\n" + "\\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isHomeEligibleEvent", "isHomeLargeEvent", "selectNagoyaHomeEventTop3", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isHomeEligibleEvent", "isHomeLargeEvent", "selectNagoyaHomeEventTop3", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -450,13 +450,17 @@ assert.strictEqual(venueEventStructuredTimes(winterTitle+' 2025/12/12 11:00～20
 
 // Repair old cached classifications without waiting for another network refresh.
 const EVENT_CALENDAR_STORAGE_KEY = 'tsubameEventRecordsV1';
-let storedEventCache = JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
+let storedEventCache = JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date().toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
 const localStorage = {getItem:()=>storedEventCache,setItem:(key,value)=>{storedEventCache=value;}};
 let tsubameEventRecords = [];
 loadEventCalendarCache();
 assert.strictEqual(eventCategory(winterTitle,'バンテリンドーム ナゴヤ'),'スポーツ');
 assert.strictEqual(tsubameEventRecords[0].category,'スポーツ');
 assert.strictEqual(JSON.parse(storedEventCache)[0].category,'スポーツ');
+storedEventCache=JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date(Date.now()-EVENT_RECORD_CACHE_MAX_AGE_MS-1000).toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,0,'event records older than 24 hours must be removed');
+assert.strictEqual(JSON.parse(storedEventCache).length,0,'expired event records must be removed from persistent storage');
 
 const milkOfficialPage = {url:'https://sd-milk.com/contents/1135525',html:'<h1>M!LK ARENA TOUR 2026-2027「シャカリキレボリューション」</h1><p>〖愛知〗Aichi Sky Expo ホールA 2026年12月12日(土) 開場16:00／開演17:00</p>'};
 const milkOfficialEvent = {title:'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',dateKey:'2026-12-12'};
