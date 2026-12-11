@@ -743,6 +743,8 @@ public class MainActivity extends Activity {
       String[] allowed=new String[0];
       if("Aichi Sky Expo".equals(venue))
         allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
+      else if("クロコくんホール".equals(venue))
+        allowed=new String[]{"nmixxjapan.com"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
       else if("バンテリンドーム ナゴヤ".equals(venue)||"ポートメッセなごや".equals(venue))
@@ -769,6 +771,10 @@ public class MainActivity extends Activity {
               // 冬スポの日付別時刻は主催者公式ページに掲載。リンク順・件数上限に左右されないよう先に取得する。
               if("バンテリンドーム ナゴヤ".equals(pages[index][0]))
                 detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/");
+              if("Aichi Sky Expo".equals(pages[index][0]))
+                detailUrls.add("https://sd-milk.com/contents/1135525");
+              if("クロコくんホール".equals(pages[index][0]))
+                detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010");
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
@@ -1116,7 +1122,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","portmesse.com","www.portmesse.com","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","www.nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.nagoya-info.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","portmesse.com","www.portmesse.com","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","www.nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.nagoya-info.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","nmixxjapan.com","www.nmixxjapan.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
     for(String domain:allowed)if(h.equals(domain))return true;
     return false;
   }
@@ -1395,7 +1401,7 @@ public class MainActivity extends Activity {
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
-          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "portmesse.com".equals(host) || "www.portmesse.com".equals(host) || "portbase.co.jp".equals(host) || "www.portbase.co.jp".equals(host) || "nagoya-shimin.hall-info.jp".equals(host) || "www.nagoya-shimin.hall-info.jp".equals(host) || "nagoya-congress-center.jp".equals(host) || "www.nagoya-congress-center.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www.aichiskyexpo.com".equals(host) || "aichiskyexpo.com".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host) || "fuyusupo.jp".equals(host) || "www.fuyusupo.jp".equals(host);
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "sd-milk.com".equals(host) || "www.sd-milk.com".equals(host) || "nmixxjapan.com".equals(host) || "www.nmixxjapan.com".equals(host) || "portmesse.com".equals(host) || "www.portmesse.com".equals(host) || "portbase.co.jp".equals(host) || "www.portbase.co.jp".equals(host) || "nagoya-shimin.hall-info.jp".equals(host) || "www.nagoya-shimin.hall-info.jp".equals(host) || "nagoya-congress-center.jp".equals(host) || "www.nagoya-congress-center.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www.aichiskyexpo.com".equals(host) || "aichiskyexpo.com".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host) || "fuyusupo.jp".equals(host) || "www.fuyusupo.jp".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) || "map.kotsu.city.nagoya.jp".equals(host) || "prd.kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
