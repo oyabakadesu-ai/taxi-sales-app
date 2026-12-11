@@ -3856,12 +3856,9 @@ const NAGOYA_VENUE_SOURCES=[
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
- const monthKey=localEventMonthKey();
- const monthlyDue=localStorage.getItem(EVENT_MONTHLY_COLLECTION_KEY)!==monthKey;
- const collectionMode=monthlyDue?'monthly':'latest';
  const status=document.getElementById('nagoyaLocalEventHint');
  const list=document.getElementById('nagoyaVenueEventsList');
- if(status)status.textContent=collectionMode==='monthly'?'毎月の公式イベント情報を全会場から収集中（'+monthKey+'）…':'各会場の公式イベント情報を最新確認しています…';
+ if(status)status.textContent='今日から1か月先まで、全会場の公式情報を最新確認しています…';
  if(list)list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
@@ -4541,16 +4538,17 @@ function renderVenueEventPages(payload){
  const cacheKey='tsubame_nagoya_venue_events_v1';
  let cached=[];try{cached=JSON.parse(localStorage.getItem(cacheKey)||'[]')}catch(e){}
  if(!Array.isArray(cached))cached=[];
- let success=0,parsedVenues=0,usingCache=0;const cards=[],nextCache=[...cached],targetMonth=localEventMonthKey(),allEvents=tsubameEventRecords.slice();
+ const windowStart=new Date();windowStart.setHours(0,0,0,0);
+ const windowEnd=new Date(windowStart);windowEnd.setMonth(windowEnd.getMonth()+1);
+ if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
+ const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+ const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0;const cards=[],nextCache=[...cached],allEvents=tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey);
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
-  let activePage=page,pageText='',events=[],stale=false;
-  if(page&&(page.html||page.text)){
-   const at=nextCache.findIndex(x=>x.venue===source.venue);
-   const saved={venue:source.venue,url:source.url,html:page.html||'',text:page.text||'',detailPages:page.detailPages||[],savedAt:new Date().toISOString()};
-   if(at>=0)nextCache[at]=saved;else nextCache.push(saved);
-  }else if(page&&page.error){
-   const previous=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
+  let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
+  const previous=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
+  if(!freshPage&&page&&page.error){
    if(previous){activePage=previous;stale=true;usingCache++;}
   }
   if(activePage&&activePage.html){
@@ -4561,8 +4559,21 @@ function renderVenueEventPages(payload){
    pageText=activePage.text;events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.text):venueUpcomingSnippets(activePage.text,source.venue);
    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);
   }
-  // 翌月以降の掲載日程も保持し、月をまたぐ日程変更を検出する。
-  if(page&&(page.html||page.text))success++;
+  // 公式ページの取得成功とイベント抽出成功を分ける。抽出ゼロなら前回の解析可能な公式情報を残す。
+  if(freshPage){
+   success++;
+   if(events.length){
+    const at=nextCache.findIndex(x=>x.venue===source.venue);
+    const saved={venue:source.venue,url:source.url,html:page.html||'',text:page.text||'',detailPages:page.detailPages||[],savedAt:new Date().toISOString()};
+    if(at>=0)nextCache[at]=saved;else nextCache.push(saved);
+   }else if(previous){
+    activePage=previous;stale=true;parseFallback++;usingCache++;
+    pageText='';
+    if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.html):venueParseOfficialHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);}
+    else if(activePage.text){pageText=activePage.text;events=source.venue==='パロマ瑞穂スタジアム'?venueParseGrampusHtml(activePage.text):venueUpcomingSnippets(activePage.text,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);}
+   }
+  }
+  events=events.filter(ev=>ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey);
   if(events.length)parsedVenues++;
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
@@ -4630,8 +4641,7 @@ function renderVenueEventPages(payload){
  const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
  list.innerHTML=top.length?top.map(e=>'<section class="event-top-card"><b>'+eventEscape(e.title)+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開催日：'+eventEscape(e.dateKey.replace(/-/g,'/'))+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+(e.venue==='Aichi Sky Expo'?'<br>名古屋方面へ戻る乗客の需要にも注目':'')+'</div><a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報</a></section>').join(''):(success||usingCache?'<div class="empty">本日の注目イベントはありません（取得できた公式掲載情報の範囲）。</div>':'<div class="empty">公式イベント情報を取得できませんでした。再度更新してください。</div>');
  // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。
-  if(success===NAGOYA_VENUE_SOURCES.length){try{localStorage.setItem(EVENT_MONTHLY_COLLECTION_KEY,targetMonth)}catch(e){}}
- if(status)status.textContent='当月 '+targetMonth+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 保存イベント '+tsubameEventRecords.filter(e=>e.dateKey.slice(0,7)===targetMonth).length+' 件。過去月の記録は保持しています。';
+ if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+(usingCache-parseFallback)+'・抽出失敗 '+parseFallback+'）。';
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
  renderEventCalendar();renderEventAssistantAdvice();
 }
