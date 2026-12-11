@@ -1,56 +1,48 @@
 name: Android UI regression checks
 
 on:
-  # GitHub ActionsからUIチェックだけを単独起動する。
+  push:
+    paths:
+      - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'scripts/validate_android_ui.py'
+      - 'scripts/validate_event_info.py'
+      - '.github/workflows/android-ui-check.yml'
+      - '.github/workflows/android-apk.yml'
   workflow_dispatch:
-  # APK公開ワークフローから必須ジョブとして呼び出す。
-  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    name: Validate Android UI and event behavior
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Validate automatic release workflow configuration
+      - name: Validate automatic APK workflow configuration
         run: |
-          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml'); YAML.load_file('.github/workflows/android-ui-check.yml'); YAML.load_file('.github/workflows/publish-existing-apk.yml')"
+          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"
           python3 - <<'PY'
           from pathlib import Path
-          apk = Path(".github/workflows/android-apk.yml").read_text(encoding="utf-8")
-          ui = Path(".github/workflows/android-ui-check.yml").read_text(encoding="utf-8")
-          publish = Path(".github/workflows/publish-existing-apk.yml").read_text(encoding="utf-8")
-          required_apk = [
+          workflow = Path(".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+          required = [
               "  push:",
               "      - main",
-              "      - '.github/workflows/**'",
-              "    uses: ./.github/workflows/android-ui-check.yml",
-              "    needs: ui-check",
-              "    uses: ./.github/workflows/publish-existing-apk.yml",
-              "      run_id: ${{ github.run_id }}",
-              "      version: ${{ needs.build.outputs.version }}",
-              "name: tsubame-taxi-release-apk",
-              "path: android/app/build/outputs/apk/release/tsubame-taxi.apk",
+              "github.ref == 'refs/heads/main'",
+              "release_apk_ready:",
+              "needs.build.outputs.release_apk_ready == 'true'",
+              "contents: write",
           ]
-          missing = [item for item in required_apk if item not in apk]
+          missing = [item for item in required if item not in workflow]
           if missing:
-              raise SystemExit("Automatic APK pipeline is missing: " + ", ".join(missing))
-          if "workflow_dispatch:" in apk:
-              raise SystemExit("Normal APK pipeline must start automatically from main pushes")
-          if "workflow_call:" not in ui or "workflow_call:" not in publish:
-              raise SystemExit("UI checks and release publishing must be reusable workflow calls")
-          if "    needs: build" not in apk:
-              raise SystemExit("Release publishing must depend on successful APK build completion")
-          if "needs.build" in publish:
-              raise SystemExit("Reusable publish workflow must not reference caller-only needs context")
-          print("Automatic main-push pipeline, required UI gate, APK artifact and reusable release workflow validated")
+              raise SystemExit("Automatic APK workflow is missing required safeguards: " + ", ".join(missing))
+          if "inputs.approve_apk_build" in workflow or "inputs.approve_release_publish" in workflow:
+              raise SystemExit("Manual per-stage approval gates remain in the automatic workflow")
+          print("Automatic APK workflow YAML and safety gates validated")
           PY
       - name: Validate inline analysis and ranking behavior
         run: python3 scripts/validate_android_ui.py
