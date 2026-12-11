@@ -19,6 +19,17 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
+# Refresh must have a bounded UI timeout and render cached TOP3 before network completion.
+for required in (
+    "let nagoyaEventsFetchTimeout=null;",
+    "function renderNagoyaHomeEventTop3(emptyMessage)",
+    "nagoyaEventsFetchTimeout=setTimeout(",
+    "if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}",
+    "loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();",
+):
+    if required not in html:
+        raise SystemExit("Event refresh recovery contract missing: " + required)
+
 # Home TOP3 must expose a dedicated in-place accordion control, separate from its official link.
 for required in (
     'class="event-home-toggle"',
@@ -87,7 +98,11 @@ for required in (
     'allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"}',
     'allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"}',
     'allowed=new String[]{"fuyusupo.jp"}',
-    "detailUrls.size()<12",
+    "detailUrls.size()<4",
+    "newFixedThreadPool(18)",
+    "detailDeadline=System.nanoTime()",
+    "latch.await(70,java.util.concurrent.TimeUnit.SECONDS)",
+    'timeout.put("error","取得に時間がかかっています")',
 ):
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
