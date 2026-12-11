@@ -4595,7 +4595,7 @@ function venueEventArtistNames(source,event){
   const values=Array.isArray(value)?value:[value];
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
-   const clean=String(name||'').replace(/\\s+/g,' ').trim();
+   const clean=String(name||'').replace(/\s+/g,' ').trim();
    if(clean&&clean.length<=100&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
@@ -4611,24 +4611,24 @@ function venueEventArtistNames(source,event){
     Object.keys(value).forEach(key=>visit(value[key]));
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
-   const text=String((doc.body&&doc.body.textContent)||'').replace(/\\s+/g,' ').trim();
+   const text=String((doc.body&&doc.body.textContent)||'').replace(/\s+/g,' ').trim();
    if(!found.length&&title){
     let at=text.indexOf(title);
     if(at<0){
-     const words=title.split(/\\s+/).filter(x=>x.length>=4);
+     const words=title.split(/\s+/).filter(x=>x.length>=4);
      at=words.length?text.indexOf(words[0]):-1;
     }
     if(at>=0){
      const context=text.slice(Math.max(0,at-300),Math.min(text.length,at+title.length+1500));
-     const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\\s*UP|出演)\\s*[：:]?\\s*([^。]{2,220})/i.exec(context);
+     const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,220})/i.exec(context);
      if(m)add(m[1].split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
     }
    }
   }catch(e){}
  }
  // ツアー・ショーケース名に明記された先頭のアーティスト名をそのまま採用。
- if(!found.length&&/\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\s*MEETING)\\b/i.test(title)&&!/MERRY\\s*ROCK|PARADE|FESTIVAL|FES/i.test(title)){
-  const match=/^([A-Z][A-Z0-9!&.'’+\\-]{1,15})\\s+(?=(?:ARENA|WORLD|JAPAN|DEBUT|ASIA|TOUR|SHOWCASE|LIVE|CONCERT|FAN))/i.exec(title);
+ if(!found.length&&/\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\s*MEETING)\b/i.test(title)&&!/MERRY\s*ROCK|PARADE|FESTIVAL|FES/i.test(title)){
+  const match=/^([A-Z][A-Z0-9!&.'’+\-]{1,15})\s+(?=(?:ARENA|WORLD|JAPAN|DEBUT|ASIA|TOUR|SHOWCASE|LIVE|CONCERT|FAN))/i.exec(title);
   if(match)add(match[1]);
  }
  return found.join('、');
