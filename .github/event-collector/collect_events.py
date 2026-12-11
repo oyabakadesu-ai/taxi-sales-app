@@ -338,9 +338,10 @@ def main() -> int:
     args = parser.parse_args()
     today = date.fromisoformat(args.date) if args.date else date.today()
     first, last = month_bounds(today)
-    output_dir = Path(args.output) / f"{today.year:04d}" / f"{today.month:02d}"
+    output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_file = output_dir / "index.json"
+    output_file = output_dir / f"{today.year:04d}" / f"{today.month:02d}.json"
+    output_file.parent.mkdir(parents=True, exist_ok=True)
     previous = load_previous(output_file)
     fresh: list[dict[str, Any]] = []
     successes = 0
