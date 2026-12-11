@@ -1,7 +1,7 @@
 {
-  "version": "1.9.236",
-  "versionName": "1.9.236",
-  "versionCode": 322,
+  "version": "1.9.237",
+  "versionName": "1.9.237",
+  "versionCode": 323,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "ホームイベント詳細の開閉表示、公式開催時刻の取得判定、開催日フィルターを修正。"
+  "releaseNotes": "イベント情報の取得タイムアウト、月間カレンダー、ホーム注目イベントTOP3の表示を修正。"
 }
