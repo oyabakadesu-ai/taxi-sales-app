@@ -86,4 +86,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.214 must be installable over 1.9.212 (versionCode 299).
+// CI trigger: Android 1.9.240 event pipeline recovery and progress reporting.
