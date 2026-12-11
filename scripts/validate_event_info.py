@@ -25,7 +25,7 @@ for required in (
     'data-event-index="',
     "function eventDetailMarkup(event)",
     'data-event-detail',
-    "class="event-inline-detail"",
+    'class="event-inline-detail"',
     "button.parentElement.querySelector('[data-event-detail]')",
     "box.classList.toggle('open')",
     "開催時刻",
@@ -63,7 +63,7 @@ for required in (
     'allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"}',
     'allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"}',
     'allowed=new String[]{"fuyusupo.jp"}',
-    "detailUrls.size()<3",
+    "detailUrls.size()<12",
 ):
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
