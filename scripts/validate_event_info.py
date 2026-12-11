@@ -65,8 +65,8 @@ cache_loader = extract_function("loadEventCalendarCache")
 if "eventCategory(x.title,x.venue)" not in cache_loader:
     raise SystemExit("Saved event categories must be recalculated when loading the local cache")
 finder = extract_function("venueFindEventDetailPage")
-if "venueEventDateMatches(text,dateKey)" not in finder or "if(!dateMatch)return;" not in finder:
-    raise SystemExit("Event detail page selection must reject title-only, wrong-date and wrong-year matches")
+if "venueEventDateMatches(text,dateKey,true)" not in finder or "venueTextHasExplicitDate(text)&&!dateMatch" not in finder or "if(!dateMatch&&titleScore<1)return;" not in finder:
+    raise SystemExit("Event detail page selection must accept exact-title pages without dates while rejecting conflicting dates")
 parser = extract_function("venueEventStructuredTimes")
 if "venueEventDateMatches(text,dateKey,true)" not in parser:
     raise SystemExit("Event time parser must use the guarded venue-specific date matcher")
