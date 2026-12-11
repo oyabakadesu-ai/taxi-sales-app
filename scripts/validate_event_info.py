@@ -19,6 +19,25 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
+# Android event requests report per-venue progress, and the WebView renderer
+# releases its in-flight lock even when parsing/rendering throws.
+for required in (
+    "function updateVenueEventProgress(completed,total)",
+    "公式会場情報を取得中…",
+    "}catch(error){",
+    "}finally{",
+    "nagoyaEventsFetchInFlight=false;",
+):
+    if required not in html:
+        raise SystemExit("Event pipeline recovery contract missing: " + required)
+if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
+    raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
+artist_parser = extract_function("venueEventArtistNames")
+if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
+    raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
+if "前回取得：" not in html or "detailUrls.size()<8" not in java:
+    raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
+
 # Refresh must have a bounded UI timeout and render cached TOP3 before network completion.
 for required in (
     "let nagoyaEventsFetchTimeout=null;",
