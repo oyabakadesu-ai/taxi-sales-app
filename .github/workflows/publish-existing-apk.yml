@@ -20,7 +20,6 @@ permissions:
 jobs:
   publish-existing-apk:
     name: Publish saved APK without rebuilding
-    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Validate source run and version
