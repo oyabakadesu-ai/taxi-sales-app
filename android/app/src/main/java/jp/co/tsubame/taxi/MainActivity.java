@@ -723,6 +723,7 @@ public class MainActivity extends Activity {
 
   // 主要会場の公式イベントページを読み取り、今日以降の日付に対応する情報をWebViewへ返す。
   // 外部APIや有料サービスは使用しない。
+  // Android 1.9.240: report venue-by-venue progress while official event pages are fetched.
   private class VenueEventsBridge {
     private final String[][] pages={
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
