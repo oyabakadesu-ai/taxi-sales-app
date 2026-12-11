@@ -59,8 +59,8 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
-        versionCode 327
-        versionName '1.9.241'
+        versionCode 328
+        versionName '1.9.242'
     }
 
     signingConfigs {
@@ -86,4 +86,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.241 incremental venue event rendering and 24-hour cache expiry.
+// CI trigger: Android 1.9.242 incremental venue rendering and complete 24-hour event cache expiry.
