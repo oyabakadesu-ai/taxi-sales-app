@@ -128,6 +128,10 @@ if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
     raise SystemExit("Seasonal event official links must use the Android external-link bridge")
 if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
     raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
+if 'detailUrls.add("https://sd-milk.com/contents/1135525")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java:
+    raise SystemExit("Known M!LK and NMIXX official event detail pages must be fetched directly")
+if '"nmixxjapan.com".equals(host)' not in java:
+    raise SystemExit("NMIXX official event host must be trusted for its venue")
 if "venue:source.venue" not in event_renderer:
     raise SystemExit("Official time parsing must receive the venue context")
 if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
@@ -319,6 +323,20 @@ loadEventCalendarCache();
 assert.strictEqual(eventCategory(winterTitle,'バンテリンドーム ナゴヤ'),'スポーツ');
 assert.strictEqual(tsubameEventRecords[0].category,'スポーツ');
 assert.strictEqual(JSON.parse(storedEventCache)[0].category,'スポーツ');
+
+const milkOfficialPage = {url:'https://sd-milk.com/contents/1135525',html:'<h1>M!LK ARENA TOUR 2026-2027「シャカリキレボリューション」</h1><p>〖愛知〗Aichi Sky Expo ホールA 2026年12月12日(土) 開場16:00／開演17:00</p>'};
+const milkOfficialEvent = {title:'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',dateKey:'2026-12-12'};
+assert.strictEqual(venueFindEventDetailPage([milkOfficialPage],milkOfficialEvent),milkOfficialPage);
+const milkOfficialTimes = venueEventStructuredTimes(milkOfficialPage.html,milkOfficialEvent);
+assert.strictEqual(milkOfficialTimes.open,'16:00');
+assert.strictEqual(milkOfficialTimes.start,'17:00');
+
+const nmixxOfficialPage = {url:'https://nmixxjapan.com/s/222o/news/detail/10010',html:'<h1>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</h1><p>2026年12月12日（土） 愛知・クロコくんホール 開場17:00 開演18:00</p><p>2026年12月13日（日） 愛知・クロコくんホール 開場16:00 開演17:00</p>'};
+const nmixxOfficialEvent = {title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-12'};
+assert.strictEqual(venueFindEventDetailPage([nmixxOfficialPage],nmixxOfficialEvent),nmixxOfficialPage);
+const nmixxOfficialTimes = venueEventStructuredTimes(nmixxOfficialPage.html,nmixxOfficialEvent);
+assert.strictEqual(nmixxOfficialTimes.open,'17:00');
+assert.strictEqual(nmixxOfficialTimes.start,'18:00');
 
 const cases = [
   {
