@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.238 (event acquisition recovery)
+// Release build marker: Android 1.9.239 (no-event and fetch-failure states)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -59,8 +59,8 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
-        versionCode 324
-        versionName '1.9.238'
+        versionCode 325
+        versionName '1.9.239'
     }
 
     signingConfigs {
