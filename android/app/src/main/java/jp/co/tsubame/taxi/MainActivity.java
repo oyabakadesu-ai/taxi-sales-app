@@ -1134,7 +1134,8 @@ public class MainActivity extends Activity {
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
       html=html.replaceAll("(?is)<!--.*?-->"," ")
-        .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
+        .replaceAll("(?is)<script\\b(?![^>]*\\btype\\s*=\\s*['\\\"]?application/ld\\+json(?:\\s*;[^'\\\"]*)?['\\\"]?)[^>]*>.*?</script>"," ")
+        .replaceAll("(?is)<(style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
     }finally{if(c!=null)c.disconnect();}
   }
