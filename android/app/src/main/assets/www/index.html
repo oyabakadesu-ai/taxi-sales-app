@@ -4592,7 +4592,8 @@ let nagoyaEventsFetchTimeout=null;
 let nagoyaVenueEventPartialResults=[];
 const EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000;
 const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;
-function isRecentVenueEventRecord(event,now=Date.now()){
+function isRecentVenueEventRecord(event,now){
+ if(now===undefined)now=Date.now();
  const verifiedAt=Date.parse(event&&event.verifiedAt||'');
  const age=now-verifiedAt;
  return Number.isFinite(verifiedAt)&&age>=0&&age<=EVENT_RECORD_CACHE_MAX_AGE_MS;
