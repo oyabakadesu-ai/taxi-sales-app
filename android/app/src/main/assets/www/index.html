@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.238 build: event acquisition recovery and home TOP3 priority -->
+<!-- Android 1.9.239 build: no-event and fetch-failure states separated -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.238 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.239 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4909,9 +4909,7 @@ function renderVenueEventPages(payload){
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  const homeEmptyMessage=failedVenues>0
   ?'<div class="empty">一部の登録会場から情報を取得できませんでした。イベントなしとは判断せず、取得できた会場の情報を表示しています。</div>'
-  :parseFallback>0
-   ?'<div class="empty">登録会場のページは取得できましたが、イベント日程を読み取れない会場があります。</div>'
-   :'<div class="empty">本日のイベントはありません。</div>';
+  :'<div class="empty">本日のイベントはありません。</div>';
  renderNagoyaHomeEventTop3(homeEmptyMessage);
  // 取得失敗とイベント未掲載・日程抽出失敗を分けて表示する。
  if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。';
