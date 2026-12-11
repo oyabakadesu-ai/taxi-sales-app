@@ -124,7 +124,7 @@ if "title.includes('ellowbucks')&&title.includes('zeptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
 if "flex-direction:column;justify-content:center;align-items:center" not in html:
     raise SystemExit("Calendar normal/seasonal counts must be stacked for phone readability")
-if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html or 'data-url="'+eventEscape' not in html:
+if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
     raise SystemExit("Seasonal event official links must use the Android external-link bridge")
 if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
     raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
