@@ -1,19 +1,33 @@
 name: Build Android APK
 concurrency:
-  group: android-apk-${{ github.run_id }}
+  group: android-apk-main
   cancel-in-progress: false
-permissions:
-  contents: read
 on:
-  # APK作成は、テスト完了後に明示的に手動起動する。
-  workflow_dispatch:
+  # PRがmainへ反映されたときだけ、テストから公開まで自動実行する。
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+
+permissions:
+  actions: read
+  contents: write
 
 jobs:
+  ui-check:
+    name: Required Android UI checks
+    uses: ./.github/workflows/android-ui-check.yml
+    permissions:
+      contents: read
+
   build:
-    # 正式なAPK作成はmain上での手動起動だけに限定する。
-    if: ${{ github.ref == 'refs/heads/main' }}
+    name: Test and build Android APK
+    needs: ui-check
     outputs:
-      release_apk_ready: ${{ steps.signing_status.outputs.available }}
+      version: ${{ steps.release_apk.outputs.version }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -335,16 +349,13 @@ jobs:
               raise SystemExit("Printed detail OCR should keep one original image pass")
           print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
           PY
-      - name: Check release signing credentials
-        id: signing_status
+      - name: Require release signing credentials
         run: |
-          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" ]]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Release signing credentials are not configured; refusing to complete without a publishable APK."
+            exit 1
           fi
       - name: Configure stable release signing
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
@@ -370,10 +381,8 @@ jobs:
           done
       - name: Build signed release APK
         timeout-minutes: 20
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
       - name: Verify signed release APK package, version, and certificate
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
@@ -390,7 +399,6 @@ jobs:
           test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
           unzip -t "$APK"
       - name: Verify APK fits legacy updater and contains ARM ABIs only
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -422,14 +430,28 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
       - name: Prepare stable in-app update APK filename
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        id: release_apk
         run: |
+          set -euo pipefail
           cp android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/tsubame-taxi.apk
           test -s android/app/build/outputs/apk/release/tsubame-taxi.apk
+          VERSION=$(python3 -c "import json; print(json.load(open('android/app/src/main/assets/www/version.json', encoding='utf-8'))['version'])")
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
           path: android/app/build/outputs/apk/release/tsubame-taxi.apk
           retention-days: 30
+
+  publish:
+    name: Publish verified APK to GitHub Releases
+    needs: build
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-existing-apk.yml
+    with:
+      run_id: ${{ github.run_id }}
+      version: ${{ needs.build.outputs.version }}
 
