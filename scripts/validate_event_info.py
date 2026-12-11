@@ -32,6 +32,14 @@ for required in (
         raise SystemExit("Event pipeline recovery contract missing: " + required)
 if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
     raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
+if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(payload,completed,total)" not in html:
+    raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
+if "renderVenueEventPages(JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
+    raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
+if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
+    raise SystemExit("Official source-page cache must expire after 24 hours")
+if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in html:
+    raise SystemExit("Partial rendering must keep the fetch lock until the final response")
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
@@ -189,8 +197,8 @@ if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
 if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
-if "if(freshPage)success++;else failedVenues++;" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
-    raise SystemExit("Event page must show missing venue responses as acquisition failures")
+if "if(freshPage)success++;else if(!isPartial)failedVenues++;" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
+    raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
