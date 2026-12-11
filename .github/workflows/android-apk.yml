@@ -470,4 +470,16 @@ jobs:
           cp "$APK" "$UPDATER_APK"
           test -s "$UPDATER_APK"
           # MainActivity downloads this exact asset name from the latest GitHub Release.
-          gh release upload "$TAG" "$UPDATER_APK" --clobber
+          # GitHub's release upload endpoint can briefly return 404 immediately after release creation.
+          # Retry the asset upload, then verify that the exact updater asset is attached to the release.
+          uploaded=false
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$TAG" "$UPDATER_APK" --clobber; then
+              uploaded=true
+              break
+            fi
+            echo "Release asset upload attempt $attempt failed; retrying shortly..."
+            sleep $((attempt * 5))
+          done
+          test "$uploaded" = true
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fx "tsubame-taxi.apk"
