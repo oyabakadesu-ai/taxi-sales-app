@@ -1,7 +1,7 @@
 {
-  "version": "1.9.228",
-  "versionName": "1.9.228",
-  "versionCode": 314,
+  "version": "1.9.229",
+  "versionName": "1.9.229",
+  "versionCode": 315,
   "updatedAt": "2026-12-11",
-  "releaseNotes": "PR #26のイベント情報改善を含む更新。"
+  "releaseNotes": "APK自動更新のファイル名不一致を修正。イベント情報の最新取得改善を含む更新。"
 }

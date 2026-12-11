@@ -466,4 +466,8 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
           fi
-          gh release upload "$TAG" "$APK" --clobber
+          UPDATER_APK=release-artifact/tsubame-taxi.apk
+          cp "$APK" "$UPDATER_APK"
+          test -s "$UPDATER_APK"
+          # MainActivity downloads this exact asset name from the latest GitHub Release.
+          gh release upload "$TAG" "$UPDATER_APK" --clobber
