@@ -1,7 +1,7 @@
 {
-  "version": "1.9.233",
-  "versionName": "1.9.233",
-  "versionCode": 319,
+  "version": "1.9.234",
+  "versionName": "1.9.234",
+  "versionCode": 320,
   "updatedAt": "2026-12-11",
   "releaseNotes": "冬スポ公式時刻の解析、イベント重複整理、公式リンクの起動を修正。"
 }
