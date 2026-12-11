@@ -124,7 +124,7 @@ for required in (
     'allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"}',
     'allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"}',
     'allowed=new String[]{"fuyusupo.jp"}',
-    "detailUrls.size()<4",
+    "detailUrls.size()<8",
     "newFixedThreadPool(18)",
     "detailDeadline=System.nanoTime()",
     "latch.await(58,java.util.concurrent.TimeUnit.SECONDS)",
