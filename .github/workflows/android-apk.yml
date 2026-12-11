@@ -13,6 +13,15 @@ on:
       - 'scripts/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: '確認用は非公開、通常更新は自動公開'
+        required: true
+        type: choice
+        options:
+          - verify
+          - release
+        default: verify
 
 jobs:
   build:
@@ -436,7 +445,8 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message || '', '[skip-release]') }}
+    # Publish automatically for main pushes; manual runs publish only when explicitly set to release.
+    if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release')) && !contains(github.event.head_commit.message || '', '[skip-release]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
