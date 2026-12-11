@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.241: stream venue event data and expire stale source cache -->
+<!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.241 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.242 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4591,6 +4591,12 @@ let nagoyaEventsFetchInFlight=false;
 let nagoyaEventsFetchTimeout=null;
 let nagoyaVenueEventPartialResults=[];
 const EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000;
+const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;
+function isRecentVenueEventRecord(event,now=Date.now()){
+ const verifiedAt=Date.parse(event&&event.verifiedAt||'');
+ const age=now-verifiedAt;
+ return Number.isFinite(verifiedAt)&&age>=0&&age<=EVENT_RECORD_CACHE_MAX_AGE_MS;
+}
 const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 const EVENT_MONTHLY_COLLECTION_KEY='tsubameEventMonthlyCollectionV1';
 function localEventMonthKey(date=new Date()){
@@ -4614,7 +4620,7 @@ function loadEventCalendarCache(){
  try{
   const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
   if(Array.isArray(value)){
-   tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue)
+   tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue&&isRecentVenueEventRecord(x))
     .filter(x=>venueEventDateAllowed(x,x.venue))
     .map(x=>{
      const category=eventCategory(x.title,x.venue);
@@ -4831,7 +4837,7 @@ function renderVenueEventPages(payload,isPartial){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey));
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isRecentVenueEventRecord(e)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
@@ -4884,7 +4890,7 @@ function renderVenueEventPages(payload,isPartial){
    }
    const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
    const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue});
-   const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
+   const item={dateKey:ev.dateKey,verifiedAt:new Date().toISOString(),title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
     openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched,false),
     startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched,false),
     endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched,endInvalid),
@@ -4956,6 +4962,7 @@ function renderVenueEventPages(payload,isPartial){
    if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
   }
  }
+}
 
 function updateNagoyaEventsMoreButton(){
  const list=document.getElementById('nagoyaVenueEventsList'),button=document.getElementById('nagoyaEventsMoreButton');
