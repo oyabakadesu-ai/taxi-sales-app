@@ -194,12 +194,12 @@ const winterTitle = '冬スポ!! WINTER SPORTS FESTA SEASON 26';
 const winterEvent = {title:winterTitle,dateKey:'2026-12-12'};
 const winterNoDate = {url:'https://official.example/winter-sports',html:'<article><h1>'+winterTitle+'</h1><p>11:00～20:00</p></article>'};
 assert.strictEqual(venueFindEventDetailPage([winterNoDate],winterEvent),winterNoDate);
-const winterTimes = venueEventStructuredTimes(winterNoDate.html,winterEvent);
+const winterTimes = venueEventStructuredTimes(winterTitle+' 11:00～20:00',winterEvent);
 assert.strictEqual(winterTimes.start,'11:00');
 assert.strictEqual(winterTimes.end,'20:00');
 const winterWrongDate = {url:'https://official.example/winter-sports',html:'<article><h1>'+winterTitle+'</h1><p>2025/12/12 11:00～20:00</p></article>'};
 assert.strictEqual(venueFindEventDetailPage([winterWrongDate],winterEvent),null);
-assert.strictEqual(venueEventStructuredTimes(winterWrongDate.html,winterEvent).start,'');
+assert.strictEqual(venueEventStructuredTimes(winterTitle+' 2025/12/12 11:00～20:00',winterEvent).start,'');
 
 // Repair old cached classifications without waiting for another network refresh.
 const EVENT_CALENDAR_STORAGE_KEY = 'tsubameEventRecordsV1';
