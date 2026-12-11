@@ -726,14 +726,14 @@ public class MainActivity extends Activity {
   private class VenueEventsBridge {
     private final String[][] pages={
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
-      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
-      {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
-      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
-      {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
-      {"パロマ瑞穂スタジアム","https://nagoya-grampus.jp/game/fixtures-results/"},
+      {"ポートメッセなごや","https://portmesse.com/events/upcoming"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
+      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/"},
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"},
+      {"COMTEC PORTBASE","https://portbase.co.jp/schedule/"},
+      {"Niterra日本特殊陶業市民会館","https://nagoya-shimin.hall-info.jp/kaikan/event/"},
+      {"センチュリーホール","https://nagoya-congress-center.jp/"}
     };
     // 会場ページからリンクされた、確認済みの公式主催者・自治体ドメインのみ追加取得する。
     private boolean isTrustedVenueEventHost(String venue,String baseHost,String candidateHost){
@@ -745,7 +745,7 @@ public class MainActivity extends Activity {
         allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
-      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
+      else if("バンテリンドーム ナゴヤ".equals(venue)||"ポートメッセなごや".equals(venue))
         allowed=new String[]{"fuyusupo.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
@@ -761,24 +761,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html;
-              if("愛知県芸術劇場".equals(pages[index][0])){
-                try{
-                  html=downloadVenueHtml(pages[index][1]);
-                }catch(IOException primaryError){
-                  // イベント一覧が一時的に応答しない場合は、公式トップと一覧の index.html を順に試す。
-                  try{
-                    html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/");
-                  }catch(IOException homeError){
-                    try{
-                      html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/event/index.html");
-                    }catch(IOException indexError){
-                      throw new IOException("イベント一覧: "+primaryError.getMessage()+" ／ トップページ: "+homeError.getMessage()+" ／ 一覧ページ: "+indexError.getMessage());
-                    }
-                  }
-                }
-              }else{
-                html=downloadVenueHtml(pages[index][1]);
-              }
+              html=downloadVenueHtml(pages[index][1]);
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
               org.json.JSONArray detailPages=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
@@ -1130,7 +1113,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
     for(String domain:allowed)if(h.equals(domain))return true;
     return false;
   }
