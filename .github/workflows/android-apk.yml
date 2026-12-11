@@ -46,6 +46,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Validate event acquisition, venue parsing and home TOP3 priority
+        run: python3 scripts/validate_event_info.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
