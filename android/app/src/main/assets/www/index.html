@@ -3911,6 +3911,8 @@ function renderNagoyaHomeEventTop3(emptyMessage){
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
+ const requestId='venue-'+Date.now().toString(36)+'-'+(++nagoyaEventsRequestSequence).toString(36);
+ nagoyaEventsActiveRequestId=requestId;
  nagoyaVenueEventPartialResults=[];
  const status=document.getElementById('nagoyaLocalEventHint');
  const list=document.getElementById('nagoyaVenueEventsList');
@@ -3924,12 +3926,15 @@ function refreshNagoyaEvents(force){
   nagoyaEventsFetchTimeout=null;
   if(!nagoyaEventsFetchInFlight)return;
   nagoyaEventsFetchInFlight=false;
-  if(status)status.textContent='公式情報の取得に時間がかかっています。保存済み情報を表示しています。しばらくしてから再度更新してください。';
+  nagoyaEventsActiveRequestId='';
+  nagoyaVenueEventPartialResults=[];
+  if(status)status.textContent='公式情報の取得がタイムアウトしました。保存済み情報を表示しています。遅れて届いた結果は反映しません。しばらくしてから再度更新してください。';
   if(list&&!list.querySelector('.event-top-card'))list.innerHTML='<div class="empty">イベント情報を取得できませんでした。登録会場の公式ページを確認して再度更新してください。</div>';
- },68000);
- if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents();return}
+ },65000);
+ if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents(requestId);return}
  clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;
  nagoyaEventsFetchInFlight=false;
+ nagoyaEventsActiveRequestId='';
  if(status)status.textContent='このアプリの更新が必要です。最新版に更新してから再度お試しください。';
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
@@ -4589,6 +4594,8 @@ let eventCalendarMonthOffset=0,eventCalendarSelectedDate='';
 let tsubameEventRecords=[];
 let nagoyaEventsFetchInFlight=false;
 let nagoyaEventsFetchTimeout=null;
+let nagoyaEventsActiveRequestId='';
+let nagoyaEventsRequestSequence=0;
 let nagoyaVenueEventPartialResults=[];
 const EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000;
 const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;
@@ -4807,25 +4814,28 @@ function dedupeVenueEventRecords(records){
  });
  return Array.from(byKey.values());
 }
-function updateVenueEventProgress(completed,total){
+function updateVenueEventProgress(requestId,completed,total){
+ if(requestId!==nagoyaEventsActiveRequestId||!nagoyaEventsFetchInFlight)return;
  const status=document.getElementById('nagoyaLocalEventHint');
- if(status&&nagoyaEventsFetchInFlight)status.textContent='公式会場情報を取得中… '+completed+'/'+total+' 会場の取得が完了しました。';
+ if(status)status.textContent='公式会場情報を取得中… '+completed+'/'+total+' 会場の取得が完了しました。';
 }
-function receiveVenueEventPage(payload,completed,total){
+function receiveVenueEventPage(requestId,payload,completed,total){
+ if(requestId!==nagoyaEventsActiveRequestId||!nagoyaEventsFetchInFlight)return;
  try{
   const item=JSON.parse(payload||'{}');
   if(!item||!item.venue)return;
   const index=nagoyaVenueEventPartialResults.findIndex(x=>x.venue===item.venue);
   if(index>=0)nagoyaVenueEventPartialResults[index]=item;
   else nagoyaVenueEventPartialResults.push(item);
-  updateVenueEventProgress(completed,total);
-  renderVenueEventPages(JSON.stringify(nagoyaVenueEventPartialResults),true);
+  updateVenueEventProgress(requestId,completed,total);
+  renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true);
  }catch(error){
   const status=document.getElementById('nagoyaLocalEventHint');
   if(status)status.textContent='会場情報の途中反映に失敗しました。取得完了後にまとめて反映します。';
  }
 }
-function renderVenueEventPages(payload,isPartial){
+function renderVenueEventPages(requestId,payload,isPartial){
+ if(requestId!==nagoyaEventsActiveRequestId||!nagoyaEventsFetchInFlight)return;
  try{
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const list=document.getElementById('nagoyaVenueEventsList'),status=document.getElementById('nagoyaLocalEventHint');
@@ -4959,6 +4969,7 @@ function renderVenueEventPages(payload,isPartial){
  }finally{
   if(!isPartial){
    nagoyaEventsFetchInFlight=false;
+   nagoyaEventsActiveRequestId='';
    nagoyaVenueEventPartialResults=[];
    if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
   }
