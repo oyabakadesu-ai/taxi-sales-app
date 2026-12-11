@@ -3884,9 +3884,13 @@ const SEASONAL_EVENT_CANDIDATES=[
  {id:'sakae-meieki-light',season:'冬',title:'栄・名駅周辺の冬イルミネーション',venue:'栄・名駅・大須・金山など',description:'複数会場のイルミネーション。個別会場と期間を公式情報で確認',startDate:'2026-11-11',endDate:'2027-02-28',url:'https://www.nagoya-info.jp/feature/detail/9/'},
  {id:'nagoya-winter',season:'冬',title:'名古屋城 冬まつり',venue:'名古屋城',description:'新春イベント',startDate:'2027-01-02',endDate:'2027-01-11',url:'https://www.nagoyajo.city.nagoya.jp/event/schedule/'}
 ];
+function isHomeCrowdEvent(event){
+ if(!event||event.seasonal===true||event.category==='季節イベント')return false;
+ return ['音楽','スポーツ','格闘技','大型催事'].includes(String(event.category||''));
+}
 function renderNagoyaHomeEventTop3(emptyMessage){
  const list=document.getElementById('nagoyaVenueEventsList');if(!list)return;
- const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
+ const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&isHomeCrowdEvent(e)&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
  list.classList.remove('events-collapsed');
  const more=document.getElementById('nagoyaEventsMoreButton');if(more)more.style.display='none';
  list.innerHTML=top.length?top.map((e,i)=>{
