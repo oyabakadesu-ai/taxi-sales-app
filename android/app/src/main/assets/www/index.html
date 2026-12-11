@@ -50,7 +50,7 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 .event-month-center #eventCalendarMonth{flex:0 0 auto;white-space:nowrap;text-align:center}
 .event-month-center .season-event-notice{width:auto;max-width:100%;margin:0;padding:7px 8px;font-size:10px;line-height:1.25;text-align:center;white-space:normal}
 .event-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;margin:10px 0;overflow-x:auto}
-.event-calendar-grid .day .num,.event-calendar-grid .day .count{display:block;width:100%;text-align:center;white-space:nowrap}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{display:flex;justify-content:center;align-items:center;gap:1px;font-size:7px;line-height:1.15;font-weight:700;letter-spacing:-.2px;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden}.event-calendar-grid .day .count span{flex:0 1 auto;min-width:0}.event-calendar-grid .seasonal-count{color:#d97706}
+.event-calendar-grid .day .num,.event-calendar-grid .day .count{display:block;width:100%;text-align:center;white-space:nowrap}.event-calendar-grid .weekday{font-size:11px;text-align:center;font-weight:700;padding:5px 0;color:#536575}.event-calendar-grid .day{min-width:0;min-height:55px;padding:4px 1px;border:1px solid #d8e1e8;border-radius:8px;background:#fff;color:#23313d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px}.event-calendar-grid .day.empty{background:transparent;border:0;min-height:0}.event-calendar-grid .day.selected{border:2px solid #2878a8;background:#eaf5fb}.event-calendar-grid .day.has-events{background:#f0f7f2}.event-calendar-grid .day .num{font-size:12px;font-weight:700}.event-calendar-grid .day .count{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;font-size:9px;line-height:1.2;font-weight:750;letter-spacing:0;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden}.event-calendar-grid .day .count span{display:block;flex:0 1 auto;min-width:0}.event-calendar-grid .seasonal-count{color:#d97706}
 .event-calendar-grid .normal-count{color:#1765a0}
 .event-calendar-grid .seasonal-count{color:#18804b}
 .event-calendar-count-legend{display:flex;justify-content:flex-end;gap:10px;margin:6px 0 2px;font-size:10px;font-weight:700}
@@ -4340,8 +4340,10 @@ function venueWinterSportsTimes(source,event){
  let text=String(source||'');
  if(text.trim().startsWith('<')){try{text=new DOMParser().parseFromString(text,'text/html').body.textContent||'';}catch(e){}}
  text=text.replace(/\s+/g,' ').trim();
- // Event title/date/venue are already bound by the official detail-page selector; the organizer page may omit its event title from the main content.
- if(!/バンテリンドーム/.test(text))return {matched:false};
+ // 主催者公式の冬スポページは、会場名が本文に出ない構成のためURLも照合する。
+ const sourceUrl=String(event&&event.sourceUrl||'');
+ const trustedWinterSource=/^https:\/\/(?:www\.)?fuyusupo\.jp\//i.test(sourceUrl);
+ if(!/バンテリンドーム/.test(text)&&!trustedWinterSource)return {matched:false};
  const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
  const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[日月火水木金土](?:曜)?\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)');
  const match=pattern.exec(text);
@@ -4634,7 +4636,7 @@ function renderSeasonalEventNotice(prefix){
  const today=localDateString(),isActive=events.some(e=>e.startDate<=today&&e.endDate>=today),isUpcoming=events.some(e=>e.startDate>today);
  if(button.firstChild)button.firstChild.textContent=(isActive?'季節限定イベント開催中':isUpcoming?'季節限定イベント開催予定':'季節限定イベント開催期間')+' ';
  if(count)count.textContent=events.length+'件';
- list.innerHTML=events.map(e=>'<div class="season-event-card"><button type="button" data-season-open="'+eventEscape(e.id)+'"><b>'+eventEscape(e.title)+'</b><span style="float:right">⌄</span><div class="season-meta">'+eventEscape(e.venue)+'<br>'+eventEscape(e.startDate.replace(/-/g,'/'))+(e.startDate!==e.endDate?' ～ '+eventEscape(e.endDate.replace(/-/g,'/')):'')+'</div></button><div class="season-detail" data-season-detail="'+eventEscape(e.id)+'" style="display:none">'+eventEscape(e.description)+'<br><span class="muted">開場・開始・終了：公式掲載を確認できた場合のみ表示</span>'+(e.url?'<br><a href="'+eventEscape(e.url)+'" target="_blank" rel="noopener">公式情報を確認 ↗</a>':'<br><span class="muted">公式情報源の確認が必要</span>')+'</div></div>').join('');
+ list.innerHTML=events.map(e=>'<div class="season-event-card"><button type="button" data-season-open="'+eventEscape(e.id)+'"><b>'+eventEscape(e.title)+'</b><span style="float:right">⌄</span><div class="season-meta">'+eventEscape(e.venue)+'<br>'+eventEscape(e.startDate.replace(/-/g,'/'))+(e.startDate!==e.endDate?' ～ '+eventEscape(e.endDate.replace(/-/g,'/')):'')+'</div></button><div class="season-detail" data-season-detail="'+eventEscape(e.id)+'" style="display:none">'+eventEscape(e.description)+'<br><span class="muted">開場・開始・終了：公式掲載を確認できた場合のみ表示</span>'+(e.url?'<br><a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<br><span class="muted">公式情報源の確認が必要</span>')+'</div></div>').join('');
  button.onclick=()=>{const open=list.style.display!=='none';list.style.display=open?'none':'grid';list.classList.toggle('hidden',open);button.setAttribute('aria-expanded',String(!open));};
  list.querySelectorAll('[data-season-open]').forEach(b=>b.addEventListener('click',()=>{const d=list.querySelector('[data-season-detail="'+b.dataset.seasonOpen+'"]');if(d)d.style.display=d.style.display==='none'?'block':'none';}));
 }
@@ -4651,7 +4653,7 @@ function renderEventCalendar(){
  for(let d=1;d<=days;d++){
   const key=prefix+'-'+String(d).padStart(2,'0');
   const normalCount=normalCounts[key]||0,seasonalCount=seasonalEventForDate(key).length,count=normalCount+seasonalCount,selected=key===eventCalendarSelectedDate;
-  const countMarkup=(normalCount?'<span class="normal-count">通'+normalCount+'</span>':'')+(seasonalCount?'<span class="seasonal-count">季'+seasonalCount+'</span>':'');
+  const countMarkup=(normalCount?'<span class="normal-count">通 '+normalCount+'</span>':'')+(seasonalCount?'<span class="seasonal-count">季 '+seasonalCount+'</span>':'');
   cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+countMarkup+'</span></button>');
  }
  grid.innerHTML=cells.join('');
