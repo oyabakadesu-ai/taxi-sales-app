@@ -108,7 +108,7 @@ for required in (
     "detailUrls.size()<4",
     "newFixedThreadPool(18)",
     "detailDeadline=System.nanoTime()",
-    "latch.await(70,java.util.concurrent.TimeUnit.SECONDS)",
+    "latch.await(58,java.util.concurrent.TimeUnit.SECONDS)",
     'timeout.put("error","取得に時間がかかっています")',
     'merryrockparade.jp',
     'latch.await(58,java.util.concurrent.TimeUnit.SECONDS)',
