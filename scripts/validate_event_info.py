@@ -114,10 +114,24 @@ if 'detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")' not in java:
     raise SystemExit("Winter Sports organizer page must be fetched as a trusted official detail source")
 if "text.includes(linkText)" not in html:
     raise SystemExit("Zepp event parser must bind the title link to its dated parent card")
+event_renderer = extract_function("renderVenueEventPages")
+if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
+    raise SystemExit("Existing event cache must be de-duplicated before event updates")
+if "eventRecordKey(x)===eventRecordKey(item)" not in event_renderer:
+    raise SystemExit("Event upsert must use the normalized date/venue/title key")
+if "venue:source.venue" not in event_renderer:
+    raise SystemExit("Official time parsing must receive the venue context")
+if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
+    raise SystemExit("Event records must be de-duplicated again before saving")
+location_start = java.find("private class LocationBridge")
+location_end = java.find("// 海上保安庁", location_start + 1)
+location_bridge = java[location_start:location_end if location_end > location_start else len(java)]
+if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
+    raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -228,6 +242,31 @@ assert.strictEqual(winterOfficialTimes.start,'15:00');
 assert.strictEqual(winterOfficialTimes.end,'20:00');
 assert.strictEqual(winterOfficialTimes.endType,'last-admission');
 
+// Existing duplicate records must collapse to one event while retaining verified times.
+const duplicateRecords = dedupeVenueEventRecords([
+  {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'18:00',start:'19:00',url:'https://www.zepp.co.jp/hall/nagoya/'},
+  {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'',start:'',startStatus:'unreadable'}
+]);
+assert.strictEqual(duplicateRecords.length,1);
+assert.strictEqual(duplicateRecords[0].open,'18:00');
+assert.strictEqual(duplicateRecords[0].start,'19:00');
+
+// The official Winter Sports page lists the exact date and hours in its venue section.
+const actualWinterOfficialText = '開催会場 愛知 バンテリンドーム ナゴヤ アリーナ 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。';
+const actualWinterTimes = venueEventStructuredTimes(actualWinterOfficialText,{
+  title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',
+  venue:'バンテリンドーム ナゴヤ',
+  dateKey:'2026-12-11'
+});
+assert.strictEqual(actualWinterTimes.matched,true);
+assert.strictEqual(actualWinterTimes.start,'15:00');
+assert.strictEqual(actualWinterTimes.end,'20:00');
+assert.strictEqual(actualWinterTimes.endType,'last-admission');
+
+const winterEventWithoutVenue = {title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',dateKey:'2026-12-11'};
+const winterOfficialDetail = {url:'https://www.fuyusupo.jp/event/18_aichi2/',html:'<h1>開催会場</h1><p>愛知 バンテリンドーム ナゴヤ 12.11 金 15:00-20:00 冬スポ!!</p>'};
+assert.strictEqual(venueFindEventDetailPage([winterOfficialDetail],winterEventWithoutVenue),winterOfficialDetail);
+
 // Zepp's official page writes dates as "2026 12.11", then puts OPEN/START beside the event.
 const zeppTitle = '¥ellow Bucks Zepp Tour 2026 Zepp Nagoya';
 const zeppSource = '2026 12.11 FRI ¥ellow Bucks '+zeppTitle+' [OPEN] 18:00 [START] 19:00';
@@ -326,4 +365,4 @@ with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
     f.flush()
     subprocess.run(["node", f.name], check=True)
 
-print("Event detail drill-down and official-source static checks passed")
+print("Event detail drill-down, Winter Sports, duplicate-cache and official-link checks passed")

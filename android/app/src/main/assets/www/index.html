@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.232 build: ARM-only APK for legacy updater compatibility -->
+<!-- Android 1.9.233 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.232 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.233 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4335,7 +4335,7 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  return new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'日?(?=$|[^0-9])').test(text);
 }
 function venueWinterSportsTimes(source,event){
- const title=String(event&&event.title||''),venue=String(event&&event.venue||''),dateKey=String(event&&event.dateKey||'');
+ const title=String(event&&event.title||''),venue=String(event&&event.venue||(/冬スポ|WINTER\s*SPORTS/i.test(event&&event.title||'')?'バンテリンドーム ナゴヤ':'')),dateKey=String(event&&event.dateKey||'');
  if(!/冬スポ|WINTER\s*SPORTS/i.test(title)||!/バンテリンドーム/.test(venue)||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return {matched:false};
  let text=String(source||'');
  if(text.trim().startsWith('<')){try{text=new DOMParser().parseFromString(text,'text/html').body.textContent||'';}catch(e){}}
@@ -4453,7 +4453,7 @@ function venueEventTitleMatchScore(source,title){
 }
 function venueFindEventDetailPage(detailPages,event){
  if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
- const title=String(event.title||''),dateKey=String(event.dateKey||''),venue=String(event.venue||'');
+ const title=String(event.title||''),dateKey=String(event.dateKey||''),venue=String(event.venue||(/冬スポ|WINTER\s*SPORTS/i.test(title)?'バンテリンドーム ナゴヤ':''));
  if(!title||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return null;
  // 冬スポは会場カレンダーから主催者ページへ直接リンクされるが、
  // ページ内の正式名称に「SEASON 26」が省略されるため、公式URLと開催日で結び付ける。
@@ -4648,6 +4648,28 @@ function renderEventAssistantAdvice(){
  host.appendChild(block);
 }
 
+function eventRecordKey(event){
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
+ return [String(event&&event.dateKey||''),normalize(event&&event.venue),normalize(event&&event.title)].join('|');
+}
+function dedupeVenueEventRecords(records){
+ const byKey=new Map();
+ (Array.isArray(records)?records:[]).forEach(source=>{
+  if(!source||!source.dateKey||!source.title||!source.venue)return;
+  const key=eventRecordKey(source),current=byKey.get(key);
+  if(!current){byKey.set(key,{...source});return;}
+  const score=value=>['open','start','end'].filter(field=>String(value[field]||'').trim()).length;
+  const winner=score(source)>score(current)?source:current,other=winner===source?current:source;
+  const merged={...other,...winner};
+  ['open','start','end','url','endType'].forEach(field=>{if(!String(merged[field]||'').trim()&&String(other[field]||'').trim())merged[field]=other[field];});
+  ['openStatus','startStatus','endStatus'].forEach(field=>{if((!merged[field]||merged[field]==='unreadable')&&other[field])merged[field]=other[field];});
+  if(!merged.status&&other.status)merged.status=other.status;
+  if(!merged.history&&other.history)merged.history=other.history;
+  if(!merged.id)merged.id=other.id||[merged.dateKey,merged.venue,merged.title].join('|');
+  byKey.set(key,merged);
+ });
+ return Array.from(byKey.values());
+}
 function renderVenueEventPages(payload){
  nagoyaEventsFetchInFlight=false;
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
@@ -4661,7 +4683,7 @@ function renderVenueEventPages(payload){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,parsedVenues=0,usingCache=0,parseFallback=0;const cards=[],nextCache=[...cached],allEvents=tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey);
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey));
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>x.venue===source.venue);
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
@@ -4700,7 +4722,7 @@ function renderVenueEventPages(payload){
    let timeSource=activePage&&(activePage.html||activePage.text)||'';
    const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title,venue:source.venue});
    if(detail)timeSource=detail.html;
-   const times=venueEventStructuredTimes(timeSource,{...ev,title});
+   const times=venueEventStructuredTimes(timeSource,{...ev,title,venue:source.venue,sourceUrl:detail&&detail.url||source.url});
    const startTime=times.start||ev.startTime||'';
    let endTime=times.end||'',endInvalid=!!times.endInvalid;
    if(startTime&&endTime){
@@ -4714,7 +4736,7 @@ function renderVenueEventPages(payload){
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
-   const sameIndex=allEvents.findIndex(x=>x.id===item.id);
+   const sameIndex=allEvents.findIndex(x=>eventRecordKey(x)===eventRecordKey(item));
    const previousSame=sameIndex>=0?allEvents[sameIndex]:null;
    // 状態の記載がない通常更新では、保存済みの中止・延期情報を消さない。
    item.status=detectedStatus&&detectedStatus!=='date-changed'?detectedStatus:
@@ -4752,7 +4774,7 @@ function renderVenueEventPages(payload){
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
  }
  try{localStorage.setItem(cacheKey,JSON.stringify(nextCache))}catch(e){}
- tsubameEventRecords=allEvents.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
+ tsubameEventRecords=dedupeVenueEventRecords(allEvents).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  const today=localDateString(),top=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='postponed'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja')).slice(0,3);
  list.classList.remove('events-collapsed');
