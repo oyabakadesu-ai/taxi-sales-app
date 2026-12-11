@@ -754,6 +754,24 @@ public class MainActivity extends Activity {
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
+    private String fetchVenuePageWithRetry(String address) throws IOException {
+      try{
+        return downloadVenueHtml(address,15000,18000);
+      }catch(IOException first){
+        String message=first.getMessage()==null?"":first.getMessage();
+        // 混雑・一時障害（408/429/5xx）だけ短い待ち時間を置いて1回再試行する。
+        if(!message.matches("HTTP (?:408|429|5\\d\\d)"))throw first;
+        try{Thread.sleep(800);}catch(InterruptedException interrupted){
+          Thread.currentThread().interrupt();
+          throw new IOException("公式ページ取得の再試行が中断されました",interrupted);
+        }
+        try{return downloadVenueHtml(address,12000,15000);}
+        catch(IOException again){
+          String detail=again.getMessage()==null?again.getClass().getSimpleName():again.getMessage();
+          throw new IOException(message+"（再試行も失敗: "+detail+"）",again);
+        }
+      }
+    }
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
@@ -765,7 +783,7 @@ public class MainActivity extends Activity {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html;
-              html=downloadVenueHtml(pages[index][1]);
+              html=fetchVenuePageWithRetry(pages[index][1]);
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
               org.json.JSONArray detailPages=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
@@ -808,12 +826,12 @@ public class MainActivity extends Activity {
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
+                  detail.put("html",downloadVenueHtml(requestedDetailUrl,6000,8000));
                   return detail;
                 }));
               }
               // 会場ごとの詳細ページ取得は全体で最大26秒。リンクが多い会場に待ち時間を奪われないようにする。
-              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(26);
+              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(18);
               for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
                 try{
                   long remaining=detailDeadline-System.nanoTime();
@@ -830,7 +848,7 @@ public class MainActivity extends Activity {
             }
           }).start();
         }
-        try{latch.await(70,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(58,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++){
@@ -1090,8 +1108,10 @@ public class MainActivity extends Activity {
         if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
         c=(HttpURLConnection)parsed.openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-        c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+        c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        c.setRequestProperty("Accept-Language","ja-JP,ja;q=0.9,en-US;q=0.8");
+        c.setRequestProperty("Cache-Control","no-cache");
         int code=c.getResponseCode();
         if(code==301||code==302||code==303||code==307||code==308){
           String location=c.getHeaderField("Location");c.disconnect();c=null;
@@ -1103,11 +1123,11 @@ public class MainActivity extends Activity {
         break;
       }
       if(c==null)throw new IOException("公式ページの転送先を確認できませんでした");
-      int declared=c.getContentLength();if(declared>700000)throw new IOException("ページが大きすぎます");
+      int declared=c.getContentLength();if(declared>1500000)throw new IOException("ページが大きすぎます");
       ByteArrayOutputStream out=new ByteArrayOutputStream();
       try(InputStream in=c.getInputStream()){
         byte[] buffer=new byte[8192];int n,total=0;
-        while((n=in.read(buffer))!=-1){total+=n;if(total>700000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
+        while((n=in.read(buffer))!=-1){total+=n;if(total>1500000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
       }
       byte[] bytes=out.toByteArray();
       String charsetName=null;
@@ -1136,7 +1156,7 @@ public class MainActivity extends Activity {
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<script\\b(?![^>]*\\btype\\s*=\\s*['\\\"]?application/ld\\+json(?:\\s*;[^'\\\"]*)?['\\\"]?)[^>]*>.*?</script>"," ")
         .replaceAll("(?is)<(style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
-      return html.length()>650000?html.substring(0,650000):html;
+      return html.length()>1400000?html.substring(0,1400000):html;
     }finally{if(c!=null)c.disconnect();}
   }
 
@@ -1144,7 +1164,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","portmesse.com","www.portmesse.com","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","www.nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.nagoya-info.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","nmixxjapan.com","www.nmixxjapan.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","portmesse.com","www.portmesse.com","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","www.nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.nagoya-info.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","nmixxjapan.com","www.nmixxjapan.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","merryrockparade.jp","www.merryrockparade.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
     for(String domain:allowed)if(h.equals(domain))return true;
     return false;
   }
