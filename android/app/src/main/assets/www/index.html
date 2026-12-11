@@ -1,8 +1,8 @@
 <!doctype html>
-<!-- Android 1.9.231 build: ARM-only APK for legacy updater compatibility -->
+<!-- Android 1.9.232 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.231 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.232 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4564,6 +4564,13 @@ function loadEventCalendarCache(){
   }
  }catch(e){tsubameEventRecords=[];}
 }
+function eventTimeStatus(value,unpublished,matched,invalid){
+ if(String(value||'').trim())return 'available';
+ if(invalid)return 'invalid';
+ // 該当イベントの公式情報まで取得できたのに項目がない場合は、取得失敗ではなく公式未掲載。
+ if(unpublished||matched)return 'unpublished';
+ return 'unreadable';
+}
 function eventTimeLabel(event,key){
  const value=String(event&&event[key]||'').trim();
  if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':value;
@@ -4701,9 +4708,9 @@ function renderVenueEventPages(payload){
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
    const item={dateKey:ev.dateKey,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:times.open?'available':(times.openUnpublished?'unpublished':'unreadable'),
-    startStatus:startTime?'available':(times.startUnpublished?'unpublished':'unreadable'),
-    endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished?'unpublished':'unreadable')),
+    openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched,false),
+    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched,false),
+    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched,endInvalid),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
