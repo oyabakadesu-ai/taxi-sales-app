@@ -117,7 +117,7 @@ if "text.includes(linkText)" not in html:
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -204,6 +204,11 @@ assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
 assert.strictEqual(normalizeVenueClock('午前12時'), '00:00');
 assert.strictEqual(eventTimeLabel({end:'20:00',endType:'last-admission'}, 'end'), '20:00（最終入場）');
+assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
+assert.strictEqual(eventTimeStatus('',false,true,false),'unpublished');
+assert.strictEqual(eventTimeStatus('',false,false,false),'unreadable');
+assert.strictEqual(eventTimeStatus('',false,true,true),'invalid');
+
 
 // The organizer page for Winter Sports lists date-specific ranges without a year.
 // The parser must bind the matching date only and label 20:00 as the last admission time.
