@@ -1,7 +1,7 @@
 {
-  "version": "1.9.229",
-  "versionName": "1.9.229",
-  "versionCode": 315,
+  "version": "1.9.230",
+  "versionName": "1.9.230",
+  "versionCode": 316,
   "updatedAt": "2026-12-11",
-  "releaseNotes": "APK自動更新のファイル名不一致を修正。イベント情報の最新取得改善を含む更新。"
+  "releaseNotes": "季節イベント通知の配置、イベント時刻取得、分類キャッシュ、カレンダー表示を修正。"
 }
