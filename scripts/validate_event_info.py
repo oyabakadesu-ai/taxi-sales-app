@@ -215,6 +215,13 @@ assert.strictEqual(winterParsed.end,'20:00');
 assert.strictEqual(winterParsed.endType,'last-admission');
 const winterWrongDay = venueWinterSportsTimes(winterSource,{title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',venue:'バンテリンドーム ナゴヤ',dateKey:'2026-12-12'});
 assert.strictEqual(winterWrongDay.matched,false);
+const winterOfficialPage = {url:'https://www.fuyusupo.jp/event/18_aichi2/',html:'<h1>冬スポ!! WINTER SPORTS FESTA</h1><p>バンテリンドーム ナゴヤ 12.11 金 15:00-20:00 ※終了時刻は最終入場時刻です。</p>'};
+const winterOfficialEvent = {title:'冬スポ!! WINTER SPORTS FESTA SEASON 26',venue:'バンテリンドーム ナゴヤ',dateKey:'2026-12-11'};
+assert.strictEqual(venueFindEventDetailPage([winterOfficialPage],winterOfficialEvent),winterOfficialPage);
+const winterOfficialTimes = venueEventStructuredTimes(winterOfficialPage.html,winterOfficialEvent);
+assert.strictEqual(winterOfficialTimes.start,'15:00');
+assert.strictEqual(winterOfficialTimes.end,'20:00');
+assert.strictEqual(winterOfficialTimes.endType,'last-admission');
 
 // Zepp's official page writes dates as "2026 12.11", then puts OPEN/START beside the event.
 const zeppTitle = '¥ellow Bucks Zepp Tour 2026 Zepp Nagoya';
