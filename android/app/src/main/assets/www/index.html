@@ -3901,7 +3901,7 @@ function refreshNagoyaEvents(force){
  const list=document.getElementById('nagoyaVenueEventsList');
  if(status)status.textContent='今日から1か月先まで、全会場の公式情報を最新確認しています…';
  // 更新中も前回のTOP3を消さず、取得が終わるまで表示を維持する。
- if(list&&!list.querySelector('.event-top-card')&&!list.textContent.trim())list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
+ if(list&&!list.querySelector('.event-top-card'))list.innerHTML='<div class="muted">公式情報を読み込み中…</div>';
  const date=document.getElementById('nagoyaEventsDate');
  if(date)date.textContent='確認日：'+new Date().toLocaleDateString('ja-JP');
  if(nagoyaEventsFetchTimeout)clearTimeout(nagoyaEventsFetchTimeout);
@@ -3910,7 +3910,7 @@ function refreshNagoyaEvents(force){
   if(!nagoyaEventsFetchInFlight)return;
   nagoyaEventsFetchInFlight=false;
   if(status)status.textContent='公式情報の取得に時間がかかっています。保存済み情報を表示しています。しばらくしてから再度更新してください。';
-  if(list&&!list.querySelector('.event-top-card')&&!list.textContent.trim())list.innerHTML='<div class="empty">最新情報の取得が完了していません。保存済みの月間情報はそのまま利用できます。</div>';
+  if(list&&!list.querySelector('.event-top-card'))list.innerHTML='<div class="empty">最新情報の取得が完了していません。保存済みの月間情報はそのまま利用できます。</div>';
  },70000);
  if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents();return}
  clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;
