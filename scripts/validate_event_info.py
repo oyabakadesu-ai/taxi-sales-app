@@ -23,6 +23,7 @@ def extract_function(name):
 for required in (
     "let nagoyaEventsFetchTimeout=null;",
     "function renderNagoyaHomeEventTop3(emptyMessage)",
+    "isHomeCrowdEvent(e)",
     "nagoyaEventsFetchTimeout=setTimeout(",
     "if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}",
     "loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();",
@@ -91,6 +92,10 @@ if "venueEventDateMatches(text,dateKey,true)" not in finder or "venueTextHasExpl
 parser = extract_function("venueEventStructuredTimes")
 if "venueEventDateMatches(text,dateKey,true)" not in parser:
     raise SystemExit("Event time parser must use the guarded venue-specific date matcher")
+
+# Android must retain JSON-LD event data while removing executable scripts.
+if "application/ld\\\\+json" not in java or "(?![^>]*\\\\btype" not in java:
+    raise SystemExit("Android HTML cleanup must preserve application/ld+json structured event data")
 
 # Only approved organizer / government hosts may be followed off the venue domain.
 for required in (
@@ -173,7 +178,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isHomeCrowdEvent", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -203,6 +208,13 @@ for (const [eventTitle, heading] of titleMatchCases) {
   assert.strictEqual(venueFindEventDetailPage([wrongYear], {title:eventTitle,dateKey:'2026-12-12'}), null,
     'wrong-year page must be rejected: ' + eventTitle);
 }
+
+assert.strictEqual(isHomeCrowdEvent({category:'音楽'}), true);
+assert.strictEqual(isHomeCrowdEvent({category:'スポーツ'}), true);
+assert.strictEqual(isHomeCrowdEvent({category:'大型催事'}), true);
+assert.strictEqual(isHomeCrowdEvent({category:'催事'}), false);
+assert.strictEqual(isHomeCrowdEvent({category:'季節イベント',seasonal:true}), false);
+assert.strictEqual(isHomeCrowdEvent({category:'音楽',seasonal:true}), false);
 
 const title = 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」';
 let result = venueEventStructuredTimes(
