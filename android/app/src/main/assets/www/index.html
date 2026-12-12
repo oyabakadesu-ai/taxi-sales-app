@@ -2,7 +2,7 @@
 <!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.245 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.246 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -3859,7 +3859,7 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
  {venue:'ポートメッセなごや',url:'https://portmesse.com/events/upcoming'},
  {venue:'Aichi Sky Expo',url:'https://www.aichiskyexpo.com/ase-event/'},
- {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/'},
+ {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
  {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/'},
  {venue:'COMTEC PORTBASE',url:'https://portbase.co.jp/schedule/'},
  {venue:'Niterra日本特殊陶業市民会館',url:'https://nagoya-shimin.hall-info.jp/kaikan/event/'},
@@ -4428,10 +4428,29 @@ function venueParseRegisteredVenueHtml(html,venue){
     // 月別アーカイブのイベントカード。複数日程は別処理で日ごとに展開する。
     scanNodes('article,li,[class*="event"],[class*="Event"],[class*="ase-event"]');
     break;
-   case 'クロコくんホール':
-    // 「本日のイベント」欄にあるイベント名・出演者・開場/開演・日付を同じ範囲で読む。
-    scanNodes('section,article,[class*="today"],[class*="event"],[class*="Event"],[class*="schedule"]');
+   case 'クロコくんホール': {
+    // 公式の月間イベント表は「日時」「イベント名」「問合せ先」の列構成。
+    // 日付・開場/開演は1列目、イベント名と括弧書きの出演者は2列目から読む。
+    doc.querySelectorAll('table tr').forEach(row=>{
+     const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
+     if(cells.length<2)return;
+     const dates=dateKeys(textOf(cells[0]));
+     if(!dates.length)return;
+     const titleLink=cells[1].querySelector('a[href]');
+     const linkedTitle=textOf(titleLink);
+     const cellText=textOf(cells[1]);
+     const title=linkedTitle||cellText.replace(/\\s*[（(][^）)]*[）)]\\s*$/,'').trim();
+     if(!title)return;
+     add(dates[0],title,row);
+     const record=result.find(x=>x.dateKey===dates[0]&&venueEventTitleMatchScore(x.title,title)>=0.88);
+     // 主催者・問い合わせ先ではなく、イベント名セルに付記された出演者だけ採用する。
+     const suffix=linkedTitle?cellText.slice(cellText.indexOf(linkedTitle)+linkedTitle.length).trim():'';
+     const performer=suffix.match(/^[（(]([^（）()]{1,60})[）)]/);
+     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
+    });
+    scanNodes('article,[class*="event"],[class*="Event"],[class*="schedule"]');
     break;
+   }
    case 'Zepp Nagoya':
     // 公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
     doc.querySelectorAll('a[href]').forEach(a=>{
