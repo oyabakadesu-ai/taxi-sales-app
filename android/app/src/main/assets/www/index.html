@@ -4980,7 +4980,8 @@ function renderEventCalendar(){
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
  monthLabel.textContent=year+'年'+(month+1)+'月';
  renderSeasonalEventNotice(prefix);
- const normalCounts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))normalCounts[e.dateKey]=(normalCounts[e.dateKey]||0)+1;});
+ const calendarRecords=dedupeVenueEventRecords(tsubameEventRecords);
+ const normalCounts={};calendarRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))normalCounts[e.dateKey]=(normalCounts[e.dateKey]||0)+1;});
  let cells=['日','月','火','水','木','金','土'].map(w=>'<div class="weekday">'+w+'</div>');
  for(let i=0;i<first;i++)cells.push('<div class="day empty"></div>');
  for(let d=1;d<=days;d++){
@@ -4992,7 +4993,7 @@ function renderEventCalendar(){
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
- const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).concat(seasonalEventForDate(eventCalendarSelectedDate)).sort((a,b)=>Number(!!a.seasonal)-Number(!!b.seasonal)||(b.priority||0)-(a.priority||0)||a.title.localeCompare(b.title,'ja'));
+ const dayEvents=calendarRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).concat(seasonalEventForDate(eventCalendarSelectedDate)).sort((a,b)=>Number(!!a.seasonal)-Number(!!b.seasonal)||(b.priority||0)-(a.priority||0)||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
  dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開場 '+eventEscape(eventTimeLabel(e,'open'))+' ／ 開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button>'+eventDetailMarkup(e)+'</div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
  dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>{const box=button.parentElement.querySelector('[data-event-detail]');if(box)box.classList.toggle('open');}));
@@ -5076,11 +5077,12 @@ function receiveVenueEventPage(requestId,payload,completed,total){
   const index=nagoyaVenueEventPartialResults.findIndex(x=>x.venue===item.venue);
   if(index>=0)nagoyaVenueEventPartialResults[index]=item;
   else nagoyaVenueEventPartialResults.push(item);
+  // 取得途中は進捗だけ更新する。全会場分のHTML解析・一覧描画・カレンダー再描画は
+  // 最終応答 renderVenueEventPages(...,false) の1回だけにまとめ、UIスレッドの負荷を抑える。
   updateVenueEventProgress(requestId,completed,total);
-  renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true);
  }catch(error){
   const status=document.getElementById('nagoyaLocalEventHint');
-  if(status)status.textContent='会場情報の途中反映に失敗しました。取得完了後にまとめて反映します。';
+  if(status)status.textContent='会場情報の途中受信に失敗しました。取得完了後にまとめて反映します。';
  }
 }
 function renderVenueEventPages(requestId,payload,isPartial){
