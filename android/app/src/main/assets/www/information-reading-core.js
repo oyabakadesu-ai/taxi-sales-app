@@ -33,10 +33,10 @@
  function classifyTemporalLabel(label){
   const text=normalize(label).toUpperCase();
   const scores={open:0,start:0,end:0,lastAdmission:0};
-  if(/最終入場|LAST\\s*(?:ENTRY|ADMISSION)/i.test(text))scores.lastAdmission+=10;
-  if(/開場|\\bOPEN(?:\\s*TIME)?\\b|\\bDOORS\\b/i.test(text))scores.open+=8;
-  if(/開演|試合開始|TIP\\s*OFF|\\bSTART(?:\\s*TIME)?\\b|開始/i.test(text)&&!/(受付|物販|販売|配布)/.test(text))scores.start+=8;
-  if(/終演|試合終了|\\bEND(?:\\s*TIME)?\\b|終了/i.test(text)&&!/(受付|物販|販売|配布)/.test(text))scores.end+=8;
+  if(/最終入場|LAST\s*(?:ENTRY|ADMISSION)/i.test(text))scores.lastAdmission+=10;
+  if(/開場|\bOPEN(?:\s*TIME)?\b|\bDOORS\b/i.test(text))scores.open+=8;
+  if(/開演|試合開始|TIP\s*OFF|\bSTART(?:\s*TIME)?\b|開始/i.test(text)&&!/(受付|物販|販売|配布)/.test(text))scores.start+=8;
+  if(/終演|試合終了|\bEND(?:\s*TIME)?\b|終了/i.test(text)&&!/(受付|物販|販売|配布)/.test(text))scores.end+=8;
   return classify(scores,{minimumScore:5,minimumMargin:2});
  }
  function reconcileTemporalCandidates(candidates,kind,normalizer){
