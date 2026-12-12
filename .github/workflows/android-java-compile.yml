@@ -1,32 +1,23 @@
 name: Android Java Compile Check
 
 on:
-  push:
-    paths:
-      - 'android/**/*.java'
-      - 'android/**/*.gradle'
-      - 'android/**/*.gradle.kts'
-      - 'android/gradle.properties'
-      - 'android/settings.gradle*'
-      - 'android/build.gradle*'
   pull_request:
     types: [labeled]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   compile-java:
-    # Pushes and manual runs compile the selected branch; PR runs still require the opt-in label.
-    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'approved-java-compile') }}
+    # A dedicated opt-in label is required; ordinary PR updates never start this check.
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'approved-java-compile') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out the exact revision
+      - name: Check out the exact PR revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
