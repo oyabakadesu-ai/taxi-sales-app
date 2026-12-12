@@ -4721,7 +4721,7 @@ function showEventCalendarDetail(event){
 }
 function renderEventAssistantAdvice(){
  const host=document.getElementById('currentAdvice');if(!host)return;
- const today=localDateString(),todayEvents=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority).slice(0,4);
+ const today=localDateString(),todayEvents=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority).slice(0,3);
  const old=host.querySelector('.event-assistant-impact');if(old)old.remove();
  if(!todayEvents.length)return;
  const block=document.createElement('div');block.className='event-assistant-impact';block.style.cssText='margin-top:12px;padding:10px;border:1px solid #dce4e9;border-radius:10px;background:#f7fbfd';
@@ -4809,12 +4809,14 @@ function renderVenueEventPages(requestId,payload,isPartial){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const sourceFailures=[],detailFailures=[],parseFailures=[];const nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
   let venueFailureCounted=false;
   try{
   const page=data.find(x=>x.venue===source.venue);
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
+  if(!freshPage&&page&&page.error)sourceFailures.push(source.venue+'：'+String(page.error).slice(0,100));
+  if(page&&Array.isArray(page.detailErrors))page.detailErrors.forEach(item=>detailFailures.push(source.venue+' 詳細ページ：'+String(item.error||'取得失敗').slice(0,80)));
   const previousCandidate=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
   const previousSavedAt=previousCandidate?Date.parse(previousCandidate.savedAt||''):NaN;
   const previousAge=Date.now()-previousSavedAt;
@@ -4834,6 +4836,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
   }
   // 公式ページの取得成功とイベント抽出成功を分ける。抽出ゼロなら前回の解析可能な公式情報を残す。
   const parsedEventCount=events.length;
+  if(freshPage&&parsedEventCount===0)parseFailures.push(source.venue);
   // 新しい公式ページからイベントを抽出できた会場だけ、古い前回情報を新しい一覧へ置き換える。
   if(freshPage&&parsedEventCount>0){
    for(let i=allEvents.length-1;i>=0;i--)if(allEvents[i].venue===source.venue&&allEvents[i].stale)allEvents.splice(i,1);
@@ -4912,7 +4915,9 @@ function renderVenueEventPages(requestId,payload,isPartial){
  tsubameEventRecords=dedupeVenueEventRecords(allEvents).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  // 取得失敗とイベント未掲載・日程抽出失敗を分けて表示する。
- if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。'+(isPartial?' 取得結果を順次画面へ反映中（'+data.length+'/'+NAGOYA_VENUE_SOURCES.length+' 会場）。':'');
+ const failureNotes=[...sourceFailures,...detailFailures.slice(0,3)];
+ if(parseFailures.length)failureNotes.push('ページ取得後の日程抽出0：'+parseFailures.join('、'));
+ if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。'+(failureNotes.length?' 原因：'+failureNotes.slice(0,6).join(' / ')+'。':'')+(isPartial?' 取得結果を順次画面へ反映中（'+data.length+'/'+NAGOYA_VENUE_SOURCES.length+' 会場）。':'');
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
  renderEventCalendar();renderEventAssistantAdvice();
  }catch(error){
