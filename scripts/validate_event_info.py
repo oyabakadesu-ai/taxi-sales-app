@@ -587,3 +587,25 @@ with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
     subprocess.run(["node", f.name], check=True)
 
 print("Event detail drill-down, Winter Sports, duplicate-cache and official-link checks passed")
+
+
+# 1.9.244: start the first official event refresh only after Android WebView is ready.
+if "function onAndroidWebViewReady()" not in html or "window.onAndroidWebViewReady" not in java:
+    raise SystemExit("Automatic event refresh must wait for the Android WebView bridge-ready callback")
+if "refreshNagoyaEvents(true);" in html[html.rfind("updateHeaderDateTime();"):]:
+    raise SystemExit("Event refresh must not race Android bridge initialization at the bottom of the HTML")
+if "nagoyaEventsInitialRefreshStarted" not in html:
+    raise SystemExit("Initial event refresh must be guarded against duplicate WebView-ready callbacks")
+
+# A single malformed venue payload must not abort the other eight venues or the home TOP3 renderer.
+renderer = extract_function("renderVenueEventPages")
+if "catch(venueError)" not in renderer or "eventEscape(detail)" not in renderer:
+    raise SystemExit("Each venue must isolate parsing/rendering errors and show a safe diagnostic")
+if "renderNagoyaHomeEventTop3(homeEmptyMessage)" not in renderer:
+    raise SystemExit("The home TOP3 must render after the per-venue result loop")
+if "保存済み情報を表示しています。" not in renderer:
+    raise SystemExit("Unexpected renderer errors must recover the home TOP3 from saved event records")
+home_selector = extract_function("selectNagoyaHomeEventTop3")
+if ".slice(0,3)" not in home_selector:
+    raise SystemExit("Home event selection must never exceed three events")
+print("Automatic home TOP3 startup and per-venue event failure isolation checks passed")
