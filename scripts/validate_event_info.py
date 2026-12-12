@@ -62,6 +62,33 @@ if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in 
 if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
 
+# Home layout restoration and dedicated page separation must remain explicit.
+navigation = extract_function("setupAppNavigation")
+for required in (
+    "const pageNames=['home','events','reports','analysis','performance','settings']",
+    "['currentAdvicePanel','homeGoalPanel','recentWorkPanel','assistantPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'].forEach(id=>move(id,'home'))",
+    "move('eventCalendarPanel','events')",
+    "['entry','records','photo'].forEach(id=>move(id,'reports'))",
+    "['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'))",
+    "move('performanceCalendarPanel','performance')",
+    "move('cloudBackupSettingsPanel','settings')",
+    "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)",
+    "setAppPage('home',false)",
+):
+    if required not in navigation:
+        raise SystemExit("Home/page layout assignment is missing: " + required)
+if ".app-page.active{display:block}" not in html or 'data-page="home"' not in html:
+    raise SystemExit("Dedicated page visibility or home navigation is missing")
+reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
+reader_source = reader_path.read_text(encoding="utf-8")
+
+if "function classifyTemporalLabel(label)" not in reader_source or "function reconcileTemporalCandidates(candidates,kind,normalizer)" not in reader_source:
+    raise SystemExit("Shared semantic time classification/reconciliation is missing")
+if "const matchingContexts=contexts.filter(item=>item.dated&&item.hasTime)" not in html:
+    raise SystemExit("Event time parsing must compare all matching event/date contexts")
+if "公式情報が不一致" not in html or "times.timeConflicts" not in html:
+    raise SystemExit("Conflicting official event times must remain explicitly unresolved")
+
 # Pull requests run the full validation/build job; publishing remains main-only.
 if "pull_request:" not in workflow or "github.event_name == 'pull_request'" not in workflow:
     raise SystemExit("Event changes must be validated on pull requests before merge")
@@ -191,7 +218,7 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-helpers = "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
     for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
@@ -287,6 +314,23 @@ assert.strictEqual(result.endInvalid, false);
 assert.strictEqual(eventTimeLabel({ endStatus: 'unreadable' }, 'end'), '取得失敗');
 assert.strictEqual(eventTimeLabel({ endStatus: 'invalid' }, 'end'), '時刻情報に不整合');
 assert.strictEqual(eventTimeLabel({ endStatus: 'unpublished' }, 'end'), '公式未掲載');
+assert.strictEqual(eventTimeLabel({ endStatus: 'conflict' }, 'end'), '公式情報が不一致');
+assert.strictEqual(eventTimeStatus('',false,true,false,true),'conflict');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('開場時間').type,'open');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('開演').type,'start');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('終演').type,'end');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('最終入場').type,'lastAdmission');
+const conflictingOpen = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開場',value:'16:00'},
+  {source:'公式主催者ページ',label:'OPEN',value:'17:00'}
+],'open',value=>value);
+assert.strictEqual(conflictingOpen.status,'conflict','different official opening times must not be guessed');
+const confirmedStart = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開演',value:'18:00'},
+  {source:'公式主催者ページ',label:'START',value:'18:00'}
+],'start',value=>value);
+assert.strictEqual(confirmedStart.status,'confirmed');
+
 
 assert.strictEqual(venueEventDateMatches('2026-12-12 公演情報', '2026-12-12'), true);
 assert.strictEqual(venueEventDateMatches('2026/12/12 公演情報', '2026-12-12'), true);

@@ -1,9 +1,9 @@
 {
-  "version": "1.9.251",
-  "versionName": "1.9.251",
-  "versionCode": 337,
+  "version": "1.9.252",
+  "versionName": "1.9.252",
+  "versionCode": 338,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "Androidの画面キャッシュをSHA-256で検証。同じバージョン番号のまま画面データが差し替わった場合も更新を検出し、不一致や破損したファイルは採用しない。",
-  "htmlSha256": "c9c795e3981b12564d66d34295c319d83c9dbf6e1f0c1c20d093c227bc967c8d",
+  "releaseNotes": "Androidの画面とJavaScriptを署名済みAPK内から直接読み込む方式に変更。旧画面キャッシュだけを整理し、日報・売上データは保持。自動更新は公開済み署名付きAPKのみを対象にする。",
+  "htmlSha256": "081cfefcbc634d3e09f3740f767912f0d45f93ac6908e7b26c4c68c6c042ec85",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
