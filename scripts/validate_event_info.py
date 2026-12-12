@@ -59,8 +59,15 @@ if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not
     raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
 if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
     raise SystemExit("Performer extraction must never infer an artist from the event title")
-if "前回取得：" not in html or "detailUrls.size()<8" not in java:
+if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
+
+# Pull requests run the full validation/build job; publishing remains main-only.
+if "pull_request:" not in workflow or "github.event_name == 'pull_request'" not in workflow:
+    raise SystemExit("Event changes must be validated on pull requests before merge")
+publish_job = workflow[workflow.find("  publish:"):]
+if "github.ref == 'refs/heads/main'" not in publish_job:
+    raise SystemExit("APK publishing must remain restricted to main")
 
 # Event refresh and calendar status remain available without a home event panel.
 for required in (
