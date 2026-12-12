@@ -1,7 +1,7 @@
 {
   "version": "1.9.243",
   "versionName": "1.9.243",
-  "versionCode": 329,
+  "versionCode": 330,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "イベント取得の応答管理を改善。取得失敗時は前回情報を再確認中として表示し、9会場の情報を順次反映。"
+  "releaseNotes": "ホームTOP3の自動表示を安定化。9会場の取得・解析エラーを個別処理し、保存済み情報を維持。"
 }
