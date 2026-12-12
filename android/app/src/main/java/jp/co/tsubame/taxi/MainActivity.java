@@ -830,14 +830,17 @@ public class MainActivity extends Activity {
                 }catch(Exception ignored){}
               }
               java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
+              java.util.LinkedHashMap<java.util.concurrent.Future<org.json.JSONObject>,String> detailFutureUrls=new java.util.LinkedHashMap<>();
               for(String detailUrl:detailUrls){
                 final String requestedDetailUrl=detailUrl;
-                detailFutures.add(detailExecutor.submit(() -> {
+                java.util.concurrent.Future<org.json.JSONObject> detailFuture=detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
                   detail.put("html",fetchVenuePageWithRetry(requestedDetailUrl,6000,8000));
                   return detail;
-                }));
+                });
+                detailFutures.add(detailFuture);
+                detailFutureUrls.put(detailFuture,requestedDetailUrl);
               }
               // 会場ごとの詳細ページ取得は全体で最大26秒。リンクが多い会場に待ち時間を奪われないようにする。
               long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(18);
@@ -850,7 +853,7 @@ public class MainActivity extends Activity {
                   future.cancel(true);
                   try{
                     org.json.JSONObject failure=new org.json.JSONObject();
-                    failure.put("url",detailUrls.size()>0?"詳細ページ":"");
+                    failure.put("url",detailFutureUrls.get(future)==null?"詳細ページ":detailFutureUrls.get(future));
                     String reason=detailError.getCause()!=null&&detailError.getCause().getMessage()!=null?detailError.getCause().getMessage():detailError.getMessage();
                     failure.put("error",reason==null?detailError.getClass().getSimpleName():reason);
                     detailErrors.put(failure);
