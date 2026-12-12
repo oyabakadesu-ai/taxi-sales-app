@@ -4421,8 +4421,10 @@ function venueParseRegisteredVenueHtml(html,venue){
      let node=a;
      for(let depth=0;node&&node!==doc.body&&depth<6;depth++,node=node.parentElement){
       const text=textOf(node);if(text.length>1200)continue;
-      const title=textOf(a)||titleOf(node);
-      if(title){add(key,title,node);break;}
+      const heading=node.querySelector('h1,h2,h3,h4,[class*="title"],[class*="name"]');
+      const linkedTitle=cleanTitle(textOf(a));
+      const title=cleanTitle(textOf(heading)||((dateKeys(linkedTitle).length||/^\d{1,2}月\d{1,2}/.test(linkedTitle))?titleOf(node):linkedTitle));
+      if(title&&!dateKeys(title).length&&!/^\d{1,2}月\d{1,2}/.test(title)){add(key,title,node);break;}
      }
     });
     scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
