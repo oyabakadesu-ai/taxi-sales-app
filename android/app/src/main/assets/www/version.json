@@ -1,7 +1,7 @@
 {
-  "version": "1.9.244",
-  "versionName": "1.9.244",
-  "versionCode": 330,
+  "version": "1.9.245",
+  "versionName": "1.9.245",
+  "versionCode": 331,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "ホームTOP3の自動表示を安定化。9会場の取得・解析エラーを個別処理し、保存済み情報を維持。"
+  "releaseNotes": "9会場ごとの公式イベント情報解析を強化。日付・イベント名・出演者・時刻の抽出とホームTOP3連携を改善。"
 }
