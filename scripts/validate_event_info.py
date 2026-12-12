@@ -691,3 +691,20 @@ home_selector = extract_function("selectNagoyaHomeEventTop3")
 if ".slice(0,3)" not in home_selector:
     raise SystemExit("Home event selection must never exceed three events")
 print("Automatic home TOP3 startup and per-venue event failure isolation checks passed")
+
+# 1.9.x: venue progress callbacks must not re-parse and re-render all nine venues.
+receive = extract_function("receiveVenueEventPage")
+if "updateVenueEventProgress(requestId,completed,total);" not in receive:
+    raise SystemExit("Each venue response must still update visible fetch progress")
+if "renderVenueEventPages(" in receive:
+    raise SystemExit("Partial venue responses must not trigger repeated full-page parsing/rendering")
+if "最終応答 renderVenueEventPages(...,false) の1回だけ" not in receive:
+    raise SystemExit("Event rendering must be deferred until the final combined venue response")
+
+# Calendar counts and the selected-day list must use the same deduplicated event records.
+calendar = extract_function("renderEventCalendar")
+if "const calendarRecords=dedupeVenueEventRecords(tsubameEventRecords);" not in calendar:
+    raise SystemExit("Calendar counts and daily details must be based on deduplicated event records")
+if "calendarRecords.forEach" not in calendar or "calendarRecords.filter" not in calendar:
+    raise SystemExit("Calendar counts and daily event list must share the same deduplicated source")
+print("Event partial-render performance and deduplicated calendar count checks passed")
