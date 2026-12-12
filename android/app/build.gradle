@@ -1,6 +1,8 @@
 // Release build marker: Android 1.9.251 (verify cached screen assets with SHA-256)
 plugins { id 'com.android.application' }
 
+// ChatGPT vision sharing validation: camera and selected three-photo batches use the same share/import pipeline.
+
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
 // stdlib family aligned so older jdk7/jdk8 artifacts cannot duplicate classes.
 configurations.configureEach {

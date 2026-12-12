@@ -207,6 +207,27 @@ details.analysis-inline-detail:not([open]){display:none!important}
 <div class="period" id="period"></div>
 <section class="panel analysis-goal-card" id="homeGoalPanel" style="border:2px solid #b7d1e0;background:#f7fbfd">
  <h2>🎯 今月度の売上目標</h2>
+ <details id="homeGoalSettings" ontoggle="if(this.open)loadHomeGoalSettings()" style="margin:8px 0 12px;border:1px solid #c9d9e3;border-radius:10px;background:#fff;padding:0 11px 11px">
+  <summary style="cursor:pointer;padding:11px 2px;font-weight:750;color:#174a6b">⚙️ 目標・勤務設定を変更</summary>
+  <div style="display:grid;grid-template-columns:1fr;gap:10px;padding:4px 2px">
+   <label style="font-weight:650;font-size:13px">月間売上目標金額（円）
+    <input id="homeGoalTargetInput" type="number" min="0" step="10000" inputmode="numeric" placeholder="例：800000" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+   </label>
+   <label style="font-weight:650;font-size:13px">月間勤務日数（回）
+    <input id="homeGoalWorkInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+   </label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+    <label style="font-weight:650;font-size:13px">日勤回数（回）
+     <input id="homeGoalDayInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+    </label>
+    <label style="font-weight:650;font-size:13px">夜勤回数（回）
+     <input id="homeGoalNightInput" type="number" min="0" max="31" step="1" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px;border:1px solid #b9c8d2;border-radius:8px;font-size:16px">
+    </label>
+   </div>
+   <button type="button" onclick="saveHomeGoalSettings()">この内容で保存</button>
+   <p id="homeGoalSettingsStatus" class="muted" role="status" aria-live="polite" style="margin:0">変更した目標と勤務回数は、この端末に保存されます。</p>
+  </div>
+ </details>
  <div class="card metric" style="display:block;flex:0 0 100%;grid-column:1 / -1;width:100%;max-width:none;box-sizing:border-box;margin:6px 0 10px;border:2px solid #2878a8;background:#fff">
   <small>目標金額</small><strong id="homeGoalTarget" style="display:block;font-size:clamp(46px,13vw,60px);font-weight:900;line-height:1.02;letter-spacing:-.045em;color:#123b59">¥0</strong>
   <em id="homeGoalPercent">目標未設定</em>
@@ -357,7 +378,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
  <div id="notice" role="status"></div>
 </section>
-<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="closeGuidedCamera()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>この枠で撮影</button></div></div>
+<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><p id="cameraBatchProgress" class="cameraHint" role="status">① 営業日報・表面（1/3）</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="cancelGuidedCameraBatch()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>1枚目を撮影</button></div></div>
 <section class="panel hidden" id="records">
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
@@ -386,7 +407,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
   <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
   <div class="row" style="margin-top:9px">
-   <button type="button" onclick="classifyReportBatchFiles()">3枚を自動判定</button>
+   <button type="button" onclick="shareSelectedBatchFilesWithChatGPT()">チャッピー方式で3枚を読む</button><button type="button" class="secondary" onclick="classifyReportBatchFiles()">端末内OCRで3枚を判定（予備）</button>
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
@@ -403,7 +424,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" onclick="shareTodaySavedPhotos()">今日の写真を共有</button>
   <p id="todayPhotoShareStatus" class="muted" role="status" style="margin:8px 0 0">保存後に押すと、今日撮影した写真を最大9枚まとめて共有できます。</p>
  </div>
- <div class="panel" id="assistantMultiSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
+ <div class="panel" id="assistantMultiSharePanel" style="display:none!important;margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
   <b>🤖 チャッピーに送る（複数ファイル対応）</b>
   <p class="muted">端末内の写真・PDF・CSV・Excel・テキストを複数選択して、ChatGPTへまとめて渡せます。送信前に選択内容を確認できます。</p>
   <label for="assistantPhotoSharePicker">送る写真・ファイルを選択</label>
@@ -418,6 +439,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
   <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
  </div>
+ <section class="panel" id="ocrReadResultPanel" style="margin-top:14px"><h3 style="font-size:16px;margin:0 0 8px">読み取りデータの確認・修正</h3><p class="muted">端末内OCRまたはチャッピー方式の読み取り結果がここに表示されます。保存前に原本と照合・修正してください。</p><div id="documentPreview"><p class="empty">まだ読み取りデータはありません。写真3枚を撮影するか選択し、チャッピー方式で読み取ってください。</p></div><div id="chatGPTVisibleResult" style="margin-top:10px"><div id="chatGPTVisibleSaveAction" class="row" style="display:none;margin-top:10px"><button type="button" onclick="applyAssistantStructuredReport()">確認した3枚の結果を保存して集計へ反映</button></div></div></section>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
   <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
@@ -427,8 +449,9 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <label id="ocrVariantLabel" for="ocrVariant">OCR</label>
   <select id="ocrVariant"><option value="">自動</option></select>
   <label for="ocrText">OCR</label><textarea id="ocrText"></textarea>
-  <div id="documentPreview"></div>
+  
  </div>
+ <div id="legacyAssistantImportUI" class="hidden" aria-hidden="true">
  <h3 style="font-size:16px;margin:14px 0 8px">チャッピーの読み取り結果をアプリに取り込む</h3>
  <p class="muted">ChatGPTで読み取り後、回答を共有メニューから「つばめタクシー・営業ナビ」へ送ると、この画面に自動で受け取ります。JSONを貼り付ける方法も使えます。複数帳票はまとめて受信し、営業日報・営業明細などに振り分けます。</p>
  <textarea id="assistantResponseJson" rows="8" placeholder='{"type":"sales","date":"2026-12-05","startTime":"08:00","endTime":"18:00","operatingCount":20,"landingCount":20,"dispatch":5,"totalRevenue":40410,"sales":36800}'></textarea>
@@ -453,9 +476,10 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" onclick="applyAssistantStructuredReport()">受信した結果を登録して集計へ反映</button>
  </div>
  <div id="assistantStructuredStatus" class="muted" role="status" style="margin-top:8px"></div>
+ </div>
  <div class="row" style="margin-top:10px"><button class="danger" onclick="resetPhotoWorkData()">未保存の写真・入力内容をリセット</button></div>
  <p class="muted">リセットしても保存済みの日報・帳票・原本写真は消えません。</p> <p id="documentSaveStatus" class="muted" role="status"></p>
- <div id="savedDocuments" style="margin-top:16px"></div>
+ <details id="savedDocumentsAccordion" style="margin-top:16px;border:1px solid #dce4e9;border-radius:11px;background:#fff;padding:0 12px 12px"><summary style="cursor:pointer;font-weight:750;padding:13px 2px;color:#173b57">保存済みの日報・読み取りデータ <span class="muted">（タップで開閉）</span></summary><div id="savedDocuments"></div></details>
  <div id="savedPhotoViewer" class="hidden panel" style="margin-top:12px"><b>保存した原本写真</b><div class="photo-tools" style="margin-top:8px"><button class="secondary" onclick="toggleSavedPhotoZoom()">拡大・縮小</button><button class="secondary" onclick="closeSavedPhoto()">閉じる</button></div><img id="savedPhotoImage" class="original-photo" alt="保存した帳票原本"><iframe id="savedFileFrame" class="hidden" title="保存したPDF" style="width:100%;height:75vh;border:0"></iframe></div>
  <p class="muted">注意：OCR結果は必ず原本と照合してください。印字明細と手書き裏面は、行番号と金額を照合して同じ乗車に紐付けます。手書きの配車区分（つばめ・Uber・GO・DiDi・S.RIDE）は行ごとに確認・修正できます。判定できない内容は推測で確定せず、手書き金額を別売上として二重計上しません。</p>
 </section>
@@ -526,6 +550,31 @@ function updateTsubameStationColor(){
 }
 function updateHeaderDateTime(){const el=document.getElementById('headerDateTime');if(!el)return;const now=new Date();const date=new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(now);const time=new Intl.DateTimeFormat('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);el.textContent=date+'　'+time;}
 function currentPeriod(){return periodFor(localDateString())}
+function loadHomeGoalSettings(){
+ const goal=document.getElementById('homeGoalTargetInput'),work=document.getElementById('homeGoalWorkInput'),day=document.getElementById('homeGoalDayInput'),night=document.getElementById('homeGoalNightInput');
+ if(!goal||!work||!day||!night)return;
+ goal.value=String(Math.max(0,Number(localStorage.getItem(GOAL_KEY)||0)));
+ const g=workGoals();work.value=String(g.work);day.value=String(g.day);night.value=String(g.night);
+}
+function saveHomeGoalSettings(){
+ const ids=['homeGoalTargetInput','homeGoalWorkInput','homeGoalDayInput','homeGoalNightInput'];
+ const els=ids.map(id=>document.getElementById(id));if(els.some(x=>!x))return;
+ const vals=els.map(x=>x.value.trim());
+ if(vals.some(v=>v===''||!Number.isFinite(Number(v))||Number(v)<0)){
+  document.getElementById('homeGoalSettingsStatus').textContent='すべて0以上の数値で入力してください。';return;
+ }
+ const [goal,work,day,night]=vals.map(Number);
+ if(![work,day,night].every(Number.isInteger)||work>31||day>31||night>31){
+  document.getElementById('homeGoalSettingsStatus').textContent='勤務日数・日勤・夜勤は0〜31回の整数で入力してください。';return;
+ }
+ if(day+night!==work){
+  document.getElementById('homeGoalSettingsStatus').textContent='日勤回数と夜勤回数の合計を、勤務日数と一致させてください。';return;
+ }
+ localStorage.setItem(GOAL_KEY,String(Math.round(goal)));
+ localStorage.setItem(WORK_GOALS_KEY,JSON.stringify({work,day,night}));
+ refresh();
+ document.getElementById('homeGoalSettingsStatus').textContent='保存しました。売上目標と必要平均を更新しました。';
+}
 function workGoals(){
  try{return {...{work:22,day:11,night:11},...JSON.parse(localStorage.getItem(WORK_GOALS_KEY)||'{}')}}
  catch(e){return {work:22,day:11,night:11}}
@@ -952,7 +1001,14 @@ const documentHelpText={
 };
 function updateDocumentHelp(){document.getElementById('documentHelp').textContent=documentHelpText[document.getElementById('documentType').value]}
 let guidedCameraStream=null;
-function currentReportAspectRatio(){return document.getElementById('documentType')?.value==='detail'?1100/1536:1053/1536;}
+let guidedBatchFiles=[];
+let guidedBatchStep=0;
+const guidedBatchTypes=[
+ {value:'sales',label:'営業日報・表面'},
+ {value:'detail',label:'営業日報・裏面（印字）'},
+ {value:'handwritten',label:'手書き日報・裏面'}
+];
+function currentReportAspectRatio(){const type=document.getElementById('documentType')?.value;return type==='detail'||type==='handwritten'?1100/1536:1053/1536;}
 function cameraFrameRect(){
  const video=document.getElementById('cameraVideo'),area=document.getElementById('cameraPreviewArea'),frame=document.getElementById('cameraFrame');
  if(!video.videoWidth||!video.videoHeight)return null;
@@ -962,8 +1018,17 @@ function cameraFrameRect(){
  frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
  return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
 }
+function updateGuidedBatchProgress(){
+ const progress=document.getElementById('cameraBatchProgress'),button=document.getElementById('captureGuidedPhoto');
+ const item=guidedBatchTypes[guidedBatchStep];
+ if(progress)progress.textContent=''+(guidedBatchStep+1)+'枚目／3枚：'+(item?.label||'撮影完了');
+ if(button)button.textContent=(guidedBatchStep+1)+'枚目を撮影';
+}
 async function openGuidedCamera(){
  const guide=document.getElementById('cameraGuide'),video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),capture=document.getElementById('captureGuidedPhoto');
+ guidedBatchFiles=[];guidedBatchStep=0;
+ document.getElementById('documentType').value=guidedBatchTypes[0].value;
+ updateGuidedBatchProgress();
  guide.classList.remove('hidden');capture.disabled=true;status.textContent='カメラを起動しています…';
  try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('この端末環境ではカメラ映像を利用できません');
@@ -971,7 +1036,7 @@ async function openGuidedCamera(){
   video.srcObject=guidedCameraStream;
   await new Promise((resolve,reject)=>{if(video.readyState>=1)return resolve();video.onloadedmetadata=resolve;video.onerror=reject});
   await video.play();cameraFrameRect();capture.disabled=false;
-  status.textContent='緑の枠に日報の四隅を合わせて撮影してください。枠の外側は自動で切り取ります。';
+  status.textContent='1枚目：営業日報・表面を緑の枠に合わせて撮影してください。';
  }catch(e){status.textContent='カメラを起動できませんでした：'+(e.message||e)+'。カメラ権限を確認するか、ギャラリーから写真を選んでください。';capture.disabled=true}
 }
 function closeGuidedCamera(){
@@ -979,21 +1044,44 @@ function closeGuidedCamera(){
  const video=document.getElementById('cameraVideo');video.pause();video.srcObject=null;
  document.getElementById('cameraGuide').classList.add('hidden');
 }
+function cancelGuidedCameraBatch(){
+ const hadPhotos=guidedBatchFiles.length>0;
+ guidedBatchFiles=[];guidedBatchStep=0;closeGuidedCamera();
+ const status=document.getElementById('ocrStatus');
+ if(status)status.textContent=hadPhotos?'撮影を中止しました。今回の未送信写真は破棄し、保存済みデータは変更していません。':'カメラを閉じました。';
+}
 async function captureGuidedPhoto(){
  const video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),button=document.getElementById('captureGuidedPhoto');
  if(!guidedCameraStream||!video.videoWidth)return;
  const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
  button.disabled=true;status.textContent='写真を整えています…';
  try{
+  const type=guidedBatchTypes[guidedBatchStep];
   const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/currentReportAspectRatio());
   canvas.width=outW;canvas.height=outH;
   const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
   if(!blob)throw new Error('画像を作成できませんでした');
-  const file=new File([blob],'taxi-report-camera-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
-  closeGuidedCamera();handleReportPhotoFile(file);
-  document.getElementById('ocrStatus').textContent='ガイド枠で撮影した写真を読み込みました。写真を確認してからOCRを実行してください。';
+  const file=new File([blob],'taxi-report-'+type.value+'-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
+  guidedBatchFiles.push(file);
+  guidedBatchStep++;
+  if(guidedBatchStep<guidedBatchTypes.length){
+   document.getElementById('documentType').value=guidedBatchTypes[guidedBatchStep].value;
+   updateGuidedBatchProgress();cameraFrameRect();button.disabled=false;
+   status.textContent='撮影しました。続けて'+guidedBatchTypes[guidedBatchStep].label+'を撮影してください。';
+   return;
+  }
+  const completed=guidedBatchFiles.slice();
+  closeGuidedCamera();
+  const pageStatus=document.getElementById('ocrStatus');
+  if(pageStatus)pageStatus.textContent='3枚の撮影が完了しました。原本を端末に一時保存して、チャッピー方式で読み取りを開始します…';
+  try{await persistReportBatchSelection(completed);}catch(saveError){console.warn('撮影3枚の一時保存に失敗',saveError);if(pageStatus)pageStatus.textContent='一時保存に失敗しましたが、ChatGPTへの共有を試みます…';}
+  try{
+   const transfer=new DataTransfer();completed.forEach(file=>transfer.items.add(file));
+   const reportInput=document.getElementById('reportFiles');if(reportInput){reportInput.files=transfer.files;renderReportFilesPreview();}
+  }catch(selectionError){console.warn('撮影写真を一括選択欄へ反映できませんでした',selectionError);}
+  assistantSharePhotoFiles(completed,'ocrStatus');
  }catch(e){status.textContent='撮影画像の処理に失敗しました：'+(e.message||e);button.disabled=false}
 }
 window.addEventListener('resize',()=>{if(!document.getElementById('cameraGuide').classList.contains('hidden'))cameraFrameRect()});
@@ -1040,8 +1128,8 @@ function assistantFileToBase64(file){
   reader.readAsDataURL(file);
  });
 }
-async function assistantSharePhotoFiles(files){
- const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
+async function assistantSharePhotoFiles(files,statusId){
+ const status=(statusId&&document.getElementById(statusId))||document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
  const setStatus=message=>{if(status)status.textContent=message;};
  const list=Array.from(files||[]).filter(f=>f&&(
   String(f.type||'').startsWith('image/') ||
@@ -1066,6 +1154,13 @@ async function assistantSharePhotoFiles(files){
   }
   setStatus('この端末では共有機能を利用できません。ファイルアプリから共有してください。');
  }catch(e){setStatus('共有を開始できませんでした：'+(e.message||e))}
+}
+function shareSelectedBatchFilesWithChatGPT(){
+ const input=document.getElementById('reportFiles');
+ const files=Array.from(input?.files||[]);
+ const images=files.filter(f=>(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(f.name||''));
+ if(images.length!==3){const status=document.getElementById('reportBatchClassifyStatus');if(status)status.textContent='チャッピー方式では、営業日報表面・印字明細・手書き裏面の写真を3枚選んでください。現在は'+images.length+'枚です。';return;}
+ assistantSharePhotoFiles(images,'reportBatchClassifyStatus');
 }
 function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
 let assistantSharePreviewUrls=[];
@@ -2883,13 +2978,15 @@ function assistantNormalizeResponseObject(obj){
    alightTime:r.alightTime??r.dropoffTime??r.降車時刻??null,duration:r.duration??r.乗車時間??null,
    boardPlace:r.boardPlace??r.pickupPlace??r.乗車場所??null,alightPlace:r.alightPlace??r.dropoffPlace??r.降車場所??null,
    distance:r.distance??r.営業Km??null,dispatchLabel:r.dispatchLabel??r.dispatch??r.配車区分??null,
-   cash,ticket,card,fare:componentFare!==null?componentFare:(r.fare??r.revenue??r.売上??null),
+   cash,ticket,card,amount:r.amount??r.金額??r.売上??null,
+   fare:componentFare!==null?componentFare:(r.fare??r.revenue??r.売上??r.amount??r.金額??null),
    isCancelled:r.isCancelled??r.cancelled??r.取消??false
   };
  }):[];
  return {type,date:String(date),startTime:pick('startTime','始業時刻'),endTime:pick('endTime','終業時刻'),
   operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
+  uncollectedRevenue:pick('uncollectedRevenue','未収'),cashRevenue:pick('cashRevenue','現収'),
   sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
 }
 function clearAssistantImportData(){
@@ -2916,8 +3013,10 @@ function clearAssistantImportData(){
  const type=document.getElementById('documentType');if(type)type.value='sales';
  const date=document.getElementById('documentDate');if(date)date.value='';
  const preview=document.getElementById('documentPreview');if(preview)preview.replaceChildren();
+ const action=document.getElementById('chatGPTVisibleSaveAction');if(action)action.style.display='none';
  const status=document.getElementById('assistantImportStatus');
  if(status)status.textContent='チャッピーからの未保存の反映データをすべてクリアしました。保存済みの日報・帳票・写真は残っています。';
+ const pageStatus=document.getElementById('ocrStatus');if(pageStatus)pageStatus.textContent='未保存のチャッピー読み取り結果をクリアしました。保存済みデータは残っています。';
 }
 function importAssistantResponse(){
  const box=document.getElementById('assistantResponseJson'),status=document.getElementById('assistantImportStatus');
@@ -2951,7 +3050,7 @@ function importAssistantResponse(){
   assistantSetField('assistantStartTime',d.startTime);assistantSetField('assistantEndTime',d.endTime);
   assistantSetField('assistantOperatingCount',d.operatingCount);assistantSetField('assistantLandingCount',d.landingCount);
   assistantSetField('assistantDispatchCount',d.dispatch);assistantSetField('assistantTotalRevenue',d.totalRevenue);
-  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);
+  assistantSetField('assistantPayrollRevenue',d.sales);renderDocumentPreview(d);renderAssistantImportedDetails(pendingChatGPTDocuments);showChatGPTResultInReadPanel();
   status.textContent=pendingChatGPTDocuments.length+'件の帳票を受信しました。先頭は'+(d.date||'営業日不明')+'の'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[d.type])+'です。項目を確認して一括登録できます。';
  }catch(e){pendingChatGPTDocuments=[];const preview=document.getElementById('assistantBatchPreview');if(preview)preview.innerHTML='';status.textContent='取り込めませんでした。ChatGPTのJSON回答を共有してください。 ('+(e.message||e)+')'}
 }
@@ -2980,6 +3079,18 @@ function renderAssistantImportedDetails(documents){
   html+='<button type="button" class="secondary" style="width:100%;margin-top:6px" onclick="applyAssistantDetailEdits()">この明細の修正を反映</button></div>';
  });
  host.innerHTML=html;
+}
+function showChatGPTResultInReadPanel(){
+ const host=document.getElementById('chatGPTVisibleResult');
+ if(!host)return;
+ ['assistantBatchPreview','assistantDetailPreview'].forEach(id=>{
+  const node=document.getElementById(id);
+  if(node)host.appendChild(node);
+ });
+ const action=document.getElementById('chatGPTVisibleSaveAction');
+ if(action){host.appendChild(action);action.style.display='flex';}
+ const status=document.getElementById('assistantStructuredStatus');
+ if(status)host.appendChild(status);
 }
 function applyAssistantDetailEdits(){
  const host=document.getElementById('assistantDetailPreview');
@@ -3010,7 +3121,8 @@ function receiveChatGPTResult(sharedText){
  box.value=raw;
  importAssistantResponse();
  status.textContent='ChatGPTから回答を直接受信しました。'+status.textContent;
- document.getElementById('assistantImportStatus').scrollIntoView({behavior:'smooth',block:'center'});
+ const pageStatus=document.getElementById('ocrStatus');if(pageStatus)pageStatus.textContent=status.textContent;
+ const visible=document.getElementById('ocrReadResultPanel');if(visible)visible.scrollIntoView({behavior:'smooth',block:'start'});
 }
 window.receiveChatGPTResult=receiveChatGPTResult;
 function copyAssistantJsonTemplate(){
@@ -3059,7 +3171,10 @@ async function applyAssistantStructuredReport(){
  }
  pendingChatGPTDocuments=[];
  document.getElementById('assistantBatchPreview').innerHTML='';
+ document.getElementById('assistantDetailPreview').innerHTML='';
+ const action=document.getElementById('chatGPTVisibleSaveAction');if(action)action.style.display='none';
  status.textContent=saved+'件の帳票をアプリに登録しました。営業日報は売上集計へ反映しました。';
+ const pageStatus=document.getElementById('ocrStatus');if(pageStatus)pageStatus.textContent=status.textContent;
 }
 function buildHandwrittenRowsFromGeometry(data,candidates){
  const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
@@ -6552,6 +6667,7 @@ updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
 updateTsubameStationColor();
 setInterval(updateTsubameStationColor,60000);
+const legacyPreview=document.getElementById("documentPreview"); if(legacyPreview && legacyPreview.parentElement && legacyPreview.parentElement.id!=="ocrReadResultPanel") document.getElementById("ocrReadResultPanel").appendChild(legacyPreview);
 setupAssistantSharePickerPreview();
 setupReportFilesPreview();
 restoreReportBatchSelection();
