@@ -4896,13 +4896,13 @@ function venueEventArtistNames(source,event){
   const values=Array.isArray(value)?value:[value];
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
-   const clean=String(name||'').replace(/\\s+/g,' ').trim();
+   const clean=String(name||'').replace(/\s+/g,' ').trim();
    const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金)/i;
    if(clean&&clean.length<=100&&!noise.test(clean)&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
- const plain=raw.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi,' ')
-  .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\\s+/g,' ').trim();
+ const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
+  .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
@@ -4928,7 +4928,7 @@ function venueEventArtistNames(source,event){
   const at=plain.indexOf(title);
   if(at>=0){
    const context=plain.slice(Math.max(0,at-240),Math.min(plain.length,at+title.length+900));
-   const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\\s*UP|出演)\\s*[：:]?\\s*([^。]{2,120})/i.exec(context);
+   const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,120})/i.exec(context);
    if(m){
     const value=m[1].split(/(?:公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト)/i)[0];
     add(value.split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
@@ -4936,7 +4936,7 @@ function venueEventArtistNames(source,event){
    // クロコくんホールの公式詳細は、公演名直後の括弧書きが出演者表記。
    if(venue==='クロコくんホール'){
     const suffix=plain.slice(at+title.length,at+title.length+100);
-    const performer=suffix.match(/^\\s*[（(]([^（）()]{1,60})[）)]/);
+    const performer=suffix.match(/^\s*[（(]([^（）()]{1,60})[）)]/);
     if(performer)add(performer[1]);
    }
   }
@@ -4944,9 +4944,9 @@ function venueEventArtistNames(source,event){
  // Zepp公式詳細ページは公演名見出しの直後に出演者名を独立見出しで掲載する。
  // 見出し同士の位置関係が一致した場合のみ、次の小見出しを出演者として扱う。
  if(!found.length&&venue==='Zepp Nagoya'&&raw.trim().startsWith('<')){
-  const headings=Array.from(raw.matchAll(/<(h[1-6])\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)).map(match=>({
+  const headings=Array.from(raw.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi)).map(match=>({
    level:Number(match[1].slice(1)),
-   text:match[2].replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\\s+/g,' ').trim()
+   text:match[2].replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim()
   }));
   const titleIndex=headings.findIndex(item=>item.text===title||venueEventTitleMatchScore(item.text,title)>=0.85);
   if(titleIndex>=0){
