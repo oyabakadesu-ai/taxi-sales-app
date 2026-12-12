@@ -1,7 +1,9 @@
 {
-  "version": "1.9.250",
-  "versionName": "1.9.250",
-  "versionCode": 336,
+  "version": "1.9.251",
+  "versionName": "1.9.251",
+  "versionCode": 337,
   "updatedAt": "2026-12-12",
-  "releaseNotes": "ホーム画面の起動負荷を軽減。非表示ページの集計・描画を後回しにし、イベント公式情報の取得とカレンダー描画はイベントページを開いた時だけ実行。アッシーのイベント連携は維持。"
+  "releaseNotes": "Androidの画面キャッシュをSHA-256で検証。同じバージョン番号のまま画面データが差し替わった場合も更新を検出し、不一致や破損したファイルは採用しない。",
+  "htmlSha256": "c9c795e3981b12564d66d34295c319d83c9dbf6e1f0c1c20d093c227bc967c8d",
+  "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }

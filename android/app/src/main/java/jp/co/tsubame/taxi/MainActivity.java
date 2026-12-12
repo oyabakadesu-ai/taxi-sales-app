@@ -60,6 +60,8 @@ public class MainActivity extends Activity {
   private static final String KEY_VERSION = "asset_version";
   private static final String KEY_HTML = "cached_html";
   private static final String KEY_JS = "cached_ocr_js";
+  private static final String KEY_HTML_SHA256 = "cached_html_sha256";
+  private static final String KEY_JS_SHA256 = "cached_ocr_js_sha256";
   private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
   private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
@@ -182,15 +184,24 @@ public class MainActivity extends Activity {
     String html=p.getString(KEY_HTML,null);
     String js=p.getString(KEY_JS,null);
     String cachedVersion=p.getString(KEY_VERSION,"0");
+    String cachedHtmlSha=p.getString(KEY_HTML_SHA256,null);
+    String cachedJsSha=p.getString(KEY_JS_SHA256,null);
     String installedVersion="0";
     try { installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
     catch(Exception ignored) {}
     String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
     String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+cachedVersion+" -->";
-    // APK更新直後に旧HTMLキャッシュが残っていても、版数マーカーが一致しなければ同梱HTMLを優先する。
+    boolean cacheIntegrityValid=false;
+    try {
+      cacheIntegrityValid=isSha256(cachedHtmlSha) && isSha256(cachedJsSha)
+          && html!=null && js!=null
+          && sha256(html).equalsIgnoreCase(cachedHtmlSha)
+          && sha256(js).equalsIgnoreCase(cachedJsSha);
+    } catch(IOException ignored) {}
+    // キャッシュは保存時に検証したSHA-256と実データが一致する場合だけ採用する。
     boolean cacheValid=html!=null && html.length()>=1000 && html.contains(helperTag)
         && html.contains(revisionMarker) && compareVersions(cachedVersion,installedVersion)>=0
-        && js!=null && js.length()>=100;
+        && js!=null && js.length()>=100 && cacheIntegrityValid;
     if(!cacheValid) {
       try { html=readAsset("www/index.html"); } catch(Exception e) { html="<h3>アプリを読み込めませんでした</h3>"; }
       try { js=readAsset("www/ocr-coordinate-map.js"); } catch(Exception ignored) { js=""; }
@@ -220,15 +231,27 @@ public class MainActivity extends Activity {
         org.json.JSONObject v=new org.json.JSONObject(manifest);
         String latest=v.getString("version");
         if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
+        String expectedHtmlSha=v.optString("htmlSha256","");
+        String expectedJsSha=v.optString("ocrCoordinateMapSha256","");
+        if(!isSha256(expectedHtmlSha) || !isSha256(expectedJsSha))
+          throw new IOException("更新マニフェストのSHA-256情報が不正です");
         SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
         String current=p.getString(KEY_VERSION,"0");
+        if(compareVersions(latest,current)<0)
+          throw new IOException("配布マニフェストが端末キャッシュより古いため、安全のため更新を中止しました");
         String cachedHtml=p.getString(KEY_HTML,null);
         String cachedJs=p.getString(KEY_JS,null);
         String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
         String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+latest+" -->";
+        boolean cachedHashesMatch=false;
+        try {
+          cachedHashesMatch=cachedHtml!=null && cachedJs!=null
+              && sha256(cachedHtml).equalsIgnoreCase(expectedHtmlSha)
+              && sha256(cachedJs).equalsIgnoreCase(expectedJsSha);
+        } catch(IOException ignored) {}
         boolean cachedAssetsInvalid=cachedHtml==null || cachedHtml.length()<1000
             || !cachedHtml.contains(helperTag) || !cachedHtml.contains(revisionMarker)
-            || cachedJs==null || cachedJs.length()<100;
+            || cachedJs==null || cachedJs.length()<100 || !cachedHashesMatch;
         if(cachedAssetsInvalid || compareVersions(latest,current)>0) {
           stage="アプリ画面データの取得";
           String cacheBuster="?rev="+latest+"&check="+System.currentTimeMillis();
@@ -237,7 +260,11 @@ public class MainActivity extends Activity {
           if(html==null || html.length()<1000 || !html.contains(helperTag) ||
              !html.contains(revisionMarker) || js==null || js.length()<100)
             throw new IOException("更新ファイルが不完全、または版数マーカーが一致しません");
+          if(!sha256(html).equalsIgnoreCase(expectedHtmlSha) || !sha256(js).equalsIgnoreCase(expectedJsSha))
+            throw new IOException("取得した更新ファイルのSHA-256がマニフェストと一致しません");
           boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
+              .putString(KEY_HTML_SHA256,expectedHtmlSha.toLowerCase(java.util.Locale.ROOT))
+              .putString(KEY_JS_SHA256,expectedJsSha.toLowerCase(java.util.Locale.ROOT))
               .putString(KEY_VERSION,latest).commit();
           if(!saved) throw new IOException("更新データを端末に保存できませんでした");
           // 使用中の画面を即時再読込すると未保存の入力が失われる可能性がある。
@@ -642,6 +669,21 @@ public class MainActivity extends Activity {
       byte[] buf=new byte[8192]; int n;
       while((n=in.read(buf))!=-1) out.write(buf,0,n);
       return out.toString("UTF-8");
+    }
+  }
+
+  private boolean isSha256(String value) {
+    return value!=null && value.matches("(?i)[0-9a-f]{64}");
+  }
+
+  private String sha256(String value) throws IOException {
+    try {
+      byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8"));
+      StringBuilder out=new StringBuilder(64);
+      for(byte b:digest) out.append(String.format(java.util.Locale.ROOT,"%02x",b & 0xff));
+      return out.toString();
+    } catch(Exception e) {
+      throw new IOException("SHA-256の計算に失敗しました",e);
     }
   }
 

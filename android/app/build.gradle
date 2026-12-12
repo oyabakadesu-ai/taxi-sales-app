@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.250 (home startup freeze fix and lazy page rendering)
+// Release build marker: Android 1.9.251 (verify cached screen assets with SHA-256)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -59,8 +59,8 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
-        versionCode 336
-        versionName '1.9.250'
+        versionCode 337
+        versionName '1.9.251'
     }
 
     signingConfigs {
@@ -86,4 +86,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.250 deferred home startup work and on-demand event refresh.
+// CI trigger: Android 1.9.251 verifies cached screen assets with SHA-256.
