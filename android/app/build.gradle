@@ -1,4 +1,4 @@
-// Release build marker: Android 1.9.244 (event TOP3 startup and per-venue recovery)
+// Release build marker: Android 1.9.245 (event TOP3 startup and per-venue recovery)
 plugins { id 'com.android.application' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
@@ -59,8 +59,8 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
-        versionCode 330
-        versionName '1.9.244'
+        versionCode 331
+        versionName '1.9.245'
     }
 
     signingConfigs {
@@ -86,4 +86,4 @@ android {
         }
     }
 }
-// CI trigger: Android 1.9.244 event TOP3 startup, isolated venue recovery and cache fallback.
+// CI trigger: Android 1.9.245 event TOP3 startup, isolated venue recovery and cache fallback.
