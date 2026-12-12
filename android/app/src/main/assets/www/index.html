@@ -4438,7 +4438,7 @@ function venueEventStructuredTimes(source,event){
  const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
  const combined=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i').exec(context);
  const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
- const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
+ let open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
  let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
  let finish=beforeLabel('試合終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
  // ラベルと時刻の近接関係を意味分類し、同じ項目に複数の公式記載がある場合は照合する。
