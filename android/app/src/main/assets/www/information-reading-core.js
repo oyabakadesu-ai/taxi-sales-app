@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  function normalize(value){
-  return String(value===null||value===undefined?'':value).normalize('NFKC').replace(/[\\s　]+/g,' ').trim();
+  return String(value===null||value===undefined?'':value).normalize('NFKC').replace(/[\s　]+/g,' ').trim();
  }
  function reconcile(candidates,normalizer){
   const list=(Array.isArray(candidates)?candidates:[]).filter(x=>x&&x.value!==null&&x.value!==undefined&&x.value!=='').map(x=>{
