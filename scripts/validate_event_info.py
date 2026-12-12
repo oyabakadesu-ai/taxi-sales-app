@@ -368,6 +368,7 @@ assert.strictEqual(venueEventDateMatches('2026 12.11 FRI ¥ellow Bucks Zepp Tour
 assert.strictEqual(venueEventDateMatches('2026 12.12 SAT ¥ellow Bucks Zepp Tour 2026', '2026-12-11'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!! 2025年開催', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('11/7(土) 開場15:30 開始18:00 YOASOBI ASIA TOUR 2026-2027','2026-11-07',true),true);
 assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
 assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
