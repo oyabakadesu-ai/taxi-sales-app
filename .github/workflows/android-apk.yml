@@ -59,11 +59,20 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/information-reading-core.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
           gradle = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          main_activity = pathlib.Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
+          if "web.loadUrl(BASE_URL);" not in main_activity:
+              raise SystemExit("Android startup must load the bundled APK HTML asset directly")
+          if "loadCachedOrBundled" in main_activity or "raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/" in main_activity:
+              raise SystemExit("Legacy remote HTML/JS updater must not override APK-bundled assets")
+          for cache_key in ("KEY_VERSION", "KEY_HTML", "KEY_JS", "KEY_HTML_SHA256", "KEY_JS_SHA256"):
+              if f".remove({cache_key})" not in main_activity:
+                  raise SystemExit(f"Legacy screen cache key is not cleared: {cache_key}")
           match = re.search(r"versionName\s+'([^']+)'", gradle)
           if not match:
               raise SystemExit("Android versionName missing")
