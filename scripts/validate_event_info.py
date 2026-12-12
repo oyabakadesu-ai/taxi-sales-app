@@ -170,6 +170,8 @@ for venue in (
 ):
     if "case '" + venue + "':" not in registered_parser:
         raise SystemExit("Registered venue-specific parser missing: " + venue)
+if "e.artists.join('、')" in html or "出演者：'+eventEscape(e.artists)" not in html:
+    raise SystemExit("Home TOP3 must render the performer field as a string without calling array methods")
 if "venueParseRegisteredVenueHtml(activePage.html,source.venue)" not in html:
     raise SystemExit("Event page must use registered-venue-specific extraction")
 if "venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||''" not in html:
@@ -446,6 +448,8 @@ assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
 assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
+assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN');
+assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026'}),'The Stylistics');
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'ポートメッセなごや'),true);
 const nmixx13 = venueEventStructuredTimes('2026年12月13日(日) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 愛知・クロコくんホール 開場16:00 開演17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-13'});
@@ -582,7 +586,37 @@ const cases = [
     source: '2026年12月12日(土) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 開場17:00 開演18:00',
     open: '17:00', start: '18:00', end: ''
   }
-];
+  ,
+  {
+    name: 'IGアリーナ BUMP OF CHICKEN',
+    title: 'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',
+    source: '2026年12月19日（土） BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis OPEN / START：17:00 / 18:00',
+    open: '17:00', start: '18:00', end: ''
+  },
+  {
+    name: 'バンテリンドーム YOASOBI',
+    title: 'YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
+    source: '11/7(土) 開場 15:30 ／ 開始 18:00 YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
+    open: '15:30', start: '18:00', end: ''
+  },
+  {
+    name: 'Zepp Nagoya Stylistics',
+    title: 'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',
+    source: '2026 12.14 MON スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026 [OPEN] 18:00 [START] 19:00',
+    open: '18:00', start: '19:00', end: ''
+  },
+  {
+    name: 'COMTEC PORTBASE',
+    title: 'GAKUSEI RUNWAY NAGOYA 2026 WINTER',
+    source: '2026年12月13日 GAKUSEI RUNWAY NAGOYA 2026 WINTER 優先入場 9:00 / OPEN 9:30 / START 10:00',
+    open: '09:30', start: '10:00', end: ''
+  },
+  {
+    name: 'Niterra',
+    title: '第104回市民会館名曲シリーズ',
+    source: '2026年12月1日(火) 第104回市民会館名曲シリーズ 開演18:45',
+    open: '', start: '18:45', end: ''
+  }];
 for (const item of cases) {
   const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:'2026-12-12'});
   assert.strictEqual(parsed.matched, true, item.name + ' date/title match');
