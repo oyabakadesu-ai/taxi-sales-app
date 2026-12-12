@@ -654,7 +654,7 @@ for required in (
     if required not in refresh_fn:
         raise SystemExit("Hidden page work must be lazy-loaded: " + required)
 historical_start = html.find("async function assistantRefreshHistoricalSpots")
-historical_end = html.find("\\nfunction assistantDateRange", historical_start)
+historical_end = html.find("\nfunction assistantDateRange", historical_start)
 historical = html[historical_start:historical_end]
 if historical_start < 0 or historical_end < 0 or "if(!el)return;" not in historical:
     raise SystemExit("Unused historical advice renderer must return before loading saved documents")
