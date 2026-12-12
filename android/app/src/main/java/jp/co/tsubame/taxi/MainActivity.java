@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
   private static final String KEY_HTML_SHA256 = "cached_html_sha256";
   private static final String KEY_JS_SHA256 = "cached_ocr_js_sha256";
   private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
+  private static final String KEY_WEBVIEW_CACHE_VERSION = "webview_cache_version";
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
   // APK includes native OCR/image-processing libraries; allow room for the full standalone package.
   private static final int MAX_APK_DOWNLOAD_BYTES = 256 * 1024 * 1024;
@@ -89,14 +90,44 @@ public class MainActivity extends Activity {
     s.setAllowFileAccessFromFileURLs(false);
     s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onPageStarted(WebView view,String url,Bitmap favicon){
+        super.onPageStarted(view,url,favicon);
+        android.util.Log.i("TsubameWebView","page start: "+url);
+      }
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
+        android.util.Log.i("TsubameWebView","page finished: "+url);
         webPageReady=true;
         web.evaluateJavascript("if(window.onAndroidWebViewReady)window.onAndroidWebViewReady();",null);
         deliverPendingChatGPTResult();
       }
+      @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
+        super.onReceivedError(view,request,error);
+        if(request!=null && request.isForMainFrame()){
+          android.util.Log.e("TsubameWebView","main-frame load error: "+request.getUrl()+" code="+error.getErrorCode()+" message="+error.getDescription());
+        }else if(request!=null){
+          android.util.Log.w("TsubameWebView","resource load error: "+request.getUrl()+" code="+error.getErrorCode()+" message="+error.getDescription());
+        }
+      }
+      @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
+        super.onReceivedHttpError(view,request,response);
+        if(request!=null && request.isForMainFrame()){
+          android.util.Log.e("TsubameWebView","main-frame HTTP error: "+request.getUrl()+" status="+response.getStatusCode());
+        }else if(request!=null && response.getStatusCode()>=400){
+          android.util.Log.w("TsubameWebView","resource HTTP error: "+request.getUrl()+" status="+response.getStatusCode());
+        }
+      }
     });
     web.setWebChromeClient(new WebChromeClient(){
+      @Override public boolean onConsoleMessage(ConsoleMessage message){
+        if(message!=null){
+          String line="JavaScript "+message.messageLevel()+": "+message.message()+" (line "+message.lineNumber()+", source "+message.sourceId()+")";
+          if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) android.util.Log.e("TsubameWebView",line);
+          else if(message.messageLevel()==ConsoleMessage.MessageLevel.WARNING) android.util.Log.w("TsubameWebView",line);
+          else android.util.Log.i("TsubameWebView",line);
+        }
+        return true;
+      }
       @Override public void onPermissionRequest(PermissionRequest request){
         runOnUiThread(() -> {
           boolean asksCamera=false;
@@ -192,6 +223,18 @@ public class MainActivity extends Activity {
         .remove(KEY_JS_SHA256)
         .commit();
     if(!cleared) android.util.Log.w("TsubameUpdater","旧画面キャッシュの整理に失敗しました。APK内の画面を読み込みます");
+
+    // APKの画面資産が更新されたときだけWebViewのリソースキャッシュを消す。
+    // clearCacheはWebViewのキャッシュのみを対象にし、localStorage/IndexedDBの日報・売上データは消さない。
+    String installedVersion="unknown";
+    try{ installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+    catch(PackageManager.NameNotFoundException e){ android.util.Log.w("TsubameWebView","アプリ版数を取得できません",e); }
+    String cachedVersion=p.getString(KEY_WEBVIEW_CACHE_VERSION,"");
+    if(!installedVersion.equals(cachedVersion)){
+      web.clearCache(true);
+      p.edit().putString(KEY_WEBVIEW_CACHE_VERSION,installedVersion).commit();
+      android.util.Log.i("TsubameWebView","WebView resource cache cleared for app version "+installedVersion+"; app data preserved");
+    }
     web.loadUrl(BASE_URL);
   }
 
