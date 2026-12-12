@@ -3987,8 +3987,9 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const semanticClass=/(?:event|schedule|performance|program|concert|live|公演|催事)/i.test(className+' '+String(node&&node.getAttribute&&node.getAttribute('data-type')||''));
  const tableRow=tag==='tr'&&cells>=2&&dateInNode,semanticCard=semanticClass&&dateInNode,detailLinkCard=dateInNode&&validLinks.length===1;
  const multiDayCard=extra.method==='official-multi-day-card'&&dateInNode&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1);
+ const structuralEvidence=explicitDateLink||tableRow||semanticCard||detailLinkCard||multiDayCard;
  const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':semanticClass?'official-event-card':multiDayCard?'official-multi-day-card':'official-detail-link';
- const evidence={version:1,method,dateKey,title,verified:!hasOtherTitle,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit?String(extra.dateText||'').slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
+ const evidence={version:1,method,dateKey,title,verified:!hasOtherTitle&&structuralEvidence,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit?String(extra.dateText||'').slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
  const check=window.TSUBAME_INFORMATION_READER
   ?window.TSUBAME_INFORMATION_READER.verifyEvidence({fields:{dateKey,title},requiredFields:['dateKey','title'],evidence,identityFields:['dateKey','title'],allowedMethods:['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card']})
   :{verified:false};
