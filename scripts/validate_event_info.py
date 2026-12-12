@@ -161,6 +161,26 @@ for required in (
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
 
+# Registered venue pages have independent extraction branches, in addition to the common safe fallback.
+registered_parser = extract_function("venueParseRegisteredVenueHtml")
+for venue in (
+    "IGアリーナ", "バンテリンドーム ナゴヤ", "ポートメッセなごや",
+    "Aichi Sky Expo", "クロコくんホール", "Zepp Nagoya",
+    "COMTEC PORTBASE", "Niterra日本特殊陶業市民会館", "センチュリーホール",
+):
+    if "case '" + venue + "':" not in registered_parser:
+        raise SystemExit("Registered venue-specific parser missing: " + venue)
+if "venueParseRegisteredVenueHtml(activePage.html,source.venue)" not in html:
+    raise SystemExit("Event page must use registered-venue-specific extraction")
+if "venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||''" not in html:
+    raise SystemExit("Official page artist data must survive event normalization")
+if "open:openTime" not in html or "ev.openTime" not in html:
+    raise SystemExit("Venue-specific extracted opening times must be retained")
+artist_parser = extract_function("venueEventArtistNames")
+for required in ('[itemprop="performer"]', '[class*="artist"]', '[class*="performer"]', '[data-artist]'):
+    if required not in artist_parser:
+        raise SystemExit("Performer extraction must inspect structured and venue-specific artist fields: " + required)
+
 # APK builds run automatically for relevant changes on main; release publication
 # follows a successful build only when the stable signing key is available.
 build_guard = re.search(
