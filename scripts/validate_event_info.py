@@ -653,9 +653,14 @@ for required in (
 ):
     if required not in refresh_fn:
         raise SystemExit("Hidden page work must be lazy-loaded: " + required)
-historical = extract_function("assistantRefreshHistoricalSpots")
-if "if(!el)return;" not in historical:
+historical_start = html.find("async function assistantRefreshHistoricalSpots")
+historical_end = html.find("\\nfunction assistantDateRange", historical_start)
+historical = html[historical_start:historical_end]
+if historical_start < 0 or historical_end < 0 or "if(!el)return;" not in historical:
     raise SystemExit("Unused historical advice renderer must return before loading saved documents")
+advice = extract_function("renderEventAssistantAdvice")
+if "e.stale?'（前回取得情報・再確認中）':''" not in advice:
+    raise SystemExit("Cached event information without a fresh verification timestamp must be visibly marked stale")
 if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
     raise SystemExit("Noncritical home network refreshes must start after the first UI render")
 print("Home startup lazy-loading and event-cache performance checks passed")
