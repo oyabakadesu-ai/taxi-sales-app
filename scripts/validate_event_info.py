@@ -153,8 +153,8 @@ if "https://www.zepp.co.jp/hall/nagoya/" not in html:
     raise SystemExit("Zepp source must use the official hall schedule page")
 if 'detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")' not in java:
     raise SystemExit("Winter Sports organizer page must be fetched as a trusted official detail source")
-if "text.includes(linkText)" not in html:
-    raise SystemExit("Zepp event parser must bind the title link to its dated parent card")
+if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "venueEventEvidenceFromNode(dateKey,title,node,venue,explicitEvidence)" not in html:
+    raise SystemExit("Zepp event candidates must be tied to one dated official detail link in a verified card")
 event_renderer = extract_function("renderVenueEventPages")
 if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
