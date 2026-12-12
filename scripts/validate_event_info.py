@@ -44,8 +44,8 @@ if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventPr
     raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
 if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
     raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-if "renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
-    raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
+if "nagoyaVenueEventPartialResults.push(item)" not in html:
+    raise SystemExit("Partial venue payloads must be collected until the final combined response")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
 if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
