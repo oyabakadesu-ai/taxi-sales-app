@@ -55,6 +55,10 @@ if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in 
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
+if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not in artist_parser or "const m=/(?:出演者一覧" not in artist_parser:
+    raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
+if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
+    raise SystemExit("Performer extraction must never infer an artist from the event title")
 if "前回取得：" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
 
@@ -454,10 +458,14 @@ const artistMerge = dedupeVenueEventRecords([
 ]);
 assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
-assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
-assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
-assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN');
-assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026'}),'The Stylistics');
+assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',venue:'Zepp Nagoya'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis 公演名 BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis アーティスト BUMP OF CHICKEN 日時 2026年12月19日',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN','explicit official artist field should be read');
+assert.strictEqual(venueEventArtistNames('<html><body><h2>Billboard Live presents The Stylistics Japan Tour 2026</h2><h3>スタイリスティックス</h3><p>時間 [OPEN] 18:00 [START] 19:00</p></body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',venue:'Zepp Nagoya'}),'スタイリスティックス','Zepp official performer subheading should be read');
+assert.strictEqual(venueEventArtistNames('NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” (NMIXX) 開場時間 17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール'}),'NMIXX','Croco-kun official parenthetical performer should be read');
+
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'ポートメッセなごや'),true);
 const nmixx13 = venueEventStructuredTimes('2026年12月13日(日) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 愛知・クロコくんホール 開場16:00 開演17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-13'});
@@ -554,42 +562,49 @@ assert.strictEqual(nmixxOfficialTimes.start,'18:00');
 const cases = [
   {
     name: 'M!LK',
+    dateKey: '2026-12-12',
     title: 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',
     source: '2026年12月12日(土) M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」 開場16:00 開演17:00',
     open: '16:00', start: '17:00', end: ''
   },
   {
     name: 'ロボットSI競技会',
+    dateKey: '2026-12-12',
     title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
     source: '2026年12月12日(土) 第5回高校生ロボットシステムインテグレーション競技会 午前9時30分から午後5時まで',
     open: '', start: '09:30', end: '17:00'
   },
   {
     name: 'あいちロボフェス',
+    dateKey: '2026-12-12',
     title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
     source: '2026年12月12日(土) あいちロボフェス 10:00〜17:00',
     open: '', start: '10:00', end: '17:00'
   },
   {
     name: 'チャレンジ創造コンテスト',
+    dateKey: '2026-12-12',
     title: '第14回全国少年少女チャレンジ創造コンテスト',
     source: '2026年12月12日(土) 第14回全国少年少女チャレンジ創造コンテスト 午前9時50分から午後5時まで 一般来場者開場：午前9時',
     open: '09:00', start: '09:50', end: '17:00'
   },
   {
     name: '冬スポ',
+    dateKey: '2026-12-12',
     title: '冬スポ!! WINTER SPORTS FESTA SEASON 26',
     source: '12.12 土 冬スポ!! WINTER SPORTS FESTA SEASON 26 11:00-20:00 上記の終了時刻は最終入場時刻です。',
     open: '', start: '11:00', end: '20:00', endType: 'last-admission'
   },
   {
     name: 'B.LEAGUE',
+    dateKey: '2026-12-12',
     title: 'りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ',
     source: '2026.12.12 りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ 13:05 TIP OFF 15:10頃 試合終了',
     open: '', start: '13:05', end: '15:10'
   },
   {
     name: 'NMIXX',
+    dateKey: '2026-12-12',
     title: 'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',
     source: '2026年12月12日(土) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 開場17:00 開演18:00',
     open: '17:00', start: '18:00', end: ''
@@ -597,36 +612,41 @@ const cases = [
   ,
   {
     name: 'IGアリーナ BUMP OF CHICKEN',
+    dateKey: '2026-12-19',
     title: 'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',
     source: '2026年12月19日（土） BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis OPEN / START：17:00 / 18:00',
     open: '17:00', start: '18:00', end: ''
   },
   {
     name: 'バンテリンドーム YOASOBI',
+    dateKey: '2026-11-07',
     title: 'YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
     source: '11/7(土) 開場 15:30 ／ 開始 18:00 YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
     open: '15:30', start: '18:00', end: ''
   },
   {
     name: 'Zepp Nagoya Stylistics',
+    dateKey: '2026-12-14',
     title: 'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',
     source: '2026 12.14 MON スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026 [OPEN] 18:00 [START] 19:00',
     open: '18:00', start: '19:00', end: ''
   },
   {
     name: 'COMTEC PORTBASE',
+    dateKey: '2026-12-13',
     title: 'GAKUSEI RUNWAY NAGOYA 2026 WINTER',
     source: '2026年12月13日 GAKUSEI RUNWAY NAGOYA 2026 WINTER 優先入場 9:00 / OPEN 9:30 / START 10:00',
     open: '09:30', start: '10:00', end: ''
   },
   {
     name: 'Niterra',
+    dateKey: '2026-12-01',
     title: '第104回市民会館名曲シリーズ',
     source: '2026年12月1日(火) 第104回市民会館名曲シリーズ 開演18:45',
     open: '', start: '18:45', end: ''
   }];
 for (const item of cases) {
-  const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:'2026-12-12'});
+  const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:item.dateKey});
   assert.strictEqual(parsed.matched, true, item.name + ' date/title match');
   assert.strictEqual(parsed.open, item.open, item.name + ' opening');
   assert.strictEqual(parsed.start, item.start, item.name + ' start');
@@ -640,7 +660,7 @@ result = venueEventStructuredTimes(
 assert.strictEqual(result.start, '');
 assert.strictEqual(result.end, '');
 assert.strictEqual(result.endInvalid, false);
-console.log('Six Dec 12 event fixtures, Japanese AM/PM, split dates and time-range safety passed');
+console.log('Venue-specific event fixtures, Japanese time formats and date/time safety passed');
 console.log('Event parser and status regression tests passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
