@@ -191,7 +191,9 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-helpers = "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
+reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
+reader_source = reader_path.read_text(encoding="utf-8")
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
     for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
