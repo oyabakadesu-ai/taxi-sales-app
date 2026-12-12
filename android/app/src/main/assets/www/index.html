@@ -2,7 +2,7 @@
 <!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.243 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.244 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -3938,6 +3938,15 @@ function refreshNagoyaEvents(force){
  if(status)status.textContent='このアプリの更新が必要です。最新版に更新してから再度お試しください。';
  if(list)list.innerHTML='<div class="muted">イベント情報を取得する機能がまだ有効になっていません。</div>';
 }
+function onAndroidWebViewReady(){
+ if(nagoyaEventsInitialRefreshStarted)return;
+ nagoyaEventsInitialRefreshStarted=true;
+ // WebViewの読み込み完了後にAndroidブリッジ経由の公式情報取得を開始する。
+ loadEventCalendarCache();
+ renderEventCalendar();
+ renderNagoyaHomeEventTop3();
+ refreshNagoyaEvents(true);
+}
 function venueUpcomingSnippets(raw,venue){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const today=new Date();today.setHours(0,0,0,0);
@@ -4594,6 +4603,7 @@ let eventCalendarMonthOffset=0,eventCalendarSelectedDate='';
 let tsubameEventRecords=[];
 let nagoyaEventsFetchInFlight=false;
 let nagoyaEventsFetchTimeout=null;
+let nagoyaEventsInitialRefreshStarted=false;
 let nagoyaEventsActiveRequestId='';
 let nagoyaEventsRequestSequence=0;
 let nagoyaVenueEventPartialResults=[];
@@ -4856,6 +4866,8 @@ function renderVenueEventPages(requestId,payload,isPartial){
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
  let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
+  let venueFailureCounted=false;
+  try{
   const page=data.find(x=>x.venue===source.venue);
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
   const previousCandidate=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
@@ -4863,7 +4875,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
   const previousAge=Date.now()-previousSavedAt;
   const previous=previousCandidate&&Number.isFinite(previousSavedAt)&&previousAge>=0&&previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS?previousCandidate:null;
   const expiredCache=!!previousCandidate&&!previous;
-  if(freshPage)success++;else if(!isPartial)failedVenues++;
+  if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}
   if(!freshPage&&previous){
    activePage=previous;stale=true;usingCache++;
   }
@@ -4959,7 +4971,13 @@ function renderVenueEventPages(requestId,payload,isPartial){
   else if(!snippets.length)content='<p class="muted" style="margin:7px 0">対象期間内に開催予定のイベントはありません。</p>';
   if(snippets.length)content+='<ul style="margin:8px 0;padding-left:20px">'+snippets.map(x=>'<li style="margin:7px 0;line-height:1.55">'+eventEscape(x.label)+'<div class="muted" style="margin-top:3px">'+eventEscape(venueEventTimeInfo((venueFindEventDetailPage(activePage&&activePage.detailPages,x)||{}).html||activePage.html||activePage.text,x))+'</div></li>').join('')+'</ul>';
   cards.push('<section style="border:1px solid #dce4e9;border-radius:10px;padding:12px;background:#fff;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div>'+content+'<a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
+  }catch(venueError){
+   if(!venueFailureCounted){failedVenues++;venueFailureCounted=true;}
+   const detail=String(venueError&&venueError.message||venueError||'不明なエラー').slice(0,180);
+   cards.push('<section style="border:1px solid #e4c8c5;border-radius:10px;padding:12px;background:#fff8f7;margin:8px 0"><div style="font-size:15px;font-weight:750">'+eventEscape(source.venue)+'</div><p class="muted" style="margin:7px 0">この会場の情報処理でエラーが発生しました。他の会場の情報は引き続き表示します。<br>詳細：'+eventEscape(detail)+'</p><a href="#" data-url="'+eventEscape(source.url)+'" onclick="openVenueEventSource(this.dataset.url);return false" style="font-size:13px">公式情報を開く</a></section>');
+  }
  }
+ // 会場ごとの失敗を分離し、1会場の例外で残りの会場やホームTOP3を止めない。
  // 会場ごとに作成した9件の登録会場カードを一覧へ反映する（部分取得時も取得状況を表示）。
  list.innerHTML=cards.join('');
  updateNagoyaEventsMoreButton();
@@ -4977,7 +4995,10 @@ function renderVenueEventPages(requestId,payload,isPartial){
  }catch(error){
   const status=document.getElementById('nagoyaLocalEventHint');
   const list=document.getElementById('nagoyaVenueEventsList');
-  if(status)status.textContent='イベント情報の画面反映中にエラーが発生しました。保存済み情報は保持しています。再度更新してください。';
+  const detail=String(error&&error.message||error||'不明なエラー').slice(0,180);
+  if(status)status.textContent='イベント情報の画面反映中にエラーが発生しました。保存済み情報は保持しています。詳細：'+detail+'。再度更新してください。';
+  // 全体描画で予期しない例外が起きても、保存済みイベントからホームTOP3を再描画する。
+  try{renderNagoyaHomeEventTop3('<div class="empty">一部のイベント情報を処理できませんでした。保存済み情報を表示しています。</div>');renderEventCalendar();}catch(recoveryError){}
   if(list&&!list.children.length)list.innerHTML='<div class="empty">イベント情報を表示できませんでした。再度更新してください。</div>';
  }finally{
   if(!isPartial){
@@ -6638,7 +6659,7 @@ restoreEntryDraft();
 updateEntryBusinessHours();refresh();
 assistantRefreshHistoricalSpots();
 assistantRefreshCurrentAdvice();
-refreshNagoyaEvents(true);
+// イベント情報はAndroid WebViewの読み込み完了通知後に自動取得する。
 refreshNagoyaShipArrivals();
 refreshRailDisruptions(true);
 if(!railDisruptionAutoTimer)railDisruptionAutoTimer=setInterval(()=>{if(!document.hidden)refreshRailDisruptions(false)},5*60*1000);
