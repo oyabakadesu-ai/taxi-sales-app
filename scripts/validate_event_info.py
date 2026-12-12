@@ -696,7 +696,7 @@ print("Automatic home TOP3 startup and per-venue event failure isolation checks 
 receive = extract_function("receiveVenueEventPage")
 if "updateVenueEventProgress(requestId,completed,total);" not in receive:
     raise SystemExit("Each venue response must still update visible fetch progress")
-if "renderVenueEventPages(" in receive:
+if "renderVenueEventPages(requestId" in receive:
     raise SystemExit("Partial venue responses must not trigger repeated full-page parsing/rendering")
 if "最終応答 renderVenueEventPages(...,false) の1回だけ" not in receive:
     raise SystemExit("Event rendering must be deferred until the final combined venue response")
