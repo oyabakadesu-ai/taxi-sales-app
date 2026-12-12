@@ -3950,95 +3950,40 @@ function onAndroidWebViewReady(){
 function venueUpcomingSnippets(raw,venue){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
  const today=new Date();today.setHours(0,0,0,0);
- const yearNow=today.getFullYear(),found=[];
- let contextYear=yearNow,contextMonth=0;
- const fullDate=/(?<!\\d)(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})(?!\d)日?/g;
- const monthDay=/(?<![\d/])(\d{1,2})[./月](\d{1,2})日?(?![\d])/g;
- const dayOnly=/^\s*(\d{1,2})日(?:\s*[（(]|$)/;
+ const nowYear=today.getFullYear(),found=[];let contextYear=nowYear,contextMonth=0;
  const monthHeading=/^(20\d{2})年\s*(\d{1,2})月$|^\s*(20\d{2})\s+(\d{1,2})\s*$/;
- const noise=/^(イベント|event|schedule|スケジュール|公演情報|開催日程|一覧|トップ|ホーム|お知らせ|アクセス|チケット|お問い合わせ|詳細|公式サイト)$/i;
- const timeOnly=/^(?:(?:開場|開演|開始|OPEN|START|時間)[：:]?\s*|[0-2]?\d[:：][0-5]\d|[0-2]?\d時(?:[0-5]?\d分)?)(?:\s|$)/i;
- const navNoise=/(?:Zeppホールネットワーク|SCHEDULE|FLOOR\s*GUIDE|HALL\s*GOODS|FAQ|ACCESS|JOBS|チケット|アクセス|お問い合わせ|施設案内|利用案内|クロコくんホール|多目的ホール|さまざまな催し|音楽を楽しむ場)/i;
- const calendarNoise=/(?:20\d{2}\s+\d{1,2}\s*){3,}/;
- function cleanTitle(value){
-  return String(value||'').replace(/(?:Zeppホールネットワーク|SCHEDULE|FLOOR\s*GUIDE|HALL\s*GOODS|FAQ|ACCESS|JOBS)/ig,' ')
-   .replace(/[（(][日月火水木金土祝][)）]/g,' ')
-   .replace(/^(?:開場|開演|開始|OPEN|START)\s*[:：]?\s*[0-2]?\d[:：][0-5]\d\s*/i,'')
-   .replace(/^[年月日曜日()（）\s・,，.\-／/]+/,'')
-   .replace(/^\s*(?:TODAY(?:'S)?|本日開催)\s*/i,' ')
-   .replace(/^(開催|公演|イベント)\s*/,'').replace(/\s+/g,' ').trim();
+ const datePattern=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?|(?<![\d/])(\d{1,2})[./月](\d{1,2})日?|^\s*(\d{1,2})日/;
+ const clean=value=>String(value||'').replace(/(?:20\d{2})[./年\s-]\d{1,2}[./月\s-]\d{1,2}日?/g,' ').replace(/\d{1,2}[./月]\d{1,2}日?/g,' ').replace(/^\d{1,2}日/,' ').replace(/(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/ig,' ').replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：／/\-\s]+/,'').trim();
+ const add=(year,month,day,title,line)=>{
+  const date=new Date(year,month-1,day);
+  if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day)return;
+  const oldest=new Date(today);oldest.setDate(oldest.getDate()-365);const newest=new Date(today);newest.setDate(newest.getDate()+365);
+  if(date<oldest||date>newest)return;
+  title=clean(title).slice(0,160);if(!isVenueEventTitleCandidate(title,venue))return;
+  const dateKey=[year,String(month).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
+  const evidence=venueEventEvidenceFromTextLine(dateKey,title,line);
+  if(!evidence||found.some(x=>x.dateKey===dateKey&&x.title===title))return;
+  found.push({dateKey,title,label:month+'月'+day+'日　'+title,evidence});
+ };
+ for(const line of lines){
+  const heading=monthHeading.exec(line);if(heading){contextYear=Number(heading[1]||heading[3]);contextMonth=Number(heading[2]||heading[4]);continue;}
+  const match=datePattern.exec(line);if(!match)continue;
+  let year,month,day,dateEnd;
+  if(match[1]){year=Number(match[1]);month=Number(match[2]);day=Number(match[3]);dateEnd=match.index+match[0].length;}
+  else if(match[4]){year=contextYear;month=Number(match[4]);day=Number(match[5]);dateEnd=match.index+match[0].length;}
+  else if(match[6]&&contextMonth){year=contextYear;month=contextMonth;day=Number(match[6]);dateEnd=match.index+match[0].length;}
+  else continue;
+  const after=clean(line.slice(dateEnd)),before=clean(line.slice(0,match.index));
+  const title=isVenueEventTitleCandidate(after,venue)?after:(isVenueEventTitleCandidate(before,venue)?before:'');
+  if(title)add(year,month,day,title,line);
  }
- function usableTitle(value){
-  const t=cleanTitle(value);
-  return t.length>=4&&!noise.test(t)&&!timeOnly.test(t)&&!navNoise.test(t)&&!/^(NGK|日本ガイシ|Zepp Nagoya)$/i.test(t)&&!/^(?:20\d{2}\s*)+$/.test(t)&&!calendarNoise.test(t)&&!/^20\d{2}\s+\d{1,2}$/.test(t);
- }
- function hasDate(line){
-  return /(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?|(?<![\d/])\d{1,2}[./月]\d{1,2}日?|^\s*\d{1,2}日(?:\s*[（(]|$)/.test(line);
- }
- function addEvent(year,month,day,titleText){
-  if(month<1||month>12||day<1||day>31)return;
-  let date=new Date(year,month-1,day);
-  if(date.getMonth()!==month-1||date.getDate()!==day)return;
-  if(date<today&&year===yearNow&&today.getMonth()>=9&&month<=3)date=new Date(yearNow+1,month-1,day);
-  if(date<today)return;
-  const title=cleanTitle(titleText).slice(0,100);
-  if(!usableTitle(title))return;
-  const dateKey=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const label=(date.getMonth()+1)+'月'+date.getDate()+'日　'+title;
-  if(!found.some(x=>x.dateKey===dateKey&&x.label===label))found.push({dateKey,label});
- }
- function findTitle(line,matchEnd,index){
-  // 日付の前にあるカレンダー年月リンクを捨て、日付の後ろにあるイベント名を優先する。
-  const suffix=cleanTitle(line.slice(matchEnd).replace(/^[\s　|｜:：・,，/.-]+/,''));
-  if(usableTitle(suffix))return suffix;
-  for(let j=index+1;j<Math.min(lines.length,index+7);j++){
-   const candidate=lines[j];
-   if(hasDate(candidate))break;
-   if(navNoise.test(candidate)||calendarNoise.test(candidate)||/^(日時|イベント名|お問い合わせ先|開催日|開場|開演|OPEN|START)/i.test(candidate))continue;
-   if(usableTitle(candidate))return cleanTitle(candidate);
-  }
-  // 一部の会場は「イベント名 → 日付」の順でテキスト化されるため、直前行も確認する。
-  for(let j=index-1;j>=Math.max(0,index-2);j--){
-   const candidate=lines[j];
-   if(hasDate(candidate))break;
-   if(usableTitle(candidate))return cleanTitle(candidate);
-  }
-  return '';
- }
- for(let i=0;i<lines.length;i++){
-  const line=lines[i];
-  const heading=monthHeading.exec(line);
-  if(heading){contextYear=Number(heading[1]||heading[3]);contextMonth=Number(heading[2]||heading[4]);continue;}
-  if(calendarNoise.test(line)&&!/(B\.?LEAGUE|コンサート|公演|ライブ|大会|試合|イベント)/i.test(line))continue;
-  let matches=[...line.matchAll(fullDate)];
-  if(matches.length){
-   for(const m of matches){
-    const title=findTitle(line,m.index+m[0].length,i);
-    addEvent(Number(m[1]),Number(m[2]),Number(m[3]),title);
-   }
-   continue;
-  }
-  matches=[...line.matchAll(monthDay)];
-  if(matches.length){
-   for(const m of matches){
-    const title=findTitle(line,m.index+m[0].length,i);
-    addEvent(contextYear,Number(m[1]),Number(m[2]),title);
-   }
-   continue;
-  }
-  const day=dayOnly.exec(line);
-  if(day&&contextMonth){
-   const title=findTitle(line,day[0].length,i);
-   addEvent(contextYear,contextMonth,Number(day[1]),title);
-  }
- }
- return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
+ return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
 }
 function venueParseOfficialHtml(html,venue){
  const today=new Date();today.setHours(0,0,0,0);
  const nowYear=today.getFullYear(),nowMonth=today.getMonth()+1,found=[];
  let contextYear=0,contextMonth=0;
- const fullRe=/(?<!\\d)(20\d{2})\s*[./年-]\s*(\d{1,2})[./月-]\s*(\d{1,2})日?/;
+ const fullRe=/(?<!\d)(20\d{2})\s*[./年-]\s*(\d{1,2})[./月-]\s*(\d{1,2})日?/;
  const zeppDateRe=/(20\d{2})\s+(\d{1,2})[./](\d{1,2})/;
  const monthDayRe=/(?<![\d])([0-1]?\d)[./月]([0-3]?\d)日?/;
  const dayRe=/(?:^|[・･、,，\s　])([0-3]?\d)日(?:[（(]|[\s　]|$)/;
@@ -4125,7 +4070,7 @@ function venueParseOfficialHtml(html,venue){
  }
  function artsDatesFromContainer(value){
   const text=decodeText(value).replace(/\s+/g,' ').trim(),dates=[];
-  const full=[...text.matchAll(/(?<!\\d)(20\d{2})年\s*([01]?\d)月\s*([0-3]?\d)日?/g)];
+  const full=[...text.matchAll(/(?<!\d)(20\d{2})年\s*([01]?\d)月\s*([0-3]?\d)日?/g)];
   function push(y,m,d){
    y=Number(y);m=Number(m);d=Number(d);
    if(!y||m<1||m>12||d<1||d>31)return;
@@ -4276,11 +4221,50 @@ function isVenueEventTitleCandidate(value,venue){
  if(/^(?:MORE\s+NEWS|NEWS|OTHER|SPORTS|スポーツ|ホール[A-ZＡ-Ｚ0-9０-９]+|イベント|公演|開催情報|イベント一覧|公演一覧|スケジュール|SCHEDULE|詳細|こちら|もっと見る|公式サイト|READ MORE|施設案内|会場案内)$/i.test(title))return false;
  if(/^(?:\d{1,4})?20\d{2}年\s*\d{1,2}月\s*\d{1,2}日/.test(title))return false;
  if(/^(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Nagoya|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)$/i.test(title))return false;
- if(/^(?:IGアリーナ|バンテリンドーム(?: ナゴヤ)?|ポートメッセなごや|Aichi Sky Expo|クロコくんホール|COMTEC PORTBASE|Niterra日本特殊陶業市民会館|センチュリーホール|名古屋国際会議場)$/i.test(title))return false;
- if(/^(?:アクセス|交通アクセス|お問い合わせ|利用案内|施設概要|フロアガイド|チケット|ニュース|お知らせ|グッズ|オンラインショップ|出演者一覧|公演一覧)$/i.test(title))return false;
+ if(/^(?:IGアリーナ|バンテリンドーム(?: ナゴヤ)?|ポートメッセなごや|Aichi Sky Expo|クロコくんホール|COMTEC PORTBASE|Niterra日本特殊陶業市民会館|センチュリーホール)$/i.test(title))return false;
+ if(/^(?:アクセス|交通アクセス|お問い合わせ|利用案内|施設概要|フロアガイド|チケット|ニュース|お知らせ|グッズ|オンラインショップ|出演者一覧|公演一覧|NEWS|OTHER|SPORTS)$/i.test(title))return false;
  if(/(?:オフィシャルグッズ|オンラインショップ|閉鎖のお知らせ|アパレルブランド|MORE NEWS|Zeppが)/i.test(title))return false;
  if(/^(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/i.test(title))return false;
  return true;
+}
+function venueEventEvidenceHasDate(value,dateKey){
+ const parts=String(dateKey||'').split('-').map(Number);
+ if(parts.length!==3||!parts.every(Number.isFinite))return false;
+ const [year,month,day]=parts,text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
+ const forms=[year+'年'+month+'月'+day+'日',year+'/'+month+'/'+day,year+'.'+month+'.'+day,year+'-'+month+'-'+day,month+'月'+day+'日',month+'/'+day,month+'.'+day,day+'日'];
+ return forms.some(form=>text.includes(form));
+}
+function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
+ const extra=explicit&&typeof explicit==='object'?explicit:{};
+ const tag=String(node&&node.tagName||'').toLowerCase(),className=String(node&&node.className||'');
+ const text=String(node&&node.textContent||'').replace(/\s+/g,' ').trim();
+ const links=node&&node.querySelectorAll?Array.from(node.querySelectorAll('a[href]')):[];
+ const validLinks=links.filter(link=>!isVenueNavigationHref(link.getAttribute('href'))&&isVenueEventTitleCandidate(link.textContent,venue));
+ const titleNodes=node&&node.querySelectorAll?Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
+ const titles=[...new Set(titleNodes.map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue)))];
+ const hasOtherTitle=titles.some(value=>value!==title&&venueEventTitleMatchScore(value,title)<0.85);
+ const dateInNode=venueEventEvidenceHasDate(text,dateKey),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey);
+ const explicitHref=String(extra.href||'').trim();
+ const explicitDateLink=extra.method==='official-date-detail-link'&&dateInExplicit&&!!explicitHref&&!isVenueNavigationHref(explicitHref);
+ const cells=node&&node.querySelectorAll?node.querySelectorAll(':scope > th,:scope > td').length:0;
+ const semanticClass=/(?:event|schedule|performance|program|concert|live|公演|催事)/i.test(className+' '+String(node&&node.getAttribute&&node.getAttribute('data-type')||''));
+ const tableRow=tag==='tr'&&cells>=2&&dateInNode,semanticCard=semanticClass&&dateInNode,detailLinkCard=dateInNode&&validLinks.length===1;
+ const multiDayCard=extra.method==='official-multi-day-card'&&dateInNode&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1);
+ const verified=!hasOtherTitle&&(explicitDateLink||tableRow||semanticCard||detailLinkCard||multiDayCard);
+ if(!verified)return null;
+ const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':semanticClass?'official-event-card':multiDayCard?'official-multi-day-card':'official-detail-link';
+ return {version:1,method,dateKey,title,verified:true,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit?String(extra.dateText||'').slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
+}
+function venueEventEvidenceFromTextLine(dateKey,title,line){
+ if(!isVenueEventTitleCandidate(title,'')||!venueEventEvidenceHasDate(line,dateKey))return null;
+ return {version:1,method:'official-text-line',dateKey,title,verified:true,dateText:String(line||'').slice(0,240)};
+}
+function isTrustedVenueEventRecord(record){
+ if(!record||Number(record.evidenceVersion)<3)return false;
+ const evidence=record.evidence;
+ if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
+ if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
+ return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card','official-text-line'].includes(evidence.method);
 }
 function isVenueNavigationHref(value){
  const href=String(value||'').trim().toLowerCase();
@@ -4288,7 +4272,7 @@ function isVenueNavigationHref(value){
  return /(?:news|column|goods|shop|access|about|facility|hall\/(?!nagoya)|\/hall\/(?:asia|divercity|fukuoka|haneda|kuala|namba|sapporo|shinjuku|yokohama))/i.test(href);
 }
 function venueParseRegisteredVenueHtml(html,venue){
- const base=venue==='Zepp Nagoya'?[]:venueParseOfficialHtml(html,venue);
+ const base=[]; // 全文テキストの汎用抽出は別会場リンク・ニュースを拾うため使わない。
  const result=Array.isArray(base)?base.slice():[];
  if(!html||!String(html).trim().startsWith('<'))return result;
  try{
@@ -4313,15 +4297,15 @@ function venueParseRegisteredVenueHtml(html,venue){
   const dateKeys=value=>{
    const text=String(value||'').replace(/\s+/g,' ');
    const found=[];
-   const full=/(?<!\\d)(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*(?:月|[./-])\s*(\d{1,2})日?/g;
+   const full=/(?<!\d)(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*(?:月|[./-])\s*(\d{1,2})日?/g;
    let m;
    while((m=full.exec(text)))found.push(validDate(m[1],m[2],m[3]));
    if(!found.length){
-    const zepp=/(?<!\\d)(20\d{2})\s+(\d{1,2})[./](\d{1,2})/g;
+    const zepp=/(?<!\d)(20\d{2})\s+(\d{1,2})[./](\d{1,2})/g;
     while((m=zepp.exec(text)))found.push(validDate(m[1],m[2],m[3]));
    }
    if(!found.length){
-    const spaced=/(?<!\\d)(20\d{2})\s+(\d{1,2})\s+(\d{1,2})(?=\s|[（(]|$)/g;
+    const spaced=/(?<!\d)(20\d{2})\s+(\d{1,2})\s+(\d{1,2})(?=\s|[（(]|$)/g;
     while((m=spaced.exec(text)))found.push(validDate(m[1],m[2],m[3]));
    }
    if(!found.length){
@@ -4355,13 +4339,15 @@ function venueParseRegisteredVenueHtml(html,venue){
    if(unique.length>1)return '';
    return unique[0]||'';
   };
-  const add=(dateKey,title,node)=>{
+  const add=(dateKey,title,node,explicitEvidence)=>{
    title=cleanTitle(title);
    if(!dateKey||!isVenueEventTitleCandidate(title,venue))return;
+   const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,explicitEvidence);
+   if(!evidence)return;
    const text=textOf(node);
    const times=venueEventStructuredTimes(text,{title,dateKey,venue});
    const artists=venueEventArtistNames(node&&node.outerHTML?node.outerHTML:text,{title,venue});
-   const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title,evidence:{method:'venue-structured-entry',dateKey,title}};
+   const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title,evidence};
    if(times.open)record.openTime=times.open;
    if(times.start)record.startTime=times.start;
    if(times.end)record.endTime=times.end;
@@ -4408,7 +4394,7 @@ function venueParseRegisteredVenueHtml(html,venue){
       const next=textOf(nodes[j]);if(dateKeys(next).length)break;
       const anchor=nodes[j].parentElement&&nodes[j].parentElement.closest('a[href]');
       if(!anchor)continue;
-      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement);break;}
+      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,href:anchor.getAttribute('href')||''});break;}
      }
     }
     break;
@@ -4472,7 +4458,7 @@ function venueParseRegisteredVenueHtml(html,venue){
       const heading=node.querySelector('h1,h2,h3,h4,[class*="title"],[class*="name"]');
       const linkedTitle=cleanTitle(textOf(a));
       const title=cleanTitle(textOf(heading)||((dateKeys(linkedTitle).length||/^\d{1,2}月\d{1,2}/.test(linkedTitle))?titleOf(node):linkedTitle));
-      if(title&&!dateKeys(title).length&&!/^\d{1,2}月\d{1,2}/.test(title)){add(key,title,node);break;}
+      if(title&&!dateKeys(title).length&&!/^\d{1,2}月\d{1,2}/.test(title)){add(key,title,node,{method:'official-date-detail-link',dateText:href,href});break;}
      }
     });
     scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
@@ -4562,7 +4548,9 @@ function venueParseMultiDayHtml(html,existing){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
     if(existingIndex>=0){result[existingIndex].periodStart=localDateString(from);result[existingIndex].periodEnd=localDateString(to);continue;}
-    seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to)});
+    const evidence=venueEventEvidenceFromNode(key,title,node,'',{method:'official-multi-day-card'});
+    if(!evidence)continue;
+    seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to),evidence});
    }
   }
   if(rangeFound)rangeRe.lastIndex=0;
@@ -4849,7 +4837,7 @@ function loadEventCalendarCache(){
    // 1.9.242より前の保存データにはverifiedAtがないため、会場ページ側の保存日時で補完する。
    const sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');
    const sourceSavedAt=new Map((Array.isArray(sourceCache)?sourceCache:[]).filter(x=>x&&x.venue).map(x=>[x.venue,x.savedAt||'']));
-   tsubameEventRecords=value.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
+   tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
     const verifiedAt=x.verifiedAt||sourceSavedAt.get(x.venue)||'';
     const record={...x,verifiedAt};
     // 期限切れ・取得日時不明のイベントも削除せず、再取得中の前回情報として保持する。
@@ -5096,7 +5084,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const cards=[],nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
   let venueFailureCounted=false;
   try{
@@ -5138,7 +5126,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
    }
   }
   if(freshPage&&!events.length&&!previous)parseFallback++;
-  events=events.filter(ev=>ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey&&venueEventDateAllowed(ev,source.venue));
+  events=events.filter(ev=>isTrustedVenueEventRecord({...ev,evidenceVersion:3})&&ev.dateKey>=windowStartKey&&ev.dateKey<=windowEndKey&&venueEventDateAllowed(ev,source.venue));
   if(events.length)parsedVenues++;
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
@@ -5156,7 +5144,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
    const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
    const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||'';
    const openTime=times.open||ev.openTime||'';
-   const item={dateKey:ev.dateKey,evidenceVersion:2,evidence:ev.evidence||{method:'venue-event-card',dateKey:ev.dateKey,title},verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
+   const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
     openStatus:eventTimeStatus(openTime,times.openUnpublished,times.matched||!!ev.openTime,false),
     startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!!ev.startTime,false),
     endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!!ev.endTime,endInvalid),
