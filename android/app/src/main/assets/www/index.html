@@ -4726,7 +4726,7 @@ function renderEventAssistantAdvice(){
  if(!todayEvents.length)return;
  const block=document.createElement('div');block.className='event-assistant-impact';block.style.cssText='margin-top:12px;padding:10px;border:1px solid #dce4e9;border-radius:10px;background:#f7fbfd';
  const heading=document.createElement('b');heading.textContent='今日のイベントによる営業需要';block.appendChild(heading);
- todayEvents.forEach(e=>{const p=document.createElement('p');p.style.cssText='margin:6px 0;font-size:14px';p.textContent=e.venue+'：'+e.title+'（開始 '+eventTimeLabel(e,'start')+'／終了 '+eventTimeLabel(e,'end')+'）';block.appendChild(p);});
+ todayEvents.forEach(e=>{const p=document.createElement('p');p.style.cssText='margin:6px 0;font-size:14px';p.textContent=e.venue+'：'+e.title+(e.stale?'（前回取得情報・再確認中）':'')+'（開始 '+eventTimeLabel(e,'start')+'／終了 '+eventTimeLabel(e,'end')+'）';block.appendChild(p);});
  if(todayEvents.some(e=>e.venue==='Aichi Sky Expo')){const p=document.createElement('p');p.style.cssText='margin:7px 0 0;font-size:14px';p.textContent='Sky Expoは名古屋交通圏外ですが、催事終了後に名古屋方面へ戻る乗客が営業圏内へ流入する可能性も考慮します。終了時刻が未発表の場合は、帰宅需要の時間を決め打ちしません。';block.appendChild(p);}
  host.appendChild(block);
 }
