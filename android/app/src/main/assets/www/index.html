@@ -6362,6 +6362,12 @@ function setupAppNavigation(){
  ['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'));
  move('performanceCalendarPanel','performance');
  move('cloudBackupSettingsPanel','settings');
+ const goalSettings=document.getElementById('analysisGoalSection');
+ if(goalSettings){
+  const panel=document.createElement('section');panel.className='panel';panel.id='goalSettingsPanel';
+  const heading=document.createElement('h2');heading.textContent='売上目標の設定';panel.appendChild(heading);
+  panel.appendChild(goalSettings);pages.settings.insertBefore(panel,pages.settings.firstChild);
+ }
  const goalPanel=document.getElementById('homeGoalPanel'),periodEl=document.getElementById('period');
  if(goalPanel&&periodEl)goalPanel.appendChild(periodEl);
  // メニューのバックアップ・CSV・手入力ショートカットは設定ページへ置く。
@@ -6377,7 +6383,7 @@ function setupAppNavigation(){
  if(overview&&tiles&&!document.getElementById('analysisInlineSections')){
   const inline=document.createElement('div');inline.id='analysisInlineSections';
   const moveInline=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
-  moveInline('analysisGoalSection');moveInline('dailyChartSection');moveInline('weekdayChartSection');moveInline('otherChartsSection');
+  moveInline('dailyChartSection');moveInline('weekdayChartSection');moveInline('otherChartsSection');
   const other=document.getElementById('otherChartsSection'),dispatch=document.getElementById('dispatchAnalysisPanel');
   if(dispatch&&other){dispatch.classList.remove('inline-collapsed');other.appendChild(dispatch);}
   tiles.insertAdjacentElement('afterend',inline);
