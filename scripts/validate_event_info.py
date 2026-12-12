@@ -55,6 +55,8 @@ if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in 
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
+if "The Stylistics" not in artist_parser or "venue==='Zepp Nagoya'" not in artist_parser or "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
+    raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading, never infer from the event title")
 if "前回取得：" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
 
@@ -454,10 +456,14 @@ const artistMerge = dedupeVenueEventRecords([
 ]);
 assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
-assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
-assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
-assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN');
-assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026'}),'The Stylistics');
+assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',venue:'Zepp Nagoya'}),'','event title alone must not be treated as a performer');
+assert.strictEqual(venueEventArtistNames('BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis 公演名 BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis アーティスト BUMP OF CHICKEN 日時 2026年12月19日',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN','explicit official artist field should be read');
+assert.strictEqual(venueEventArtistNames('<html><body><h2>Billboard Live presents The Stylistics Japan Tour 2026</h2><h3>スタイリスティックス</h3><p>時間 [OPEN] 18:00 [START] 19:00</p></body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',venue:'Zepp Nagoya'}),'スタイリスティックス','Zepp official performer subheading should be read');
+assert.strictEqual(venueEventArtistNames('NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” (NMIXX) 開場時間 17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール'}),'NMIXX','Croco-kun official parenthetical performer should be read');
+
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'ポートメッセなごや'),true);
 const nmixx13 = venueEventStructuredTimes('2026年12月13日(日) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 愛知・クロコくんホール 開場16:00 開演17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-13'});
