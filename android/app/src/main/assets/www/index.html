@@ -2671,10 +2671,14 @@ function extractSalesSummary(lines,geometryData){
   {source:'印字欄OCR',value:dispatch}
  ]);
  const totalCoordinate=Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null;
- const totalCheck=reconcile([
-  {source:'総営収欄OCR',value:totalCoordinate},
-  {source:'未収＋現収の計算',value:calculatedTotalRevenue}
- ]);
+ // 未収・現収の両方が読めた場合だけ総営収を確定する。
+ // 総営収欄だけ読めても、内訳が不足している場合は採用しない。
+ const totalCheck=calculatedTotalRevenue===null
+  ?{status:'missing',value:null,sources:[],candidates:[]}
+  :reconcile([
+   {source:'総営収欄OCR',value:totalCoordinate},
+   {source:'未収＋現収の計算',value:calculatedTotalRevenue}
+  ]);
  const salaryCheck=reconcile([
   {source:'給与対象営収欄OCR',value:salaryCoordinate},
   {source:'ページ全体OCR',value:salaryFallback}
