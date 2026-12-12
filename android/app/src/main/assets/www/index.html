@@ -4468,7 +4468,7 @@ function venueEventStructuredTimes(source,event){
  if(startResolved.status==='confirmed'||startResolved.status==='conflict')start=startResolved.value;
  if(endResolved.status==='confirmed'||endResolved.status==='conflict')finish=endResolved.value;
  const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
- if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
+ if(range){if(!start&&startResolved.status!=='conflict')start=normalizeVenueClock(range[1]);if(!finish&&endResolved.status!=='conflict')finish=normalizeVenueClock(range[2]);}
  let endInvalid=false;
  if(start&&finish){
   const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
