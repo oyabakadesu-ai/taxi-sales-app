@@ -1,0 +1,54 @@
+name: Event diagnostics test only
+
+on:
+  push:
+    branches:
+      - fix/event-advice-top3-and-fetch-diagnostics
+    paths:
+      - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'scripts/validate_event_info.py'
+      - '.github/workflows/event-test-only.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: event-diagnostics-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event-regression-tests:
+    name: Event TOP3 and fetch diagnostics regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout approved feature branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate event TOP3 and retrieval diagnostics
+        run: python3 scripts/validate_event_info.py
+      - name: Verify inline JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b(?![^>]*\\bsrc=)[^>]*>(.*?)</script\\s*>', source, re.I | re.S)
+          if not scripts:
+              raise SystemExit("No inline JavaScript found in index.html")
+          for index, script in enumerate(scripts, 1):
+              path = Path(f"/tmp/event-inline-{index}.js")
+              path.write_text(script, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Validated {len(scripts)} inline JavaScript block(s)")
+          PY
