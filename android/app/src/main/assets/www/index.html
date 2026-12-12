@@ -461,14 +461,21 @@ details.analysis-inline-detail:not([open]){display:none!important}
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
+<script>
+window.addEventListener('error',function(event){
+  console.error('[TsubameJS] uncaught error:',event.message||'script error','line:',event.lineno||0);
+});
+window.addEventListener('unhandledrejection',function(event){
+  const reason=event.reason;
+  console.error('[TsubameJS] unhandled promise rejection:',reason&&reason.message?reason.message:String(reason||'unknown rejection'));
+});
+</script>
 <script src="./information-reading-core.js"></script>
 <script src="./ocr-coordinate-map.js"></script>
 <script src="./document-pairing.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
-<script src="./station-data.js"></script>
 <script src="./nagoya-subway-arrivals.js"></script>
-<script src="./area-railway-inventory.generated.js"></script>
 <script src="./meitetsu-last-arrivals.js"></script>
 <script src="./aonami-last-arrivals.js"></script>
 <script src="./rail-arrival-estimator.js"></script>
@@ -3837,8 +3844,8 @@ async function loadNearbyStations(lat,lon){
  if(!box||!status)return;
  const dataset=window.TSUBAME_STATION_DATA;
  if(!dataset||!Array.isArray(dataset.stations)||!dataset.stations.length){
-  box.textContent='端末内の駅データを読み込めませんでした。アプリを最新版に更新してください。';
-  status.textContent='駅データがアプリに含まれていません。通信による代替取得は行わず、安全のため駅候補を表示していません。';
+  box.textContent='駅データの同梱が未完了のため、駅検索は現在利用できません。';
+  status.textContent='駅位置データがAPKに含まれていないため、駅候補を表示していません。データを正しく同梱するまで推測や通信による代替取得は行いません。';
   return;
  }
  const stations=dataset.stations.map(st=>({
@@ -6676,7 +6683,6 @@ setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);
 if(!railDisruptionAutoTimer)railDisruptionAutoTimer=setInterval(()=>{if(!document.hidden)refreshRailDisruptions(false)},5*60*1000);
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
-<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 <!-- Android 1.9.204: join adjacent handwritten amount tokens within the same fare column -->
 </body></html>
 <!-- EVENT_INFO_REGRESSION_CHECKS -->
