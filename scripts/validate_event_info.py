@@ -161,6 +161,35 @@ for required in (
     if required not in java:
         raise SystemExit("Official event source allowlist contract missing: " + required)
 
+# Registered venue pages have independent extraction branches, in addition to the common safe fallback.
+registered_parser = extract_function("venueParseRegisteredVenueHtml")
+for venue in (
+    "IGアリーナ", "バンテリンドーム ナゴヤ", "ポートメッセなごや",
+    "Aichi Sky Expo", "クロコくんホール", "Zepp Nagoya",
+    "COMTEC PORTBASE", "Niterra日本特殊陶業市民会館", "センチュリーホール",
+):
+    if "case '" + venue + "':" not in registered_parser:
+        raise SystemExit("Registered venue-specific parser missing: " + venue)
+if "e.artists.join('、')" in html or "出演者：'+eventEscape(e.artists)" not in html:
+    raise SystemExit("Home TOP3 must render the performer field as a string without calling array methods")
+if "venueParseRegisteredVenueHtml(activePage.html,source.venue)" not in html:
+    raise SystemExit("Event page must use registered-venue-specific extraction")
+if "source.venue==='センチュリーホール'&&/改修中|休場期間/.test(pageText)" not in html:
+    raise SystemExit("Century Hall renovation notice must not be mislabeled as an event parsing failure")
+if "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in html or "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in java:
+    raise SystemExit("Croco-kun Hall must fetch its official concert/event schedule, not the facility landing page")
+croco_parser = extract_function("venueParseRegisteredVenueHtml")
+if "doc.querySelectorAll('table tr')" not in croco_parser or "const performer=suffix.match" not in croco_parser:
+    raise SystemExit("Croco-kun Hall must parse its official date/time table and performer annotation")
+if "venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||''" not in html:
+    raise SystemExit("Official page artist data must survive event normalization")
+if "open:openTime" not in html or "ev.openTime" not in html:
+    raise SystemExit("Venue-specific extracted opening times must be retained")
+artist_parser = extract_function("venueEventArtistNames")
+for required in ('[itemprop="performer"]', '[class*="artist"]', '[class*="performer"]', '[data-artist]'):
+    if required not in artist_parser:
+        raise SystemExit("Performer extraction must inspect structured and venue-specific artist fields: " + required)
+
 # APK builds run automatically for relevant changes on main; release publication
 # follows a successful build only when the stable signing key is available.
 build_guard = re.search(
@@ -230,7 +259,7 @@ if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
 if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
-if "if(freshPage)success++;else if(!isPartial)failedVenues++;" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
+if "if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
     raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
@@ -346,6 +375,7 @@ assert.strictEqual(venueEventDateMatches('2026 12.11 FRI ¥ellow Bucks Zepp Tour
 assert.strictEqual(venueEventDateMatches('2026 12.12 SAT ¥ellow Bucks Zepp Tour 2026', '2026-12-11'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!!', '2026-12-12'), false);
 assert.strictEqual(venueEventDateMatches('12.12 土 冬スポ!! 2025年開催', '2026-12-12'), false);
+assert.strictEqual(venueEventDateMatches('11/7(土) 開場15:30 開始18:00 YOASOBI ASIA TOUR 2026-2027','2026-11-07',true),true);
 assert.strictEqual(normalizeVenueClock('午前9時30分'), '09:30');
 assert.strictEqual(normalizeVenueClock('午後5時'), '17:00');
 assert.strictEqual(normalizeVenueClock('午後12時'), '12:00');
@@ -426,6 +456,8 @@ assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'M!LK');
 assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'NMIXX');
+assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'BUMP OF CHICKEN');
+assert.strictEqual(venueEventArtistNames('<html><body>スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026</body></html>',{title:'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026'}),'The Stylistics');
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-13'},'Port Messe Nagoya'),false);
 assert.strictEqual(venueEventDateAllowed({title:'MERRY ROCK PARADE 2026',dateKey:'2026-12-19'},'ポートメッセなごや'),true);
 const nmixx13 = venueEventStructuredTimes('2026年12月13日(日) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 愛知・クロコくんホール 開場16:00 開演17:00',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',dateKey:'2026-12-13'});
@@ -562,7 +594,37 @@ const cases = [
     source: '2026年12月12日(土) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 開場17:00 開演18:00',
     open: '17:00', start: '18:00', end: ''
   }
-];
+  ,
+  {
+    name: 'IGアリーナ BUMP OF CHICKEN',
+    title: 'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',
+    source: '2026年12月19日（土） BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis OPEN / START：17:00 / 18:00',
+    open: '17:00', start: '18:00', end: ''
+  },
+  {
+    name: 'バンテリンドーム YOASOBI',
+    title: 'YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
+    source: '11/7(土) 開場 15:30 ／ 開始 18:00 YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
+    open: '15:30', start: '18:00', end: ''
+  },
+  {
+    name: 'Zepp Nagoya Stylistics',
+    title: 'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',
+    source: '2026 12.14 MON スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026 [OPEN] 18:00 [START] 19:00',
+    open: '18:00', start: '19:00', end: ''
+  },
+  {
+    name: 'COMTEC PORTBASE',
+    title: 'GAKUSEI RUNWAY NAGOYA 2026 WINTER',
+    source: '2026年12月13日 GAKUSEI RUNWAY NAGOYA 2026 WINTER 優先入場 9:00 / OPEN 9:30 / START 10:00',
+    open: '09:30', start: '10:00', end: ''
+  },
+  {
+    name: 'Niterra',
+    title: '第104回市民会館名曲シリーズ',
+    source: '2026年12月1日(火) 第104回市民会館名曲シリーズ 開演18:45',
+    open: '', start: '18:45', end: ''
+  }];
 for (const item of cases) {
   const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:'2026-12-12'});
   assert.strictEqual(parsed.matched, true, item.name + ' date/title match');
@@ -587,3 +649,25 @@ with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
     subprocess.run(["node", f.name], check=True)
 
 print("Event detail drill-down, Winter Sports, duplicate-cache and official-link checks passed")
+
+
+# 1.9.246: start the first official event refresh only after Android WebView is ready.
+if "function onAndroidWebViewReady()" not in html or "window.onAndroidWebViewReady" not in java:
+    raise SystemExit("Automatic event refresh must wait for the Android WebView bridge-ready callback")
+if "refreshNagoyaEvents(true);" in html[html.rfind("updateHeaderDateTime();"):]:
+    raise SystemExit("Event refresh must not race Android bridge initialization at the bottom of the HTML")
+if "nagoyaEventsInitialRefreshStarted" not in html:
+    raise SystemExit("Initial event refresh must be guarded against duplicate WebView-ready callbacks")
+
+# A single malformed venue payload must not abort the other eight venues or the home TOP3 renderer.
+renderer = extract_function("renderVenueEventPages")
+if "catch(venueError)" not in renderer or "eventEscape(detail)" not in renderer:
+    raise SystemExit("Each venue must isolate parsing/rendering errors and show a safe diagnostic")
+if "renderNagoyaHomeEventTop3(homeEmptyMessage)" not in renderer:
+    raise SystemExit("The home TOP3 must render after the per-venue result loop")
+if "保存済み情報を表示しています。" not in renderer:
+    raise SystemExit("Unexpected renderer errors must recover the home TOP3 from saved event records")
+home_selector = extract_function("selectNagoyaHomeEventTop3")
+if ".slice(0,3)" not in home_selector:
+    raise SystemExit("Home event selection must never exceed three events")
+print("Automatic home TOP3 startup and per-venue event failure isolation checks passed")
