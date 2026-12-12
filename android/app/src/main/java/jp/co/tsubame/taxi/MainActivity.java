@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
         webPageReady=true;
+        web.evaluateJavascript("if(window.onAndroidWebViewReady)window.onAndroidWebViewReady();",null);
         deliverPendingChatGPTResult();
       }
     });
