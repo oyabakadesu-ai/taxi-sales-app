@@ -2,7 +2,7 @@
 <!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.249 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.250 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -568,14 +568,14 @@ function refresh(){
  document.getElementById('shiftTargetLabel').textContent='目標 日勤'+g.day+'回・夜勤'+g.night+'回';
  document.getElementById('workProgress').textContent=rs.length+' / '+g.work+'回';
  document.getElementById('workProgressNote').textContent=`日勤${day}/${g.day}・夜勤${night}/${g.night}`;
- renderAnalytics(rs,p);
+ if(activeAppPage==='analysis')renderAnalytics(rs,p);
  const recent=document.getElementById('recentWorkList');
- if(recent){
+ if(activeAppPage==='analysis'&&recent){
   const latest=records.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
   recent.innerHTML=latest.length?latest.map(r=>{const d=new Date(r.date+'T12:00:00'),w=['日','月','火','水','木','金','土'][d.getDay()];return '<div class="recent-work-item" style="border-bottom:1px solid var(--line)"><button type="button" class="recent-work-date" aria-expanded="false" onclick="toggleRecentWorkDetail(\''+r.date+'\',this)" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:11px 3px;border:0;border-radius:0;background:#fff;color:var(--text);text-align:left"><span>'+escapeHtml(r.date.slice(5).replace('-','/'))+'（'+w+'） '+escapeHtml(r.shift||'勤務')+'</span><span style="display:flex;align-items:center;gap:8px"><b>'+yen(r.sales)+'</b><span class="recent-work-chevron">＋</span></span></button><div class="recent-work-detail hidden"></div></div>'}).join(''):'<div class="empty">日報を登録すると最近の勤務実績を表示します。</div>';
  }
- renderPerformanceBrowser();
- renderRecords();
+ if(activeAppPage==='performance')renderPerformanceBrowser();
+ if(activeAppPage==='reports')renderRecords();
 }
 
 let performancePeriodOffset=0;
@@ -3892,10 +3892,7 @@ function refreshNagoyaEvents(force){
 function onAndroidWebViewReady(){
  if(nagoyaEventsInitialRefreshStarted)return;
  nagoyaEventsInitialRefreshStarted=true;
- // WebViewの読み込み完了後にAndroidブリッジ経由の公式情報取得を開始する。
- loadEventCalendarCache();
- renderEventCalendar();
- refreshNagoyaEvents(true);
+ // Androidブリッジの準備完了通知だけを受け取る。公式イベント取得はイベントページを開いた時だけ開始する。
 }
 function venueUpcomingSnippets(raw,venue){
  const lines=String(raw||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
@@ -4551,10 +4548,8 @@ function loadEventCalendarCache(){
   const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
   if(Array.isArray(value)){
    // 旧形式のイベントは根拠情報を持たないため上のfilterで破棄し、新形式だけ鮮度を確認する。
-   const sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');
-   const sourceSavedAt=new Map((Array.isArray(sourceCache)?sourceCache:[]).filter(x=>x&&x.venue).map(x=>[x.venue,x.savedAt||'']));
    tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
-    const verifiedAt=x.verifiedAt||sourceSavedAt.get(x.venue)||'';
+    const verifiedAt=x.verifiedAt||'';
     const record={...x,verifiedAt};
     // 期限切れ・取得日時不明のイベントも削除せず、再取得中の前回情報として保持する。
     return {...record,stale:!!x.stale||!isRecentVenueEventRecord(record)};
@@ -4568,6 +4563,21 @@ function loadEventCalendarCache(){
   }
  }catch(e){tsubameEventRecords=[];}
 }
+let eventCalendarCacheLoaded=false;
+let eventCalendarRendered=false;
+function ensureEventCalendarCacheLoaded(){
+ if(eventCalendarCacheLoaded)return;
+ loadEventCalendarCache();
+ eventCalendarCacheLoaded=true;
+ renderEventAssistantAdvice();
+}
+function ensureEventCalendarRendered(){
+ ensureEventCalendarCacheLoaded();
+ if(eventCalendarRendered)return;
+ renderEventCalendar();
+ eventCalendarRendered=true;
+}
+
 function eventTimeStatus(value,unpublished,matched,invalid){
  if(String(value||'').trim())return 'available';
  if(invalid)return 'invalid';
@@ -4716,7 +4726,7 @@ function renderEventAssistantAdvice(){
  if(!todayEvents.length)return;
  const block=document.createElement('div');block.className='event-assistant-impact';block.style.cssText='margin-top:12px;padding:10px;border:1px solid #dce4e9;border-radius:10px;background:#f7fbfd';
  const heading=document.createElement('b');heading.textContent='今日のイベントによる営業需要';block.appendChild(heading);
- todayEvents.forEach(e=>{const p=document.createElement('p');p.style.cssText='margin:6px 0;font-size:14px';p.textContent=e.venue+'：'+e.title+'（開始 '+eventTimeLabel(e,'start')+'／終了 '+eventTimeLabel(e,'end')+'）';block.appendChild(p);});
+ todayEvents.forEach(e=>{const p=document.createElement('p');p.style.cssText='margin:6px 0;font-size:14px';p.textContent=e.venue+'：'+e.title+(e.stale?'（前回取得情報・再確認中）':'')+'（開始 '+eventTimeLabel(e,'start')+'／終了 '+eventTimeLabel(e,'end')+'）';block.appendChild(p);});
  if(todayEvents.some(e=>e.venue==='Aichi Sky Expo')){const p=document.createElement('p');p.style.cssText='margin:7px 0 0;font-size:14px';p.textContent='Sky Expoは名古屋交通圏外ですが、催事終了後に名古屋方面へ戻る乗客が営業圏内へ流入する可能性も考慮します。終了時刻が未発表の場合は、帰宅需要の時間を決め打ちしません。';block.appendChild(p);}
  host.appendChild(block);
 }
@@ -5720,7 +5730,7 @@ async function assistantRefreshCurrentAdvice(){
  window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,getSavedDocuments());
  renderEventAssistantAdvice();
 }
-async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
+async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!el)return;if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
@@ -6248,7 +6258,6 @@ function setAppPage(page,addHistory=true){
  if(!allowed.includes(page))page='home';
  const previousPage=activeAppPage;
  activeAppPage=page;
- if(page==='events'&&previousPage!=='events'&&typeof refreshNagoyaEvents==='function')refreshNagoyaEvents(true);
  if(page==='analysis'&&typeof closeAnalysisDetail==='function')closeAnalysisDetail();
  // 「日報・写真」タブを開いたら、必ず写真取込画面を初期表示する。
  // 手入力画面(entry)は初期状態で表示されるため、全要素がhiddenかどうかの
@@ -6263,6 +6272,12 @@ function setAppPage(page,addHistory=true){
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
   if(btn.dataset.page===page)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
  });
+ if(page==='events'){
+  ensureEventCalendarRendered();
+  if(previousPage!=='events'&&typeof refreshNagoyaEvents==='function')refreshNagoyaEvents(true);
+ }else if(page==='analysis')refresh();
+ else if(page==='performance')renderPerformanceBrowser();
+ else if(page==='reports')renderRecords();
  if(addHistory){try{history.pushState({appPage:page},'',location.href)}catch(e){}}
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -6329,7 +6344,7 @@ function setupAppNavigation(){
  const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
  Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
- loadEventCalendarCache();renderEventCalendar();
+ ensureEventCalendarCacheLoaded();
  setAppPage('home',false);
 }
 function clearForm(){['totalRevenue','sales','operating','dispatch','memo','startTime','endTime'].forEach(x=>document.getElementById(x).value='');}
@@ -6548,8 +6563,7 @@ updateEntryBusinessHours();refresh();
 assistantRefreshHistoricalSpots();
 assistantRefreshCurrentAdvice();
 // イベント情報はAndroid WebViewの読み込み完了通知後に自動取得する。
-refreshNagoyaShipArrivals();
-refreshRailDisruptions(true);
+setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);
 if(!railDisruptionAutoTimer)railDisruptionAutoTimer=setInterval(()=>{if(!document.hidden)refreshRailDisruptions(false)},5*60*1000);
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
