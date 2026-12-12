@@ -4295,6 +4295,157 @@ function venueParseOfficialHtml(html,venue){
   return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
  }catch(e){return [];}
 }
+function venueParseRegisteredVenueHtml(html,venue){
+ const base=venueParseOfficialHtml(html,venue);
+ const result=Array.isArray(base)?base.slice():[];
+ if(!html||!String(html).trim().startsWith('<'))return result;
+ try{
+  const doc=new DOMParser().parseFromString(String(html),'text/html');
+  const today=new Date();today.setHours(0,0,0,0);
+  const yearMonth={year:today.getFullYear(),month:today.getMonth()+1};
+  const textOf=node=>(node&&node.textContent||'').replace(/\s+/g,' ').trim();
+  const validDate=(year,month,day)=>{
+   year=Number(year);month=Number(month);day=Number(day);
+   if(!year||month<1||month>12||day<1||day>31)return '';
+   const d=new Date(year,month-1,day);
+   if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return '';
+   const oldest=new Date(today);oldest.setDate(oldest.getDate()-365);
+   const newest=new Date(today);newest.setDate(newest.getDate()+365);
+   if(d<oldest||d>newest)return '';
+   return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  };
+  const dateKeys=value=>{
+   const text=String(value||'').replace(/\s+/g,' ');
+   const found=[];
+   const full=/(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*(?:月|[./-])\s*(\d{1,2})日?/g;
+   let m;
+   while((m=full.exec(text)))found.push(validDate(m[1],m[2],m[3]));
+   if(!found.length){
+    const zepp=/(20\d{2})\s+(\d{1,2})[./](\d{1,2})/g;
+    while((m=zepp.exec(text)))found.push(validDate(m[1],m[2],m[3]));
+   }
+   if(!found.length){
+    const md=/(\d{1,2})[./月](\d{1,2})日?/g;
+    while((m=md.exec(text))){
+     let y=yearMonth.year,month=Number(m[1]),day=Number(m[2]);
+     const candidates=[y-1,y,y+1].map(v=>new Date(v,month-1,day)).filter(d=>d.getMonth()===month-1&&d.getDate()===day);
+     candidates.sort((a,b)=>Math.abs(a-today)-Math.abs(b-today));
+     if(candidates.length)y=candidates[0].getFullYear();
+     found.push(validDate(y,month,day));
+    }
+   }
+   return [...new Set(found.filter(Boolean))];
+  };
+  const cleanTitle=value=>String(value||'').replace(/\s+/g,' ').replace(/^(?:公演名|イベント名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();
+  const titleOf=(node,cells)=>{
+   const candidates=[];
+   if(cells&&cells.length>1)candidates.push(textOf(cells[1]));
+   if(node&&node.querySelectorAll){
+    node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]').forEach(el=>{
+     const t=textOf(el);if(t.length>=4&&t.length<=180)candidates.push(t);
+    });
+   }
+   const own=textOf(node);if(own.length>=4&&own.length<=240)candidates.push(own);
+   return candidates.map(cleanTitle).filter(t=>t.length>=4&&t.length<=180&&!/^(詳細|こちら|イベント一覧|もっと見る|公式サイト|READ MORE|SCHEDULE)$/i.test(t))
+    .sort((a,b)=>a.length-b.length)[0]||'';
+  };
+  const add=(dateKey,title,node)=>{
+   title=cleanTitle(title);
+   if(!dateKey||!title||title.length<4||title.length>180)return;
+   if(/^(詳細|こちら|イベント一覧|もっと見る|公式サイト|READ MORE|SCHEDULE)$/i.test(title))return;
+   const text=textOf(node);
+   const times=venueEventStructuredTimes(text,{title,dateKey,venue});
+   const artists=venueEventArtistNames(node&&node.outerHTML?node.outerHTML:text,{title,venue});
+   const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title};
+   if(times.open)record.openTime=times.open;
+   if(times.start)record.startTime=times.start;
+   if(times.end)record.endTime=times.end;
+   if(artists)record.artists=artists;
+   const at=result.findIndex(x=>x.dateKey===dateKey&&venueEventTitleMatchScore(x.title,title)>=0.88);
+   if(at>=0){
+    if(!result[at].openTime&&record.openTime)result[at].openTime=record.openTime;
+    if(!result[at].startTime&&record.startTime)result[at].startTime=record.startTime;
+    if(!result[at].endTime&&record.endTime)result[at].endTime=record.endTime;
+    if(!result[at].artists&&record.artists)result[at].artists=record.artists;
+   }else result.push(record);
+  };
+  const scanNodes=(selector,maxText=1800)=>{
+   doc.querySelectorAll(selector).forEach(node=>{
+    const text=textOf(node);if(text.length<8||text.length>maxText)return;
+    const dates=dateKeys(text);if(!dates.length)return;
+    const cells=node.matches('tr')?Array.from(node.querySelectorAll(':scope > th,:scope > td')):[];
+    const title=titleOf(node,cells);if(!title)return;
+    dates.forEach(key=>add(key,title,node));
+   });
+  };
+  switch(venue){
+   case 'IGアリーナ':
+    // 公式イベント詳細へのリンクと、その直近の日付・公演名カードを結び付ける。
+    doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
+     const href=a.getAttribute('href')||'';
+     if(!/\/events\/\d+/.test(href))return;
+     let node=a;
+     for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
+      const text=textOf(node);if(text.length>1800)continue;
+      const dates=dateKeys(text);if(!dates.length)continue;
+      add(dates[0],textOf(a),node);break;
+     }
+    });
+    scanNodes('article,[class*="event-card"],[class*="event_item"],[class*="eventItem"]');
+    break;
+   case 'バンテリンドーム ナゴヤ':
+    // 公式スマホカレンダーは日付・時刻行と公演リンクが分離するため専用解析を維持。
+    break;
+   case 'ポートメッセなごや':
+    // 近日開催一覧のイベントカード。掲載許可イベントのみを抽出する。
+    scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[data-event-date]');
+    break;
+   case 'Aichi Sky Expo':
+    // 月別アーカイブのイベントカード。複数日程は別処理で日ごとに展開する。
+    scanNodes('article,li,[class*="event"],[class*="Event"],[class*="ase-event"]');
+    break;
+   case 'クロコくんホール':
+    // 「本日のイベント」欄にあるイベント名・出演者・開場/開演・日付を同じ範囲で読む。
+    scanNodes('main section,main article,main [class*="event"],main [class*="Event"],main [class*="schedule"]');
+    break;
+   case 'Zepp Nagoya':
+    // Zepp専用のリンク親カード解析を venueParseOfficialHtml 側で実施。
+    break;
+   case 'COMTEC PORTBASE':
+    // 公演詳細URL自体に YYYYMMDD が含まれるため、リンク先の日付も使う。
+    doc.querySelectorAll('a[href*="/schedule/"]').forEach(a=>{
+     const href=a.getAttribute('href')||'';
+     const m=/\/schedule\/(20\d{2})(\d{2})(\d{2})\/?/.exec(href);
+     if(!m)return;
+     const key=validDate(m[1],m[2],m[3]);if(!key)return;
+     let node=a;
+     for(let depth=0;node&&node!==doc.body&&depth<6;depth++,node=node.parentElement){
+      const text=textOf(node);if(text.length>1200)continue;
+      const title=textOf(a)||titleOf(node);
+      if(title){add(key,title,node);break;}
+     }
+    });
+    scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
+    break;
+   case 'Niterra日本特殊陶業市民会館':
+    // 月別公演表：日付・催物名称・開演時間が列で分かれている。
+    scanNodes('table tr');
+    break;
+   case 'センチュリーホール':
+    // 名古屋国際会議場の催事・イベント案内カードと詳細リンクを確認。
+    scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="program"]');
+    break;
+  }
+ }catch(error){}
+ const unique=new Map();
+ result.forEach(item=>{
+  const key=item.dateKey+'|'+String(item.title||'').normalize('NFKC').replace(/[\s　・:：「」『』（）()【】]/g,'').toLowerCase();
+  const old=unique.get(key);
+  if(!old)unique.set(key,item);
+  else ['openTime','startTime','endTime','artists'].forEach(field=>{if(!old[field]&&item[field])old[field]=item[field];});
+ });
+ return [...unique.values()].sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
+}
 function normalizeVenueClock(value){
  const m=String(value||'').trim().match(/^(午前|午後)?\s*([01]?\d|2[0-3])(?:(?:[:：]([0-5]\d))|(?:時([0-5]?\d)?分?))$/);
  if(!m)return '';
@@ -4881,7 +5032,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
   }
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-   events=venueParseOfficialHtml(activePage.html,source.venue);
+   events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
    if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
@@ -4901,7 +5052,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
    }else if(previous){
     activePage=previous;stale=true;parseFallback++;usingCache++;
     pageText='';
-    if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseOfficialHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);}
+    if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseRegisteredVenueHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);}
     else if(activePage.text){pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.text,events);}
    }
   }
@@ -4916,13 +5067,13 @@ function renderVenueEventPages(requestId,payload,isPartial){
    if(detail)timeSource=detail.html;
    const times=venueEventStructuredTimes(timeSource,{...ev,title,venue:source.venue,sourceUrl:detail&&detail.url||source.url,detailPageVerified:!!detail});
    const startTime=times.start||ev.startTime||'';
-   let endTime=times.end||'',endInvalid=!!times.endInvalid;
+   let endTime=times.end||ev.endTime||'',endInvalid=!!times.endInvalid;
    if(startTime&&endTime){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
    const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
-   const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue});
+   const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||'';
    const item={dateKey:ev.dateKey,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
     openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched,false),
     startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched,false),
