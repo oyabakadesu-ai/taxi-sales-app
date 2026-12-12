@@ -5080,7 +5080,8 @@ function renderVenueEventPages(requestId,payload,isPartial){
    }
    const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
    const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||'';
-   const openTime=times.open||ev.openTime||'';\n   const item={dateKey:ev.dateKey,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
+   const openTime=times.open||ev.openTime||'';
+   const item={dateKey:ev.dateKey,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
     openStatus:eventTimeStatus(openTime,times.openUnpublished,times.matched||!!ev.openTime,false),
     startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!!ev.startTime,false),
     endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!!ev.endTime,endInvalid),
