@@ -5182,6 +5182,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
    :expiredCache
     ?'<p class="muted" style="margin:7px 0">前回の保存情報は24時間を超えたため使用していません。最新の公式情報を取得できるまでお待ちください。</p>'
     :'<p class="muted" style="margin:7px 0">取得失敗：'+eventEscape(page&&page.error?page.error:'Androidから取得結果を受け取れませんでした')+'。公式ページで確認してください。</p>';
+  else if(!parsedEventCount&&source.venue==='センチュリーホール'&&/改修中|休場期間/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：名古屋国際会議場は改修中と案内されています。現時点で公式サイトから開催イベントの日程は確認できません。</p>';
   else if(!parsedEventCount&&pageText&&source.venue==='愛知県武道館'&&/令和８年度[　 ]*アジア・アジアパラ競技大会開催のため、中止/.test(pageText))content='<p class="muted" style="margin:7px 0">公式案内：令和8年度の武道教室・大会は、アジア・アジアパラ競技大会開催のため中止。次年度の大会日程は未掲載です。</p>';
   else if(!parsedEventCount)content='<p class="muted" style="margin:7px 0">公式ページは取得できましたが、開催日とイベント名を読み取れませんでした。公式ページで確認してください。</p>';
   else if(!snippets.length)content='<p class="muted" style="margin:7px 0">対象期間内に開催予定のイベントはありません。</p>';
