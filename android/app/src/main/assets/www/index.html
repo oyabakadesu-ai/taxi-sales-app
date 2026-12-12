@@ -4855,7 +4855,11 @@ function venueEventArtistNames(source,event){
     Object.keys(value).forEach(key=>visit(value[key]));
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
-   doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist]').forEach(node=>{\n    const value=node.getAttribute('data-artist')||node.textContent||'';\n    if(value)add(value);\n   });\n   const text=String((doc.body&&doc.body.textContent)||'').replace(/\s+/g,' ').trim();
+   doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist]').forEach(node=>{
+    const value=node.getAttribute('data-artist')||node.textContent||'';
+    if(value)add(value);
+   });
+   const text=String((doc.body&&doc.body.textContent)||'').replace(/\s+/g,' ').trim();
    if(!found.length&&title){
     let at=text.indexOf(title);
     if(at<0){
