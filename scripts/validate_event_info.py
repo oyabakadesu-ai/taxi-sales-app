@@ -628,3 +628,34 @@ if "const calendarRecords=dedupeVenueEventRecords(tsubameEventRecords);" not in 
 if "calendarRecords.forEach" not in calendar or "calendarRecords.filter" not in calendar:
     raise SystemExit("Calendar counts and daily event list must share the same deduplicated source")
 print("Event partial-render performance and deduplicated calendar count checks passed")
+
+# Home startup must remain lightweight: load only compact event records for advice,
+# render the calendar and fetch the nine official venue pages only on the Events tab.
+ready = extract_function("onAndroidWebViewReady")
+if "refreshNagoyaEvents" in ready or "renderEventCalendar" in ready:
+    raise SystemExit("Android WebView ready callback must not start event acquisition or calendar rendering on Home")
+setup = extract_function("setupAppNavigation")
+if "ensureEventCalendarCacheLoaded();" not in setup or "renderEventCalendar();" in setup:
+    raise SystemExit("App startup may load compact cached event records for Assy, but must defer calendar rendering")
+page_switch = extract_function("setAppPage")
+if "ensureEventCalendarRendered();" not in page_switch or "refreshNagoyaEvents(true)" not in page_switch:
+    raise SystemExit("Opening the Events tab must initialize its calendar and then refresh official venue data")
+cache_loader = extract_function("loadEventCalendarCache")
+if "tsubame_nagoya_venue_events_v1" in cache_loader or "sourceCache" in cache_loader:
+    raise SystemExit("Home event-cache loading must not parse the large raw official HTML source cache")
+if "const verifiedAt=x.verifiedAt||'';" not in cache_loader:
+    raise SystemExit("Event freshness must use the timestamp stored with each verified event record")
+refresh_fn = extract_function("refresh")
+for required in (
+    "if(activeAppPage==='analysis')renderAnalytics(rs,p);",
+    "if(activeAppPage==='performance')renderPerformanceBrowser();",
+    "if(activeAppPage==='reports')renderRecords();",
+):
+    if required not in refresh_fn:
+        raise SystemExit("Hidden page work must be lazy-loaded: " + required)
+historical = extract_function("assistantRefreshHistoricalSpots")
+if "if(!el)return;" not in historical:
+    raise SystemExit("Unused historical advice renderer must return before loading saved documents")
+if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
+    raise SystemExit("Noncritical home network refreshes must start after the first UI render")
+print("Home startup lazy-loading and event-cache performance checks passed")
