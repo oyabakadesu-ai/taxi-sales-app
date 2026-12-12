@@ -4423,8 +4423,13 @@ function venueEventStructuredTimes(source,event){
   if(hasDate(text)||(!venueTextHasExplicitDate(text)&&venueEventTitleMatchScore(text,title)>=1)){contexts.push({text,dated:true,hasTime:timeMarker.test(text)});matched=true;}
  }
  contexts.sort((a,b)=>(Number(b.hasTime)-Number(a.hasTime))||a.text.length-b.text.length);
- const selected=contexts.find(item=>item.dated&&item.hasTime)||contexts.find(item=>item.dated);
- context=selected?selected.text:'';matched=!!selected||matched;
+ const matchingContexts=contexts.filter(item=>item.dated&&item.hasTime);
+ const selected=matchingContexts[0]||contexts.find(item=>item.dated);
+ // 同じイベント・同じ開催日の根拠を持つ複数の公式ページ領域を照合する。
+ // 親要素と子要素の重複は除き、時刻が食い違う場合は後段で確定を保留する。
+ const contextParts=[...new Set((matchingContexts.length?matchingContexts:[selected].filter(Boolean)).map(item=>String(item.text||'').trim()).filter(Boolean))].slice(0,12);
+ context=contextParts.join(' \\n ');
+ matched=!!selected||matched;
  const iso=value=>{const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const explicitUnpublished=labels=>{
   const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
