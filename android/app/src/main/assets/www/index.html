@@ -3903,7 +3903,7 @@ function venueUpcomingSnippets(raw,venue){
  const nowYear=today.getFullYear(),found=[];let contextYear=nowYear,contextMonth=0;
  const monthHeading=/^(20\d{2})年\s*(\d{1,2})月$|^\s*(20\d{2})\s+(\d{1,2})\s*$/;
  const datePattern=/(20\d{2})[./年\s-](\d{1,2})[./月\s-](\d{1,2})日?|(?<![\d/])(\d{1,2})[./月](\d{1,2})日?|^\s*(\d{1,2})日/;
- const clean=value=>String(value||'').replace(/(?:20\d{2})[./年\s-]\d{1,2}[./月\s-]\d{1,2}日?/g,' ').replace(/\d{1,2}[./月]\d{1,2}日?/g,' ').replace(/^\d{1,2}日/,' ').replace(/(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/ig,' ').replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：／/\-\s]+/,'').trim();
+ const clean=value=>String(value||'').replace(/\s*(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*[\s\S]*$/i,' ').replace(/\s+/g,' ').replace(/^[年月日曜日・･、,，|｜:：／/\-\s]+/,'').trim();
  const add=(year,month,day,title,line)=>{
   const date=new Date(year,month-1,day);
   if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day)return;
@@ -4210,7 +4210,7 @@ function venueEventEvidenceFromTextLine(dateKey,title,line){
  return {version:1,method:'official-text-line',dateKey,title,verified:true,dateText:String(line||'').slice(0,240)};
 }
 function isTrustedVenueEventRecord(record){
- if(!record||Number(record.evidenceVersion)<3)return false;
+ if(!record||Number(record.evidenceVersion)!==3)return false;
  const evidence=record.evidence;
  if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
  if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
@@ -4784,7 +4784,7 @@ function loadEventCalendarCache(){
  try{
   const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
   if(Array.isArray(value)){
-   // 1.9.242より前の保存データにはverifiedAtがないため、会場ページ側の保存日時で補完する。
+   // 旧形式のイベントは根拠情報を持たないため上のfilterで破棄し、新形式だけ鮮度を確認する。
    const sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');
    const sourceSavedAt=new Map((Array.isArray(sourceCache)?sourceCache:[]).filter(x=>x&&x.venue).map(x=>[x.venue,x.savedAt||'']));
    tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
