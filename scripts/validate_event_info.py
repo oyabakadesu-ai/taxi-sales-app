@@ -59,8 +59,24 @@ if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not
     raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
 if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
     raise SystemExit("Performer extraction must never infer an artist from the event title")
-if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
-    raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
+if "前回取得情報・再確認中" not in html or "detailUrls.size()<24" not in java or "CompletionService" not in java or '"detailFetchResults"' not in java:
+    raise SystemExit("Event cache age, expanded detail-page coverage and per-URL error records must remain visible")
+
+
+# 2026-12 event retrieval: correct Port Messe source, Niterra month pages,
+# multiple showtimes, visible per-detail failures and home goal placement.
+if "https://portmesse.com/events/upcoming" in html or "https://portmesse.com/events/upcoming" in java:
+    raise SystemExit("Port Messe must use the official /events listing")
+if "https://portmesse.com/events" not in html or "https://portmesse.com/events" not in java:
+    raise SystemExit("Port Messe official /events listing must match in Android and WebView")
+if "activePage.detailPages.forEach" not in html or "Niterra日本特殊陶業市民会館" not in html:
+    raise SystemExit("Niterra monthly detail pages must also be parsed as event tables")
+if "pairs.length>1" not in html or "opens.join('／')" not in html or "starts.join('／')" not in html:
+    raise SystemExit("Multiple same-day OPEN/START sessions must be retained")
+if "detailFailures" not in html or "detailFetchResults" not in java:
+    raise SystemExit("Per-URL detail errors must be counted and surfaced")
+if "home:['currentAdvicePanel','homeGoalPanel'" not in html:
+    raise SystemExit("The sales goal panel must remain on the home page below Assy advice")
 
 # Pull requests run the full validation/build job; publishing remains main-only.
 if "pull_request:" not in workflow or "github.event_name == 'pull_request'" not in workflow:
