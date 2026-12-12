@@ -4652,7 +4652,8 @@ function ensureEventCalendarRendered(){
  eventCalendarRendered=true;
 }
 
-function eventTimeStatus(value,unpublished,matched,invalid){
+function eventTimeStatus(value,unpublished,matched,invalid,conflict){
+ if(conflict)return 'conflict';
  if(String(value||'').trim())return 'available';
  if(invalid)return 'invalid';
  // 公式ページに「未定・未掲載」と明記されている場合だけ公式未掲載とする。
@@ -4665,6 +4666,7 @@ function eventTimeLabel(event,key){
  if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':value;
  const status=event&&event[key+'Status'];
  if(status==='unreadable')return '取得失敗';
+ if(status==='conflict')return '公式情報が不一致';
  if(status==='invalid')return '時刻情報に不整合';
  return '公式未掲載';
 }
@@ -4944,9 +4946,9 @@ function renderVenueEventPages(requestId,payload,isPartial){
    const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||'';
    const openTime=times.open||ev.openTime||'';
    const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:eventTimeStatus(openTime,times.openUnpublished,times.matched||!!ev.openTime,false),
-    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!!ev.startTime,false),
-    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!!ev.endTime,endInvalid),
+    openStatus:eventTimeStatus(openTime,times.openUnpublished,times.matched||!!ev.openTime,false,!!(times.timeConflicts&&times.timeConflicts.open)),
+    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!!ev.startTime,false,!!(times.timeConflicts&&times.timeConflicts.start)),
+    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!!ev.endTime,endInvalid,!!(times.timeConflicts&&times.timeConflicts.end)),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
