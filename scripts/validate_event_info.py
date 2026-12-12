@@ -174,6 +174,8 @@ if "e.artists.join('、')" in html or "出演者：'+eventEscape(e.artists)" not
     raise SystemExit("Home TOP3 must render the performer field as a string without calling array methods")
 if "venueParseRegisteredVenueHtml(activePage.html,source.venue)" not in html:
     raise SystemExit("Event page must use registered-venue-specific extraction")
+if "source.venue==='センチュリーホール'&&/改修中|休場期間/.test(pageText)" not in html:
+    raise SystemExit("Century Hall renovation notice must not be mislabeled as an event parsing failure")
 if "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in html or "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in java:
     raise SystemExit("Croco-kun Hall must fetch its official concert/event schedule, not the facility landing page")
 croco_parser = extract_function("venueParseRegisteredVenueHtml")
@@ -649,7 +651,7 @@ with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
 print("Event detail drill-down, Winter Sports, duplicate-cache and official-link checks passed")
 
 
-# 1.9.244: start the first official event refresh only after Android WebView is ready.
+# 1.9.246: start the first official event refresh only after Android WebView is ready.
 if "function onAndroidWebViewReady()" not in html or "window.onAndroidWebViewReady" not in java:
     raise SystemExit("Automatic event refresh must wait for the Android WebView bridge-ready callback")
 if "refreshNagoyaEvents(true);" in html[html.rfind("updateHeaderDateTime();"):]:
