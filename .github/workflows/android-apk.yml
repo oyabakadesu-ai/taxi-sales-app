@@ -60,7 +60,7 @@ jobs:
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           python3 - <<'PY'
-          import json, pathlib, re
+          import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
           gradle = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
@@ -73,7 +73,14 @@ jobs:
               raise SystemExit("version.json and Android versionName do not match")
           if expected not in html:
               raise SystemExit(f"HTML revision marker does not match Android versionName: expected {expected}")
-          print(f"Android, manifest and HTML revision markers all match: {app_version}")
+          helper = pathlib.Path("android/app/src/main/assets/www/ocr-coordinate-map.js").read_bytes()
+          html_hash = hashlib.sha256(html.encode("utf-8")).hexdigest()
+          helper_hash = hashlib.sha256(helper).hexdigest()
+          if manifest.get("htmlSha256") != html_hash:
+              raise SystemExit("version.json HTML SHA-256 does not match index.html")
+          if manifest.get("ocrCoordinateMapSha256") != helper_hash:
+              raise SystemExit("version.json OCR helper SHA-256 does not match ocr-coordinate-map.js")
+          print(f"Android, manifest, HTML revision and asset SHA-256 checks passed: {app_version}")
           PY
           python3 - <<'PY'
           from pathlib import Path
