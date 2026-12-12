@@ -1221,9 +1221,10 @@ function classifyReportOcrText(text){
  if(has(/迎え先|迎先/)&&has(/現金/)&&has(/未収/))scores.handwritten+=8;
  if(has(/手書き|配車/))scores.handwritten+=2;
  const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
+ const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]),best=ranked[0]||['unknown',0],second=ranked[1]||['unknown',0];
  const decision=window.TSUBAME_INFORMATION_READER
   ?window.TSUBAME_INFORMATION_READER.classify(scores,{minimumScore:5,minimumMargin:2})
-  :{type:'unknown',score:0,margin:0,accepted:false};
+  :{type:best[1]>=5&&best[1]-second[1]>=2?best[0]:'unknown',score:best[1],margin:best[1]-second[1],accepted:best[1]>=5&&best[1]-second[1]>=2};
  return {type:decision.accepted?decision.type:'unknown',label:decision.accepted?labels[decision.type]:'判定保留',scores,confidence:decision.accepted?Math.min(99,Math.round(60+decision.score*4+decision.margin*3)):0,excerpt:raw.slice(0,180)};
 }
 async function analyzeDocumentImageWithOpenCV(file){
@@ -2653,22 +2654,44 @@ function extractSalesSummary(lines,geometryData){
  // 総営収は表面の未収＋現収のみを正とする。片方でも未読なら未確定にする。
  const calculatedTotalRevenue=calculateTotalRevenueFromCashAndUncollected(uncollectedCoordinate,cashCoordinate);
  const salaryCoordinate=Number.isInteger(currentOcrCoordinateValues.salary_revenue)?currentOcrCoordinateValues.salary_revenue:null;
- const operatingFallback=operatingIndexDifference!==null&&operatingIndexDifference<=100?operatingIndexDifference:(operatingCoordinate!==null?operatingCoordinate:operatingCount);
- const totalFallback=calculatedTotalRevenue;
  const salaryFallback=extractAmountNearLabel(raw,'給与対象営収');
- // 迎車回数は手書き欄ではなく、印字された指数表の5列目（終業時−始業時）だけを採用。
- const dispatchCandidate=dispatchIndexDifference!==null?dispatchIndexDifference:dispatch;
+ // 読み取り元が複数ある項目は、値が一致した場合だけ確定する。不一致・不足は空欄にして推測しない。
+ const reader=window.TSUBAME_INFORMATION_READER;
+ const reconcile=(items)=>reader?reader.reconcile(items,value=>String(Number(value))):{status:'missing',value:null,sources:[],candidates:[]};
+ const operatingCheck=reconcile([
+  {source:'印字指数の差分',value:operatingIndexDifference!==null&&operatingIndexDifference<=100?operatingIndexDifference:null},
+  {source:'固定座標OCR',value:operatingCoordinate},
+  {source:'見出しOCR',value:headerCounts.operatingCount},
+  {source:'位置情報OCR',value:geometryCounts.operatingCount},
+  {source:'全文OCR',value:textCounts.operatingCount},
+  {source:'時刻差分OCR',value:timeCounts.operatingCount}
+ ]);
+ const dispatchCheck=reconcile([
+  {source:'印字指数の差分',value:dispatchIndexDifference},
+  {source:'印字欄OCR',value:dispatch}
+ ]);
+ const totalCoordinate=Number.isInteger(currentOcrCoordinateValues.total_revenue)?currentOcrCoordinateValues.total_revenue:null;
+ const totalCheck=reconcile([
+  {source:'総営収欄OCR',value:totalCoordinate},
+  {source:'未収＋現収の計算',value:calculatedTotalRevenue}
+ ]);
+ const salaryCheck=reconcile([
+  {source:'給与対象営収欄OCR',value:salaryCoordinate},
+  {source:'ページ全体OCR',value:salaryFallback}
+ ]);
+ const operatingFallback=operatingCheck.status==='confirmed'?Number(operatingCheck.value):null;
+ const dispatchCandidate=dispatchCheck.status==='confirmed'?Number(dispatchCheck.value):null;
  const dispatchFromIndex=Number.isInteger(dispatchCandidate)&&dispatchCandidate>=0&&dispatchCandidate<=100&&
-  (operatingFallback===null||dispatchCandidate<=operatingFallback)
-  ?dispatchCandidate:null;
+  (operatingFallback===null||dispatchCandidate<=operatingFallback)?dispatchCandidate:null;
  return {
   operatingCount:operatingFallback,
   dispatch:dispatchFromIndex,
-  countReadReason:operatingIndexDifference!==null?'印字された終業時・始業時の累計値の差分':operatingCoordinate!==null?'印字欄の固定座標OCR':operatingFallback!==null?'ページ全体OCRの印字位置情報による補完':'営業回数の印字欄を特定できません（手書き欄は対象外）',
+  countReadReason:operatingCheck.status==='conflict'?'複数の読み取り元で営業回数が不一致のため保留':operatingIndexDifference!==null?'印字された終業時・始業時の累計値を照合':operatingCoordinate!==null?'固定座標OCRとページ全体OCRを照合':operatingFallback!==null?'複数の読み取り元が一致':'営業回数の印字欄を特定できません（手書き欄は対象外）',
   uncollectedRevenue:uncollectedCoordinate,
   cashRevenue:cashCoordinate,
-  totalRevenue:totalFallback,
-  sales:salaryCoordinate!==null?salaryCoordinate:salaryFallback
+  totalRevenue:totalCheck.status==='confirmed'?Number(totalCheck.value):null,
+  sales:salaryCheck.status==='confirmed'?Number(salaryCheck.value):null,
+  fieldChecks:{operatingCount:operatingCheck,dispatch:dispatchCheck,totalRevenue:totalCheck,salaryRevenue:salaryCheck}
  };
 }
 // OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
