@@ -4948,7 +4948,7 @@ function venueEventArtistNames(source,event){
    level:Number(match[1].slice(1)),
    text:match[2].replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim()
   }));
-  const titleIndex=headings.findIndex(item=>item.text===title||venueEventTitleMatchScore(item.text,title)>=0.85);
+  const titleIndex=headings.findIndex(item=>item.text===title||title.includes(item.text)||venueEventTitleMatchScore(item.text,title)>=0.85);
   if(titleIndex>=0){
    const heading=headings[titleIndex];
    const artistHeading=headings.slice(titleIndex+1).find(item=>item.level>heading.level&&item.text.length>=2&&item.text.length<=60&&!/(時間|料金|チケット|問い合わせ|公演情報|スケジュール)/i.test(item.text));
