@@ -250,7 +250,7 @@ if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
 if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
-if "if(freshPage)success++;else if(!isPartial)failedVenues++;" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
+if "if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}" not in event_renderer or "Androidから取得結果を受け取れませんでした" not in event_renderer:
     raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
