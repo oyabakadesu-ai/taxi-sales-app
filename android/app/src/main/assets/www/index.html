@@ -4436,6 +4436,32 @@ function venueEventStructuredTimes(source,event){
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
  let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
  let finish=beforeLabel('試合終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
+ // ラベルと時刻の近接関係を意味分類し、同じ項目に複数の公式記載がある場合は照合する。
+ const labelled=[];
+ const collectLabelled=(text,source)=>{
+  const labels='一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\\\s*TIME)?|開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\\\s*OFF|START(?:\\\\s*TIME)?|終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\\\s*TIME)?|最終入場|LAST\\\\s*(?:ENTRY|ADMISSION)';
+  const before=new RegExp('('+labels+')\\\\s*[:：]?\\\\s*'+clock,'gi');
+  const after=new RegExp(clock+'\\\\s*(?:頃)?\\\\s*('+labels+')','gi');
+  let m;
+  while((m=before.exec(text))!==null)labelled.push({source,label:m[1],value:normalizeVenueClock(m[2])});
+  while((m=after.exec(text))!==null)labelled.push({source,label:m[2],value:normalizeVenueClock(m[1])});
+ };
+ contextParts.forEach((part,index)=>collectLabelled(part,'公式ページ領域'+(index+1)));
+ if(combined){
+  labelled.push({source:'OPEN/START併記',label:'開場',value:normalizeVenueClock(combined[1])});
+  labelled.push({source:'OPEN/START併記',label:'開演',value:normalizeVenueClock(combined[2])});
+ }
+ const reader=window.TSUBAME_INFORMATION_READER;
+ const temporal=(kind,fallback)=>{
+  if(!reader||typeof reader.reconcileTemporalCandidates!=='function')return {value:fallback,status:fallback?'confirmed':'missing'};
+  const result=reader.reconcileTemporalCandidates(labelled,kind,value=>normalizeVenueClock(value));
+  if(result.status==='conflict')return {value:'',status:'conflict'};
+  return result.status==='confirmed'?{value:normalizeVenueClock(result.value),status:'confirmed'}:{value:fallback,status:fallback?'fallback':'missing'};
+ };
+ const openResolved=temporal('open',open),startResolved=temporal('start',start),endResolved=temporal('end',finish);
+ if(openResolved.status==='confirmed'||openResolved.status==='conflict')open=openResolved.value;
+ if(startResolved.status==='confirmed'||startResolved.status==='conflict')start=startResolved.value;
+ if(endResolved.status==='confirmed'||endResolved.status==='conflict')finish=endResolved.value;
  const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
  if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
  let endInvalid=false;
@@ -4445,7 +4471,8 @@ function venueEventStructuredTimes(source,event){
  }
  return {
   open,start,end:finish,matched,endInvalid,
-  endType:/最終入場/.test(context)?'last-admission':'',
+  endType:reader&&reader.classifyTemporalLabel(context).type==='lastAdmission'?'last-admission':'',
+  timeConflicts:{open:openResolved.status==='conflict',start:startResolved.status==='conflict',end:endResolved.status==='conflict'},
   openUnpublished:!open&&explicitUnpublished('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
   startUnpublished:!start&&explicitUnpublished('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?'),
   endUnpublished:!finish&&!endInvalid&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')
