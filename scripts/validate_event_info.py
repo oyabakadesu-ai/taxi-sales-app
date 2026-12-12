@@ -55,8 +55,10 @@ if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in 
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
-if "The Stylistics" not in artist_parser or "venue==='Zepp Nagoya'" not in artist_parser or "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
-    raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading, never infer from the event title")
+if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not in artist_parser or "const m=/(?:出演者一覧" not in artist_parser:
+    raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
+if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
+    raise SystemExit("Performer extraction must never infer an artist from the event title")
 if "前回取得：" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
 
