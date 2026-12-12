@@ -2,7 +2,7 @@
 <!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.244 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.245 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4853,7 +4853,7 @@ function venueEventArtistNames(source,event){
     Object.keys(value).forEach(key=>visit(value[key]));
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
-   const text=String((doc.body&&doc.body.textContent)||'').replace(/\s+/g,' ').trim();
+   doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist]').forEach(node=>{\n    const value=node.getAttribute('data-artist')||node.textContent||'';\n    if(value)add(value);\n   });\n   const text=String((doc.body&&doc.body.textContent)||'').replace(/\s+/g,' ').trim();
    if(!found.length&&title){
     let at=text.indexOf(title);
     if(at<0){
@@ -5074,10 +5074,10 @@ function renderVenueEventPages(requestId,payload,isPartial){
    }
    const artistSource=detail&&detail.html?detail.html:(activePage&&(activePage.html||activePage.text)||'');
    const artists=venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||'';
-   const item={dateKey:ev.dateKey,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:times.open,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:eventTimeStatus(times.open,times.openUnpublished,times.matched,false),
-    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched,false),
-    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched,endInvalid),
+   const openTime=times.open||ev.openTime||'';\n   const item={dateKey:ev.dateKey,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
+    openStatus:eventTimeStatus(openTime,times.openUnpublished,times.matched||!!ev.openTime,false),
+    startStatus:eventTimeStatus(startTime,times.startUnpublished,times.matched||!!ev.startTime,false),
+    endStatus:eventTimeStatus(endTime,times.endUnpublished,times.matched||!!ev.endTime,endInvalid),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
