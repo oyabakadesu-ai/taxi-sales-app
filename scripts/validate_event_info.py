@@ -562,42 +562,49 @@ assert.strictEqual(nmixxOfficialTimes.start,'18:00');
 const cases = [
   {
     name: 'M!LK',
+    dateKey: '2026-12-12',
     title: 'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',
     source: '2026年12月12日(土) M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」 開場16:00 開演17:00',
     open: '16:00', start: '17:00', end: ''
   },
   {
     name: 'ロボットSI競技会',
+    dateKey: '2026-12-12',
     title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
     source: '2026年12月12日(土) 第5回高校生ロボットシステムインテグレーション競技会 午前9時30分から午後5時まで',
     open: '', start: '09:30', end: '17:00'
   },
   {
     name: 'あいちロボフェス',
+    dateKey: '2026-12-12',
     title: '第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス',
     source: '2026年12月12日(土) あいちロボフェス 10:00〜17:00',
     open: '', start: '10:00', end: '17:00'
   },
   {
     name: 'チャレンジ創造コンテスト',
+    dateKey: '2026-12-12',
     title: '第14回全国少年少女チャレンジ創造コンテスト',
     source: '2026年12月12日(土) 第14回全国少年少女チャレンジ創造コンテスト 午前9時50分から午後5時まで 一般来場者開場：午前9時',
     open: '09:00', start: '09:50', end: '17:00'
   },
   {
     name: '冬スポ',
+    dateKey: '2026-12-12',
     title: '冬スポ!! WINTER SPORTS FESTA SEASON 26',
     source: '12.12 土 冬スポ!! WINTER SPORTS FESTA SEASON 26 11:00-20:00 上記の終了時刻は最終入場時刻です。',
     open: '', start: '11:00', end: '20:00', endType: 'last-admission'
   },
   {
     name: 'B.LEAGUE',
+    dateKey: '2026-12-12',
     title: 'りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ',
     source: '2026.12.12 りそなグループ B.LEAGUE 2026-27 名古屋ダイヤモンドドルフィンズ vs 佐賀バルーナーズ 13:05 TIP OFF 15:10頃 試合終了',
     open: '', start: '13:05', end: '15:10'
   },
   {
     name: 'NMIXX',
+    dateKey: '2026-12-12',
     title: 'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',
     source: '2026年12月12日(土) NMIXX JAPAN DEBUT SHOWCASE “N=MIXX” 開場17:00 開演18:00',
     open: '17:00', start: '18:00', end: ''
@@ -605,36 +612,41 @@ const cases = [
   ,
   {
     name: 'IGアリーナ BUMP OF CHICKEN',
+    dateKey: '2026-12-19',
     title: 'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',
     source: '2026年12月19日（土） BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis OPEN / START：17:00 / 18:00',
     open: '17:00', start: '18:00', end: ''
   },
   {
     name: 'バンテリンドーム YOASOBI',
+    dateKey: '2026-11-07',
     title: 'YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
     source: '11/7(土) 開場 15:30 ／ 開始 18:00 YOASOBI ASIA 10-CITY DOME & STADIUM TOUR 2026-2027 超惑星',
     open: '15:30', start: '18:00', end: ''
   },
   {
     name: 'Zepp Nagoya Stylistics',
+    dateKey: '2026-12-14',
     title: 'スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026',
     source: '2026 12.14 MON スタイリスティックス Billboard Live presents The Stylistics Japan Tour 2026 [OPEN] 18:00 [START] 19:00',
     open: '18:00', start: '19:00', end: ''
   },
   {
     name: 'COMTEC PORTBASE',
+    dateKey: '2026-12-13',
     title: 'GAKUSEI RUNWAY NAGOYA 2026 WINTER',
     source: '2026年12月13日 GAKUSEI RUNWAY NAGOYA 2026 WINTER 優先入場 9:00 / OPEN 9:30 / START 10:00',
     open: '09:30', start: '10:00', end: ''
   },
   {
     name: 'Niterra',
+    dateKey: '2026-12-01',
     title: '第104回市民会館名曲シリーズ',
     source: '2026年12月1日(火) 第104回市民会館名曲シリーズ 開演18:45',
     open: '', start: '18:45', end: ''
   }];
 for (const item of cases) {
-  const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:'2026-12-12'});
+  const parsed = venueEventStructuredTimes(item.source, {title:item.title,dateKey:item.dateKey});
   assert.strictEqual(parsed.matched, true, item.name + ' date/title match');
   assert.strictEqual(parsed.open, item.open, item.name + ' opening');
   assert.strictEqual(parsed.start, item.start, item.name + ' start');
@@ -648,7 +660,7 @@ result = venueEventStructuredTimes(
 assert.strictEqual(result.start, '');
 assert.strictEqual(result.end, '');
 assert.strictEqual(result.endInvalid, false);
-console.log('Six Dec 12 event fixtures, Japanese AM/PM, split dates and time-range safety passed');
+console.log('Venue-specific event fixtures, Japanese time formats and date/time safety passed');
 console.log('Event parser and status regression tests passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
