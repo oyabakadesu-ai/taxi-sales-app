@@ -3844,7 +3844,7 @@ function requestNearbyEventLocation(silent){
 const NAGOYA_VENUE_SOURCES=[
  {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
  {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
- {venue:'ポートメッセなごや',url:'https://portmesse.com/events/upcoming'},
+ {venue:'ポートメッセなごや',url:'https://portmesse.com/events'},
  {venue:'Aichi Sky Expo',url:'https://www.aichiskyexpo.com/ase-event/'},
  {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
  {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/'},
@@ -4394,6 +4394,16 @@ function venueEventStructuredTimes(source,event){
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
  let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
  let finish=beforeLabel('試合終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
+ // Zepp/COMTECなど同一日に複数公演がある場合、OPEN/STARTの全ペアを保持する。
+ if(event&&['Zepp Nagoya','COMTEC PORTBASE'].includes(String(event.venue||''))){
+  const pairs=Array.from(context.matchAll(/\\bOPEN\\b\\s*[:：]?\\s*((?:[01]?\\d|2[0-3])[:：][0-5]\\d)[\\s\\S]{0,40}?\\bSTART\\b\\s*[:：]?\\s*((?:[01]?\\d|2[0-3])[:：][0-5]\\d)/gi));
+  if(pairs.length>1){
+   const opens=[...new Set(pairs.map(pair=>normalizeVenueClock(pair[1])).filter(Boolean))];
+   const starts=[...new Set(pairs.map(pair=>normalizeVenueClock(pair[2])).filter(Boolean))];
+   if(opens.length>1)open=opens.join('／');
+   if(starts.length>1)start=starts.join('／');
+  }
+ }
  const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
  if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
  let endInvalid=false;
@@ -4809,11 +4819,14 @@ function renderVenueEventPages(requestId,payload,isPartial){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0;const nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
+ let success=0,parsedVenues=0,usingCache=0,parseFallback=0,failedVenues=0,detailFailures=0,renovationVenues=0;const nextCache=[...cached],allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&(isRecentVenueEventRecord(e)||e.stale)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
   let venueFailureCounted=false;
   try{
   const page=data.find(x=>x.venue===source.venue);
+  const detailErrors=page&&Array.isArray(page.detailFetchResults)?page.detailFetchResults.filter(x=>x&&x.status==='error'):[];
+  detailFailures+=detailErrors.length;
+  detailErrors.forEach(x=>console.warn('[Event detail fetch]',source.venue,x.url||'',x.error||'取得失敗'));
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
   const previousCandidate=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
   const previousSavedAt=previousCandidate?Date.parse(previousCandidate.savedAt||''):NaN;
@@ -4826,7 +4839,18 @@ function renderVenueEventPages(requestId,payload,isPartial){
   }
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
+   if(source.venue==='センチュリーホール'&&/改修|休館|工事中/.test(pageText))renovationVenues++;
    events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
+   if(source.venue==='Niterra日本特殊陶業市民会館'&&Array.isArray(activePage.detailPages)){
+    activePage.detailPages.forEach(detail=>{
+     if(!detail||!detail.html)return;
+     const monthly=venueParseRegisteredVenueHtml(detail.html,source.venue);
+     monthly.forEach(candidate=>{
+      const exists=events.some(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
+      if(!exists)events.push(candidate);
+     });
+    });
+   }
    if(source.venue==='Aichi Sky Expo'||source.venue==='ポートメッセなごや')events=venueParseMultiDayHtml(activePage.html,events);
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=venueUpcomingSnippets(activePage.text,source.venue);
@@ -4912,7 +4936,7 @@ function renderVenueEventPages(requestId,payload,isPartial){
  tsubameEventRecords=dedupeVenueEventRecords(allEvents).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  // 取得失敗とイベント未掲載・日程抽出失敗を分けて表示する。
- if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。'+(isPartial?' 取得結果を順次画面へ反映中（'+data.length+'/'+NAGOYA_VENUE_SOURCES.length+' 会場）。':'');
+ if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場 ／ 取得失敗 '+failedVenues+' 会場 ／ 詳細ページ取得失敗 '+detailFailures+' 件 ／ 改修・休館案内 '+renovationVenues+' 会場 ／ 日程抽出0 '+parseFallback+' 会場。'+(isPartial?' 取得結果を順次画面へ反映中（'+data.length+'/'+NAGOYA_VENUE_SOURCES.length+' 会場）。':'');
  const updated=document.getElementById('eventCalendarUpdated');if(updated)updated.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+(usingCache?'（一部は前回取得分）':'');
  renderEventCalendar();renderEventAssistantAdvice();
  }catch(error){
@@ -6291,9 +6315,9 @@ function show(id){
 function setupAppNavigation(){
  const main=document.querySelector('main');
  const groups={
-  home:['currentAdvicePanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'],
+  home:['currentAdvicePanel','homeGoalPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'],
   performance:['performanceCalendarPanel'],
-  analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel'],
+  analysis:['analysisOverviewPanel','analysisDetailPanel'],
   reports:['entry','records','photo'],
   events:['eventCalendarPanel'],
   settings:[]
