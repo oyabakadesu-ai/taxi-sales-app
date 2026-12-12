@@ -4304,6 +4304,10 @@ function venueParseRegisteredVenueHtml(html,venue){
   const today=new Date();today.setHours(0,0,0,0);
   const yearMonth={year:today.getFullYear(),month:today.getMonth()+1};
   const textOf=node=>(node&&node.textContent||'').replace(/\s+/g,' ').trim();
+  Array.from(doc.querySelectorAll('h1,h2,h3,h4,caption')).forEach(node=>{
+   const m=textOf(node).match(/(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*月?/);
+   if(m){yearMonth.year=Number(m[1]);yearMonth.month=Number(m[2]);}
+  });
   const validDate=(year,month,day)=>{
    year=Number(year);month=Number(month);day=Number(day);
    if(!year||month<1||month>12||day<1||day>31)return '';
@@ -4327,6 +4331,10 @@ function venueParseRegisteredVenueHtml(html,venue){
    if(!found.length){
     const spaced=/(20\d{2})\s+(\d{1,2})\s+(\d{1,2})(?=\s|[（(]|$)/g;
     while((m=spaced.exec(text)))found.push(validDate(m[1],m[2],m[3]));
+   }
+   if(!found.length){
+    const dayOnly=/^\s*(\d{1,2})日(?:[（(]|\s|$)/.exec(text);
+    if(dayOnly&&yearMonth.month)found.push(validDate(yearMonth.year,yearMonth.month,dayOnly[1]));
    }
    if(!found.length){
     const md=/(\d{1,2})[./月](\d{1,2})日?/g;
@@ -4397,9 +4405,21 @@ function venueParseRegisteredVenueHtml(html,venue){
     });
     scanNodes('article,[class*="event-card"],[class*="event_item"],[class*="eventItem"]');
     break;
-   case 'バンテリンドーム ナゴヤ':
-    // 公式スマホカレンダーは日付・時刻行と公演リンクが分離するため専用解析を維持。
+   case 'バンテリンドーム ナゴヤ': {
+    // 日付・開場/開始時刻のテキスト行の後ろに置かれたイベントリンクを文書順で対応付ける。
+    const walker=doc.createTreeWalker(doc.body,4),nodes=[];let textNode;
+    while((textNode=walker.nextNode()))nodes.push(textNode);
+    for(let i=0;i<nodes.length;i++){
+     const line=textOf(nodes[i]),dates=dateKeys(line);if(!dates.length)continue;
+     for(let j=i+1;j<Math.min(nodes.length,i+28);j++){
+      const next=textOf(nodes[j]);if(dateKeys(next).length)break;
+      const anchor=nodes[j].parentElement&&nodes[j].parentElement.closest('a[href]');
+      if(!anchor)continue;
+      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement);break;}
+     }
+    }
     break;
+   }
    case 'ポートメッセなごや':
     // 近日開催一覧のイベントカード。掲載許可イベントのみを抽出する。
     scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[data-event-date]');
@@ -4413,7 +4433,15 @@ function venueParseRegisteredVenueHtml(html,venue){
     scanNodes('section,article,[class*="today"],[class*="event"],[class*="Event"],[class*="schedule"]');
     break;
    case 'Zepp Nagoya':
-    // Zepp専用のリンク親カード解析を venueParseOfficialHtml 側で実施。
+    // 公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
+    doc.querySelectorAll('a[href]').forEach(a=>{
+     const title=textOf(a);if(title.length<4||/^(READ MORE|SCHEDULE)$/i.test(title))return;
+     let node=a;
+     for(let depth=0;node&&node!==doc.body&&depth<9;depth++,node=node.parentElement){
+      const text=textOf(node);if(text.length>1800)continue;
+      const dates=dateKeys(text);if(dates.length&&text.includes(title)){add(dates[0],title,node);break;}
+     }
+    });
     break;
    case 'COMTEC PORTBASE':
     // 公演詳細URL自体に YYYYMMDD が含まれるため、リンク先の日付も使う。
@@ -4434,8 +4462,14 @@ function venueParseRegisteredVenueHtml(html,venue){
     scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
     break;
    case 'Niterra日本特殊陶業市民会館':
-    // 月別公演表：日付・催物名称・開演時間が列で分かれている。
-    scanNodes('table tr');
+    // 月見出しを引き継ぎ、月間表の開催日・催物名称・開演時間を列単位で取得。
+    doc.querySelectorAll('table tr').forEach(row=>{
+     const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));if(cells.length<2)return;
+     const dayMatch=textOf(cells[0]).match(/^\s*(\d{1,2})日/);
+     const dates=dateKeys(textOf(cells[0]));
+     const key=dates[0]||(dayMatch&&yearMonth.month?validDate(yearMonth.year,yearMonth.month,dayMatch[1]):'');
+     const title=textOf(cells[1]);if(key&&title.length>=4)add(key,title,row);
+    });
     break;
    case 'センチュリーホール':
     // 名古屋国際会議場の催事・イベント案内カードと詳細リンクを確認。
