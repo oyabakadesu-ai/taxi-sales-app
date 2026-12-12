@@ -51,7 +51,6 @@ public class MainActivity extends Activity {
   private String pendingBackupJson;
   private String pendingBackupName;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
-  private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
   private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
@@ -63,8 +62,6 @@ public class MainActivity extends Activity {
   private static final String KEY_JS_SHA256 = "cached_ocr_js_sha256";
   private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
-  private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
-  private static final int MAX_HELPER_BYTES = 1024 * 1024;
   // APK includes native OCR/image-processing libraries; allow room for the full standalone package.
   private static final int MAX_APK_DOWNLOAD_BYTES = 256 * 1024 * 1024;
 
@@ -247,7 +244,6 @@ public class MainActivity extends Activity {
       return;
     }
 
-  // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
     String installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
     android.util.Log.i("TsubameUpdater",
         "更新比較: installed="+installedVersion+", latest="+latestVersion+", apk="+apkUrl);
