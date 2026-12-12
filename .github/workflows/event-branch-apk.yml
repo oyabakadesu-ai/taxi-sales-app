@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/event-page-request-lifecycle
+      - fix/event-advice-top3-and-fetch-diagnostics
     paths:
       - 'android/**'
       - 'scripts/**'
