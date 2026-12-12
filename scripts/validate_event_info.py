@@ -179,6 +179,8 @@ if '"nmixxjapan.com".equals(host)' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
 if "if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}" not in event_renderer or "取得失敗 '+failedVenues+' 会場" not in event_renderer:
     raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
+if "detailFailures" not in event_renderer or "sourceFailures" not in event_renderer or "parseFailures" not in event_renderer:
+    raise SystemExit("Event page must expose venue fetch, detail fetch and parsing failure diagnostics")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
@@ -659,6 +661,8 @@ historical = html[historical_start:historical_end]
 if historical_start < 0 or historical_end < 0 or "if(!el)return;" not in historical:
     raise SystemExit("Unused historical advice renderer must return before loading saved documents")
 advice = extract_function("renderEventAssistantAdvice")
+if ".slice(0,3)" not in advice:
+    raise SystemExit("Home assistant event advice must show at most three events")
 if "e.stale?'（前回取得情報・再確認中）':''" not in advice:
     raise SystemExit("Cached event information without a fresh verification timestamp must be visibly marked stale")
 if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
