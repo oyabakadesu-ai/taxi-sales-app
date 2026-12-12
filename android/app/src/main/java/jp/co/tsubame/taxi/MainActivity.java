@@ -731,7 +731,7 @@ public class MainActivity extends Activity {
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"ポートメッセなごや","https://portmesse.com/events/upcoming"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
-      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/"},
+      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"},
       {"COMTEC PORTBASE","https://portbase.co.jp/schedule/"},
       {"Niterra日本特殊陶業市民会館","https://nagoya-shimin.hall-info.jp/kaikan/event/"},
