@@ -4295,8 +4295,25 @@ function venueParseOfficialHtml(html,venue){
   return found.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
  }catch(e){return [];}
 }
+function isVenueEventTitleCandidate(value,venue){
+ const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+ if(title.length<4||title.length>160)return false;
+ if(/^(?:MORE\s+NEWS|NEWS|OTHER|SPORTS|スポーツ|ホール[A-ZＡ-Ｚ0-9０-９]+|イベント|公演|開催情報|イベント一覧|公演一覧|スケジュール|SCHEDULE|詳細|こちら|もっと見る|公式サイト|READ MORE|施設案内|会場案内)$/i.test(title))return false;
+ if(/^(?:\d{1,4})?20\d{2}年\s*\d{1,2}月\s*\d{1,2}日/.test(title))return false;
+ if(/^(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Nagoya|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)$/i.test(title))return false;
+ if(/^(?:IGアリーナ|バンテリンドーム(?: ナゴヤ)?|ポートメッセなごや|Aichi Sky Expo|クロコくんホール|COMTEC PORTBASE|Niterra日本特殊陶業市民会館|センチュリーホール|名古屋国際会議場)$/i.test(title))return false;
+ if(/^(?:アクセス|交通アクセス|お問い合わせ|利用案内|施設概要|フロアガイド|チケット|ニュース|お知らせ|グッズ|オンラインショップ|出演者一覧|公演一覧)$/i.test(title))return false;
+ if(/(?:オフィシャルグッズ|オンラインショップ|閉鎖のお知らせ|アパレルブランド|MORE NEWS|Zeppが)/i.test(title))return false;
+ if(/^(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/i.test(title))return false;
+ return true;
+}
+function isVenueNavigationHref(value){
+ const href=String(value||'').trim().toLowerCase();
+ if(!href||/^(?:#|javascript:|mailto:|tel:)/.test(href))return true;
+ return /(?:news|column|goods|shop|access|about|facility|hall\/(?!nagoya)|\/hall\/(?:asia|divercity|fukuoka|haneda|kuala|namba|sapporo|shinjuku|yokohama))/i.test(href);
+}
 function venueParseRegisteredVenueHtml(html,venue){
- const base=venueParseOfficialHtml(html,venue);
+ const base=venue==='Zepp Nagoya'?[]:venueParseOfficialHtml(html,venue);
  const result=Array.isArray(base)?base.slice():[];
  if(!html||!String(html).trim().startsWith('<'))return result;
  try{
@@ -4354,21 +4371,22 @@ function venueParseRegisteredVenueHtml(html,venue){
    if(cells&&cells.length>1)candidates.push(textOf(cells[1]));
    if(node&&node.querySelectorAll){
     node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]').forEach(el=>{
-     const t=textOf(el);if(t.length>=4&&t.length<=180)candidates.push(t);
+     if(el.matches('a[href]')&&isVenueNavigationHref(el.getAttribute('href')))return;
+     const t=cleanTitle(textOf(el));
+     if(isVenueEventTitleCandidate(t,venue))candidates.push(t);
     });
    }
-   const own=textOf(node);if(own.length>=4&&own.length<=240)candidates.push(own);
-   return candidates.map(cleanTitle).filter(t=>t.length>=4&&t.length<=180&&!/^(詳細|こちら|イベント一覧|もっと見る|公式サイト|READ MORE|SCHEDULE)$/i.test(t))
-    .sort((a,b)=>a.length-b.length)[0]||'';
+   const unique=[...new Set(candidates.map(cleanTitle).filter(t=>isVenueEventTitleCandidate(t,venue)))];
+   if(unique.length>1)return '';
+   return unique[0]||'';
   };
   const add=(dateKey,title,node)=>{
    title=cleanTitle(title);
-   if(!dateKey||!title||title.length<4||title.length>180)return;
-   if(/^(詳細|こちら|イベント一覧|もっと見る|公式サイト|READ MORE|SCHEDULE)$/i.test(title))return;
+   if(!dateKey||!isVenueEventTitleCandidate(title,venue))return;
    const text=textOf(node);
    const times=venueEventStructuredTimes(text,{title,dateKey,venue});
    const artists=venueEventArtistNames(node&&node.outerHTML?node.outerHTML:text,{title,venue});
-   const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title};
+   const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title,evidence:{method:'venue-structured-entry',dateKey,title}};
    if(times.open)record.openTime=times.open;
    if(times.start)record.startTime=times.start;
    if(times.end)record.endTime=times.end;
@@ -4454,11 +4472,15 @@ function venueParseRegisteredVenueHtml(html,venue){
    case 'Zepp Nagoya':
     // 公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
     doc.querySelectorAll('a[href]').forEach(a=>{
-     const title=textOf(a);if(title.length<4||/^(READ MORE|SCHEDULE)$/i.test(title))return;
+     const title=cleanTitle(textOf(a)),href=a.getAttribute('href')||'';
+     if(!isVenueEventTitleCandidate(title,venue)||isVenueNavigationHref(href))return;
      let node=a;
-     for(let depth=0;node&&node!==doc.body&&depth<9;depth++,node=node.parentElement){
-      const text=textOf(node);if(text.length>1800)continue;
-      const dates=dateKeys(text);if(dates.length&&text.includes(title)){add(dates[0],title,node);break;}
+     for(let depth=0;node&&node!==doc.body&&depth<5;depth++,node=node.parentElement){
+      const text=textOf(node);if(text.length>650)continue;
+      const dates=dateKeys(text);if(!dates.length||dates.length>3)continue;
+      const eventLinks=Array.from(node.querySelectorAll('a[href]')).filter(link=>isVenueEventTitleCandidate(textOf(link),venue)&&!isVenueNavigationHref(link.getAttribute('href')));
+      if(eventLinks.length!==1||eventLinks[0]!==a)continue;
+      add(dates[0],title,node);break;
      }
     });
     break;
@@ -4549,10 +4571,10 @@ function venueParseMultiDayHtml(html,existing){
  for(const node of nodes){
   const text=(node.textContent||'').replace(/\s+/g,' ').trim();
   if(text.length<12||text.length>1800||/アクセス|お問い合わせ|プライバシー|施設案内/i.test(text))continue;
-  const titleNode=node.querySelector('h1,h2,h3,h4,h5,[class*="title"],[class*="name"]');
-  const anchor=node.querySelector('a[href]');
-  const title=(titleNode&&titleNode.textContent||anchor&&anchor.textContent||'').replace(/\s+/g,' ').trim();
-  if(!title||title.length<4||title.length>180||/^(詳細|こちら|イベント一覧|もっと見る|公式サイト)$/i.test(title))continue;
+  const titleNode=node.querySelector('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"]');
+  const anchors=Array.from(node.querySelectorAll('a[href]')).filter(a=>!isVenueNavigationHref(a.getAttribute('href'))&&isVenueEventTitleCandidate(a.textContent,''));
+  const title=String(titleNode&&titleNode.textContent||anchors.length===1&&anchors[0].textContent||'').replace(/\s+/g,' ').trim();
+  if(!isVenueEventTitleCandidate(title,''))continue;
   let match,rangeFound=false;
   while((match=rangeRe.exec(text))){
    const startToken=match[1],endToken=match[5],startYear=match[2]?Number(match[2]):undefined;
