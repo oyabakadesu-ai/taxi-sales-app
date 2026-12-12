@@ -4,6 +4,6 @@
   "versionCode": 337,
   "updatedAt": "2026-12-12",
   "releaseNotes": "Androidの画面キャッシュをSHA-256で検証。同じバージョン番号のまま画面データが差し替わった場合も更新を検出し、不一致や破損したファイルは採用しない。",
-  "htmlSha256": "c9c795e3981b12564d66d34295c319d83c9dbf6e1f0c1c20d093c227bc967c8d",
+  "htmlSha256": "0e95e45414dd83013f3fbddd0c87fa10ea5ec5342d42946e7aeb8d5addce7804",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
