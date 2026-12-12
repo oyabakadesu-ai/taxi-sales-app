@@ -78,9 +78,6 @@ footer{text-align:center;color:#84929a;font-size:11px;padding:22px 8px}
 #currentAdvice,#historicalSpotAdvice{font-size:17px!important;line-height:1.75!important}
 #currentAdvice p,#currentAdvice li,#currentAdvice div,#historicalSpotAdvice p,#historicalSpotAdvice li,#historicalSpotAdvice div{font-size:17px!important;line-height:1.75!important}
 #currentAdvice strong,#historicalSpotAdvice strong{font-size:18px!important}
-/* イベント情報は最初の2会場カードを表示し、残りは展開 */
-#nagoyaVenueEventsList.events-collapsed>:nth-child(n+3){display:none!important}
-
 
 .analysis-goal-card{border:1px solid var(--line);border-radius:13px;padding:14px;margin-bottom:14px;background:#f7fafb}
 .analysis-goal-current{font-size:28px;font-weight:850;color:#18794e;margin:4px 0}
@@ -4184,7 +4181,7 @@ function venueEventEvidenceHasDate(value,dateKey){
  const parts=String(dateKey||'').split('-').map(Number);
  if(parts.length!==3||!parts.every(Number.isFinite))return false;
  const [year,month,day]=parts,text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
- const forms=[year+'年'+month+'月'+day+'日',year+'/'+month+'/'+day,year+'.'+month+'.'+day,year+'-'+month+'-'+day,month+'月'+day+'日',month+'/'+day,month+'.'+day,day+'日'];
+ const forms=[year+'年'+month+'月'+day+'日',year+'/'+month+'/'+day,year+'.'+month+'.'+day,year+'-'+month+'-'+day,String(year)+String(month).padStart(2,'0')+String(day).padStart(2,'0'),month+'月'+day+'日',month+'/'+day,month+'.'+day,day+'日'];
  return forms.some(form=>text.includes(form));
 }
 function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
