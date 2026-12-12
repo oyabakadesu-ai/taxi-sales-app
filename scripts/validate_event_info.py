@@ -668,3 +668,5 @@ if "e.stale?'（前回取得情報・再確認中）':''" not in advice:
 if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
     raise SystemExit("Noncritical home network refreshes must start after the first UI render")
 print("Home startup lazy-loading and event-cache performance checks passed")
+
+# Trigger the focused Android UI and event regression checks for this branch.
