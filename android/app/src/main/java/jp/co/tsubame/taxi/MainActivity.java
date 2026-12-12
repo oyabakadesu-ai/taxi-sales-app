@@ -757,17 +757,20 @@ public class MainActivity extends Activity {
       return false;
     }
     private String fetchVenuePageWithRetry(String address) throws IOException {
+      return fetchVenuePageWithRetry(address,15000,18000);
+    }
+    private String fetchVenuePageWithRetry(String address,int connectTimeoutMs,int readTimeoutMs) throws IOException {
       try{
-        return downloadVenueHtml(address,15000,18000);
+        return downloadVenueHtml(address,connectTimeoutMs,readTimeoutMs);
       }catch(IOException first){
-        String message=first.getMessage()==null?"":first.getMessage();
-        // 混雑・一時障害（408/429/5xx）だけ短い待ち時間を置いて1回再試行する。
-        if(!message.matches("HTTP (?:408|429|5\\d\\d)"))throw first;
+        String message=first.getMessage()==null?first.getClass().getSimpleName():first.getMessage();
+        // 明らかなURL・権限・サイズ制限エラー以外は、一時的な通信失敗の可能性があるため1回再試行する。
+        if(message.matches("HTTP (?:400|401|403|404|410)")||message.contains("許可されていません")||message.contains("大きすぎます")||message.contains("転送回数が上限"))throw first;
         try{Thread.sleep(800);}catch(InterruptedException interrupted){
           Thread.currentThread().interrupt();
           throw new IOException("公式ページ取得の再試行が中断されました",interrupted);
         }
-        try{return downloadVenueHtml(address,12000,15000);}
+        try{return downloadVenueHtml(address,Math.min(connectTimeoutMs,12000),Math.min(readTimeoutMs,15000));}
         catch(IOException again){
           String detail=again.getMessage()==null?again.getClass().getSimpleName():again.getMessage();
           throw new IOException(message+"（再試行も失敗: "+detail+"）",again);
@@ -791,6 +794,7 @@ public class MainActivity extends Activity {
               html=fetchVenuePageWithRetry(pages[index][1]);
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
               org.json.JSONArray detailPages=new org.json.JSONArray();
+              org.json.JSONArray detailErrors=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
               URL baseUrl=new URL(pages[index][1]);
               // 冬スポの日付別時刻は主催者公式ページに掲載。リンク順・件数上限に左右されないよう先に取得する。
@@ -831,7 +835,7 @@ public class MainActivity extends Activity {
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueHtml(requestedDetailUrl,6000,8000));
+                  detail.put("html",fetchVenuePageWithRetry(requestedDetailUrl,6000,8000));
                   return detail;
                 }));
               }
@@ -842,9 +846,19 @@ public class MainActivity extends Activity {
                   long remaining=detailDeadline-System.nanoTime();
                   if(remaining<=0){future.cancel(true);continue;}
                   detailPages.put(future.get(remaining,java.util.concurrent.TimeUnit.NANOSECONDS));
-                }catch(Exception ignored){future.cancel(true);}
+                }catch(Exception detailError){
+                  future.cancel(true);
+                  try{
+                    org.json.JSONObject failure=new org.json.JSONObject();
+                    failure.put("url",detailUrls.size()>0?"詳細ページ":"");
+                    String reason=detailError.getCause()!=null&&detailError.getCause().getMessage()!=null?detailError.getCause().getMessage():detailError.getMessage();
+                    failure.put("error",reason==null?detailError.getClass().getSimpleName():reason);
+                    detailErrors.put(failure);
+                  }catch(Exception ignored){}
+                }
               }
               item.put("detailPages",detailPages);
+              item.put("detailErrors",detailErrors);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }finally{
