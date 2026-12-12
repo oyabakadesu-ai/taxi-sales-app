@@ -77,7 +77,7 @@ for required in (
     "requestId!==nagoyaEventsActiveRequestId",
     "公式情報の取得がタイムアウトしました",
     "const status=document.getElementById('eventCalendarUpdated');",
-    "loadEventCalendarCache();renderEventCalendar();",
+    "ensureEventCalendarRendered();",
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
