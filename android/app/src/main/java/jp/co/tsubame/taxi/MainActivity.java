@@ -773,7 +773,9 @@ public class MainActivity extends Activity {
         }
       }
     }
-    @JavascriptInterface public void fetchUpcomingEvents(){
+    @JavascriptInterface public void fetchUpcomingEvents(String requestId){
+      final String eventRequestId=requestId==null?"":requestId.replaceAll("[^A-Za-z0-9_-]","");
+      if(eventRequestId.isEmpty())return;
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
@@ -850,8 +852,8 @@ public class MainActivity extends Activity {
               final String venuePayload=item.toString();
               mainHandler.post(() -> {
                 if(web!=null)web.evaluateJavascript(
-                    "if(window.receiveVenueEventPage)window.receiveVenueEventPage("+org.json.JSONObject.quote(venuePayload)+","+completed+","+pages.length+");"+
-                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+completed+","+pages.length+");",null);
+                    "if(window.receiveVenueEventPage)window.receiveVenueEventPage("+org.json.JSONObject.quote(eventRequestId)+","+org.json.JSONObject.quote(venuePayload)+","+completed+","+pages.length+");"+
+                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+org.json.JSONObject.quote(eventRequestId)+","+completed+","+pages.length+");",null);
               });
               latch.countDown();
             }
@@ -869,7 +871,7 @@ public class MainActivity extends Activity {
           }catch(Exception ignored){}
         }
         final String payload=array.toString();
-        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(payload)+");",null);});
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(eventRequestId)+","+org.json.JSONObject.quote(payload)+",false);",null);});
       }).start();
     }
 

@@ -19,10 +19,20 @@ def extract_function(name):
         raise SystemExit("Missing event function: " + name)
     return match.group(0)
 
+# Keep the Android fetch targets and WebView's registered venue list exactly aligned.
+js_venues_match = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
+java_venues_match = re.search(r"private final String\[\]\[\] pages=\{(.*?)\n    \};", java, re.S)
+if not js_venues_match or not java_venues_match:
+    raise SystemExit("Registered event venue list is missing from Android or WebView")
+js_venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", js_venues_match.group(1))
+java_venues = re.findall(r'\{"([^"]+)","([^"]+)"\}', java_venues_match.group(1))
+if len(js_venues) != 9 or js_venues != java_venues:
+    raise SystemExit("Android and WebView must register the same nine official event venues in the same order")
+
 # Android event requests report per-venue progress, and the WebView renderer
 # releases its in-flight lock even when parsing/rendering throws.
 for required in (
-    "function updateVenueEventProgress(completed,total)",
+    "function updateVenueEventProgress(requestId,completed,total)",
     "公式会場情報を取得中…",
     "}catch(error){",
     "}finally{",
@@ -32,14 +42,14 @@ for required in (
         raise SystemExit("Event pipeline recovery contract missing: " + required)
 if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
     raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
-if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(payload,completed,total)" not in html:
+if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
     raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-if "renderVenueEventPages(JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
+if "renderVenueEventPages(requestId,JSON.stringify(nagoyaVenueEventPartialResults),true)" not in html:
     raise SystemExit("Partial venue payloads must be merged and rendered before all venues finish")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
-if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "isRecentVenueEventRecord(x)" not in html or "verifiedAt:new Date().toISOString()" not in html:
-    raise SystemExit("Persisted home/calendar event records must also expire after 24 hours")
+if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
+    raise SystemExit("Persisted home/calendar event records must track freshness and stale fallback state")
 if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in html:
     raise SystemExit("Partial rendering must keep the fetch lock until the final response")
 artist_parser = extract_function("venueEventArtistNames")
@@ -56,6 +66,10 @@ for required in (
     "failedVenues>0",
     "本日のイベントはありません。",
     "nagoyaEventsFetchTimeout=setTimeout(",
+    "nagoyaEventsActiveRequestId=requestId;",
+    "requestId!==nagoyaEventsActiveRequestId",
+    "nagoyaEventsActiveRequestId='';",
+    "公式情報の取得がタイムアウトしました",
     "if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}",
     "loadEventCalendarCache();renderEventCalendar();renderNagoyaHomeEventTop3();",
 ):
@@ -138,6 +152,8 @@ for required in (
     "newFixedThreadPool(18)",
     "detailDeadline=System.nanoTime()",
     "latch.await(58,java.util.concurrent.TimeUnit.SECONDS)",
+    "fetchUpcomingEvents(String requestId)",
+    "JSONObject.quote(eventRequestId)",
     'timeout.put("error","取得に時間がかかっています")',
     'merryrockparade.jp',
     'latch.await(58,java.util.concurrent.TimeUnit.SECONDS)',
@@ -161,6 +177,21 @@ publish_guard = re.search(
 )
 if not publish_guard:
     raise SystemExit("APK publishing must follow a successful main-branch build with release signing available")
+
+cache_loader = extract_function("loadEventCalendarCache")
+if "sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')" not in cache_loader or "isRecentVenueEventRecord(x)||x.stale" not in cache_loader:
+    raise SystemExit("Legacy and expired event records must remain available as stale fallback")
+event_renderer = extract_function("renderVenueEventPages")
+if "e.stale" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in event_renderer:
+    raise SystemExit("Fresh venue results must replace stale fallback records")
+if "前回取得情報・再確認中" not in html:
+    raise SystemExit("Stale fallback events must be visibly labeled for re-verification")
+
+event_renderer = extract_function("renderVenueEventPages")
+if "list.innerHTML=cards.join('')" not in event_renderer or "updateNagoyaEventsMoreButton()" not in event_renderer:
+    raise SystemExit("Registered venue cards are built but must be rendered into the event page")
+if "cards.push(" not in event_renderer:
+    raise SystemExit("Event page must build one status card for each registered venue")
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 # Calendar and official-source wiring must keep normal and seasonal counts independent.
@@ -213,7 +244,7 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-helpers = "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\\n" + "\\n".join(
+helpers = "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
     for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isHomeEligibleEvent", "isHomeLargeEvent", "selectNagoyaHomeEventTop3", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
@@ -448,19 +479,31 @@ const winterWrongDate = {url:'https://official.example/winter-sports',html:'<art
 assert.strictEqual(venueFindEventDetailPage([winterWrongDate],winterEvent),null);
 assert.strictEqual(venueEventStructuredTimes(winterTitle+' 2025/12/12 11:00～20:00',winterEvent).start,'');
 
-// Repair old cached classifications without waiting for another network refresh.
+// Migrate pre-1.9.242 records and retain expired records as visibly stale until a fresh venue parse replaces them.
 const EVENT_CALENDAR_STORAGE_KEY = 'tsubameEventRecordsV1';
 let storedEventCache = JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date().toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
-const localStorage = {getItem:()=>storedEventCache,setItem:(key,value)=>{storedEventCache=value;}};
+let storedSourceCache = JSON.stringify([{venue:'バンテリンドーム ナゴヤ',savedAt:new Date().toISOString()}]);
+const localStorage = {getItem:key=>key===EVENT_CALENDAR_STORAGE_KEY?storedEventCache:key==='tsubame_nagoya_venue_events_v1'?storedSourceCache:null,setItem:(key,value)=>{if(key===EVENT_CALENDAR_STORAGE_KEY)storedEventCache=value;}};
 let tsubameEventRecords = [];
 loadEventCalendarCache();
 assert.strictEqual(eventCategory(winterTitle,'バンテリンドーム ナゴヤ'),'スポーツ');
 assert.strictEqual(tsubameEventRecords[0].category,'スポーツ');
 assert.strictEqual(JSON.parse(storedEventCache)[0].category,'スポーツ');
+storedEventCache=JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'legacy event without verifiedAt must survive migration');
+assert.strictEqual(tsubameEventRecords[0].stale,false,'legacy record should inherit a recent venue-cache timestamp');
+assert.ok(tsubameEventRecords[0].verifiedAt,'legacy record should receive verifiedAt from the source cache');
 storedEventCache=JSON.stringify([{dateKey:'2026-12-12',verifiedAt:new Date(Date.now()-EVENT_RECORD_CACHE_MAX_AGE_MS-1000).toISOString(),title:winterTitle,venue:'バンテリンドーム ナゴヤ',category:'音楽'}]);
 loadEventCalendarCache();
-assert.strictEqual(tsubameEventRecords.length,0,'event records older than 24 hours must be removed');
-assert.strictEqual(JSON.parse(storedEventCache).length,0,'expired event records must be removed from persistent storage');
+assert.strictEqual(tsubameEventRecords.length,1,'expired event records must remain available as stale fallback');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'expired event records must be marked stale');
+assert.strictEqual(JSON.parse(storedEventCache)[0].stale,true,'stale marker must persist across launches');
+storedSourceCache='[]';
+storedEventCache=JSON.stringify([{dateKey:'2026-12-12',title:winterTitle,venue:'バンテリンドーム ナゴヤ'}]);
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'legacy records without a source timestamp must not disappear');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'legacy records without a source timestamp must be marked for recheck');
 
 const milkOfficialPage = {url:'https://sd-milk.com/contents/1135525',html:'<h1>M!LK ARENA TOUR 2026-2027「シャカリキレボリューション」</h1><p>〖愛知〗Aichi Sky Expo ホールA 2026年12月12日(土) 開場16:00／開演17:00</p>'};
 const milkOfficialEvent = {title:'M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」',dateKey:'2026-12-12'};
