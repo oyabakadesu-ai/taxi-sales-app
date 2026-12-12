@@ -461,6 +461,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 </section>
 <footer>この初期版の記録は、現在使用しているブラウザ内に保存されます。ブラウザのデータ消去や端末変更で消える場合があります。</footer>
 </main>
+<script src="./information-reading-core.js"></script>
 <script src="./ocr-coordinate-map.js"></script>
 <script src="./document-pairing.js"></script>
 <script src="./dispatch-analysis.js"></script>
@@ -1219,11 +1220,11 @@ function classifyReportOcrText(text){
  // 手書き裏面の「迎え先・現金・未収」欄は、会社名のOCRが崩れても残りやすい。
  if(has(/迎え先|迎先/)&&has(/現金/)&&has(/未収/))scores.handwritten+=8;
  if(has(/手書き|配車/))scores.handwritten+=2;
- const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
- const best=ranked[0],second=ranked[1];
  const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
- const enough=best[1]>=5&&(best[1]-second[1])>=2;
- return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
+ const decision=window.TSUBAME_INFORMATION_READER
+  ?window.TSUBAME_INFORMATION_READER.classify(scores,{minimumScore:5,minimumMargin:2})
+  :{type:'unknown',score:0,margin:0,accepted:false};
+ return {type:decision.accepted?decision.type:'unknown',label:decision.accepted?labels[decision.type]:'判定保留',scores,confidence:decision.accepted?Math.min(99,Math.round(60+decision.score*4+decision.margin*3)):0,excerpt:raw.slice(0,180)};
 }
 async function analyzeDocumentImageWithOpenCV(file){
  if(!window.AndroidDocumentAnalysisBridge||!file)return null;
@@ -3963,21 +3964,34 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const semanticClass=/(?:event|schedule|performance|program|concert|live|公演|催事)/i.test(className+' '+String(node&&node.getAttribute&&node.getAttribute('data-type')||''));
  const tableRow=tag==='tr'&&cells>=2&&dateInNode,semanticCard=semanticClass&&dateInNode,detailLinkCard=dateInNode&&validLinks.length===1;
  const multiDayCard=extra.method==='official-multi-day-card'&&dateInNode&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1);
- const verified=!hasOtherTitle&&(explicitDateLink||tableRow||semanticCard||detailLinkCard||multiDayCard);
- if(!verified)return null;
  const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':semanticClass?'official-event-card':multiDayCard?'official-multi-day-card':'official-detail-link';
- return {version:1,method,dateKey,title,verified:true,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit?String(extra.dateText||'').slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
+ const evidence={version:1,method,dateKey,title,verified:!hasOtherTitle,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit?String(extra.dateText||'').slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
+ const check=window.TSUBAME_INFORMATION_READER
+  ?window.TSUBAME_INFORMATION_READER.verifyEvidence({fields:{dateKey,title},requiredFields:['dateKey','title'],evidence,identityFields:['dateKey','title'],allowedMethods:['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card']})
+  :{verified:false};
+ return check.verified?evidence:null;
 }
 function venueEventEvidenceFromTextLine(dateKey,title,line){
  if(!isVenueEventTitleCandidate(title,'')||!venueEventEvidenceHasDate(line,dateKey))return null;
- return {version:1,method:'official-text-line',dateKey,title,verified:true,dateText:String(line||'').slice(0,240)};
+ const evidence={version:1,method:'official-text-line',dateKey,title,verified:true,dateText:String(line||'').slice(0,240)};
+ const check=window.TSUBAME_INFORMATION_READER
+  ?window.TSUBAME_INFORMATION_READER.verifyEvidence({fields:{dateKey,title},requiredFields:['dateKey','title'],evidence,identityFields:['dateKey','title'],allowedMethods:['official-text-line']})
+  :{verified:false};
+ return check.verified?evidence:null;
 }
 function isTrustedVenueEventRecord(record){
  if(!record||Number(record.evidenceVersion)!==3)return false;
  const evidence=record.evidence;
- if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
- if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
- return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card','official-text-line'].includes(evidence.method);
+ if(!evidence||evidence.version!==1)return false;
+ if(window.TSUBAME_INFORMATION_READER){
+  return window.TSUBAME_INFORMATION_READER.verifyEvidence({
+   fields:{dateKey:record.dateKey,title:record.title},requiredFields:['dateKey','title'],
+   evidence,identityFields:['dateKey','title'],
+   allowedMethods:['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card','official-text-line']
+  }).verified;
+ }
+ return evidence.verified===true&&evidence.dateKey===record.dateKey&&evidence.title===record.title&&
+  ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card','official-text-line'].includes(evidence.method);
 }
 function isVenueNavigationHref(value){
  const href=String(value||'').trim().toLowerCase();
@@ -6290,21 +6304,24 @@ function show(id){
 }
 function setupAppNavigation(){
  const main=document.querySelector('main');
- const groups={
-  home:['currentAdvicePanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'],
-  performance:['performanceCalendarPanel'],
-  analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel'],
-  reports:['entry','records','photo'],
-  events:['eventCalendarPanel'],
-  settings:[]
- };
+ if(!main)return;
+ const pageNames=['home','events','reports','analysis','performance','settings'];
  const pages={};
- Object.keys(groups).forEach(key=>{
-  const page=document.createElement('section');page.className='app-page'+(key==='home'?' active':'');page.dataset.appPage=key;page.id='appPage-'+key;
+ pageNames.forEach(key=>{
+  const page=document.createElement('section');
+  page.className='app-page'+(key==='home'?' active':'');
+  page.dataset.appPage=key;page.id='appPage-'+key;
   main.insertBefore(page,main.firstChild);pages[key]=page;
  });
+ const move=(id,page)=>{
+  const el=document.getElementById(id);
+  if(el&&pages[page])pages[page].appendChild(el);
+  else if(!el)console.warn('App page element not found:',id);
+  return el;
+ };
+ // 月間実績カレンダーは分析データから切り離し、実績一覧ページに独立配置する。
  const analytics=document.getElementById('analytics');
- if(analytics){
+ if(analytics&&!document.getElementById('performanceCalendarPanel')){
   const heading=Array.from(analytics.querySelectorAll('h2')).find(el=>el.textContent.includes('実績一覧（月間カレンダー）'));
   if(heading){
    const panel=document.createElement('section');panel.className='panel';panel.id='performanceCalendarPanel';
@@ -6313,37 +6330,61 @@ function setupAppNavigation(){
    pages.performance.appendChild(panel);
   }
  }
- groups.home.forEach(id=>{const el=document.getElementById(id);if(el)pages.home.appendChild(el)});
- groups.analysis.forEach(id=>{const el=document.getElementById(id);if(el)pages.analysis.appendChild(el)});
- groups.reports.forEach(id=>{const el=document.getElementById(id);if(el)pages.reports.appendChild(el)});
- groups.events.forEach(id=>{const el=document.getElementById(id);if(el)pages.events.appendChild(el)});
+ // ホーム：アッシー、売上目標、直近実績、営業に必要な周辺情報をまとめる。
+ ['currentAdvicePanel','homeGoalPanel','recentWorkPanel','assistantPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'].forEach(id=>move(id,'home'));
+ // それぞれの専用ページへ明示的に割り当てる。
+ move('eventCalendarPanel','events');
+ ['entry','records','photo'].forEach(id=>move(id,'reports'));
+ ['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'));
+ move('performanceCalendarPanel','performance');
+ move('cloudBackupSettingsPanel','settings');
  const goalPanel=document.getElementById('homeGoalPanel'),periodEl=document.getElementById('period');
  if(goalPanel&&periodEl)goalPanel.appendChild(periodEl);
+ // メニューのバックアップ・CSV・手入力ショートカットは設定ページへ置く。
+ const menuSection=Array.from(main.querySelectorAll(':scope > section.panel')).find(el=>{
+  const heading=el.querySelector(':scope > h2');return heading&&heading.textContent.trim()==='メニュー';
+ });
+ if(menuSection){menuSection.id='homeQuickActionsPanel';pages.settings.appendChild(menuSection);}
  const detailContent=document.getElementById('analysisDetailContent');
  ['analytics','dispatchAnalysisPanel'].forEach(id=>{const el=document.getElementById(id);if(el&&detailContent)detailContent.appendChild(el)});
- // 分析の各セクションを一覧ページ内へ移し、タップ時だけその場で展開する。
+ // 分析の詳細セクションは実績分析ページ内で選択時だけ展開する。
  const overview=document.getElementById('analysisOverviewPanel');
  const tiles=overview&&overview.querySelector('.analysis-detail-tiles');
  if(overview&&tiles&&!document.getElementById('analysisInlineSections')){
   const inline=document.createElement('div');inline.id='analysisInlineSections';
-  const move=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
-  move('analysisGoalSection');move('dailyChartSection');move('weekdayChartSection');move('otherChartsSection');
-  const other=document.getElementById('otherChartsSection');
-  const dispatchPanel=document.getElementById('dispatchAnalysisPanel');
-  if(dispatchPanel&&other){dispatchPanel.classList.remove('inline-collapsed');other.appendChild(dispatchPanel)}
+  const moveInline=(id,parent=inline)=>{const el=document.getElementById(id);if(el){el.classList.add('inline-collapsed');el.dataset.inlineOpen='0';parent.appendChild(el)}};
+  moveInline('analysisGoalSection');moveInline('dailyChartSection');moveInline('weekdayChartSection');moveInline('otherChartsSection');
+  const other=document.getElementById('otherChartsSection'),dispatch=document.getElementById('dispatchAnalysisPanel');
+  if(dispatch&&other){dispatch.classList.remove('inline-collapsed');other.appendChild(dispatch);}
   tiles.insertAdjacentElement('afterend',inline);
  }
  const cards=document.getElementById('workPerformanceCards');
- if(cards&&goalPanel)cards.classList.remove('hidden')
- const recentWork=document.getElementById('recentWorkPanel'),overviewPanel=document.getElementById('analysisOverviewPanel');
- if(recentWork&&overviewPanel)overviewPanel.insertAdjacentElement('beforebegin',recentWork);
- const assistantPanel=document.getElementById('assistantPanel');
- if(assistantPanel&&overviewPanel)overviewPanel.insertAdjacentElement('afterend',assistantPanel);
- const analyticsPanel=document.getElementById('analytics');if(analyticsPanel)analyticsPanel.classList.add('hidden');
- // recentWorkPanel はランキング前、配車会社別分析は「その他の分析」内に配置する。
- const camera=document.getElementById('cameraGuide');if(camera)document.body.appendChild(camera);
- Array.from(main.children).forEach(el=>{if(el.classList.contains('app-page'))return;pages.settings.appendChild(el)});
- document.querySelectorAll('#appNav button[data-page]').forEach(btn=>btn.addEventListener('click',()=>setAppPage(btn.dataset.page)));
+ if(cards&&goalPanel)cards.classList.remove('hidden');
+ const analyticsPanel=document.getElementById('analytics');
+ if(analyticsPanel)analyticsPanel.classList.add('hidden');
+ const camera=document.getElementById('cameraGuide');
+ if(camera)document.body.appendChild(camera);
+ // 未分類要素を設定ページへ勝手に混ぜない。フッターは全ページ共通で残す。
+ const unassigned=Array.from(main.children).filter(el=>!el.classList.contains('app-page')&&el.tagName!=='FOOTER');
+ if(unassigned.length){
+  console.error('Unassigned app content; review page mapping:',unassigned.map(el=>el.id||el.tagName));
+  let bucket=document.getElementById('appUnassignedContent');
+  if(!bucket){bucket=document.createElement('section');bucket.id='appUnassignedContent';bucket.hidden=true;bucket.setAttribute('aria-hidden','true');main.appendChild(bucket);}
+  unassigned.forEach(el=>bucket.appendChild(el));
+ }
+ document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
+  if(btn.dataset.pageBound==='1')return;
+  btn.dataset.pageBound='1';
+  btn.addEventListener('click',()=>setAppPage(btn.dataset.page));
+ });
+ if(!window.__tsubamePageBackHandlerBound){
+  window.__tsubamePageBackHandlerBound=true;
+  window.addEventListener('popstate',event=>{
+   const page=event.state&&pageNames.includes(event.state.appPage)?event.state.appPage:'home';
+   setAppPage(page,false);
+  });
+ }
+ try{history.replaceState({appPage:'home'},'',location.href);}catch(e){}
  ensureEventCalendarCacheLoaded();
  setAppPage('home',false);
 }
