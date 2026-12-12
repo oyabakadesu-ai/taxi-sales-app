@@ -1,6 +1,14 @@
 name: Android Java Compile Check
 
 on:
+  push:
+    paths:
+      - 'android/**/*.java'
+      - 'android/**/*.gradle'
+      - 'android/**/*.gradle.kts'
+      - 'android/gradle.properties'
+      - 'android/settings.gradle*'
+      - 'android/build.gradle*'
   pull_request:
     types: [labeled]
   workflow_dispatch:
@@ -10,8 +18,8 @@ permissions:
 
 jobs:
   compile-java:
-    # Manual runs compile the selected branch; PR runs still require the opt-in label.
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'approved-java-compile') }}
+    # Pushes and manual runs compile the selected branch; PR runs still require the opt-in label.
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'approved-java-compile') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
