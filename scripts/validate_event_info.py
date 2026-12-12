@@ -79,6 +79,9 @@ for required in (
         raise SystemExit("Home/page layout assignment is missing: " + required)
 if ".app-page.active{display:block}" not in html or 'data-page="home"' not in html:
     raise SystemExit("Dedicated page visibility or home navigation is missing")
+reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
+reader_source = reader_path.read_text(encoding="utf-8")
+
 if "function classifyTemporalLabel(label)" not in reader_source or "function reconcileTemporalCandidates(candidates,kind,normalizer)" not in reader_source:
     raise SystemExit("Shared semantic time classification/reconciliation is missing")
 if "const matchingContexts=contexts.filter(item=>item.dated&&item.hasTime)" not in html:
@@ -215,8 +218,6 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
-reader_source = reader_path.read_text(encoding="utf-8")
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
     for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
