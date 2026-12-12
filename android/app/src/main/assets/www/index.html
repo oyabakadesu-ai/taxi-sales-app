@@ -2,7 +2,7 @@
 <!-- Android 1.9.242: fix incremental renderer and expire stale event records -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.246 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.247 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4931,6 +4931,12 @@ function venueEventArtistNames(source,event){
     }
    }
   }catch(e){}
+ }
+ // 公演タイトル内の「presents The Stylistics Japan Tour」のような表記も出演者名として読む。
+ // 「presents」の直後からツアー種別の直前までを採用し、主催・会場名を誤抽出しない。
+ if(!found.length){
+  const presented=title.match(/\bpresents?\s+((?:The\s+)?[A-Z][A-Za-z0-9!&.'’+\-]*(?:\s+[A-Z][A-Za-z0-9!&.'’+\-]*){0,3})(?=\s+(?:Japan|World|Asia|Dome|Arena|Tour|Live|Concert|Showcase|Fan))/i);
+  if(presented)add(presented[1]);
  }
  // ツアー・ショーケース名に明記された先頭のアーティスト名をそのまま採用。
  if(!found.length&&/\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\s*MEETING)\b/i.test(title)&&!/MERRY\s*ROCK|PARADE|FESTIVAL|FES|B\.?LEAGUE/i.test(title)){
