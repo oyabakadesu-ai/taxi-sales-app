@@ -771,7 +771,7 @@ public class MainActivity extends Activity {
     private final String[][] pages={
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
-      {"ポートメッセなごや","https://portmesse.com/events/upcoming"},
+      {"ポートメッセなごや","https://portmesse.com/events"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"},
@@ -851,7 +851,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<8){
+              while(detailMatcher.find()&&detailUrls.size()<24){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -867,26 +867,46 @@ public class MainActivity extends Activity {
                   detailUrls.add(detailUrl.toString());
                 }catch(Exception ignored){}
               }
-              java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
+              java.util.concurrent.CompletionService<org.json.JSONObject> detailCompletion=
+                  new java.util.concurrent.ExecutorCompletionService<>(detailExecutor);
+              int detailSubmitted=0;
               for(String detailUrl:detailUrls){
                 final String requestedDetailUrl=detailUrl;
-                detailFutures.add(detailExecutor.submit(() -> {
+                detailCompletion.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueHtml(requestedDetailUrl,6000,8000));
+                  try{
+                    detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
+                    detail.put("status","success");
+                  }catch(Exception fetchError){
+                    detail.put("status","error");
+                    detail.put("error",fetchError.getMessage()==null?fetchError.getClass().getSimpleName():fetchError.getMessage());
+                  }
                   return detail;
-                }));
+                });
+                detailSubmitted++;
               }
-              // 会場ごとの詳細ページ取得は全体で最大26秒。リンクが多い会場に待ち時間を奪われないようにする。
-              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(18);
-              for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
+              org.json.JSONArray detailFetchResults=new org.json.JSONArray();
+              // 取得完了順で回収し、先頭の遅いURLが後続の成功ページを塞がないようにする。
+              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+              for(int fetched=0;fetched<detailSubmitted;fetched++){
                 try{
                   long remaining=detailDeadline-System.nanoTime();
-                  if(remaining<=0){future.cancel(true);continue;}
-                  detailPages.put(future.get(remaining,java.util.concurrent.TimeUnit.NANOSECONDS));
-                }catch(Exception ignored){future.cancel(true);}
+                  if(remaining<=0)break;
+                  java.util.concurrent.Future<org.json.JSONObject> completed=detailCompletion.poll(remaining,java.util.concurrent.TimeUnit.NANOSECONDS);
+                  if(completed==null)break;
+                  org.json.JSONObject detail=completed.get();
+                  detailFetchResults.put(detail);
+                  if("success".equals(detail.optString("status")))detailPages.put(detail);
+                }catch(Exception fetchError){
+                  org.json.JSONObject failed=new org.json.JSONObject();
+                  try{failed.put("status","error");failed.put("error",fetchError.getMessage()==null?"詳細ページ取得に失敗しました":fetchError.getMessage());}catch(Exception ignored){}
+                  detailFetchResults.put(failed);
+                }
               }
               item.put("detailPages",detailPages);
+              item.put("detailFetchResults",detailFetchResults);
+              item.put("detailPageAttempts",detailSubmitted);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }finally{
