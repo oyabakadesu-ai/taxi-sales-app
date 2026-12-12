@@ -174,6 +174,11 @@ if "e.artists.join('、')" in html or "出演者：'+eventEscape(e.artists)" not
     raise SystemExit("Home TOP3 must render the performer field as a string without calling array methods")
 if "venueParseRegisteredVenueHtml(activePage.html,source.venue)" not in html:
     raise SystemExit("Event page must use registered-venue-specific extraction")
+if "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in html or "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html" not in java:
+    raise SystemExit("Croco-kun Hall must fetch its official concert/event schedule, not the facility landing page")
+croco_parser = extract_function("venueParseRegisteredVenueHtml")
+if "doc.querySelectorAll('table tr')" not in croco_parser or "const performer=suffix.match" not in croco_parser:
+    raise SystemExit("Croco-kun Hall must parse its official date/time table and performer annotation")
 if "venueEventArtistNames(artistSource,{...ev,title,venue:source.venue})||ev.artists||''" not in html:
     raise SystemExit("Official page artist data must survive event normalization")
 if "open:openTime" not in html or "ev.openTime" not in html:
