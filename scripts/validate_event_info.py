@@ -289,6 +289,23 @@ assert.strictEqual(result.endInvalid, false);
 assert.strictEqual(eventTimeLabel({ endStatus: 'unreadable' }, 'end'), '取得失敗');
 assert.strictEqual(eventTimeLabel({ endStatus: 'invalid' }, 'end'), '時刻情報に不整合');
 assert.strictEqual(eventTimeLabel({ endStatus: 'unpublished' }, 'end'), '公式未掲載');
+assert.strictEqual(eventTimeLabel({ endStatus: 'conflict' }, 'end'), '公式情報が不一致');
+assert.strictEqual(eventTimeStatus('',false,true,false,true),'conflict');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('開場時間').type,'open');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('開演').type,'start');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('終演').type,'end');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('最終入場').type,'lastAdmission');
+const conflictingOpen = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開場',value:'16:00'},
+  {source:'公式主催者ページ',label:'OPEN',value:'17:00'}
+],'open',value=>value);
+assert.strictEqual(conflictingOpen.status,'conflict','different official opening times must not be guessed');
+const confirmedStart = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開演',value:'18:00'},
+  {source:'公式主催者ページ',label:'START',value:'18:00'}
+],'start',value=>value);
+assert.strictEqual(confirmedStart.status,'confirmed');
+
 
 assert.strictEqual(venueEventDateMatches('2026-12-12 公演情報', '2026-12-12'), true);
 assert.strictEqual(venueEventDateMatches('2026/12/12 公演情報', '2026-12-12'), true);
