@@ -62,6 +62,30 @@ if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in 
 if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
     raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
 
+# Home layout restoration and dedicated page separation must remain explicit.
+navigation = extract_function("setupAppNavigation")
+for required in (
+    "const pageNames=['home','events','reports','analysis','performance','settings']",
+    "['currentAdvicePanel','homeGoalPanel','recentWorkPanel','assistantPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'].forEach(id=>move(id,'home'))",
+    "move('eventCalendarPanel','events')",
+    "['entry','records','photo'].forEach(id=>move(id,'reports'))",
+    "['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'))",
+    "move('performanceCalendarPanel','performance')",
+    "move('cloudBackupSettingsPanel','settings')",
+    "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)",
+    "setAppPage('home',false)",
+):
+    if required not in navigation:
+        raise SystemExit("Home/page layout assignment is missing: " + required)
+if ".app-page.active{display:block}" not in html or 'data-page="home"' not in html:
+    raise SystemExit("Dedicated page visibility or home navigation is missing")
+if "function classifyTemporalLabel(label)" not in reader_source or "function reconcileTemporalCandidates(candidates,kind,normalizer)" not in reader_source:
+    raise SystemExit("Shared semantic time classification/reconciliation is missing")
+if "const matchingContexts=contexts.filter(item=>item.dated&&item.hasTime)" not in html:
+    raise SystemExit("Event time parsing must compare all matching event/date contexts")
+if "公式情報が不一致" not in html or "times.timeConflicts" not in html:
+    raise SystemExit("Conflicting official event times must remain explicitly unresolved")
+
 # Pull requests run the full validation/build job; publishing remains main-only.
 if "pull_request:" not in workflow or "github.event_name == 'pull_request'" not in workflow:
     raise SystemExit("Event changes must be validated on pull requests before merge")
