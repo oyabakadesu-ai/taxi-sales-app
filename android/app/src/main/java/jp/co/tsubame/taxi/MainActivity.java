@@ -663,9 +663,9 @@ public class MainActivity extends Activity {
   // 外部APIや有料サービスは使用しない。
   private class VenueEventsBridge {
     private final String[][] pages={
+      {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
       {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
-      {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
       {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
