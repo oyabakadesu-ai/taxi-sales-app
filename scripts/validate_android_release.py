@@ -37,6 +37,11 @@ if failed:
 for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-taxi-debug-apk", "build_mode:", "inputs.build_mode"):
     if forbidden in workflow or forbidden in gradle:
         sys.exit("Test/debug APK path remains: " + forbidden)
+for workflow_file in (root / ".github/workflows").glob("*.yml"):
+    content = workflow_file.read_text(encoding="utf-8")
+    for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-event-test-apk", "tsubame-taxi-debug-apk"):
+        if forbidden in content:
+            sys.exit(f"Test/debug APK workflow remains in {workflow_file}: {forbidden}")
 if re.search(r"buildTypes\s*\\{\s*debug\s*\\{", gradle):
     sys.exit("Explicit debug build configuration remains")
 if "pull_request:" not in workflow or "workflow_dispatch:" not in workflow:
