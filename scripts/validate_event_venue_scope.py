@@ -98,6 +98,7 @@ const trusted = {evidenceVersion:3,dateKey:'2026-12-12',title:'M!LK ARENA TOUR 2
 assert.strictEqual(isTrustedVenueEventRecord(trusted), true);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidenceVersion:2}), false);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,verified:false}}), false);
+assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,method:'official-text-line'}}), false, 'old whole-page text fallback evidence must be discarded');
 console.log('Strict venue evidence tests passed');
 """
 subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
