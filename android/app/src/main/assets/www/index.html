@@ -3851,7 +3851,7 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'センチュリーホール',url:'https://nagoya-congress-center.jp/'}
 ];
 function normalizeVenueEventName(value){
- const name=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim(),key=name.toLowerCase();
+ const name=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim(),key=name.toLowerCase();
  const aliases={
   '日本ガイシホール':'クロコくんホール','ngk hall':'クロコくんホール','ngkホール':'クロコくんホール',
   'ポートメッセなごや':'Port Messe Nagoya','portmesse nagoya':'Port Messe Nagoya',
@@ -3861,25 +3861,10 @@ function normalizeVenueEventName(value){
   '名古屋国際会議場 センチュリーホール':'センチュリーホール'
  };
  if(aliases[key])return aliases[key];
- const registered=NAGOYA_VENUE_SOURCES.find(source=>source.venue.normalize('NFKC').replace(/\\s+/g,' ').toLowerCase()===key);
+ const registered=NAGOYA_VENUE_SOURCES.find(source=>source.venue.normalize('NFKC').replace(/\s+/g,' ').toLowerCase()===key);
  return registered?registered.venue:name;
 }
-function venueEventDateAllowed(event,venue){
- if(!event)return false;
- const target=normalizeVenueEventName(venue||event.venue||'');
- const recordVenue=normalizeVenueEventName(event.venue||target);
- if(!target||recordVenue!==target||!NAGOYA_VENUE_SOURCES.some(source=>source.venue===target))return false;
- const dateKey=String(event.dateKey||''),parts=dateKey.split('-').map(Number);
- if(parts.length!==3||!parts.every(Number.isFinite))return false;
- const [year,month,day]=parts,date=new Date(year,month-1,day);
- if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day)return false;
- const periodStart=String(event.periodStart||dateKey),periodEnd=String(event.periodEnd||dateKey);
- if(periodStart>dateKey||periodEnd<dateKey)return false;
- const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[\s　・:：「」『』（）()]/g,'');
- const place=target.normalize('NFKC').toLowerCase().replace(/[\s　・]/g,'');
- if(title.includes('merryrockparade2026')&&place.includes('portmesse'))return ['2026-12-19','2026-12-20'].includes(dateKey);
- return true;
-}
+
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
