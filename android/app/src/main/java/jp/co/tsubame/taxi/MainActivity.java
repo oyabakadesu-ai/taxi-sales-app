@@ -89,14 +89,44 @@ public class MainActivity extends Activity {
     s.setAllowFileAccessFromFileURLs(false);
     s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient(){
+      @Override public void onPageStarted(WebView view,String url,Bitmap favicon){
+        super.onPageStarted(view,url,favicon);
+        webPageReady=false;
+        android.util.Log.i("TsubameWebView","page start: "+url);
+      }
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
+        android.util.Log.i("TsubameWebView","page finished: "+url);
         webPageReady=true;
         web.evaluateJavascript("if(window.onAndroidWebViewReady)window.onAndroidWebViewReady();",null);
         deliverPendingChatGPTResult();
       }
+      @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
+        super.onReceivedError(view,request,error);
+        if(request!=null && error!=null && request.isForMainFrame()){
+          android.util.Log.e("TsubameWebView","main-frame load error: "+request.getUrl()+" code="+error.getErrorCode()+" message="+error.getDescription());
+        }else if(request!=null && error!=null){
+          android.util.Log.w("TsubameWebView","resource load error: "+request.getUrl()+" code="+error.getErrorCode()+" message="+error.getDescription());
+        }
+      }
+      @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
+        super.onReceivedHttpError(view,request,response);
+        if(request!=null && response!=null && request.isForMainFrame()){
+          android.util.Log.e("TsubameWebView","main-frame HTTP error: "+request.getUrl()+" status="+response.getStatusCode());
+        }else if(request!=null && response!=null && response.getStatusCode()>=400){
+          android.util.Log.w("TsubameWebView","resource HTTP error: "+request.getUrl()+" status="+response.getStatusCode());
+        }
+      }
     });
     web.setWebChromeClient(new WebChromeClient(){
+      @Override public boolean onConsoleMessage(ConsoleMessage message){
+        if(message!=null){
+          String line="JavaScript "+message.messageLevel()+": "+message.message()+" (line "+message.lineNumber()+", source "+message.sourceId()+")";
+          if(message.messageLevel()==ConsoleMessage.MessageLevel.ERROR) android.util.Log.e("TsubameWebView",line);
+          else if(message.messageLevel()==ConsoleMessage.MessageLevel.WARNING) android.util.Log.w("TsubameWebView",line);
+        }
+        return true;
+      }
       @Override public void onPermissionRequest(PermissionRequest request){
         runOnUiThread(() -> {
           boolean asksCamera=false;
