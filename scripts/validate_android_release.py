@@ -43,6 +43,7 @@ checks = {
     "main-only unique version preparation": step_has_main_gate("Prepare unique Android release version"),
     "version auto-increment regression tests": "python3 -m unittest discover -s scripts -p 'test_*.py'" in workflow and (root / "scripts/test_prepare_android_release.py").is_file(),
     "release version metadata artifact": "release-version.txt" in workflow,
+    "release artifact staging": "Prepare release artifact files" in workflow and "release-artifact/app-release.apk" in workflow,
     "existing release and tag collision refusal": "Refusing to overwrite existing GitHub Release" in workflow and "Refusing to reuse existing Git tag" in workflow,
     "internet permission": "android.permission.INTERNET" in manifest,
 }
