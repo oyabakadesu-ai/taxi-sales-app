@@ -684,7 +684,7 @@ public class MainActivity extends Activity {
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
       else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
-        allowed=new String[]{"fuyusupo.jp"};
+        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
@@ -724,7 +724,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<3){
+              while(detailMatcher.find()&&detailUrls.size()<8){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
