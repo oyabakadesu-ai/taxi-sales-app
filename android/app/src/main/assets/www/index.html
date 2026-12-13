@@ -3864,30 +3864,6 @@ function normalizeVenueEventName(value){
  const registered=NAGOYA_VENUE_SOURCES.find(source=>source.venue.normalize('NFKC').replace(/\\s+/g,' ').toLowerCase()===key);
  return registered?registered.venue:name;
 }
-function dedupeVenueEventRecords(records){
- const result=[],positions=new Map();
- if(!Array.isArray(records))return result;
- records.forEach(item=>{
-  if(!item||typeof item!=='object')return;
-  const venue=normalizeVenueEventName(item.venue);
-  if(!NAGOYA_VENUE_SOURCES.some(source=>source.venue===venue))return;
-  const dateKey=String(item.dateKey||'').trim(),title=String(item.title||item.label||'').replace(/^\\d{1,2}月\\d{1,2}日\\s*/,'').trim();
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)||!title)return;
-  const date=new Date(dateKey+'T00:00:00');
-  if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dateKey)return;
-  const key=[dateKey,venue,title.normalize('NFKC').replace(/\\s+/g,' ').toLowerCase()].join('|');
-  const normalized={...item,venue,dateKey,title};
-  if(!positions.has(key)){positions.set(key,result.length);result.push(normalized);return;}
-  const at=positions.get(key),prior=result[at],merged={...prior};
-  Object.keys(normalized).forEach(field=>{
-   const value=normalized[field];
-   if((merged[field]===undefined||merged[field]===null||merged[field]==='')&&value!==undefined&&value!==null&&value!=='')merged[field]=value;
-  });
-  if(Number.isFinite(Number(normalized.priority)))merged.priority=Math.max(Number(merged.priority||0),Number(normalized.priority));
-  result[at]=merged;
- });
- return result;
-}
 function venueEventDateAllowed(event,venue){
  if(!event)return false;
  const target=normalizeVenueEventName(venue||event.venue||'');
@@ -4581,31 +4557,6 @@ function venueEventDateAllowed(event,venue){
  const date=new Date(year,month-1,day);
  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
 }
-function dedupeVenueEventRecords(records){
- const merged=new Map();
- (Array.isArray(records)?records:[]).forEach(record=>{
-  if(!isTrustedVenueEventRecord(record))return;
-  const venue=normalizeVenueEventName(record.venue||'');
-  const title=String(record.title||'').replace(/^\\d{1,2}月\\d{1,2}日\\s*/,'').trim();
-  const item={...record,venue,title};
-  if(!isVenueEventTitleCandidate(title,venue)||!venueEventDateAllowed(item,venue))return;
-  const titleKey=title.normalize('NFKC').replace(/[\\s　・:：「」『』（）()【】]/g,'').toLowerCase();
-  const key=[item.dateKey,venue,titleKey].join('|');
-  const previous=merged.get(key);
-  if(!previous){merged.set(key,item);return;}
-  const combined={...previous,...item};
-  ['open','start','end','openTime','startTime','endTime','url','artists','performers','description','verifiedAt','category','evidence'].forEach(field=>{
-   if((!item[field]||item[field]==='')&&previous[field])combined[field]=previous[field];
-  });
-  combined.stale=!!previous.stale&&!!item.stale;
-  merged.set(key,combined);
- });
- return [...merged.values()].map(item=>{
-  const detected=eventCategory(item.title,item.venue);
-  const category=detected==='催事'?(item.category||detected):detected;
-  return {...item,category,priority:eventPriorityScore({...item,category})};
- });
-}
 function eventCategory(title,venue){
  const s=String(title||''),v=String(venue||'');
  if(/プロレス|格闘技|ボクシング|RIZIN|K-1/i.test(s))return '格闘技';
@@ -4809,7 +4760,7 @@ function dedupeVenueEventRecords(records){
  (Array.isArray(records)?records:[]).forEach(source=>{
   if(!source||!source.dateKey||!source.title||!source.venue)return;
   const normalized={...source,venue:normalizeVenueEventName(source.venue)};
-  if(!NAGOYA_VENUE_SOURCES.some(item=>item.venue===normalized.venue))return;
+  if(!isTrustedVenueEventRecord(normalized)||!isVenueEventTitleCandidate(normalized.title,normalized.venue)||!venueEventDateAllowed(normalized,normalized.venue))return;
   const key=eventRecordKey(normalized),current=byKey.get(key);
   if(!current){byKey.set(key,normalized);return;}
   const score=value=>['open','start','end'].filter(field=>String(value[field]||'').trim()).length;
