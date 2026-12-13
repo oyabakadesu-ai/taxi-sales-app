@@ -1,4 +1,4 @@
-name: Android Java Compile Check
+name: Android Release Java Compile Check
 
 on:
   pull_request:
@@ -39,5 +39,5 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compile Android Java sources only
-        run: gradle -p android :app:compileDebugJavaWithJavac --no-daemon
+      - name: Compile Android release Java sources only
+        run: gradle -p android :app:compileReleaseJavaWithJavac --no-daemon

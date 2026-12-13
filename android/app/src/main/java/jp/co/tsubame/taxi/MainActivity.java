@@ -92,7 +92,6 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
         webPageReady=true;
-        web.evaluateJavascript("if(window.onAndroidWebViewReady)window.onAndroidWebViewReady();",null);
         deliverPendingChatGPTResult();
       }
     });
@@ -133,16 +132,6 @@ public class MainActivity extends Activity {
     setContentView(web);
     loadBundledAssets();
     handleIncomingShare(getIntent());
-    SharedPreferences updatePrefs=getSharedPreferences(PREFS,MODE_PRIVATE);
-    String previousUpdateError=updatePrefs.getString(KEY_LAST_UPDATE_ERROR,null);
-    // 旧HTML/JSのオンライン更新で保存されたエラーだけを整理する。
-    // APKインストール失敗など、別の更新エラーは従来どおり表示する。
-    if(previousUpdateError!=null &&
-       (previousUpdateError.contains("更新情報の取得") || previousUpdateError.contains("アプリ画面データの取得"))){
-      updatePrefs.edit().remove(KEY_LAST_UPDATE_ERROR).apply();
-      previousUpdateError=null;
-    }
-    if(previousUpdateError!=null && !previousUpdateError.trim().isEmpty()) showUpdateFailure(previousUpdateError);
     checkForUpdates();
   }
 
@@ -180,8 +169,10 @@ public class MainActivity extends Activity {
     handleIncomingShare(intent);
   }
 
-  // 画面とJavaScriptは署名済みAPK内のassetsだけを読み込む。
-  // 旧オンライン画面更新のキャッシュキーだけを削除し、日報・売上・設定データは保持する。
+  
+
+  
+
   private void loadBundledAssets() {
     SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
     boolean cleared=p.edit()
@@ -201,8 +192,6 @@ public class MainActivity extends Activity {
     });
   }
 
-  // ネットワーク更新の対象は署名付きAPKだけ。画面・JSは常にAPK内のassetsを使う。
-  // 更新確認に失敗しても、現在のアプリの起動や利用を妨げない。
   private void checkForUpdates() {
     new Thread(() -> {
       try {
@@ -215,7 +204,7 @@ public class MainActivity extends Activity {
   }
 
 
-  // 公開済みGitHub Releaseの署名付きAPKだけを更新対象にする。
+  // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
   private void checkForApkUpdate() throws Exception {
     String releaseJson=download("https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest",
         MAX_MANIFEST_BYTES);
@@ -593,21 +582,6 @@ public class MainActivity extends Activity {
     }
   }
 
-  private boolean isSha256(String value) {
-    return value!=null && value.matches("(?i)[0-9a-f]{64}");
-  }
-
-  private String sha256(String value) throws IOException {
-    try {
-      byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8"));
-      StringBuilder out=new StringBuilder(64);
-      for(byte b:digest) out.append(String.format(java.util.Locale.ROOT,"%02x",b & 0xff));
-      return out.toString();
-    } catch(Exception e) {
-      throw new IOException("SHA-256の計算に失敗しました",e);
-    }
-  }
-
   private int compareVersions(String a,String b) {
     String[] x=a.split("\\."), y=b.split("\\.");
     for(int i=0;i<Math.max(x.length,y.length);i++) {
@@ -687,18 +661,17 @@ public class MainActivity extends Activity {
 
   // 主要会場の公式イベントページを読み取り、今日以降の日付に対応する情報をWebViewへ返す。
   // 外部APIや有料サービスは使用しない。
-  // Android 1.9.240: report venue-by-venue progress while official event pages are fetched.
   private class VenueEventsBridge {
     private final String[][] pages={
-      {"IGアリーナ","https://www.ig-arena.jp/events/"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
-      {"ポートメッセなごや","https://portmesse.com/events/upcoming"},
+      {"IGアリーナ","https://www.ig-arena.jp/events/"},
+      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
+      {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
+      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
+      {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
+      {"パロマ瑞穂スタジアム","https://nagoya-grampus.jp/game/fixtures-results/"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
-      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/"},
-      {"COMTEC PORTBASE","https://portbase.co.jp/schedule/"},
-      {"Niterra日本特殊陶業市民会館","https://nagoya-shimin.hall-info.jp/kaikan/event/"},
-      {"センチュリーホール","https://nagoya-congress-center.jp/"}
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
     };
     // 会場ページからリンクされた、確認済みの公式主催者・自治体ドメインのみ追加取得する。
     private boolean isTrustedVenueEventHost(String venue,String baseHost,String candidateHost){
@@ -708,71 +681,50 @@ public class MainActivity extends Activity {
       String[] allowed=new String[0];
       if("Aichi Sky Expo".equals(venue))
         allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
-      else if("クロコくんホール".equals(venue))
-        allowed=new String[]{"nmixxjapan.com"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
-      else if("バンテリンドーム ナゴヤ".equals(venue))
+      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
         allowed=new String[]{"fuyusupo.jp"};
-      else if("ポートメッセなごや".equals(venue))
-        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
-    private String fetchVenuePageWithRetry(String address) throws IOException {
-      try{
-        return downloadVenueHtml(address,15000,18000);
-      }catch(IOException first){
-        String message=first.getMessage()==null?"":first.getMessage();
-        // 混雑・一時障害（408/429/5xx）だけ短い待ち時間を置いて1回再試行する。
-        if(!message.matches("HTTP (?:408|429|5\\d\\d)"))throw first;
-        try{Thread.sleep(800);}catch(InterruptedException interrupted){
-          Thread.currentThread().interrupt();
-          throw new IOException("公式ページ取得の再試行が中断されました",interrupted);
-        }
-        try{return downloadVenueHtml(address,12000,15000);}
-        catch(IOException again){
-          String detail=again.getMessage()==null?again.getClass().getSimpleName():again.getMessage();
-          throw new IOException(message+"（再試行も失敗: "+detail+"）",again);
-        }
-      }
-    }
-    @JavascriptInterface public void fetchUpcomingEvents(String requestId){
-      final String eventRequestId=requestId==null?"":requestId.replaceAll("[^A-Za-z0-9_-]","");
-      if(eventRequestId.isEmpty())return;
+    @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
-        final java.util.concurrent.atomic.AtomicInteger completedVenues=new java.util.concurrent.atomic.AtomicInteger(0);
-        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(18);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html;
-              html=fetchVenuePageWithRetry(pages[index][1]);
+              if("愛知県芸術劇場".equals(pages[index][0])){
+                try{
+                  html=downloadVenueHtml(pages[index][1]);
+                }catch(IOException primaryError){
+                  // イベント一覧が一時的に応答しない場合は、公式トップと一覧の index.html を順に試す。
+                  try{
+                    html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/");
+                  }catch(IOException homeError){
+                    try{
+                      html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/event/index.html");
+                    }catch(IOException indexError){
+                      throw new IOException("イベント一覧: "+primaryError.getMessage()+" ／ トップページ: "+homeError.getMessage()+" ／ 一覧ページ: "+indexError.getMessage());
+                    }
+                  }
+                }
+              }else{
+                html=downloadVenueHtml(pages[index][1]);
+              }
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
               org.json.JSONArray detailPages=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
               URL baseUrl=new URL(pages[index][1]);
-              // 冬スポの日付別時刻は主催者公式ページに掲載。リンク順・件数上限に左右されないよう先に取得する。
-              if("バンテリンドーム ナゴヤ".equals(pages[index][0]))
-                detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/");
-              if("Aichi Sky Expo".equals(pages[index][0]))
-                detailUrls.add("https://sd-milk.com/contents/1135525");
-              if("クロコくんホール".equals(pages[index][0])){
-                detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010");
-                detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10015");
-              }
-              if("ポートメッセなごや".equals(pages[index][0])){
-                detailUrls.add("https://www.merryrockparade.jp/about.html");
-                detailUrls.add("https://www.merryrockparade.jp/news.html");
-              }
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<8){
+              while(detailMatcher.find()&&detailUrls.size()<3){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -794,48 +746,28 @@ public class MainActivity extends Activity {
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueHtml(requestedDetailUrl,6000,8000));
+                  detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
                   return detail;
                 }));
               }
-              // 会場ごとの詳細ページ取得は全体で最大26秒。リンクが多い会場に待ち時間を奪われないようにする。
-              long detailDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(18);
               for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
                 try{
-                  long remaining=detailDeadline-System.nanoTime();
-                  if(remaining<=0){future.cancel(true);continue;}
-                  detailPages.put(future.get(remaining,java.util.concurrent.TimeUnit.NANOSECONDS));
+                  detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
                 }catch(Exception ignored){future.cancel(true);}
               }
               item.put("detailPages",detailPages);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
-            }finally{
-              results[index]=item;
-              int completed=completedVenues.incrementAndGet();
-              final String venuePayload=item.toString();
-              mainHandler.post(() -> {
-                if(web!=null)web.evaluateJavascript(
-                    "if(window.receiveVenueEventPage)window.receiveVenueEventPage("+org.json.JSONObject.quote(eventRequestId)+","+org.json.JSONObject.quote(venuePayload)+","+completed+","+pages.length+");"+
-                    "else if(window.updateVenueEventProgress)window.updateVenueEventProgress("+org.json.JSONObject.quote(eventRequestId)+","+completed+","+pages.length+");",null);
-              });
-              latch.countDown();
             }
+            results[index]=item;latch.countDown();
           }).start();
         }
-        try{latch.await(58,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
-        for(int i=0;i<results.length;i++){
-          if(results[i]!=null){array.put(results[i]);continue;}
-          try{
-            org.json.JSONObject timeout=new org.json.JSONObject();
-            timeout.put("venue",pages[i][0]);timeout.put("url",pages[i][1]);timeout.put("error","取得に時間がかかっています");
-            array.put(timeout);
-          }catch(Exception ignored){}
-        }
+        for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
         final String payload=array.toString();
-        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(eventRequestId)+","+org.json.JSONObject.quote(payload)+",false);",null);});
+        runOnUiThread(() -> {if(web!=null)web.evaluateJavascript("if(window.renderVenueEventPages)window.renderVenueEventPages("+org.json.JSONObject.quote(payload)+");",null);});
       }).start();
     }
 
@@ -1083,10 +1015,8 @@ public class MainActivity extends Activity {
         if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
         c=(HttpURLConnection)parsed.openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
-        c.setRequestProperty("Accept","text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-        c.setRequestProperty("Accept-Language","ja-JP,ja;q=0.9,en-US;q=0.8");
-        c.setRequestProperty("Cache-Control","no-cache");
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+        c.setRequestProperty("Accept","text/html,application/xhtml+xml");
         int code=c.getResponseCode();
         if(code==301||code==302||code==303||code==307||code==308){
           String location=c.getHeaderField("Location");c.disconnect();c=null;
@@ -1098,11 +1028,11 @@ public class MainActivity extends Activity {
         break;
       }
       if(c==null)throw new IOException("公式ページの転送先を確認できませんでした");
-      int declared=c.getContentLength();if(declared>1500000)throw new IOException("ページが大きすぎます");
+      int declared=c.getContentLength();if(declared>700000)throw new IOException("ページが大きすぎます");
       ByteArrayOutputStream out=new ByteArrayOutputStream();
       try(InputStream in=c.getInputStream()){
         byte[] buffer=new byte[8192];int n,total=0;
-        while((n=in.read(buffer))!=-1){total+=n;if(total>1500000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
+        while((n=in.read(buffer))!=-1){total+=n;if(total>700000)throw new IOException("ページが大きすぎます");out.write(buffer,0,n);}
       }
       byte[] bytes=out.toByteArray();
       String charsetName=null;
@@ -1129,9 +1059,8 @@ public class MainActivity extends Activity {
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
       html=html.replaceAll("(?is)<!--.*?-->"," ")
-        .replaceAll("(?is)<script\\b(?![^>]*\\btype\\s*=\\s*['\\\"]?application/ld\\+json(?:\\s*;[^'\\\"]*)?['\\\"]?)[^>]*>.*?</script>"," ")
-        .replaceAll("(?is)<(style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
-      return html.length()>1400000?html.substring(0,1400000):html;
+        .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
+      return html.length()>650000?html.substring(0,650000):html;
     }finally{if(c!=null)c.disconnect();}
   }
 
@@ -1139,7 +1068,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","portmesse.com","www.portmesse.com","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","www.nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.nagoya-info.jp","www.ig-arena.jp","ig-arena.jp","www.nagoya-dome.co.jp","nagoya-dome.co.jp","www.nespa.or.jp","nespa.or.jp","www.zepp.co.jp","zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","portbase.co.jp","www.nagoya-shimin.hall-info.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","nmixxjapan.com","www.nmixxjapan.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","merryrockparade.jp","www.merryrockparade.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
     for(String domain:allowed)if(h.equals(domain))return true;
     return false;
   }
@@ -1418,7 +1347,7 @@ public class MainActivity extends Activity {
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||
-          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "sd-milk.com".equals(host) || "www.sd-milk.com".equals(host) || "nmixxjapan.com".equals(host) || "www.nmixxjapan.com".equals(host) || "portmesse.com".equals(host) || "www.portmesse.com".equals(host) || "portbase.co.jp".equals(host) || "www.portbase.co.jp".equals(host) || "nagoya-shimin.hall-info.jp".equals(host) || "www.nagoya-shimin.hall-info.jp".equals(host) || "nagoya-congress-center.jp".equals(host) || "www.nagoya-congress-center.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www.aichiskyexpo.com".equals(host) || "aichiskyexpo.com".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host) || "fuyusupo.jp".equals(host) || "www.fuyusupo.jp".equals(host);
+          "www.nagoya-dome.co.jp".equals(host) || "www.nespa.or.jp".equals(host) || "www-stage.aac.pref.aichi.jp".equals(host) || "www.zepp.co.jp".equals(host) || "www.aichiskyexpo.com".equals(host) || "aichiskyexpo.com".equals(host) || "www6.kaiho.mlit.go.jp".equals(host) || "www.port-of-nagoya.jp".equals(host) || "port-of-nagoya.jp".equals(host) || "www.taiheiyo-ferry.co.jp".equals(host) || "taiheiyo-ferry.co.jp".equals(host) || "portcrowds.app".equals(host) || "www.portcrowds.app".equals(host);
         boolean searchHost="google.com".equals(host) || "www.google.com".equals(host) || "google.co.jp".equals(host) || "www.google.co.jp".equals(host);
         boolean railHost="www.kotsu.city.nagoya.jp".equals(host) || "kotsu.city.nagoya.jp".equals(host) || "map.kotsu.city.nagoya.jp".equals(host) || "prd.kotsu.city.nagoya.jp".equals(host) ||
           "www.meitetsu.co.jp".equals(host) || "railway.jr-central.co.jp".equals(host) ||
