@@ -666,7 +666,7 @@ public class MainActivity extends Activity {
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
       {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
-      {"日本ガイシホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
+      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
       {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
       {"パロマ瑞穂スタジアム","https://nagoya-grampus.jp/game/fixtures-results/"},
