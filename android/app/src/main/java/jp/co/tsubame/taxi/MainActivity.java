@@ -683,8 +683,10 @@ public class MainActivity extends Activity {
         allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
-      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
+      else if("バンテリンドーム ナゴヤ".equals(venue))
         allowed=new String[]{"fuyusupo.jp"};
+      else if("Port Messe Nagoya".equals(venue))
+        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
@@ -724,7 +726,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<3){
+              while(detailMatcher.find()&&detailUrls.size()<8){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
@@ -1068,7 +1070,7 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","merryrockparade.jp","www.merryrockparade.jp","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
     for(String domain:allowed)if(h.equals(domain))return true;
     return false;
   }
