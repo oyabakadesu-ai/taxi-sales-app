@@ -163,7 +163,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <button type="button" class="secondary" style="width:100%" onclick="goEventCalendarToday()">今日に戻る</button>
  <div id="eventCalendarGrid" class="event-calendar-grid" aria-label="イベント月間カレンダー"></div>
  <h3 style="font-size:15px;margin:15px 0 5px">選択日のイベント</h3><p id="eventCalendarSelectedDate" class="muted">日付を選択してください。</p>
- <div id="eventCalendarDayList" style="display:grid;gap:8px"></div><div id="eventCalendarDetail" style="margin-top:12px"></div>
+ <div id="eventCalendarDayList" style="display:grid;gap:8px"></div>
  <p class="muted">開催時刻・終了時刻は公式掲載が確認できた場合のみ表示します。来場者数が公表されていない場合は推測値を表示しません。Sky Expoは名古屋交通圏外ですが、名古屋方面へ戻る乗客の需要も営業判断の対象です。</p>
 </section>
 <section class="panel" id="nearbyStationsPanel" style="border:2px solid #d5e3eb">
@@ -4538,7 +4538,7 @@ function eventTimeLabel(event,key){
  return '公式未掲載';
 }
 function renderEventCalendar(){
- const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate'),detail=document.getElementById('eventCalendarDetail');
+ const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate');
  if(!grid||!monthLabel||!dayList||!selectedLabel)return;
  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+eventCalendarMonthOffset);
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
@@ -4552,28 +4552,29 @@ function renderEventCalendar(){
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
  const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
- dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
- dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>showEventCalendarDetail(dayEvents[Number(button.dataset.eventIndex)])));
- closeEventCalendarDetail();
+ dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'" aria-expanded="false" aria-controls="event-inline-detail-'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button><div id="event-inline-detail-'+i+'" class="ship-date-details hidden" style="padding:0 10px 10px"></div></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
+ dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>toggleEventCalendarDetail(button,dayEvents[Number(button.dataset.eventIndex)])));
+}
+function toggleEventCalendarDetail(button,event){
+ const detailsId=button&&button.getAttribute('aria-controls'),details=detailsId?document.getElementById(detailsId):null;
+ if(!details||!event)return;
+ const opening=details.classList.contains('hidden');
+ if(opening&&!details.dataset.rendered){
+  const period=event.periodStart&&event.periodEnd&&event.periodStart!==event.periodEnd?event.periodStart.replace(/-/g,'/')+' ～ '+event.periodEnd.replace(/-/g,'/'):'';
+  const sourceLabel=event.url?'公式情報の掲載ページを開く':'公式情報の掲載ページは未取得';
+  const status=event.status==='cancelled'?'（開催中止）':event.status==='postponed'?'（延期）':event.status==='date-changed'?'（日程変更・旧日程）':'';
+  details.innerHTML='<article style="border-top:1px solid #dce4e9;padding:10px 2px 3px"><div style="font-size:16px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">分類：'+eventEscape(event.category)+'</div>'+(period?'<div class="muted">開催期間：'+eventEscape(period)+'</div>':'')+'<div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+(event.performers?'<div class="muted">出演者：'+eventEscape(event.performers)+'</div>':'')+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
+  details.dataset.rendered='true';
+ }
+ details.classList.toggle('hidden',!opening);
+ button.setAttribute('aria-expanded',opening?'true':'false');
+ const title=button.querySelector('b');
+ if(title)title.setAttribute('aria-label',opening?'詳細を閉じる':'詳細を開く');
 }
 function changeEventCalendarMonth(delta){eventCalendarMonthOffset+=Number(delta)||0;eventCalendarSelectedDate='';renderEventCalendar();}
 function goEventCalendarToday(){eventCalendarMonthOffset=0;eventCalendarSelectedDate=localDateString();renderEventCalendar();}
 function selectEventCalendarDate(key){eventCalendarSelectedDate=key;const date=new Date(key+'T12:00:00'),now=new Date();eventCalendarMonthOffset=(date.getFullYear()-now.getFullYear())*12+date.getMonth()-now.getMonth();renderEventCalendar();}
-function closeEventCalendarDetail(){
- const box=document.getElementById('eventCalendarDetail');
- if(box)box.innerHTML='';
- document.body.classList.remove('event-detail-open');
-}
-function showEventCalendarDetail(event){
- const box=document.getElementById('eventCalendarDetail');if(!box||!event)return;
- const period=event.periodStart&&event.periodEnd&&event.periodStart!==event.periodEnd?event.periodStart.replace(/-/g,'/')+' ～ '+event.periodEnd.replace(/-/g,'/'):'';
- const sourceLabel=event.url?'公式情報の掲載ページを開く':'公式情報の掲載ページは未取得';
- const date=new Date(event.dateKey+'T12:00:00');
- const weekday=['日','月','火','水','木','金','土'][date.getDay()];
- const status=event.status==='cancelled'?'（開催中止）':event.status==='postponed'?'（延期）':event.status==='date-changed'?'（日程変更・旧日程）':'';
- const details='<article style="border-top:1px solid #dce4e9;padding:11px 2px 3px"><div style="font-size:17px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">分類：'+eventEscape(event.category)+'</div>'+(period?'<div class="muted">開催期間：'+eventEscape(period)+'</div>':'')+'<div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+(event.performers?'<div class="muted">出演者：'+eventEscape(event.performers)+'</div>':'')+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
- box.innerHTML='<section class="ship-date-group" style="border:1px solid #dce4e9;border-radius:11px;background:#f7fafc;overflow:hidden"><button type="button" class="ship-date-toggle" aria-expanded="false" aria-controls="event-detail-content" onclick="toggleShipDateDetails(this)" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:13px;background:#f7fafc;color:#173b57;border-radius:0"><span><strong style="font-size:16px">'+eventEscape(date.getFullYear()+'年'+(date.getMonth()+1)+'月'+date.getDate()+'日')+'（'+weekday+'）</strong><span class="muted" style="display:block;margin-top:4px">'+eventEscape(event.title)+'</span></span><span class="ship-date-chevron" aria-hidden="true" style="font-size:20px;flex:none">＋</span></button><div id="event-detail-content" class="ship-date-details hidden" style="padding:0 11px 11px">'+details+'</div></section>';
-}
+
 function renderEventAssistantAdvice(){
  const host=document.getElementById('currentAdvice');if(!host)return;
  const today=localDateString(),todayEvents=tsubameEventRecords.filter(e=>e.dateKey===today&&e.status!=='cancelled'&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority).slice(0,4);
