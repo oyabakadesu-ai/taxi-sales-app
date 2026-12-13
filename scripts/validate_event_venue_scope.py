@@ -64,6 +64,12 @@ const assert = require('assert');
 assert.strictEqual(isVenueEventTitleCandidate('MORE NEWS','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('OTHER','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('Zepp Fukuoka','Zepp Nagoya'), false);
+for (const title of [
+  'KT Zepp Yokohama','Zepp Asia (Zeppアジア) 最新情報','Zepp Divercity (TOKYO)',
+  'Zepp Fukuoka','Zepp Hall（中止）','Zepp Kuala Lumpur','Zepp Sapporo',
+  'Zepp Shinjuku (TOKYO)','NEWS（中止）','Zeppオフィシャルグッズ オンラインショップ閉鎖のお知らせ',
+  'Zeppがアパレルブランド「ZPZP」を始動！','冬季休館のお知らせ'
+]) assert.strictEqual(isVenueEventTitleCandidate(title,'Zepp Nagoya'), false, 'noise must be rejected: '+title);
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月13日(土)','2026-12-12'), false);

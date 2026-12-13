@@ -3916,7 +3916,9 @@ function isVenueEventTitleCandidate(value,venue){
  if(/^(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Nagoya|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)$/i.test(title))return false;
  if(/^(?:IGアリーナ|バンテリンドーム(?: ナゴヤ)?|ポートメッセなごや|Aichi Sky Expo|クロコくんホール|COMTEC PORTBASE|Niterra日本特殊陶業市民会館|センチュリーホール|名古屋国際会議場)$/i.test(title))return false;
  if(/^(?:アクセス|交通アクセス|お問い合わせ|利用案内|施設概要|フロアガイド|チケット|ニュース|お知らせ|グッズ|オンラインショップ|出演者一覧|公演一覧|NEWS|OTHER|SPORTS)$/i.test(title))return false;
- if(/(?:オフィシャルグッズ|公式グッズ|オンラインショップ|閉鎖のお知らせ|アパレルブランド|MORE NEWS|Zeppが|詳しくはこちら|詳細はこちら|チケット購入)/i.test(title))return false;
+ if(/^(?:NEWS|MORE\\s+NEWS)(?:\\s*[（(](?:中止|CANCELLED)[)）])?$/i.test(title))return false;
+ if(/^(?:KT\\s+)?Zepp\\s+(?:Asia|Divercity|Fukuoka|Hall|Haneda|Kuala Lumpur|Nagoya|Namba|New Taipei|OsakaBayside|Osaka|Sapporo|Shinjuku|Yokohama)(?:\\b|[（(])/i.test(title))return false;
+ if(/(?:オフィシャルグッズ|公式グッズ|オンラインショップ|閉鎖のお知らせ|アパレルブランド|MORE NEWS|Zeppが|最新情報|休館(?:日|のお知らせ)?|お知らせ|詳しくはこちら|詳細はこちら|チケット購入)/i.test(title))return false;
  if(/^(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/i.test(title))return false;
  return true;
 }
