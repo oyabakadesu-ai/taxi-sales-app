@@ -4594,10 +4594,10 @@ function renderVenueEventPages(payload){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,failedVenues=0,parsedVenues=0,usingCache=0,parseFallback=0;const cards=[],nextCache=cached.filter(x=>x&&x.venue).map(x=>({...x,venue:normalizeVenueEventName(x.venue)})).filter(x=>NAGOYA_VENUE_SOURCES.some(source=>source.venue===x.venue)),allEvents=normalizeVenueEventRecords(tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey));
+ let success=0,failedVenues=0,parsedVenues=0,usingCache=0,parseFallback=0;const failedVenueNames=[],parseFailedVenueNames=[];const cards=[],nextCache=cached.filter(x=>x&&x.venue).map(x=>({...x,venue:normalizeVenueEventName(x.venue)})).filter(x=>NAGOYA_VENUE_SOURCES.some(source=>source.venue===x.venue)),allEvents=normalizeVenueEventRecords(tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey));
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>normalizeVenueEventName(x.venue)===source.venue);
-  if(!page||!(page.html||page.text))failedVenues++;
+  if(!page||!(page.html||page.text)){failedVenues++;failedVenueNames.push(source.venue+(page&&page.error?'（'+page.error+'）':'（応答なし）'));}
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
   const previous=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
   if(!freshPage&&page&&page.error){
@@ -4619,7 +4619,7 @@ function renderVenueEventPages(payload){
     const saved={venue:source.venue,url:source.url,html:page.html||'',text:page.text||'',detailPages:page.detailPages||[],savedAt:new Date().toISOString()};
     if(at>=0)nextCache[at]=saved;else nextCache.push(saved);
    }else{
-    parseFallback++;
+    parseFallback++;parseFailedVenueNames.push(source.venue);
     if(previous){
      activePage=previous;stale=true;usingCache++;
      pageText='';
@@ -4692,7 +4692,7 @@ function renderVenueEventPages(payload){
  tsubameEventRecords=normalizeVenueEventRecords(allEvents).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。
- if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+failedVenues+'・抽出失敗 '+parseFallback+'）。';
+ if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+failedVenues+'：'+(failedVenueNames.join('、')||'なし')+'・抽出失敗 '+parseFallback+'：'+(parseFailedVenueNames.join('、')||'なし')+'）。';
  if(status)status.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+' ／ '+status.textContent;
  renderEventCalendar();renderEventAssistantAdvice();
 }
