@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
   private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
   private static final String PREFS = "tsubame_auto_update";
+  private static final String KEY_VERSION = "asset_version";
+  private static final String KEY_HTML = "cached_html";
+  private static final String KEY_JS = "cached_ocr_js";
   private static final String KEY_HTML_SHA256 = "cached_html_sha256";
   private static final String KEY_JS_SHA256 = "cached_ocr_js_sha256";
   private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
