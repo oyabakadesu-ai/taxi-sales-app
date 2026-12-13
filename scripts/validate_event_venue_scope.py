@@ -7,15 +7,15 @@ import subprocess
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
 
 def extract_function(name):
-    match = re.search(r"^function " + re.escape(name) + r"\\([^)]*\\)\\s*\\{.*?^\\}", html, re.S | re.M)
+    match = re.search(r"^function " + re.escape(name) + r"\([^)]*\)\s*\{.*?^\}", html, re.S | re.M)
     if not match:
         raise SystemExit("Missing event evidence helper: " + name)
     return match.group(0)
 
-sources = re.search(r"const NAGOYA_VENUE_SOURCES=\\[(.*?)\\];", html, re.S)
+sources = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 if not sources:
     raise SystemExit("Priority venue registry is missing")
-venues = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", sources.group(1))
+venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", sources.group(1))
 if len(venues) != 9:
     raise SystemExit(f"Expected exactly 9 registered venues, got {len(venues)}")
 
@@ -44,7 +44,7 @@ if "isTrustedVenueEventRecord(x)" not in cache_loader:
 if "isRecentVenueEventRecord(record)" not in cache_loader:
     raise SystemExit("Cached event freshness must be checked")
 
-helpers = "\\n".join(extract_function(name) for name in (
+helpers = "\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
@@ -79,5 +79,5 @@ assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidenceVersion:2}), fa
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,verified:false}}), false);
 console.log('Strict venue evidence tests passed');
 """
-subprocess.run(["node", "-e", helpers + "\\n" + tests], check=True)
+subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
 print("9-venue source registry, venue-specific parsers, strict cache migration and event filtering validated")
