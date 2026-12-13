@@ -54,5 +54,5 @@ jobs:
           PY
       - name: Validate inline analysis and ranking behavior
         run: python3 scripts/validate_android_ui.py
-      - name: Validate event time parsing and detail drill-down
-        run: python3 scripts/validate_event_info.py
+      - name: Validate official-release-only updater
+        run: python3 scripts/validate_android_release.py
