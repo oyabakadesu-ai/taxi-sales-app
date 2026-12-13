@@ -3950,7 +3950,7 @@ function venueEventHasConflictingLocation(value,venue){
  // 施設名だけではセンチュリーホール開催の根拠にならないため、ホール名の明記を必須にする。
  if(currentName===canonical('センチュリーホール')&&!text.includes(canonical('センチュリーホール')))return false;
  const location=/(?:会場|開催場所|開催地|VENUE|LOCATION)\s*[:：]\s*([^|｜。;；]{2,100})/i.exec(String(value||''));
- if(location&&own&&!own.aliases.some(alias=>canonical(location[1]).includes(canonical(alias))))return false;
+ if(location&&own&&!own.aliases.some(alias=>canonical(location[1]).includes(canonical(alias)))){\n  // ポートメッセ公式一覧は「全館」「第1展示館」「コンベンションセンターホールA」など館内会場名で掲載する。\n  const portMesseSubVenue=currentName===canonical('Port Messe Nagoya')&&/^(?:全館|第[1-3]展示館|コンベンションセンター(?:ホール[A-Z])?|コンベンションセンターホール[A-Z]?|イベントホール)(?:\\s|$)/i.test(String(location[1]||'').normalize('NFKC').trim());\n  if(!portMesseSubVenue)return false;\n }
  if(currentName.includes('zepp nagoya')&&/\b(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)\b/i.test(text))return false;
  return !groups.some(group=>canonical(group.name)===currentName?false:group.aliases.some(alias=>text.includes(canonical(alias))));
 }
