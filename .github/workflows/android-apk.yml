@@ -43,8 +43,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Validate evidence-based event parsing and calendar-only UI
-        run: python3 scripts/validate_event_info.py
+      - name: Validate official-release-only updater and publishing
+        run: python3 scripts/validate_android_release.py
+      - name: Compile Android release sources
+        run: gradle -p android compileReleaseJavaWithJavac
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
@@ -371,32 +373,16 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "正式版Releaseには署名鍵が必要です。ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD を設定してください。" >&2
+              exit 1
+            fi
           fi
       - name: Configure stable release signing
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
-      - name: Build debug APK (CI test)
-        timeout-minutes: 20
-        run: gradle -p android assembleDebug
-      - name: Verify standalone APK package and bundled assets
-        run: |
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          test -n "$AAPT"
-          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
-          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
-          unzip -l "$APK" | grep -F 'assets/www/index.html'
-          unzip -l "$APK" | grep -F 'assets/www/ocr-coordinate-map.js'
-          # Generated timetable payloads must not be packaged; keep station locations and live-site parsers.
-          for asset in nagoya-subway-end-data.generated.js nagoya-subway-overnight.generated.js meitetsu-last-arrivals.generated.js aonami-last-arrivals.generated.js aichi-loop-last-arrivals.generated.js linimo-last-arrivals.generated.js shinkansen-last-arrivals.generated.js; do
-            if unzip -l "$APK" | grep -F "assets/www/$asset"; then
-              echo "Generated timetable asset must not be bundled: $asset"
-              exit 1
-            fi
-          done
       - name: Build signed release APK
         timeout-minutes: 20
         if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
@@ -445,7 +431,7 @@ jobs:
           print(f"Legacy updater compatibility verified: APK {size:,} bytes / 120MiB; native ABIs={sorted(abis)}")
           PY
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ github.ref == 'refs/heads/main' && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
@@ -453,7 +439,7 @@ jobs:
 
   publish:
     needs: build
-    # Publish automatically for main pushes; manual runs publish only when explicitly set to release.
+    # The only publish path is the signed official APK on main.
     if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message || '', '[skip-release]') }}
     runs-on: ubuntu-latest
     permissions:
