@@ -4233,10 +4233,10 @@ function venueParseRegisteredVenueHtml(html,venue){
       const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
       if(cells.length<2)return;
       const labels=cells.map(cell=>textOf(cell));
-      if(labels.some(label=>/(開催日|日時|催物名称|イベント名|催事名|催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|開場時間|開演時間|終演時間|終了時間)/.test(label))){
+      if(labels.some(label=>/(開催日|日時|催物名(?:称)?|イベント名|催事名|公演名|開場時間|開演時間|終演時間|終了時間)/.test(label))){
        labels.forEach((label,index)=>{
         if(/^(?:開催日|日時|日程)$/.test(label))columns.date=index;
-        if(/(?:催物名称|イベント名|催事名|催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名)/.test(label))columns.title=index;
+        if(/(?:催物名(?:称)?|イベント名|催事名|公演名)/.test(label))columns.title=index;
         if(/(?:開場時間|開場時刻)/.test(label))columns.open=index;
         if(/(?:開演時間|開演時刻)/.test(label))columns.start=index;
         if(/(?:終演時間|終了時間|終演時刻|終了時刻)/.test(label))columns.end=index;
