@@ -15,7 +15,7 @@ def extract_function(name):
 sources = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 if not sources:
     raise SystemExit("Priority venue registry is missing")
-venues = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", sources.group(1))
+venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", sources.group(1))
 expected_venues = [
     "IGアリーナ", "バンテリンドーム ナゴヤ", "Port Messe Nagoya", "Aichi Sky Expo",
     "クロコくんホール", "Zepp Nagoya", "COMTEC PORTBASE",
