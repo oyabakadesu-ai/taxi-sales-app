@@ -4735,6 +4735,41 @@ function renderSeasonalEventNotice(prefix){
  button.onclick=()=>{const open=list.style.display!=='none';list.style.display=open?'none':'grid';list.classList.toggle('hidden',open);button.setAttribute('aria-expanded',String(!open));};
  list.querySelectorAll('[data-season-open]').forEach(b=>b.addEventListener('click',()=>{const d=list.querySelector('[data-season-detail="'+b.dataset.seasonOpen+'"]');if(d)d.style.display=d.style.display==='none'?'block':'none';}));
 }
+function normalizeVenueEventName(value){
+ const name=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+ if(name==='日本ガイシホール'||name==='クロコくんホール')return 'クロコくんホール';
+ if(name==='ポートメッセなごや'||name==='Port Messe Nagoya')return 'Port Messe Nagoya';
+ return name;
+}
+function eventRecordKey(event){
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
+ const date=String(event&&event.dateKey||''),rawVenue=normalize(event&&event.venue),title=normalize(event&&event.title);
+ const venue=rawVenue.includes('日本ガイシホール')||rawVenue.includes('クロコくんホール')?'クロコくんホール':
+  (rawVenue.includes('portmesse')||rawVenue.includes('ポートメッセ'))?'portmesse':rawVenue;
+ if(title.includes('ellowbucks')&&title.includes('zepptour2026'))return [date,'ellowbuckszepptour2026'].join('|');
+ if(title.includes('merryrockparade'))return [date,'portmesse','merryrockparade2026'].join('|');
+ return [date,venue,title].join('|');
+}
+function dedupeVenueEventRecords(records){
+ const byKey=new Map();
+ (Array.isArray(records)?records:[]).forEach(source=>{
+  if(!source||!source.dateKey||!source.title||!source.venue)return;
+  const normalized={...source,venue:normalizeVenueEventName(source.venue)};
+  if(!NAGOYA_VENUE_SOURCES.some(item=>item.venue===normalized.venue))return;
+  const key=eventRecordKey(normalized),current=byKey.get(key);
+  if(!current){byKey.set(key,normalized);return;}
+  const score=value=>['open','start','end'].filter(field=>String(value[field]||'').trim()).length;
+  const winner=score(normalized)>score(current)?normalized:current,other=winner===normalized?current:normalized;
+  const merged={...other,...winner};
+  ['open','start','end','url','endType','artists'].forEach(field=>{if(!String(merged[field]||'').trim()&&String(other[field]||'').trim())merged[field]=other[field];});
+  ['openStatus','startStatus','endStatus'].forEach(field=>{if((!merged[field]||merged[field]==='unreadable')&&other[field])merged[field]=other[field];});
+  if(!merged.status&&other.status)merged.status=other.status;
+  if(!merged.history&&other.history)merged.history=other.history;
+  if(!merged.id)merged.id=other.id||[merged.dateKey,merged.venue,merged.title].join('|');
+  byKey.set(key,merged);
+ });
+ return Array.from(byKey.values());
+}
 function renderEventCalendar(){
  const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate');
  if(!grid||!monthLabel||!dayList||!selectedLabel)return;
