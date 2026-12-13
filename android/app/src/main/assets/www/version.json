@@ -1,7 +1,7 @@
 {
-  "version": "1.9.253",
-  "versionName": "1.9.253",
-  "versionCode": 339,
+  "version": "1.9.254",
+  "versionName": "1.9.254",
+  "versionCode": 340,
   "updatedAt": "2026-12-13",
-  "releaseNotes": "1.9.229のAndroidアプリ本体を復元。"
+  "releaseNotes": "ホームのイベントTOP3をアシスタントの営業アドバイスへ統合。優先会場の名称統一と保存済みイベントの重複・対象外会場を整理。"
 }
