@@ -3913,8 +3913,8 @@ function venueEventEvidenceHasDate(value,dateKey){
  return forms.some(form=>text.includes(form));
 }
 function venueEventHasConflictingLocation(value,venue){
- const text=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').toLowerCase();
- const current=String(venue||'').normalize('NFKC').replace(/\\s+/g,' ').toLowerCase();
+ const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
+ const current=String(venue||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
  const groups=[
   {name:'IGアリーナ',aliases:['igアリーナ','ig arena']},
   {name:'バンテリンドーム ナゴヤ',aliases:['バンテリンドーム','vantelin dome nagoya']},
@@ -3926,12 +3926,12 @@ function venueEventHasConflictingLocation(value,venue){
   {name:'Niterra日本特殊陶業市民会館',aliases:['niterra日本特殊陶業市民会館','日本特殊陶業市民会館']},
   {name:'センチュリーホール',aliases:['センチュリーホール','名古屋国際会議場','nagoya congress center']}
  ];
- const canonical=name=>String(name||'').normalize('NFKC').replace(/\\s+/g,' ').toLowerCase();
+ const canonical=name=>String(name||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
  const currentName=canonical(current);
  const own=groups.find(group=>canonical(group.name)===currentName);
- const location=/(?:会場|開催場所|開催地|VENUE|LOCATION)\\s*[:：]\\s*([^|｜。;；]{2,100})/i.exec(String(value||''));
+ const location=/(?:会場|開催場所|開催地|VENUE|LOCATION)\s*[:：]\s*([^|｜。;；]{2,100})/i.exec(String(value||''));
  if(location&&own&&!own.aliases.some(alias=>canonical(location[1]).includes(canonical(alias))))return false;
- if(currentName.includes('zepp nagoya')&&/\\b(?:KT\\s+)?Zepp\\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)\\b/i.test(text))return false;
+ if(currentName.includes('zepp nagoya')&&/\b(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)\b/i.test(text))return false;
  return !groups.some(group=>canonical(group.name)===currentName?false:group.aliases.some(alias=>text.includes(canonical(alias))));
 }
 function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
