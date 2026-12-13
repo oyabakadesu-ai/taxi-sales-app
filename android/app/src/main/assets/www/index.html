@@ -3850,6 +3850,58 @@ const NAGOYA_VENUE_SOURCES=[
  {venue:'Niterra日本特殊陶業市民会館',url:'https://nagoya-shimin.hall-info.jp/kaikan/event/'},
  {venue:'センチュリーホール',url:'https://nagoya-congress-center.jp/'}
 ];
+function normalizeVenueEventName(value){
+ const name=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim(),key=name.toLowerCase();
+ const aliases={
+  '日本ガイシホール':'クロコくんホール','ngk hall':'クロコくんホール','ngkホール':'クロコくんホール',
+  'ポートメッセなごや':'Port Messe Nagoya','portmesse nagoya':'Port Messe Nagoya',
+  '愛知県国際展示場':'Aichi Sky Expo','zepp名古屋':'Zepp Nagoya',
+  'コムテックポートベイス':'COMTEC PORTBASE',
+  '日本特殊陶業市民会館':'Niterra日本特殊陶業市民会館','名古屋市民会館':'Niterra日本特殊陶業市民会館',
+  '名古屋国際会議場 センチュリーホール':'センチュリーホール'
+ };
+ if(aliases[key])return aliases[key];
+ const registered=NAGOYA_VENUE_SOURCES.find(source=>source.venue.normalize('NFKC').replace(/\\s+/g,' ').toLowerCase()===key);
+ return registered?registered.venue:name;
+}
+function dedupeVenueEventRecords(records){
+ const result=[],positions=new Map();
+ if(!Array.isArray(records))return result;
+ records.forEach(item=>{
+  if(!item||typeof item!=='object')return;
+  const venue=normalizeVenueEventName(item.venue);
+  if(!NAGOYA_VENUE_SOURCES.some(source=>source.venue===venue))return;
+  const dateKey=String(item.dateKey||'').trim(),title=String(item.title||item.label||'').replace(/^\\d{1,2}月\\d{1,2}日\\s*/,'').trim();
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)||!title)return;
+  const date=new Date(dateKey+'T00:00:00');
+  if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dateKey)return;
+  const key=[dateKey,venue,title.normalize('NFKC').replace(/\\s+/g,' ').toLowerCase()].join('|');
+  const normalized={...item,venue,dateKey,title};
+  if(!positions.has(key)){positions.set(key,result.length);result.push(normalized);return;}
+  const at=positions.get(key),prior=result[at],merged={...prior};
+  Object.keys(normalized).forEach(field=>{
+   const value=normalized[field];
+   if((merged[field]===undefined||merged[field]===null||merged[field]==='')&&value!==undefined&&value!==null&&value!=='')merged[field]=value;
+  });
+  if(Number.isFinite(Number(normalized.priority)))merged.priority=Math.max(Number(merged.priority||0),Number(normalized.priority));
+  result[at]=merged;
+ });
+ return result;
+}
+function venueEventDateAllowed(event,venue){
+ const expected=normalizeVenueEventName(venue);
+ if(!NAGOYA_VENUE_SOURCES.some(source=>source.venue===expected)||!event)return false;
+ const actual=event.venue?normalizeVenueEventName(event.venue):expected;
+ if(actual!==expected)return false;
+ const dateKey=String(event.dateKey||'');
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey))return false;
+ const date=new Date(dateKey+'T00:00:00');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dateKey)return false;
+ const evidence=event.evidence;
+ if(!evidence||evidence.dateKey!==dateKey||evidence.title!==event.title||evidence.verified!==true)return false;
+ return venueEventHasConflictingLocation(evidence.dateText||event.title||'',expected);
+}
+
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
