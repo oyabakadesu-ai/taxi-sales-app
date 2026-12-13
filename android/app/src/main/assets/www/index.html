@@ -4222,16 +4222,51 @@ function venueParseRegisteredVenueHtml(html,venue){
     });
     scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
     break;
-   case 'Niterra日本特殊陶業市民会館':
-    // 月見出しを引き継ぎ、月間表の開催日・催物名称・開演時間を列単位で取得。
-    doc.querySelectorAll('table tr').forEach(row=>{
-     const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));if(cells.length<2)return;
-     const dayMatch=textOf(cells[0]).match(/^\s*(\d{1,2})日/);
-     const dates=dateKeys(textOf(cells[0]));
-     const key=dates[0]||(dayMatch&&yearMonth.month?validDate(yearMonth.year,yearMonth.month,dayMatch[1]):'');
-     const title=textOf(cells[1]);if(key&&title.length>=4)add(key,title,row);
+   case 'Niterra日本特殊陶業市民会館': {
+    // 月間表の見出しから開催日・催物名称・開演時間などの列を特定する。
+    // 開演時間が複数ある場合も、セル内の全時刻を順番どおり保持する。
+    const tables=Array.from(doc.querySelectorAll('table'));
+    tables.forEach(table=>{
+     let columns={date:0,title:1,open:-1,start:-1,end:-1};
+     const rows=Array.from(table.querySelectorAll('tr'));
+     rows.forEach(row=>{
+      const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
+      if(cells.length<2)return;
+      const labels=cells.map(cell=>textOf(cell));
+      if(cells.some(cell=>cell.tagName==='TH')||labels.some(label=>/(開催日|日時|催物名称|イベント名|開場時間|開演時間|終演時間)/.test(label))){
+       labels.forEach((label,index)=>{
+        if(/^(?:開催日|日時|日程)$/.test(label))columns.date=index;
+        if(/(?:催物名称|イベント名|催事名|公演名)/.test(label))columns.title=index;
+        if(/(?:開場時間|開場時刻)/.test(label))columns.open=index;
+        if(/(?:開演時間|開演時刻)/.test(label))columns.start=index;
+        if(/(?:終演時間|終了時間|終演時刻|終了時刻)/.test(label))columns.end=index;
+       });
+       return;
+      }
+      const dateCell=cells[columns.date]||cells[0];
+      const dayMatch=textOf(dateCell).match(/^\s*(\d{1,2})日/);
+      const dates=dateKeys(textOf(dateCell));
+      const key=dates[0]||(dayMatch&&yearMonth.month?validDate(yearMonth.year,yearMonth.month,dayMatch[1]):'');
+      const title=textOf(cells[columns.title]||cells[1]);
+      if(!key||title.length<4)return;
+      add(key,title,row);
+      const record=result.find(item=>item.dateKey===key&&venueEventTitleMatchScore(item.title,title)>=0.88);
+      if(!record)return;
+      const clockList=value=>{
+       const matches=String(value||'').match(/(?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?))/g)||[];
+       return [...new Set(matches.map(normalizeVenueClock).filter(Boolean))];
+      };
+      if(columns.open>=0)record.openTime=clockList(textOf(cells[columns.open])).join('、');
+      if(columns.start>=0)record.startTime=clockList(textOf(cells[columns.start])).join('、');
+      else if(cells.length>=3)record.startTime=clockList(textOf(cells[2])).join('、');
+      if(columns.end>=0)record.endTime=clockList(textOf(cells[columns.end])).join('、');
+      record.startUnpublished=!record.startTime;
+      record.openUnpublished=columns.open>=0&&!record.openTime;
+      record.endUnpublished=columns.end>=0&&!record.endTime;
+     });
     });
     break;
+   }
    case 'センチュリーホール':
     // 名古屋国際会議場の催事・イベント案内カードと詳細リンクを確認。
     scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="program"]');
@@ -4263,6 +4298,11 @@ function venueTimeCapture(context,labels){
  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock;
  const m=new RegExp(pattern,'i').exec(String(context||''));
  return m?normalizeVenueClock(m[1]):'';
+}
+function venueSourceHasTimeLabel(source,labels){
+ const raw=String(source||'');
+ const plain=raw.trim().startsWith('<')?raw.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,' ').replace(/\\s+/g,' '):raw;
+ return new RegExp('(?:'+labels+')','i').test(plain);
 }
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
@@ -4783,7 +4823,7 @@ function toggleEventCalendarDetail(button,event){
   const period=event.periodStart&&event.periodEnd&&event.periodStart!==event.periodEnd?event.periodStart.replace(/-/g,'/')+' ～ '+event.periodEnd.replace(/-/g,'/'):'';
   const sourceLabel=event.url?'公式情報の掲載ページを開く':'公式情報の掲載ページは未取得';
   const status=event.status==='cancelled'?'（開催中止）':event.status==='postponed'?'（延期）':event.status==='date-changed'?'（日程変更・旧日程）':'';
-  details.innerHTML='<article style="border-top:1px solid #dce4e9;padding:10px 2px 3px"><div style="font-size:16px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">分類：'+eventEscape(event.category)+'</div>'+(period?'<div class="muted">開催期間：'+eventEscape(period)+'</div>':'')+'<div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+(event.performers?'<div class="muted">出演者：'+eventEscape(event.performers)+'</div>':'')+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
+  details.innerHTML='<article style="border-top:1px solid #dce4e9;padding:10px 2px 3px"><div style="font-size:16px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">分類：'+eventEscape(event.category)+'</div>'+(period?'<div class="muted">開催期間：'+eventEscape(period)+'</div>':'')+'<div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+((event.artists||event.performers)?'<div class="muted">出演者：'+eventEscape(event.artists||event.performers)+'</div>':'')+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
   details.dataset.rendered='true';
  }
  details.classList.toggle('hidden',!opening);
@@ -4883,10 +4923,14 @@ function renderVenueEventPages(payload){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
-   const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists:ev.artists||venueEventArtistNames(detail&&detail.html?detail.html:timeSource,{...ev,title,venue:source.venue}),open:openTime,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:openTime?'available':(times.openUnpublished?'unpublished':'unreadable'),
-    startStatus:startTime?'available':(times.startUnpublished?'unpublished':'unreadable'),
-    endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished?'unpublished':'unreadable')),
+   const artists=ev.artists||venueEventArtistNames(detail&&detail.html?detail.html:timeSource,{...ev,title,venue:source.venue});
+   const mainSource=activePage&&(activePage.html||activePage.text)||'';
+   const detailSource=detail&&detail.html||'';
+   const hasTimeLabel=(labels)=>venueSourceHasTimeLabel(detailSource,labels)||venueSourceHasTimeLabel(mainSource,labels);
+   const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,performers:artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
+    openStatus:openTime?'available':(times.openUnpublished||ev.openUnpublished||!hasTimeLabel('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?')?'unpublished':'unreadable'),
+    startStatus:startTime?'available':(times.startUnpublished||ev.startUnpublished||!hasTimeLabel('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')?'unpublished':'unreadable'),
+    endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished||ev.endUnpublished||!hasTimeLabel('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')?'unpublished':'unreadable')),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
