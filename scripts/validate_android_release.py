@@ -20,8 +20,8 @@ checks = {
     "installed signing-certificate validation": "verifyUpdateApkSignature(info,signatureFlags)" in java,
     "Android installer handoff": "promptInstallUpdate(apk,resolvedVersion)" in java,
     "release application ID": "applicationId 'jp.co.tsubame.taxi'" in gradle,
-    "release versionCode declaration": bool(re.search(r"versionCode\\s+\\d+", gradle)),
-    "release versionName declaration": bool(re.search(r"versionName\\s+'[0-9.]+'", gradle)),
+    "release versionCode declaration": bool(re.search(r"versionCode\s+\d+", gradle)),
+    "release versionName declaration": bool(re.search(r"versionName\s+'[0-9.]+'", gradle)),
     "signed release build": "gradle -p android assembleRelease -x lintVitalAnalyzeRelease" in workflow,
     "release signature verification": "verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
     "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
@@ -37,7 +37,7 @@ if failed:
 for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-taxi-debug-apk", "build_mode:", "inputs.build_mode"):
     if forbidden in workflow or forbidden in gradle:
         sys.exit("Test/debug APK path remains: " + forbidden)
-if re.search(r"buildTypes\\s*\\{\\s*debug\\s*\\{", gradle):
+if re.search(r"buildTypes\s*\\{\s*debug\s*\\{", gradle):
     sys.exit("Explicit debug build configuration remains")
 if "pull_request:" not in workflow or "workflow_dispatch:" not in workflow:
     sys.exit("PR validation or main manual release trigger is missing")
