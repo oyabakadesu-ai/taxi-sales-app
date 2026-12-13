@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Guard the single signed-release APK path and in-app updater contract."""
+from pathlib import Path
+import re
+import sys
+
+root = Path(".")
+java = (root / "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
+gradle = (root / "android/app/build.gradle").read_text(encoding="utf-8")
+workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
+manifest = (root / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+
+checks = {
+    "latest official GitHub Release API": "https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest" in java,
+    "draft and prerelease rejection": "release.optBoolean(\"draft\",false)" in java and "release.optBoolean(\"prerelease\",false)" in java,
+    "single official APK asset name": '"tsubame-taxi.apk".equals(asset.optString("name"))' in java,
+    "package ID validation": "getPackageName().equals(info.packageName)" in java,
+    "version name validation": "compareVersions(latestVersion,info.versionName)!=0" in java,
+    "newer versionCode validation": "updateVersionCode<=installedVersionCode" in java,
+    "installed signing-certificate validation": "verifyUpdateApkSignature(info,signatureFlags)" in java,
+    "Android installer handoff": "promptInstallUpdate(apk,resolvedVersion)" in java,
+    "release application ID": "applicationId 'jp.co.tsubame.taxi'" in gradle,
+    "release version declaration": bool(re.search(r"versionCode\\s+\\d+\\s+versionName\\s+'[0-9.]+'", gradle)),
+    "signed release build": "gradle -p android assembleRelease -x lintVitalAnalyzeRelease" in workflow,
+    "release signature verification": "apksigner verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
+    "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
+    "official Release asset upload": 'gh release upload "$TAG" "$UPDATER_APK" --clobber' in workflow and 'tsubame-taxi.apk' in workflow,
+    "internet permission": "android.permission.INTERNET" in manifest,
+}
+for label, passed in checks.items():
+    print(("PASS" if passed else "FAIL") + ": " + label)
+failed = [label for label, passed in checks.items() if not passed]
+if failed:
+    sys.exit("Release updater validation failed: " + ", ".join(failed))
+
+for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-taxi-debug-apk", "build_mode:", "inputs.build_mode"):
+    if forbidden in workflow or forbidden in gradle:
+        sys.exit("Test/debug APK path remains: " + forbidden)
+if re.search(r"buildTypes\\s*\\{\\s*debug\\s*\\{", gradle):
+    sys.exit("Explicit debug build configuration remains")
+if "pull_request:" not in workflow or "workflow_dispatch:" not in workflow:
+    sys.exit("PR validation or main manual release trigger is missing")
+if "ANDROID_KEYSTORE_BASE64" not in workflow or "ANDROID_KEYSTORE_PASSWORD" not in workflow:
+    sys.exit("Release signing secret checks are missing")
+print("Official signed-release-only build and updater checks passed.")
