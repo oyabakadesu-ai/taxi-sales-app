@@ -432,13 +432,17 @@ jobs:
               raise SystemExit(f"Unexpected native ABIs; expected both ARM ABIs only, got {sorted(abis)}")
           print(f"Legacy updater compatibility verified: APK {size:,} bytes / 120MiB; native ABIs={sorted(abis)}")
           PY
+      - name: Prepare release artifact files
+        if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          mkdir -p release-artifact
+          cp android/app/build/outputs/apk/release/app-release.apk release-artifact/app-release.apk
+          cp release-version.txt release-artifact/release-version.txt
       - uses: actions/upload-artifact@v4
         if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
-          path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            release-version.txt
+          path: release-artifact/*
           retention-days: 30
 
   publish:
