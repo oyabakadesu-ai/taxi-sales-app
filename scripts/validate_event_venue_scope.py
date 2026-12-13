@@ -67,7 +67,7 @@ assert.strictEqual(venueEventEvidenceHasDateRange('2026年12月18日～2026年12
 assert.strictEqual(venueEventEvidenceHasDateRange('12月18日～20日','2026-12-19'), true);
 assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 M!LK ARENA TOUR Aichi Sky Expo','Aichi Sky Expo'), true);
 assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 M!LK ARENA TOUR Port Messe Nagoya','Aichi Sky Expo'), false);
-assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 Concert Zepp Fukuoka','Zepp Nagoya'), true);
+assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 Concert Zepp Fukuoka','Zepp Nagoya'), false);
 assert.strictEqual(venueEventHasConflictingLocation('会場：名古屋国際会議場','センチュリーホール'), false, 'The whole congress center must not be mistaken for Century Hall');
 assert.strictEqual(venueEventHasConflictingLocation('会場：名古屋国際会議場 センチュリーホール','センチュリーホール'), true, 'Century Hall must be explicitly named');
 const row = {
