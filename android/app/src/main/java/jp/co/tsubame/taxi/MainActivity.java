@@ -663,15 +663,15 @@ public class MainActivity extends Activity {
   // 外部APIや有料サービスは使用しない。
   private class VenueEventsBridge {
     private final String[][] pages={
-      {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
-      {"愛知県武道館","https://aichi-budo.sakura.ne.jp/event.html"},
-      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
-      {"愛知県芸術劇場","https://www-stage.aac.pref.aichi.jp/event/"},
+      {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
       {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
-      {"パロマ瑞穂スタジアム","https://nagoya-grampus.jp/game/fixtures-results/"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
-      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"}
+      {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
+      {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"},
+      {"COMTEC PORTBASE","https://portbase.co.jp/schedule/"},
+      {"Niterra日本特殊陶業市民会館","https://nagoya-shimin.hall-info.jp/kaikan/event/"},
+      {"センチュリーホール","https://nagoya-congress-center.jp/"}
     };
     // 会場ページからリンクされた、確認済みの公式主催者・自治体ドメインのみ追加取得する。
     private boolean isTrustedVenueEventHost(String venue,String baseHost,String candidateHost){
