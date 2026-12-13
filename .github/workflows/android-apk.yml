@@ -464,7 +464,7 @@ jobs:
         run: |
           VERSION=$(sed -n '1p' release-artifact/release-version.txt)
           VERSION_CODE=$(sed -n '2p' release-artifact/release-version.txt)
-          [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
           TAG="v$VERSION"
           APK=release-artifact/app-release.apk
