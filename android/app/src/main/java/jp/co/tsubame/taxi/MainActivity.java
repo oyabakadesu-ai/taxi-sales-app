@@ -51,19 +51,14 @@ public class MainActivity extends Activity {
   private String pendingBackupJson;
   private String pendingBackupName;
   private static final String BASE_URL = "file:///android_asset/www/index.html";
-  private static final String RAW = "https://raw.githubusercontent.com/oyabakadesu-ai/taxi-sales-app/main/android/app/src/main/assets/www/";
-  private static final String APK_URL_BASE = "https://github.com/oyabakadesu-ai/taxi-sales-app/releases/download/v";
   private File pendingUpdateApk;
   private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
   private static final String PREFS = "tsubame_auto_update";
-  private static final String KEY_VERSION = "asset_version";
-  private static final String KEY_HTML = "cached_html";
-  private static final String KEY_JS = "cached_ocr_js";
+  private static final String KEY_HTML_SHA256 = "cached_html_sha256";
+  private static final String KEY_JS_SHA256 = "cached_ocr_js_sha256";
   private static final String KEY_LAST_UPDATE_ERROR = "last_update_error";
   private static final int MAX_MANIFEST_BYTES = 64 * 1024;
-  private static final int MAX_HTML_BYTES = 8 * 1024 * 1024;
-  private static final int MAX_HELPER_BYTES = 1024 * 1024;
   // APK includes native OCR/image-processing libraries; allow room for the full standalone package.
   private static final int MAX_APK_DOWNLOAD_BYTES = 256 * 1024 * 1024;
 
@@ -132,14 +127,9 @@ public class MainActivity extends Activity {
       }
     });
     setContentView(web);
-    loadCachedOrBundled();
+    loadBundledAssets();
     handleIncomingShare(getIntent());
-    String previousUpdateError=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_LAST_UPDATE_ERROR,null);
-    if(previousUpdateError!=null && !previousUpdateError.trim().isEmpty()){
-      showUpdateFailure(previousUpdateError);
-    }else{
-      checkForUpdates();
-    }
+    checkForUpdates();
   }
 
   private void handleIncomingShare(Intent intent){
@@ -176,32 +166,21 @@ public class MainActivity extends Activity {
     handleIncomingShare(intent);
   }
 
-  private void loadCachedOrBundled() {
-    SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
-    String html=p.getString(KEY_HTML,null);
-    String js=p.getString(KEY_JS,null);
-    String cachedVersion=p.getString(KEY_VERSION,"0");
-    String installedVersion="0";
-    try { installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
-    catch(Exception ignored) {}
-    String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
-    String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+cachedVersion+" -->";
-    // APK更新直後に旧HTMLキャッシュが残っていても、版数マーカーが一致しなければ同梱HTMLを優先する。
-    boolean cacheValid=html!=null && html.length()>=1000 && html.contains(helperTag)
-        && html.contains(revisionMarker) && compareVersions(cachedVersion,installedVersion)>=0
-        && js!=null && js.length()>=100;
-    if(!cacheValid) {
-      try { html=readAsset("www/index.html"); } catch(Exception e) { html="<h3>アプリを読み込めませんでした</h3>"; }
-      try { js=readAsset("www/ocr-coordinate-map.js"); } catch(Exception ignored) { js=""; }
-    }
-    loadAppHtml(html,js);
-  }
+  
 
-  private void loadAppHtml(String html,String js) {
-    String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
-    String inline="<script>\n"+(js==null?"":js)+"\n</script>";
-    if(html!=null && html.contains(helperTag)) html=html.replace(helperTag,inline);
-    web.loadDataWithBaseURL(BASE_URL,html,"text/html","UTF-8",null);
+  
+
+  private void loadBundledAssets() {
+    SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+    boolean cleared=p.edit()
+        .remove(KEY_VERSION)
+        .remove(KEY_HTML)
+        .remove(KEY_JS)
+        .remove(KEY_HTML_SHA256)
+        .remove(KEY_JS_SHA256)
+        .commit();
+    if(!cleared) android.util.Log.w("TsubameUpdater","旧画面キャッシュの整理に失敗しました。APK内の画面を読み込みます");
+    web.loadUrl(BASE_URL);
   }
 
   private void showUpdateStatus(String message) {
@@ -211,88 +190,44 @@ public class MainActivity extends Activity {
   }
 
   private void checkForUpdates() {
-    showUpdateStatus("更新を確認しています…");
     new Thread(() -> {
-      String stage="更新情報の取得";
       try {
-        String manifest=download(RAW+"version.json?check="+System.currentTimeMillis(),MAX_MANIFEST_BYTES);
-        org.json.JSONObject v=new org.json.JSONObject(manifest);
-        String latest=v.getString("version");
-        if(!latest.matches("\\d+(\\.\\d+){1,3}")) throw new IOException("更新バージョンの形式が不正です");
-        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
-        String current=p.getString(KEY_VERSION,"0");
-        String cachedHtml=p.getString(KEY_HTML,null);
-        String cachedJs=p.getString(KEY_JS,null);
-        String helperTag="<script src=\"./ocr-coordinate-map.js\"></script>";
-        String revisionMarker="<!-- TSUBAME_HTML_REVISION: "+latest+" -->";
-        boolean cachedAssetsInvalid=cachedHtml==null || cachedHtml.length()<1000
-            || !cachedHtml.contains(helperTag) || !cachedHtml.contains(revisionMarker)
-            || cachedJs==null || cachedJs.length()<100;
-        if(cachedAssetsInvalid || compareVersions(latest,current)>0) {
-          stage="アプリ画面データの取得";
-          String cacheBuster="?rev="+latest+"&check="+System.currentTimeMillis();
-          String html=download(RAW+"index.html"+cacheBuster,MAX_HTML_BYTES);
-          String js=download(RAW+"ocr-coordinate-map.js"+cacheBuster,MAX_HELPER_BYTES);
-          if(html==null || html.length()<1000 || !html.contains(helperTag) ||
-             !html.contains(revisionMarker) || js==null || js.length()<100)
-            throw new IOException("更新ファイルが不完全、または版数マーカーが一致しません");
-          boolean saved=p.edit().putString(KEY_HTML,html).putString(KEY_JS,js)
-              .putString(KEY_VERSION,latest).commit();
-          if(!saved) throw new IOException("更新データを端末に保存できませんでした");
-          // 使用中の画面を即時再読込すると未保存の入力が失われる可能性がある。
-          // 更新データは安全に保存し、次回起動時に読み込む。
-          runOnUiThread(() -> Toast.makeText(this,
-              "更新データを保存しました。次回起動時に最新版が反映されます",
-              Toast.LENGTH_LONG).show());
-        }
-        stage="Androidアプリ本体の更新確認・取得";
-        checkForApkUpdate(latest);
+        checkForApkUpdate();
       } catch(Exception e) {
-        String reason=e.getMessage();
-        if(reason==null || reason.trim().isEmpty()) reason=e.getClass().getSimpleName();
-        String diagnostic="失敗した処理: "+stage+"\n原因: "+reason;
-        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString(KEY_LAST_UPDATE_ERROR,diagnostic).commit();
-        android.util.Log.w("TsubameUpdater","更新確認に失敗。現在の版で起動します。"+diagnostic,e);
-        showUpdateFailure(diagnostic);
+        android.util.Log.w("TsubameUpdater","APK更新の確認ができませんでした。現在のアプリで起動を続けます",e);
+        showUpdateStatus("更新を確認できませんでした。現在のアプリはそのまま使えます");
       }
     }).start();
   }
 
 
   // APK本体もGitHub Releasesから取得する。最終インストールはAndroidの確認が必要。
-  private void checkForApkUpdate(String manifestVersion) throws Exception {
-    String latestVersion=manifestVersion;
-    String apkUrl=APK_URL_BASE+latestVersion+"/tsubame-taxi.apk";
+  private void checkForApkUpdate() throws Exception {
+    String releaseJson=download("https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest",
+        MAX_MANIFEST_BYTES);
+    org.json.JSONObject release=new org.json.JSONObject(releaseJson);
+    if(release.optBoolean("draft",false) || release.optBoolean("prerelease",false))
+      throw new IOException("公開済みの正式リリースが見つかりません");
+    String tag=release.optString("tag_name","");
+    String latestVersion=tag.startsWith("v")?tag.substring(1):tag;
+    if(!latestVersion.matches("\\d+(\\.\\d+){1,3}"))
+      throw new IOException("公開リリースのバージョン表記が不正です");
 
-    // version.json が古いまま残った場合に備え、GitHub Releases の最新公開版も照合する。
-    // APIが一時的に利用できない場合は、従来の version.json をフォールバックとして使う。
-    try {
-      String releaseJson=download("https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest",
-          MAX_MANIFEST_BYTES);
-      org.json.JSONObject release=new org.json.JSONObject(releaseJson);
-      String tag=release.optString("tag_name","");
-      String releaseVersion=tag.startsWith("v")?tag.substring(1):tag;
-      boolean validReleaseVersion=releaseVersion.matches("\\d+(\\.\\d+){1,3}");
-      org.json.JSONArray assets=release.optJSONArray("assets");
-      if(validReleaseVersion && assets!=null) {
-        for(int i=0;i<assets.length();i++) {
-          org.json.JSONObject asset=assets.optJSONObject(i);
-          if(asset!=null && "tsubame-taxi.apk".equals(asset.optString("name"))) {
-            String url=asset.optString("browser_download_url","");
-            if(url.startsWith("https://")) {
-              // APKの取得先と照合対象の版は、同じReleaseタグから必ず決定する。
-              // version.jsonだけが先行している場合に旧APKを新しい版として誤判定しない。
-              latestVersion=releaseVersion;
-              apkUrl=url;
-            }
-            break;
-          }
+    String apkUrl=null;
+    org.json.JSONArray assets=release.optJSONArray("assets");
+    if(assets!=null) {
+      for(int i=0;i<assets.length();i++) {
+        org.json.JSONObject asset=assets.optJSONObject(i);
+        if(asset!=null && "tsubame-taxi.apk".equals(asset.optString("name"))) {
+          String url=asset.optString("browser_download_url","");
+          if(url.startsWith("https://")) apkUrl=url;
+          break;
         }
       }
-    } catch(Exception releaseLookupError) {
-      android.util.Log.w("TsubameUpdater",
-          "GitHub Releases の最新情報を取得できないため version.json を使用します",
-          releaseLookupError);
+    }
+    if(apkUrl==null) {
+      showUpdateStatus("更新APKはまだ公開されていません。現在のアプリで利用できます");
+      return;
     }
 
     String installedVersion=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
