@@ -4229,6 +4229,7 @@ function venueParseRegisteredVenueHtml(html,venue){
     tables.forEach(table=>{
      let columns={date:0,title:1,open:-1,start:-1,end:-1};
      const rows=Array.from(table.querySelectorAll('tr'));
+     let lastTitle='';
      rows.forEach(row=>{
       const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
       if(cells.length<2)return;
@@ -4247,7 +4248,10 @@ function venueParseRegisteredVenueHtml(html,venue){
       const dayMatch=textOf(dateCell).match(/^\s*(\d{1,2})日/);
       const dates=dateKeys(textOf(dateCell));
       const key=dates[0]||(dayMatch&&yearMonth.month?validDate(yearMonth.year,yearMonth.month,dayMatch[1]):'');
-      const title=textOf(cells[columns.title]||cells[1]);
+      let title=textOf(cells[columns.title]||cells[1]);
+      if(/^(?:\^|＾|〃)$/.test(title))title=lastTitle;
+      else if(title&&/^(?:利用あり|施設点検日|ホール点検日)$/.test(title))lastTitle='';
+      else if(title.length>=4)lastTitle=title;
       if(!key||title.length<4)return;
       add(key,title,row);
       const record=result.find(item=>item.dateKey===key&&venueEventTitleMatchScore(item.title,title)>=0.88);
