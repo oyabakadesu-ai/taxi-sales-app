@@ -4265,6 +4265,12 @@ function venueParseMultiDayHtml(html,existing){
    if(to<from&&to.getMonth()<from.getMonth())to.setFullYear(to.getFullYear()+1);
    const span=Math.round((to-from)/86400000);if(span<0||span>30)continue;
    rangeFound=true;
+   // 公式ページに開催期間が明記されている場合、同名イベントに紐づいた期間外の日付候補は除外する。
+   const rangeStartKey=localDateString(from),rangeEndKey=localDateString(to);
+   for(let i=result.length-1;i>=0;i--){
+    const item=result[i];
+    if(item.title===title&&(item.dateKey<rangeStartKey||item.dateKey>rangeEndKey))result.splice(i,1);
+   }
    for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
@@ -4442,8 +4448,8 @@ function venueParseGrampusHtml(html){
 function eventCategory(title,venue){
  const s=String(title||''),v=String(venue||'');
  if(/プロレス|格闘技|ボクシング|RIZIN|K-1/i.test(s))return '格闘技';
- if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス|ドルフィンズ|ファイティングイーグルス/i.test(s))return 'スポーツ';
- if(/ライブ|コンサート|TOUR|ツアー|LIVE|FES|フェス|アイドル|ファンミーティング|FAN\s*MEETING|MERRY ROCK PARADE|オーケストラ|交響楽団|クラシック|吹奏楽|合唱|オペラ|バレエ|ミュージカル|演奏会/i.test(s))return '音楽';
+ if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス|ドルフィンズ|ファイティングイーグルス|\\bSPORTS?\\b/i.test(s))return 'スポーツ';
+ if(/ライブ|コンサート|TOUR|ツアー|LIVE|\\bFES\\b|フェス|アイドル|ファンミーティング|FAN\s*MEETING|MERRY ROCK PARADE|オーケストラ|交響楽団|クラシック|吹奏楽|合唱|オペラ|バレエ|ミュージカル|演奏会/i.test(s))return '音楽';
  if(/展示会|見本市|EXPO|ショー|フェア|商談会|技術展|モーターショー|インターンシップ|キャリア発見/i.test(s))return '大型催事';
  if(/Zepp Nagoya|日本ガイシホール|クロコくんホール/.test(v))return '音楽';
  if(/バンテリンドーム|IGアリーナ|愛知県武道館|パロマ瑞穂スタジアム/.test(v))return 'スポーツ';
