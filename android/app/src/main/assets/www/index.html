@@ -4525,12 +4525,6 @@ function venueParseGrampusHtml(html){
  }
  return out.sort((a,b)=>a.dateKey.localeCompare(b.dateKey));
 }
-function normalizeVenueEventName(value){
- const name=String(value||'').normalize('NFKC').replace(/\\s+/g,' ').trim();
- if(name==='日本ガイシホール'||name==='クロコくんホール')return 'クロコくんホール';
- if(name==='ポートメッセなごや'||name==='Port Messe Nagoya')return 'Port Messe Nagoya';
- return name;
-}
 function venueEventDateAllowed(event,venue){
  if(!event)return false;
  const target=normalizeVenueEventName(venue||event.venue||'');
@@ -4724,12 +4718,6 @@ function renderSeasonalEventNotice(prefix){
  list.innerHTML=events.map(e=>'<div class="season-event-card"><button type="button" data-season-open="'+eventEscape(e.id)+'"><b>'+eventEscape(e.title)+'</b><span style="float:right">⌄</span><div class="season-meta">'+eventEscape(e.venue)+'<br>'+eventEscape(e.startDate.replace(/-/g,'/'))+(e.startDate!==e.endDate?' ～ '+eventEscape(e.endDate.replace(/-/g,'/')):'')+'</div></button><div class="season-detail" data-season-detail="'+eventEscape(e.id)+'" style="display:none">'+eventEscape(e.description)+'<br><span class="muted">開場・開始・終了：公式掲載を確認できた場合のみ表示</span>'+(e.url?'<br><a href="#" data-url="'+eventEscape(e.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<br><span class="muted">公式情報源の確認が必要</span>')+'</div></div>').join('');
  button.onclick=()=>{const open=list.style.display!=='none';list.style.display=open?'none':'grid';list.classList.toggle('hidden',open);button.setAttribute('aria-expanded',String(!open));};
  list.querySelectorAll('[data-season-open]').forEach(b=>b.addEventListener('click',()=>{const d=list.querySelector('[data-season-detail="'+b.dataset.seasonOpen+'"]');if(d)d.style.display=d.style.display==='none'?'block':'none';}));
-}
-function normalizeVenueEventName(value){
- const name=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
- if(name==='日本ガイシホール'||name==='クロコくんホール')return 'クロコくんホール';
- if(name==='ポートメッセなごや'||name==='Port Messe Nagoya')return 'Port Messe Nagoya';
- return name;
 }
 function eventRecordKey(event){
  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
