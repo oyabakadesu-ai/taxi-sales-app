@@ -4797,14 +4797,15 @@ function renderVenueEventPages(payload){
    const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title});
    if(detail)timeSource=detail.html;
    const times=venueEventStructuredTimes(timeSource,{...ev,title,venue:source.venue,sourceUrl:detail&&detail.url||source.url,detailPageVerified:!!detail});
+   const openTime=times.open||ev.openTime||'';
    const startTime=times.start||ev.startTime||'';
-   let endTime=times.end||'',endInvalid=!!times.endInvalid;
+   let endTime=times.end||ev.endTime||'',endInvalid=!!times.endInvalid;
    if(startTime&&endTime){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
     if(minutes(endTime)<minutes(startTime)){endTime='';endInvalid=true;}
    }
-   const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists:ev.artists||venueEventArtistNames(detail&&detail.html?detail.html:timeSource,{...ev,title,venue:source.venue}),open:times.open||ev.openTime||'',start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:times.open?'available':(times.openUnpublished?'unpublished':'unreadable'),
+   const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists:ev.artists||venueEventArtistNames(detail&&detail.html?detail.html:timeSource,{...ev,title,venue:source.venue}),open:openTime,start:startTime,end:endTime,endType:times.endType||'',
+    openStatus:openTime?'available':(times.openUnpublished?'unpublished':'unreadable'),
     startStatus:startTime?'available':(times.startUnpublished?'unpublished':'unreadable'),
     endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished?'unpublished':'unreadable')),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
