@@ -4828,6 +4828,20 @@ function renderVenueEventPages(payload){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
    events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
+   // 月別カレンダーや公演詳細が別ページに分かれている会場も、同じ公式会場サイトから取得した詳細ページを個別解析する。
+   // 例：Niterra市民会館は入口ページに月別リンクだけがあり、開催日・催物表はリンク先に掲載される。
+   (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
+    if(!detail||!detail.html)return;
+    let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue);
+    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
+    detailEvents.forEach(candidate=>{
+     const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
+     if(sameIndex<0){events.push(candidate);return;}
+     const existing=events[sameIndex];
+     ['openTime','startTime','endTime','artists','periodStart','periodEnd'].forEach(field=>{if(!existing[field]&&candidate[field])existing[field]=candidate[field];});
+     if(existing.evidence&&candidate.evidence&&candidate.evidence.href&&!existing.evidence.href)existing.evidence={...existing.evidence,href:candidate.evidence.href};
+    });
+   });
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=[];
    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);
