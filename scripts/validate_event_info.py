@@ -29,7 +29,7 @@ java_venues = re.findall(r'\{"([^"]+)","([^"]+)"\}', java_venues_match.group(1))
 expected_venues = [
     ("IGアリーナ", "https://www.ig-arena.jp/events/"),
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php"),
-    ("Port Messe Nagoya", "https://portmesse.com/events/upcoming"),
+    ("Port Messe Nagoya", "https://portmesse.com/events"),
     ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/"),
     ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"),
     ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/"),
@@ -231,7 +231,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange", "venueEventEvidenceFromNode", "venueParseMultiDayHtml", "localDateString", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -244,7 +244,7 @@ global.DOMParser = class {
     return { body: { textContent: text } };
   }
 };
-const titleMatchCases = [
+// Port Messe lists sub-venues such as 全館 and コンベンションセンターホールA.\nassert.strictEqual(venueEventHasConflictingLocation('2026年12月19日 – 2026年12月20日 会場：全館 MERRY ROCK PARADE 2026','Port Messe Nagoya'),true);\nassert.strictEqual(venueEventHasConflictingLocation('2026年12月25日 – 2026年12月27日 会場：コンベンションセンターホールA 第10回 ミネラルフェスタ','Port Messe Nagoya'),true);\nassert.strictEqual(venueEventEvidenceHasDateRange('2026年12月19日 – 2026年12月20日','2026-12-19'),true);\nassert.strictEqual(venueEventEvidenceHasDateRange('2026年12月19日 – 2026年12月20日','2026-12-20'),true);\nassert.strictEqual(venueEventEvidenceHasDateRange('2026年12月19日 – 2026年12月20日','2026-12-18'),false);\nconst savedParser=global.DOMParser;\nconst portmesseAnchor={textContent:'MERRY ROCK PARADE 2026',getAttribute:()=> 'https://www.merryrockparade.jp/'};\nconst portmesseHeading={textContent:'MERRY ROCK PARADE 2026'};\nconst portmesseNode={tagName:'LI',className:'event-card',textContent:'2026年12月19日 – 2026年12月20日 会場：全館 MERRY ROCK PARADE 2026',getAttribute:()=>null,querySelector:()=>portmesseHeading,querySelectorAll(selector){if(selector==='a[href]')return [portmesseAnchor];if(selector.startsWith(':scope >'))return [];if(selector.startsWith('h1,h2'))return [portmesseHeading,portmesseAnchor];return [];}};\nglobal.DOMParser=class{parseFromString(){return {querySelectorAll:()=>[portmesseNode]};}};\nconst portmesseMultiDay=venueParseMultiDayHtml('<li>2026年12月19日 – 2026年12月20日 MERRY ROCK PARADE 2026</li>',[],'Port Messe Nagoya');\nassert.deepStrictEqual(portmesseMultiDay.map(x=>x.dateKey),['2026-12-19','2026-12-20']);\nassert(portmesseMultiDay.every(x=>x.periodStart==='2026-12-19'&&x.periodEnd==='2026-12-20'));\nglobal.DOMParser=savedParser;\n\nconst titleMatchCases = [
   ['M!LK ARENA TOUR 2026-2027「シャカリキ レボリューション」', '<h1>M!LK ARENA TOUR 2026-2027 シャカリキ レボリューション</h1>'],
   ['第5回高校生ロボットシステムインテグレーション競技会/あいちロボフェス', '<h1>第5回 高校生ロボットSI競技会</h1>'],
   ['冬スポ!! WINTER SPORTS FESTA SEASON 26', '<h1>冬スポ WINTER SPORTS FESTA 2026</h1>'],
