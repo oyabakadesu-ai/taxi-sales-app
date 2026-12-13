@@ -33,7 +33,12 @@ for venue in ("IGアリーナ", "バンテリンドーム ナゴヤ", "Port Mess
 if "全文テキストの汎用抽出は別会場リンク・ニュースを拾うため使わない" not in parser:
     raise SystemExit("Parser must not fall back to unscoped full-page text extraction")
 
+multi_day_parser = extract_function("venueParseMultiDayHtml")
+if "venue||''" not in multi_day_parser or "official-multi-day-card" not in multi_day_parser:
+    raise SystemExit("Multi-day evidence must be checked against the registered venue")
 renderer = extract_function("renderVenueEventPages")
+if "venueParseMultiDayHtml(activePage.html,events,source.venue)" not in renderer:
+    raise SystemExit("Multi-day event parsing must receive its registered venue")
 if "isTrustedVenueEventRecord({...ev,evidenceVersion:3})" not in renderer:
     raise SystemExit("Event renderer must reject candidates without official evidence")
 if "evidenceVersion:3,evidence:ev.evidence" not in renderer:
