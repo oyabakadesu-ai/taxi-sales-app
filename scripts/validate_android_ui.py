@@ -120,6 +120,8 @@ expected_destinations = {
     "photo": "reports",
 }
 for child in layout_parser.children:
+    if child["tag"] == "footer":  # Shared footer stays outside the six page containers.
+        continue
     child_id = child["id"]
     if child_id == "":  # The quick-action section is identified by its heading.
         if child["tag"] == "section" and child["heading"].strip() == "メニュー":
