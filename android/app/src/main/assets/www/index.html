@@ -4263,7 +4263,7 @@ function venueEventTimeInfo(source,event){
  const label=(value,unpublished,invalid)=>value||(invalid?'時刻情報に不整合':(unpublished?'公式未掲載':'取得失敗'));
  return '開始時刻：'+label(times.start,times.startUnpublished,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endInvalid)+(times.endType==='last-admission'?'（最終入場）':'')+(times.open?'（開場 '+times.open+'）':'');
 }
-function venueParseMultiDayHtml(html,existing){
+function venueParseMultiDayHtml(html,existing,venue){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
@@ -4301,7 +4301,7 @@ function venueParseMultiDayHtml(html,existing){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
     if(existingIndex>=0){result[existingIndex].periodStart=localDateString(from);result[existingIndex].periodEnd=localDateString(to);continue;}
-    const evidence=venueEventEvidenceFromNode(key,title,node,'',{method:'official-multi-day-card',dateText:text});
+    const evidence=venueEventEvidenceFromNode(key,title,node,venue||'',{method:'official-multi-day-card',dateText:text});
     if(!evidence)continue;
     seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to),evidence});
    }
@@ -4825,10 +4825,10 @@ function renderVenueEventPages(payload){
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
    events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=[];
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);
   }
   // 公式ページの取得成功とイベント抽出成功を分ける。抽出ゼロなら前回の解析可能な公式情報を残す。
   if(freshPage){
