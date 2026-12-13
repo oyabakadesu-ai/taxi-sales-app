@@ -683,7 +683,9 @@ public class MainActivity extends Activity {
         allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
-      else if("バンテリンドーム ナゴヤ".equals(venue)||"Port Messe Nagoya".equals(venue))
+      else if("バンテリンドーム ナゴヤ".equals(venue))
+        allowed=new String[]{"fuyusupo.jp"};
+      else if("Port Messe Nagoya".equals(venue))
         allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
