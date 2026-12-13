@@ -6432,13 +6432,43 @@ function setupAppNavigation(){
  if(analyticsPanel)analyticsPanel.classList.add('hidden');
  const camera=document.getElementById('cameraGuide');
  if(camera)document.body.appendChild(camera);
- // 未分類要素を設定ページへ勝手に混ぜない。フッターは全ページ共通で残す。
+ // 各ページの主要コンテンツが、指定したページの中に収まっているか起動時にも確認する。
+ const pageContracts={
+  home:['currentAdvicePanel','homeGoalPanel','recentWorkPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'],
+  events:['eventCalendarPanel'],
+  reports:['entry','records','photo'],
+  analysis:['analysisOverviewPanel','analysisDetailPanel'],
+  performance:['performanceCalendarPanel'],
+  settings:['cloudBackupSettingsPanel']
+ };
+ const owningPage=el=>{
+  let node=el;
+  while(node&&node!==main){
+   if(node.classList&&node.classList.contains('app-page'))return node.dataset.appPage||'';
+   node=node.parentElement;
+  }
+  return '';
+ };
+ const pageContractErrors=[];
+ Object.entries(pageContracts).forEach(([page,ids])=>ids.forEach(id=>{
+  const el=document.getElementById(id);
+  if(!el)pageContractErrors.push(page+': missing '+id);
+  else if(owningPage(el)!==page)pageContractErrors.push(page+': misplaced '+id);
+ }));
+ if(pageContractErrors.length)console.error('App page assignment check failed:',pageContractErrors);
+ // 未分類要素を非表示領域へ隠さない。原因が見えるように警告を付け、ホームに一時表示する。
+ // 検証スクリプトで未分類の固定HTML要素はCI段階で検出する。
  const unassigned=Array.from(main.children).filter(el=>!el.classList.contains('app-page')&&el.tagName!=='FOOTER');
  if(unassigned.length){
-  console.error('Unassigned app content; review page mapping:',unassigned.map(el=>el.id||el.tagName));
-  let bucket=document.getElementById('appUnassignedContent');
-  if(!bucket){bucket=document.createElement('section');bucket.id='appUnassignedContent';bucket.hidden=true;bucket.setAttribute('aria-hidden','true');main.appendChild(bucket);}
-  unassigned.forEach(el=>bucket.appendChild(el));
+  console.error('Unassigned app content; temporarily showing on home for investigation:',unassigned.map(el=>el.id||el.tagName));
+  const warning=document.createElement('section');
+  warning.className='panel';
+  warning.id='appUnassignedWarning';
+  warning.setAttribute('role','alert');
+  const heading=document.createElement('h2');heading.textContent='画面の割り当て未設定';
+  const detail=document.createElement('p');detail.className='muted';detail.textContent='表示先が未設定の項目があります。内容は隠さずホーム画面に一時表示しています。';
+  warning.appendChild(heading);warning.appendChild(detail);pages.home.appendChild(warning);
+  unassigned.forEach(el=>{el.dataset.appUnassigned='true';pages.home.appendChild(el);});
  }
  document.querySelectorAll('#appNav button[data-page]').forEach(btn=>{
   if(btn.dataset.pageBound==='1')return;
