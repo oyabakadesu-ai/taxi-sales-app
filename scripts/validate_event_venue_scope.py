@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Regression checks for strict venue-scoped event extraction."""
+from pathlib import Path
+import re
+import subprocess
+
+html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+
+def extract_function(name):
+    match = re.search(r"^function " + re.escape(name) + r"\\([^)]*\\)\\s*\\{.*?^\\}", html, re.S | re.M)
+    if not match:
+        raise SystemExit("Missing event evidence helper: " + name)
+    return match.group(0)
+
+sources = re.search(r"const NAGOYA_VENUE_SOURCES=\\[(.*?)\\];", html, re.S)
+if not sources:
+    raise SystemExit("Priority venue registry is missing")
+venues = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", sources.group(1))
+if len(venues) != 9:
+    raise SystemExit(f"Expected exactly 9 registered venues, got {len(venues)}")
+
+parser = extract_function("venueParseRegisteredVenueHtml")
+for venue in ("IGアリーナ", "バンテリンドーム ナゴヤ", "Port Messe Nagoya", "Aichi Sky Expo",
+              "クロコくんホール", "Zepp Nagoya", "COMTEC PORTBASE",
+              "Niterra日本特殊陶業市民会館", "センチュリーホール"):
+    if "case '" + venue + "'" not in parser:
+        raise SystemExit("Venue-specific parser missing: " + venue)
+if "全文テキストの汎用抽出は別会場リンク・ニュースを拾うため使わない" not in parser:
+    raise SystemExit("Parser must not fall back to unscoped full-page text extraction")
+
+renderer = extract_function("renderVenueEventPages")
+if "isTrustedVenueEventRecord({...ev,evidenceVersion:3})" not in renderer:
+    raise SystemExit("Event renderer must reject candidates without official evidence")
+if "evidenceVersion:3,evidence:ev.evidence" not in renderer:
+    raise SystemExit("Verified event evidence must be saved with every event")
+if "venueEventDateAllowed(ev,source.venue)" not in renderer:
+    raise SystemExit("Event date and venue scope must be checked before saving")
+if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
+    raise SystemExit("Legacy generic parser or text-only fallback is still active")
+
+cache_loader = extract_function("loadEventCalendarCache")
+if "isTrustedVenueEventRecord(x)" not in cache_loader:
+    raise SystemExit("Old cache records without official evidence must be removed")
+if "isRecentVenueEventRecord(record)" not in cache_loader:
+    raise SystemExit("Cached event freshness must be checked")
+
+helpers = "\\n".join(extract_function(name) for name in (
+    "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
+    "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine",
+    "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
+))
+tests = r"""
+const assert = require('assert');
+assert.strictEqual(isVenueEventTitleCandidate('MORE NEWS','Zepp Nagoya'), false);
+assert.strictEqual(isVenueEventTitleCandidate('OTHER','Zepp Nagoya'), false);
+assert.strictEqual(isVenueEventTitleCandidate('Zepp Fukuoka','Zepp Nagoya'), false);
+assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
+assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
+assert.strictEqual(venueEventEvidenceHasDate('2026年12月13日(土)','2026-12-12'), false);
+assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 M!LK ARENA TOUR Aichi Sky Expo','Aichi Sky Expo'), true);
+assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 M!LK ARENA TOUR Port Messe Nagoya','Aichi Sky Expo'), false);
+assert.strictEqual(venueEventHasConflictingLocation('2026年12月12日 Concert Zepp Fukuoka','Zepp Nagoya'), true);
+const row = {
+  tagName:'TR', className:'',
+  textContent:'2026年12月12日 M!LK ARENA TOUR 2026-2027',
+  querySelectorAll(selector) {
+    if (selector === ':scope > th,:scope > td') return [{},{}];
+    return [];
+  }
+};
+const evidence = venueEventEvidenceFromNode('2026-12-12','M!LK ARENA TOUR 2026-2027',row,'Aichi Sky Expo');
+assert(evidence && evidence.method === 'official-event-table-row');
+const foreignRow = {...row,textContent:'2026年12月12日 Concert Port Messe Nagoya'};
+assert.strictEqual(venueEventEvidenceFromNode('2026-12-12','Concert Port Messe Nagoya',foreignRow,'Aichi Sky Expo'), null);
+const trusted = {evidenceVersion:3,dateKey:'2026-12-12',title:'M!LK ARENA TOUR 2026-2027',
+ evidence:{version:1,method:'official-event-table-row',dateKey:'2026-12-12',title:'M!LK ARENA TOUR 2026-2027',verified:true}};
+assert.strictEqual(isTrustedVenueEventRecord(trusted), true);
+assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidenceVersion:2}), false);
+assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,verified:false}}), false);
+console.log('Strict venue evidence tests passed');
+"""
+subprocess.run(["node", "-e", helpers + "\\n" + tests], check=True)
+print("9-venue source registry, venue-specific parsers, strict cache migration and event filtering validated")
