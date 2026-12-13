@@ -1,6 +1,7 @@
 name: Build Android APK
 concurrency:
-  group: android-apk-${{ github.run_id }}
+  # Serialize official builds so each run sees the release created by the previous run.
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -43,6 +44,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Prepare unique Android release version
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_android_release.py
       - name: Validate official-release-only updater and publishing
         run: python3 scripts/validate_android_release.py
       - name: Compile Android release sources
@@ -428,7 +434,9 @@ jobs:
         if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            release-version.txt
           retention-days: 30
 
   publish:
@@ -448,13 +456,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
+          VERSION=$(sed -n '1p' release-artifact/release-version.txt)
+          VERSION_CODE=$(sed -n '2p' release-artifact/release-version.txt)
+          [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
           TAG="v$VERSION"
           APK=release-artifact/app-release.apk
           test -s "$APK"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース"
+          test -s release-artifact/release-version.txt
+          # Never reuse a published release or an existing tag.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing GitHub Release: $TAG" >&2
+            exit 1
           fi
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Refusing to reuse existing Git tag: $TAG" >&2
+            exit 1
+          fi
+          gh release create "$TAG" --title "つばめタクシー日報 $VERSION" --notes "アプリ内自動更新用リリース / versionCode $VERSION_CODE"
           UPDATER_APK=release-artifact/tsubame-taxi.apk
           cp "$APK" "$UPDATER_APK"
           test -s "$UPDATER_APK"
@@ -463,7 +482,12 @@ jobs:
           # Retry the asset upload, then verify that the exact updater asset is attached to the release.
           uploaded=false
           for attempt in 1 2 3 4 5; do
-            if gh release upload "$TAG" "$UPDATER_APK" --clobber; then
+            if gh release upload "$TAG" "$UPDATER_APK"; then
+              uploaded=true
+              break
+            fi
+            # If GitHub accepted the upload but the client lost the response, do not replace it.
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "tsubame-taxi.apk"; then
               uploaded=true
               break
             fi
