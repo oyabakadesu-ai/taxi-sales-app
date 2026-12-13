@@ -3912,10 +3912,29 @@ function venueEventEvidenceHasDate(value,dateKey){
  const forms=[year+'年'+month+'月'+day+'日',year+'/'+month+'/'+day,year+'.'+month+'.'+day,year+'-'+month+'-'+day,String(year)+String(month).padStart(2,'0')+String(day).padStart(2,'0'),month+'月'+day+'日',month+'/'+day,month+'.'+day,day+'日'];
  return forms.some(form=>text.includes(form));
 }
+function venueEventHasConflictingLocation(value,venue){
+ const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
+ const current=String(venue||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
+ const groups=[
+  {name:'IGアリーナ',aliases:['igアリーナ','ig arena']},
+  {name:'バンテリンドーム ナゴヤ',aliases:['バンテリンドーム','vantelin dome nagoya']},
+  {name:'Port Messe Nagoya',aliases:['ポートメッセなごや','port messe nagoya']},
+  {name:'Aichi Sky Expo',aliases:['aichi sky expo','愛知県国際展示場']},
+  {name:'クロコくんホール',aliases:['クロコくんホール','日本ガイシホール','ngk hall']},
+  {name:'Zepp Nagoya',aliases:['zepp nagoya']},
+  {name:'COMTEC PORTBASE',aliases:['comtec portbase','comtec port base']},
+  {name:'Niterra日本特殊陶業市民会館',aliases:['niterra日本特殊陶業市民会館','日本特殊陶業市民会館']},
+  {name:'センチュリーホール',aliases:['センチュリーホール','名古屋国際会議場','nagoya congress center']}
+ ];
+ const canonical=name=>String(name||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
+ const currentName=canonical(current);
+ return !groups.some(group=>canonical(group.name)===currentName?false:group.aliases.some(alias=>text.includes(canonical(alias))));
+}
 function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const extra=explicit&&typeof explicit==='object'?explicit:{};
  const tag=String(node&&node.tagName||'').toLowerCase(),className=String(node&&node.className||'');
  const text=String(node&&node.textContent||'').replace(/\s+/g,' ').trim();
+ if(!venueEventHasConflictingLocation(text,venue))return null;
  const links=node&&node.querySelectorAll?Array.from(node.querySelectorAll('a[href]')):[];
  const validLinks=links.filter(link=>!isVenueNavigationHref(link.getAttribute('href'))&&isVenueEventTitleCandidate(link.textContent,venue));
  const titleNodes=node&&node.querySelectorAll?Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
@@ -4737,7 +4756,6 @@ function renderVenueEventPages(payload){
   events.forEach(ev=>{
    const title=String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim();if(!title)return;
    const category=eventCategory(title,source.venue);
-   if(/セミナー|講演会|研修会|説明会|相談会|小ホール|発表会/.test(title)&&!/フェス|ライブ|コンサート|EXPO|展示会|見本市/.test(title))return;
    let timeSource=activePage&&(activePage.html||activePage.text)||'';
    const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title});
    if(detail)timeSource=detail.html;
