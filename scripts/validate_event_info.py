@@ -113,19 +113,51 @@ for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventH
         raise SystemExit("Home event TOP3 must be fully removed: " + removed)
 
 # Calendar date -> same-day event list -> inline accordion detail.
-# Event details must open within their own row; no separate detail page is used.
+# Validate the current shared plus/minus interaction for both normal and seasonal events.
+event_detail_renderer = extract_function("eventDetailMarkup")
+event_toggle = extract_function("toggleEventDetail")
+if "function eventDetailMarkup(event,index)" not in html:
+    raise SystemExit("Event detail renderer must accept an index for stable detail IDs")
 for required in (
-    'data-event-index="',
-    "function eventDetailMarkup(event)",
+    'id="event-detail-',
     'data-event-detail',
-    'class="event-inline-detail"',
-    "button.parentElement.querySelector('[data-event-detail]')",
-    "box.classList.toggle('open')",
     "開催時刻",
     "公式情報を確認",
 ):
+    if required not in event_detail_renderer:
+        raise SystemExit("Event detail content contract missing: " + required)
+for required in (
+    'class="event-day-button event-detail-toggle"',
+    'data-event-index="',
+    'aria-expanded="false"',
+    'aria-controls="event-detail-',
+    "eventDetailMarkup(e,i)",
+    "dayList.querySelectorAll('[data-event-index]')",
+    "toggleEventDetail(button)",
+):
     if required not in html:
-        raise SystemExit("Inline event accordion contract missing: " + required)
+        raise SystemExit("Normal event accordion markup/handler missing: " + required)
+for required in (
+    "const detailId=button&&button.getAttribute('aria-controls')",
+    "document.getElementById(detailId)",
+    "detail.classList.contains('event-inline-detail')",
+    "detail.classList.toggle('open',opening)",
+    "detail.style.display=opening?'block':'none'",
+    "button.setAttribute('aria-expanded',opening?'true':'false')",
+    "icon.textContent=opening?'－':'＋'",
+):
+    if required not in event_toggle:
+        raise SystemExit("Shared event detail toggle behavior missing: " + required)
+for required in (
+    'class="event-detail-toggle"',
+    'data-season-open="',
+    'data-season-detail="',
+    'id="season-detail-',
+    "list.querySelectorAll('[data-season-open]')",
+    "toggleEventDetail(b)",
+):
+    if required not in html:
+        raise SystemExit("Seasonal event accordion markup/handler missing: " + required)
 
 # Seasonal notice must sit beside the month label; the day grid stays readable on phones.
 for required in (
