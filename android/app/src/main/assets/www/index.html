@@ -4428,14 +4428,14 @@ function eventCategory(title,venue){
  if(/野球|サッカー|バスケ|スポーツ|競技会|大会|試合|リーグ|マラソン|名古屋グランパス|ドルフィンズ|ファイティングイーグルス/i.test(s))return 'スポーツ';
  if(/ライブ|コンサート|TOUR|ツアー|LIVE|FES|フェス|アイドル|ファンミーティング|FAN\s*MEETING|MERRY ROCK PARADE|オーケストラ|交響楽団|クラシック|吹奏楽|合唱|オペラ|バレエ|ミュージカル|演奏会/i.test(s))return '音楽';
  if(/展示会|見本市|EXPO|ショー|フェア|商談会|技術展|モーターショー|インターンシップ|キャリア発見/i.test(s))return '大型催事';
- if(/Zepp Nagoya|日本ガイシホール/.test(v))return '音楽';
+ if(/Zepp Nagoya|日本ガイシホール|クロコくんホール/.test(v))return '音楽';
  if(/バンテリンドーム|IGアリーナ|愛知県武道館|パロマ瑞穂スタジアム/.test(v))return 'スポーツ';
  if(/Port Messe Nagoya|Aichi Sky Expo/.test(v))return '大型催事';
  return '催事';
 }
 function eventPriorityScore(event){
  let score=0;
- if(/Aichi Sky Expo|Port Messe Nagoya|パロマ瑞穂スタジアム|バンテリンドーム|IGアリーナ|日本ガイシホール/.test(event.venue))score+=3;
+ if(/Aichi Sky Expo|Port Messe Nagoya|パロマ瑞穂スタジアム|バンテリンドーム|IGアリーナ|日本ガイシホール|クロコくんホール/.test(event.venue))score+=3;
  if(event.category==='音楽'||event.category==='スポーツ'||event.category==='格闘技')score+=3;
  if(event.category==='大型催事')score+=2;
  if(/全国|国際|ワールド|チャンピオン|ツアー|TOUR|フェス|FES|MERRY ROCK PARADE|ドーム|日本代表|世界選手権/i.test(event.title))score+=3;
