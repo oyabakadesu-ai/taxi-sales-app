@@ -4,6 +4,6 @@
   "versionCode": 338,
   "updatedAt": "2026-12-12",
   "releaseNotes": "Androidの画面とJavaScriptを署名済みAPK内から直接読み込む方式に変更。旧画面キャッシュだけを整理し、日報・売上データは保持。自動更新は公開済み署名付きAPKのみを対象にする。",
-  "htmlSha256": "081cfefcbc634d3e09f3740f767912f0d45f93ac6908e7b26c4c68c6c042ec85",
+  "htmlSha256": "e3178fa9f213311d64c6a4893bfafd439f331bd80ee42c09f4014c1420d88896",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
