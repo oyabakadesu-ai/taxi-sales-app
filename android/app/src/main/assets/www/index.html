@@ -4161,18 +4161,18 @@ function venueParseOfficialHtml(html,venue){
   if(venue==='Zepp Nagoya'){
    // Zeppの共通サイトには全国会場の告知・ニュースも混在する。
    // 名古屋公演のカードだけを対象にし、他都市・ナビ・物販告知をイベント化しない。
-   const foreignZeppVenue=/\\bZepp\\s+(?:Yokohama|Divercity|DiverCity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|OsakaBayside|Sapporo|Shinjuku)\\b/i;
-   const zeppGlobalNoise=/(?:MORE\\s+NEWS|NEWS(?:\\s*[（(]中止[)）])?|オフィシャルグッズ|オンラインショップ|アパレルブランド|最新情報|Zepp\\s+Asia|Zepp\\s+Hall)/i;
+   const foreignZeppVenue=/\bZepp\s+(?:Yokohama|Divercity|DiverCity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|OsakaBayside|Sapporo|Shinjuku)\b/i;
+   const zeppGlobalNoise=/(?:MORE\s+NEWS|NEWS(?:\s*[（(]中止[)）])?|オフィシャルグッズ|オンラインショップ|アパレルブランド|最新情報|Zepp\s+Asia|Zepp\s+Hall)/i;
    for(const a of Array.from(doc.querySelectorAll('a[href]'))){
-    const text=(a.textContent||'').replace(/\\s+/g,' ').trim();
+    const text=(a.textContent||'').replace(/\s+/g,' ').trim();
     if(!text||foreignZeppVenue.test(text)||zeppGlobalNoise.test(text))continue;
     const info=dateFrom(text,contextYear,contextMonth);
     if(!info)continue;
     const card=a.closest('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]')||a.parentElement;
-    const context=(card&&card.textContent||text).replace(/\\s+/g,' ').trim();
+    const context=(card&&card.textContent||text).replace(/\s+/g,' ').trim();
     if(context.length>900||foreignZeppVenue.test(context)||zeppGlobalNoise.test(context))continue;
-    const title=clean(text).replace(/\\bZepp\\s+Nagoya\\b/ig,' ').replace(/\\s+/g,' ').trim();
-    if(!validTitle(title)||/^Zepp\\s+Nagoya$/i.test(title)||/^(?:Other|NEWS|MORE\\s+NEWS)$/i.test(title))continue;
+    const title=clean(text).replace(/\bZepp\s+Nagoya\b/ig,' ').replace(/\s+/g,' ').trim();
+    if(!validTitle(title)||/^Zepp\s+Nagoya$/i.test(title)||/^(?:Other|NEWS|MORE\s+NEWS)$/i.test(title))continue;
     add(info,title);
    }
   }
