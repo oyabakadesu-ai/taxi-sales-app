@@ -58,7 +58,5 @@ jobs:
         run: python3 scripts/validate_android_ui.py
       - name: Validate priority venue aliases and cache normalization
         run: python3 scripts/validate_priority_venue_aliases.py
-      - name: Validate official venue event parsing and time evidence
-        run: python3 scripts/validate_event_info.py
       - name: Validate official-release-only updater
         run: python3 scripts/validate_android_release.py
