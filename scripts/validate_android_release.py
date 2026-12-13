@@ -14,7 +14,7 @@ def step_has_main_gate(name):
     start = workflow.find(f"- name: {name}")
     if start < 0:
         return False
-    end = workflow.find("\\n      - ", start + 1)
+    end = workflow.find("\n      - ", start + 1)
     block = workflow[start:end if end >= 0 else len(workflow)]
     return "if: ${{" in block and "github.ref == 'refs/heads/main'" in block
 
@@ -38,7 +38,12 @@ checks = {
     "PR compiles without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and "assembleDebug" not in workflow,
     "release signature verification": "verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
     "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
-    "official Release asset upload": 'gh release upload "$TAG" "$UPDATER_APK" --clobber' in workflow and 'tsubame-taxi.apk' in workflow,
+    "official Release asset upload without replacement": 'gh release upload "$TAG" "$UPDATER_APK"' in workflow and "--clobber" not in workflow and 'tsubame-taxi.apk' in workflow,
+    "unique version preparation script": (root / "scripts/prepare_android_release.py").is_file(),
+    "main-only unique version preparation": step_has_main_gate("Prepare unique Android release version"),
+    "version auto-increment regression tests": "python3 -m unittest discover -s scripts -p 'test_*.py'" in workflow and (root / "scripts/test_prepare_android_release.py").is_file(),
+    "release version metadata artifact": "release-version.txt" in workflow,
+    "existing release and tag collision refusal": "Refusing to overwrite existing GitHub Release" in workflow and "Refusing to reuse existing Git tag" in workflow,
     "internet permission": "android.permission.INTERNET" in manifest,
 }
 for label, passed in checks.items():
