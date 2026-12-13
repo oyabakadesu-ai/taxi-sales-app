@@ -37,6 +37,11 @@ assert.strictEqual(eventCategory('通常公演', 'クロコくんホール'), '�
 const priority = eventPriorityScore({venue:'クロコくんホール', category:'音楽', title:'通常公演'});
 assert(priority >= 6, 'Croco-kun Hall must retain venue priority: ' + priority);
 const evidence = (dateKey,title) => ({version:1,method:'official-event-card',dateKey,title,verified:true});
+const probe = {dateKey:'2026-12-20',title:'NMIXX JAPAN DEBUT SHOWCASE',venue:'日本ガイシホール',evidenceVersion:3,evidence:evidence('2026-12-20','NMIXX JAPAN DEBUT SHOWCASE')};
+assert.strictEqual(normalizeVenueEventName(probe.venue), 'クロコくんホール');
+assert.strictEqual(isTrustedVenueEventRecord(probe), true, 'official evidence should be trusted');
+assert.strictEqual(isVenueEventTitleCandidate(probe.title, probe.venue), true, 'concert title should be eligible');
+assert.strictEqual(venueEventDateAllowed(probe, probe.venue), true, 'registered venue/date should be eligible');
 const records = dedupeVenueEventRecords([
   {dateKey:'2026-12-20', title:'NMIXX JAPAN DEBUT SHOWCASE', venue:'日本ガイシホール', open:'17:00', start:'18:00', priority:3, evidenceVersion:3, evidence:evidence('2026-12-20','NMIXX JAPAN DEBUT SHOWCASE')},
   {dateKey:'2026-12-20', title:'NMIXX JAPAN DEBUT SHOWCASE', venue:'クロコくんホール', start:'', end:'20:00', priority:0, evidenceVersion:3, evidence:evidence('2026-12-20','NMIXX JAPAN DEBUT SHOWCASE')},
