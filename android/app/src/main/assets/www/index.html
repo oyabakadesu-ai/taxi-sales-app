@@ -3939,11 +3939,14 @@ function venueEventHasConflictingLocation(value,venue){
   {name:'Zepp Nagoya',aliases:['zepp nagoya']},
   {name:'COMTEC PORTBASE',aliases:['comtec portbase','comtec port base']},
   {name:'Niterra日本特殊陶業市民会館',aliases:['niterra日本特殊陶業市民会館','日本特殊陶業市民会館']},
-  {name:'センチュリーホール',aliases:['センチュリーホール','名古屋国際会議場','nagoya congress center']}
+  {name:'センチュリーホール',aliases:['センチュリーホール']}
  ];
  const canonical=name=>String(name||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
  const currentName=canonical(current);
  const own=groups.find(group=>canonical(group.name)===currentName);
+ // 名古屋国際会議場にはセンチュリーホール以外のホール・会議室もある。
+ // 施設名だけではセンチュリーホール開催の根拠にならないため、ホール名の明記を必須にする。
+ if(currentName===canonical('センチュリーホール')&&!text.includes(canonical('センチュリーホール')))return false;
  const location=/(?:会場|開催場所|開催地|VENUE|LOCATION)\s*[:：]\s*([^|｜。;；]{2,100})/i.exec(String(value||''));
  if(location&&own&&!own.aliases.some(alias=>canonical(location[1]).includes(canonical(alias))))return false;
  if(currentName.includes('zepp nagoya')&&/\b(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)\b/i.test(text))return false;
