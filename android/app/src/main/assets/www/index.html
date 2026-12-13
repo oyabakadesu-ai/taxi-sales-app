@@ -4677,6 +4677,15 @@ function renderVenueEventPages(payload){
    }
    if(sameIndex>=0)allEvents[sameIndex]=item;else allEvents.push(item);
   });
+  // 正常にイベントを抽出できた会場は、対象期間内の旧キャッシュを今回の公式掲載内容で置き換える。
+  // これにより旧パーサーが誤登録した全国Zepp情報や誤った開催日を残さない。
+  if(freshPage&&events.length){
+   const currentEventKeys=new Set(events.map(ev=>[ev.dateKey,source.venue,String(ev.title||ev.label||'').replace(/^\\d{1,2}月\\d{1,2}日\\s*/,'').trim()].join('|')));
+   for(let i=allEvents.length-1;i>=0;i--){
+    const saved=allEvents[i];
+    if(saved.venue===source.venue&&saved.dateKey>=windowStartKey&&saved.dateKey<=windowEndKey&&!currentEventKeys.has([saved.dateKey,saved.venue,saved.title].join('|')))allEvents.splice(i,1);
+   }
+  }
   // 公式ページにイベント名と中止・延期の明記がある場合は、保存済み記録にも状態を反映する。
   if(page&&(page.html||page.text))allEvents.forEach(saved=>{
    if(saved.venue!==source.venue)return;
