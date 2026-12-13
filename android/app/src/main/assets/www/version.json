@@ -1,7 +1,7 @@
 {
-  "version": "1.9.255",
-  "versionName": "1.9.255",
-  "versionCode": 341,
+  "version": "1.9.256",
+  "versionName": "1.9.256",
+  "versionCode": 342,
   "updatedAt": "2026-12-13",
   "releaseNotes": "ホームのイベントTOP3をアシスタントの営業アドバイスへ統合。優先9会場の公式取得元を正しい登録内容へ復元し、Androidと画面側の取得先を統一。"
 }
