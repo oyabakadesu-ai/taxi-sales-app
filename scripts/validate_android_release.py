@@ -10,6 +10,14 @@ gradle = (root / "android/app/build.gradle").read_text(encoding="utf-8")
 workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 manifest = (root / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 
+def step_has_main_gate(name):
+    start = workflow.find(f"- name: {name}")
+    if start < 0:
+        return False
+    end = workflow.find("\\n      - ", start + 1)
+    block = workflow[start:end if end >= 0 else len(workflow)]
+    return "if: ${{" in block and "github.ref == 'refs/heads/main'" in block
+
 checks = {
     "latest official GitHub Release API": "https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest" in java,
     "draft and prerelease rejection": "release.optBoolean(\"draft\",false)" in java and "release.optBoolean(\"prerelease\",false)" in java,
@@ -24,8 +32,9 @@ checks = {
     "release versionName declaration": bool(re.search(r"versionName\s+'[0-9.]+'", gradle)),
     "signed release build": "gradle -p android assembleRelease -x lintVitalAnalyzeRelease" in workflow,
     "main-only signing configuration": workflow.count("if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')") >= 4,
-    "main-only signed APK build": bool(re.search(r"Build signed release APK\\s+timeout-minutes: 20\\s+if: \\$\\{\\{ github\\.ref == 'refs/heads/main'.*?\\}\\}", workflow, re.S)),
-    "main-only APK verification": all(bool(re.search(rf"{re.escape(name)}\\s+if: \\$\\{\\{{{{? github\\.ref == 'refs/heads/main'.*?\\}}\\}}?", workflow, re.S)) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
+    "main-only signed APK build": step_has_main_gate("Build signed release APK"),
+    "main-only APK verification": all(step_has_main_gate(name) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
+    "main-only release artifact": "success() && github.ref == 'refs/heads/main'" in workflow[workflow.find("      - uses: actions/upload-artifact@v4"):workflow.find("  publish:")],
     "PR compiles without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and "assembleDebug" not in workflow,
     "release signature verification": "verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
     "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
