@@ -4596,7 +4596,8 @@ function renderVenueEventPages(payload){
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
  let success=0,failedVenues=0,parsedVenues=0,usingCache=0,parseFallback=0;const cards=[],nextCache=cached.filter(x=>x&&x.venue).map(x=>({...x,venue:normalizeVenueEventName(x.venue)})).filter(x=>NAGOYA_VENUE_SOURCES.some(source=>source.venue===x.venue)),allEvents=normalizeVenueEventRecords(tsubameEventRecords.filter(e=>e.dateKey<windowStartKey||e.dateKey<=windowEndKey));
  for(const source of NAGOYA_VENUE_SOURCES){
-  const page=data.find(x=>normalizeVenueEventName(x.venue)===source.venue);\n  if(!page||!(page.html||page.text))failedVenues++;
+  const page=data.find(x=>normalizeVenueEventName(x.venue)===source.venue);
+  if(!page||!(page.html||page.text))failedVenues++;
   let activePage=page,pageText='',events=[],stale=false,freshPage=!!(page&&(page.html||page.text));
   const previous=nextCache.find(x=>x.venue===source.venue&&(x.html||x.text));
   if(!freshPage&&page&&page.error){
