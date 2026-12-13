@@ -15,9 +15,14 @@ def extract_function(name):
 sources = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 if not sources:
     raise SystemExit("Priority venue registry is missing")
-venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", sources.group(1))
-if len(venues) != 9:
-    raise SystemExit(f"Expected exactly 9 registered venues, got {len(venues)}")
+venues = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", sources.group(1))
+expected_venues = [
+    "IGアリーナ", "バンテリンドーム ナゴヤ", "Port Messe Nagoya", "Aichi Sky Expo",
+    "クロコくんホール", "Zepp Nagoya", "COMTEC PORTBASE",
+    "Niterra日本特殊陶業市民会館", "センチュリーホール",
+]
+if [name for name, _ in venues] != expected_venues:
+    raise SystemExit("Registered priority venues or their order do not match the approved nine venues")
 
 parser = extract_function("venueParseRegisteredVenueHtml")
 for venue in ("IGアリーナ", "バンテリンドーム ナゴヤ", "Port Messe Nagoya", "Aichi Sky Expo",
