@@ -24,7 +24,8 @@ if not any(name == "クロコくんホール" for name, _ in registered):
 
 helpers = "\n".join(extract_function(name) for name in (
     "eventCategory", "eventPriorityScore", "normalizeVenueEventName",
-    "eventRecordKey", "dedupeVenueEventRecords", "isTrustedVenueEventRecord"
+    "eventRecordKey", "isVenueEventTitleCandidate", "venueEventDateAllowed",
+    "dedupeVenueEventRecords", "isTrustedVenueEventRecord"
 ))
 tests = r"""
 const assert = require('assert');
