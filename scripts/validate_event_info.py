@@ -26,8 +26,19 @@ if not js_venues_match or not java_venues_match:
     raise SystemExit("Registered event venue list is missing from Android or WebView")
 js_venues = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", js_venues_match.group(1))
 java_venues = re.findall(r'\{"([^"]+)","([^"]+)"\}', java_venues_match.group(1))
-if len(js_venues) != 9 or js_venues != java_venues:
-    raise SystemExit("Android and WebView must register the same nine official event venues in the same order")
+expected_venues = [
+    ("IGアリーナ", "https://www.ig-arena.jp/events/"),
+    ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php"),
+    ("Port Messe Nagoya", "https://portmesse.com/events/upcoming"),
+    ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/"),
+    ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"),
+    ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/"),
+    ("COMTEC PORTBASE", "https://portbase.co.jp/schedule/"),
+    ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/"),
+    ("センチュリーホール", "https://nagoya-congress-center.jp/"),
+]
+if js_venues != expected_venues or java_venues != expected_venues:
+    raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
 # Android event requests report per-venue progress, and the WebView renderer
 # releases its in-flight lock even when parsing/rendering throws.

@@ -2,7 +2,7 @@
 <!-- Android 1.9.229 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.254 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.255 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -3832,15 +3832,15 @@ function requestNearbyEventLocation(silent){
  else onTsubameLocationError('この端末では位置情報を利用できません');
 }
 const NAGOYA_VENUE_SOURCES=[
- {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
  {venue:'IGアリーナ',url:'https://www.ig-arena.jp/events/'},
- {venue:'愛知県武道館',url:'https://aichi-budo.sakura.ne.jp/event.html'},
- {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
- {venue:'愛知県芸術劇場',url:'https://www-stage.aac.pref.aichi.jp/event/'},
+ {venue:'バンテリンドーム ナゴヤ',url:'https://www.nagoya-dome.co.jp/sp/eventcalen.php'},
  {venue:'Port Messe Nagoya',url:'https://portmesse.com/events/upcoming'},
- {venue:'パロマ瑞穂スタジアム',url:'https://nagoya-grampus.jp/game/fixtures-results/'},
  {venue:'Aichi Sky Expo',url:'https://www.aichiskyexpo.com/ase-event/'},
- {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'}
+ {venue:'クロコくんホール',url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html'},
+ {venue:'Zepp Nagoya',url:'https://www.zepp.co.jp/hall/nagoya/schedule/'},
+ {venue:'COMTEC PORTBASE',url:'https://portbase.co.jp/schedule/'},
+ {venue:'Niterra日本特殊陶業市民会館',url:'https://nagoya-shimin.hall-info.jp/kaikan/event/'},
+ {venue:'センチュリーホール',url:'https://nagoya-congress-center.jp/'}
 ];
 function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
