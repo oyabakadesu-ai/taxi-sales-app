@@ -96,7 +96,7 @@ layout_parser.feed(source)
 if not layout_parser.children:
     raise SystemExit("Could not inspect direct children of the Android main element")
 
-navigation = re.search(r"function setupAppNavigation\\(\\)\\s*\\{(.*?)\\n\\}", source, re.S)
+navigation = re.search(r"function setupAppNavigation\(\)\s*\{(.*?)\n\}", source, re.S)
 if not navigation:
     raise SystemExit("Android page navigation setup is missing")
 navigation = navigation.group(1)
