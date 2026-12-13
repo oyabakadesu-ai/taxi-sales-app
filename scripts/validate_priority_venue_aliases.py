@@ -8,21 +8,21 @@ import tempfile
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
 
 def extract_function(name):
-    match = re.search(r"function " + re.escape(name) + r"\\([^)]*\\)\\s*\\{.*?\\n\\}", html, re.S)
+    match = re.search(r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?\n\}", html, re.S)
     if not match:
         raise SystemExit("Missing event helper: " + name)
     return match.group(0)
 
-venues = re.search(r"const NAGOYA_VENUE_SOURCES=\\[(.*?)\\];", html, re.S)
+venues = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 if not venues:
     raise SystemExit("Priority venue source list is missing")
-registered = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", venues.group(1))
+registered = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", venues.group(1))
 if len(registered) != 9:
     raise SystemExit(f"Expected nine registered priority venues, got {len(registered)}")
 if not any(name == "クロコくんホール" for name, _ in registered):
     raise SystemExit("Current Croco-kun Hall name is missing from the registered venue list")
 
-helpers = "\\n".join(extract_function(name) for name in (
+helpers = "\n".join(extract_function(name) for name in (
     "eventCategory", "eventPriorityScore", "normalizeVenueEventName",
     "isPriorityVenueEventTitle", "normalizeVenueEventRecords"
 ))
@@ -49,8 +49,8 @@ assert.strictEqual(records[0].priority, 3);
 console.log('Priority venue alias, category, ranking and cache deduplication checks passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
-    f.write("const NAGOYA_VENUE_SOURCES=[" + ",".join("{venue:" + repr(name) + ",url:" + repr(url) + "}" for name, url in registered) + "];\\n")
-    f.write(helpers + "\\n" + tests)
+    f.write("const NAGOYA_VENUE_SOURCES=[" + ",".join("{venue:" + repr(name) + ",url:" + repr(url) + "}" for name, url in registered) + "];\n")
+    f.write(helpers + "\n" + tests)
     f.flush()
     subprocess.run(["node", f.name], check=True)
 print("Priority venue regression checks passed")
