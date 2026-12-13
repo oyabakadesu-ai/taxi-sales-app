@@ -51,6 +51,8 @@ jobs:
         run: python3 scripts/prepare_android_release.py
       - name: Validate official-release-only updater and publishing
         run: python3 scripts/validate_android_release.py
+      - name: Test Android release version auto-increment
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Validate app JavaScript and JSON assets
