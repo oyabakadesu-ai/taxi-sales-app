@@ -4082,7 +4082,7 @@ function venueParseRegisteredVenueHtml(html,venue){
    }
    return [...new Set(found.filter(Boolean))];
   };
-  const cleanTitle=value=>String(value||'').replace(/\s+/g,' ').replace(/^(?:公演名|イベント名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();
+  const cleanTitle=value=>String(value||'').replace(/\s+/g,' ').replace(/^(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();
   const titleOf=(node,cells)=>{
    const candidates=[];
    if(cells&&cells.length>1)candidates.push(textOf(cells[1]));
@@ -4129,7 +4129,7 @@ function venueParseRegisteredVenueHtml(html,venue){
   };
   switch(venue){
    case 'IGアリーナ':
-    // 公式イベント詳細へのリンクと、その直近の日付・公演名カードを結び付ける。
+    // 公式イベント詳細へのリンクと、その直近の日付・催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名カードを結び付ける。
     doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
      const href=a.getAttribute('href')||'';
      if(!/\/events\/\d+/.test(href))return;
@@ -4190,7 +4190,7 @@ function venueParseRegisteredVenueHtml(html,venue){
     break;
    }
    case 'Zepp Nagoya':
-    // 公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
+    // 催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
     doc.querySelectorAll('a[href]').forEach(a=>{
      const title=cleanTitle(textOf(a)),href=a.getAttribute('href')||'';
      if(!isVenueEventTitleCandidate(title,venue)||isVenueNavigationHref(href))return;
@@ -4233,10 +4233,10 @@ function venueParseRegisteredVenueHtml(html,venue){
       const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
       if(cells.length<2)return;
       const labels=cells.map(cell=>textOf(cell));
-      if(labels.some(label=>/(開催日|日時|催物名称|イベント名|催事名|公演名|開場時間|開演時間|終演時間|終了時間)/.test(label))){
+      if(labels.some(label=>/(開催日|日時|催物名称|イベント名|催事名|催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|開場時間|開演時間|終演時間|終了時間)/.test(label))){
        labels.forEach((label,index)=>{
         if(/^(?:開催日|日時|日程)$/.test(label))columns.date=index;
-        if(/(?:催物名称|イベント名|催事名|公演名)/.test(label))columns.title=index;
+        if(/(?:催物名称|イベント名|催事名|催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名)/.test(label))columns.title=index;
         if(/(?:開場時間|開場時刻)/.test(label))columns.open=index;
         if(/(?:開演時間|開演時刻)/.test(label))columns.start=index;
         if(/(?:終演時間|終了時間|終演時刻|終了時刻)/.test(label))columns.end=index;
@@ -4298,11 +4298,6 @@ function venueTimeCapture(context,labels){
  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock;
  const m=new RegExp(pattern,'i').exec(String(context||''));
  return m?normalizeVenueClock(m[1]):'';
-}
-function venueSourceHasTimeLabel(source,labels){
- const raw=String(source||'');
- const plain=raw.trim().startsWith('<')?raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,' ').replace(/\s+/g,' '):raw;
- return new RegExp('(?:'+labels+')','i').test(plain);
 }
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
@@ -4490,6 +4485,9 @@ function venueEventStructuredTimes(source,event){
  return {
   open,start,end:finish,matched,endInvalid,
   endType:/最終入場/.test(context)?'last-admission':'',
+  openListed:!!context&&/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?)/i.test(context),
+  startListed:!!context&&/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?)/i.test(context),
+  endListed:!!context&&/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?)/i.test(context),
   openUnpublished:!open&&explicitUnpublished('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
   startUnpublished:!start&&explicitUnpublished('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?'),
   endUnpublished:!finish&&!endInvalid&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')
@@ -4725,10 +4723,10 @@ function venueEventArtistNames(source,event){
    const context=plain.slice(Math.max(0,at-240),Math.min(plain.length,at+title.length+900));
    const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,120})/i.exec(context);
    if(m){
-    const value=m[1].split(/(?:公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト)/i)[0];
+    const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト)/i)[0];
     add(value.split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
    }
-   // クロコくんホールの公式詳細は、公演名直後の括弧書きが出演者表記。
+   // クロコくんホールの公式詳細は、催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名直後の括弧書きが出演者表記。
    if(venue==='クロコくんホール'){
     const suffix=plain.slice(at+title.length,at+title.length+100);
     const performer=suffix.match(/^\s*[（(]([^（）()]{1,60})[）)]/);
@@ -4736,7 +4734,7 @@ function venueEventArtistNames(source,event){
    }
   }
  }
- // Zepp公式詳細ページは公演名見出しの直後に出演者名を独立見出しで掲載する。
+ // Zepp公式詳細ページは催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名見出しの直後に出演者名を独立見出しで掲載する。
  // 見出し同士の位置関係が一致した場合のみ、次の小見出しを出演者として扱う。
  if(!found.length&&venue==='Zepp Nagoya'&&raw.trim().startsWith('<')){
   const headings=Array.from(raw.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/gi)).map(match=>({
@@ -4920,7 +4918,7 @@ function renderVenueEventPages(payload){
    if(detail&&activePage&&(activePage.html||activePage.text)){
     const listingTimes=venueEventStructuredTimes(activePage.html||activePage.text,{...ev,title,venue:source.venue,sourceUrl:source.url});
     ['open','start','end'].forEach(field=>{if(!times[field]&&listingTimes[field])times[field]=listingTimes[field];});
-    ['openUnpublished','startUnpublished','endUnpublished'].forEach(field=>{times[field]=!!(times[field]||listingTimes[field]);});
+    ['openUnpublished','startUnpublished','endUnpublished','openListed','startListed','endListed'].forEach(field=>{times[field]=!!(times[field]||listingTimes[field]);});
     times.endInvalid=!!(times.endInvalid||listingTimes.endInvalid);
     if(!times.endType&&listingTimes.endType)times.endType=listingTimes.endType;
    }
@@ -4936,9 +4934,9 @@ function renderVenueEventPages(payload){
    const detailSource=detail&&detail.html||'';
    const hasTimeLabel=(labels)=>venueSourceHasTimeLabel(detailSource,labels)||venueSourceHasTimeLabel(mainSource,labels);
    const item={dateKey:ev.dateKey,evidenceVersion:3,evidence:ev.evidence,verifiedAt:stale&&previous&&previous.savedAt?previous.savedAt:new Date().toISOString(),stale:!!stale,title,venue:source.venue,url:detail&&detail.url?detail.url:source.url,category,artists,performers:artists,open:openTime,start:startTime,end:endTime,endType:times.endType||'',
-    openStatus:openTime?'available':(times.openUnpublished||ev.openUnpublished||!hasTimeLabel('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?')?'unpublished':'unreadable'),
-    startStatus:startTime?'available':(times.startUnpublished||ev.startUnpublished||!hasTimeLabel('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')?'unpublished':'unreadable'),
-    endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished||ev.endUnpublished||!hasTimeLabel('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')?'unpublished':'unreadable')),
+    openStatus:openTime?'available':(times.openUnpublished||ev.openUnpublished||!times.openListed?'unpublished':'unreadable'),
+    startStatus:startTime?'available':(times.startUnpublished||ev.startUnpublished||!times.startListed?'unpublished':'unreadable'),
+    endStatus:endTime?'available':(endInvalid?'invalid':(times.endUnpublished||ev.endUnpublished||!times.endListed?'unpublished':'unreadable')),
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
