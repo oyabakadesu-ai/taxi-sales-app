@@ -4233,7 +4233,7 @@ function venueParseRegisteredVenueHtml(html,venue){
       const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
       if(cells.length<2)return;
       const labels=cells.map(cell=>textOf(cell));
-      if(cells.some(cell=>cell.tagName==='TH')||labels.some(label=>/(開催日|日時|催物名称|イベント名|開場時間|開演時間|終演時間)/.test(label))){
+      if(labels.some(label=>/(開催日|日時|催物名称|イベント名|催事名|公演名|開場時間|開演時間|終演時間|終了時間)/.test(label))){
        labels.forEach((label,index)=>{
         if(/^(?:開催日|日時|日程)$/.test(label))columns.date=index;
         if(/(?:催物名称|イベント名|催事名|公演名)/.test(label))columns.title=index;
@@ -4301,7 +4301,7 @@ function venueTimeCapture(context,labels){
 }
 function venueSourceHasTimeLabel(source,labels){
  const raw=String(source||'');
- const plain=raw.trim().startsWith('<')?raw.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,' ').replace(/\\s+/g,' '):raw;
+ const plain=raw.trim().startsWith('<')?raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,' ').replace(/\s+/g,' '):raw;
  return new RegExp('(?:'+labels+')','i').test(plain);
 }
 function venueEventTimeInfo(source,event){
@@ -4916,6 +4916,14 @@ function renderVenueEventPages(payload){
    const detail=venueFindEventDetailPage(activePage&&activePage.detailPages,{...ev,title});
    if(detail)timeSource=detail.html;
    const times=venueEventStructuredTimes(timeSource,{...ev,title,venue:source.venue,sourceUrl:detail&&detail.url||source.url,detailPageVerified:!!detail});
+   // 詳細ページに時刻がなく一覧ページに時刻がある場合は、同じ公式イベントの一覧情報を補助に使う。
+   if(detail&&activePage&&(activePage.html||activePage.text)){
+    const listingTimes=venueEventStructuredTimes(activePage.html||activePage.text,{...ev,title,venue:source.venue,sourceUrl:source.url});
+    ['open','start','end'].forEach(field=>{if(!times[field]&&listingTimes[field])times[field]=listingTimes[field];});
+    ['openUnpublished','startUnpublished','endUnpublished'].forEach(field=>{times[field]=!!(times[field]||listingTimes[field]);});
+    times.endInvalid=!!(times.endInvalid||listingTimes.endInvalid);
+    if(!times.endType&&listingTimes.endType)times.endType=listingTimes.endType;
+   }
    const openTime=times.open||ev.openTime||'';
    const startTime=times.start||ev.startTime||'';
    let endTime=times.end||ev.endTime||'',endInvalid=!!times.endInvalid;
