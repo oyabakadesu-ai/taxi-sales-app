@@ -1,7 +1,7 @@
 {
-  "version": "1.9.254",
-  "versionName": "1.9.254",
-  "versionCode": 340,
+  "version": "1.9.255",
+  "versionName": "1.9.255",
+  "versionCode": 341,
   "updatedAt": "2026-12-13",
-  "releaseNotes": "ホームのイベントTOP3をアシスタントの営業アドバイスへ統合。優先会場の名称統一と保存済みイベントの重複・対象外会場を整理。"
+  "releaseNotes": "ホームのイベントTOP3をアシスタントの営業アドバイスへ統合。優先9会場の公式取得元を正しい登録内容へ復元し、Androidと画面側の取得先を統一。"
 }
