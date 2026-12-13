@@ -37,6 +37,8 @@ multi_day_parser = extract_function("venueParseMultiDayHtml")
 if "venue||''" not in multi_day_parser or "official-multi-day-card" not in multi_day_parser:
     raise SystemExit("Multi-day evidence must be checked against the registered venue")
 renderer = extract_function("renderVenueEventPages")
+if "Array.isArray(activePage.detailPages)" not in renderer or "venueParseRegisteredVenueHtml(detail.html,source.venue)" not in renderer:
+    raise SystemExit("Official venue detail pages must also be parsed for event dates and titles")
 if "venueParseMultiDayHtml(activePage.html,events,source.venue)" not in renderer:
     raise SystemExit("Multi-day event parsing must receive its registered venue")
 if "isTrustedVenueEventRecord({...ev,evidenceVersion:3})" not in renderer:
