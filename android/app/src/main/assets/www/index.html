@@ -4536,16 +4536,11 @@ function venueEventDateAllowed(event,venue){
  const target=normalizeVenueEventName(venue||event.venue||'');
  const recordVenue=normalizeVenueEventName(event.venue||target);
  if(!target||recordVenue!==target||!NAGOYA_VENUE_SOURCES.some(source=>source.venue===target))return false;
- const dateKey=String(event.dateKey||''),parts=dateKey.split('-').map(Number);
+ const parts=String(event.dateKey||'').split('-').map(Number);
  if(parts.length!==3||!parts.every(Number.isFinite))return false;
  const [year,month,day]=parts,date=new Date(year,month-1,day);
- if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day)return false;
- const periodStart=String(event.periodStart||dateKey),periodEnd=String(event.periodEnd||dateKey);
- if(periodStart>dateKey||periodEnd<dateKey)return false;
- const title=String(event.title||'').normalize('NFKC').toLowerCase().replace(/[\s　・:：「」『』（）()]/g,'');
- const place=target.normalize('NFKC').toLowerCase().replace(/[\s　・]/g,'');
- if(title.includes('merryrockparade2026')&&place.includes('portmesse'))return ['2026-12-19','2026-12-20'].includes(dateKey);
- return true;
+ return year>0&&month>=1&&month<=12&&day>=1&&day<=31&&
+  date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
 }
 function eventCategory(title,venue){
  const s=String(title||''),v=String(venue||'');
