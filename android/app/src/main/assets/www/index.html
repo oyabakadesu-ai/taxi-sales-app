@@ -4876,7 +4876,7 @@ function venueEventArtistNames(source,event){
    const context=plain.slice(Math.max(0,at-240),Math.min(plain.length,at+title.length+900));
    const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,120})/i.exec(context);
    if(m){
-    const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト|\bOPEN\b|\bSTART\b|\bEND\b)/i)[0];
+    const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト|OPEN\s*(?:[／/:：]|\d|午前|午後)|START\s*(?:[／/:：]|\d|午前|午後)|END\s*(?:[／/:：]|\d|午前|午後))/i)[0];
     add(value.split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
    }
    // クロコくんホールの公式詳細は、催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名直後の括弧書きが出演者表記。
