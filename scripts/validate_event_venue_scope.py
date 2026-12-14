@@ -84,7 +84,7 @@ helpers = "\n".join(extract_function(name) for name in (
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
     "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
-    "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
+    "isTrustedVenueEventRecord", "venueEventTitleMatchScore", "venueParseRegisteredVenueHtml",
     "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail"
 ))
 parser_source = parser
@@ -158,6 +158,21 @@ assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{ye
   'a real jsdom table row must inherit the preceding December heading, not the following January heading');
 
 global.DOMParser = domFixture.window.DOMParser;
+
+// Zepp detail pages use the official date format "2026 12.19".
+// The date parser can read it, and the evidence gate must not discard the event.
+function venueEventStructuredTimes(){return {open:'16:30',start:'17:00'};}
+function venueEventArtistNames(){return '天月-あまつき-';}
+const zeppDetailFixture = new JSDOM('<html><body><h1>SCHEDULE</h1><p>2026 12.19 SAT</p><h2>天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』</h2><h3>天月-あまつき-</h3><p>時間 [OPEN] 16:30 [START] 17:00</p></body></html>');
+const zeppEvents = venueParseRegisteredVenueHtml(
+  zeppDetailFixture.serialize(),
+  'Zepp Nagoya',
+  'https://www.zepp.co.jp/hall/nagoya/schedule/single/?rid=158287'
+);
+assert.strictEqual(zeppEvents.length,1,'Zepp detail page with year-space-month.day date must pass official evidence');
+assert.strictEqual(zeppEvents[0].dateKey,'2026-12-19');
+assert(zeppEvents[0].title.includes('天月-あまつき-'));
+
 const debugFixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>2026年12月18日～20日</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
 const debugNode = debugFixture.window.document.querySelector('article');
 assert.strictEqual(venueEventHasConflictingLocation(debugNode.textContent,'Aichi Sky Expo'),true,
