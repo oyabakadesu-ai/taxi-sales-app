@@ -116,6 +116,7 @@ console.log('IG DEBUG',JSON.stringify({events:igEvents,direct:venueEventStructur
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
 assert.strictEqual(igEvents[0].openTime,'17:00','IG Arena detail OPEN must be extracted');
 assert.strictEqual(igEvents[0].startTime,'18:00','IG Arena detail START must be extracted');
+assert.strictEqual(igEvents[0].artists,'BUMP OF CHICKEN','IG Arena performer extraction must stop before OPEN/START labels');
 
 // 2) Vantelin Dome: date/time row and event-title link are sibling elements.
 const domeFixture = new (require('jsdom').JSDOM)(
