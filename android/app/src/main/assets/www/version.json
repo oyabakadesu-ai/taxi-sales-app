@@ -1,9 +1,9 @@
 {
-  "version": "1.9.261",
-  "versionName": "1.9.261",
-  "versionCode": 347,
-  "updatedAt": "2026-12-14",
-  "releaseNotes": "公式イベント情報の読み取り修正。会場別詳細ページの情報取得、開場・開演などの時刻照合、矛盾・取得失敗の明示、古い保存情報の保持を改善。",
+  "version": "1.9.262",
+  "versionName": "1.9.262",
+  "versionCode": 348,
+  "updatedAt": "2026-12-15",
+  "releaseNotes": "イベント情報の取得負荷を抑制し、公式サイトのアクセス制限応答を検出。9会場の取得診断をAndroid通信条件に近づけました。",
   "htmlSha256": "f299c6ae3385ffb9d53ba4219025033d14991e613b74195bb49840d6efbfb69d",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
