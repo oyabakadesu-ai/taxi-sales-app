@@ -225,7 +225,7 @@ location_bridge = java[location_start:location_end if location_end > location_st
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-registry_match = re.search(r"const\\s+NAGOYA_VENUE_SOURCES\\s*=\\s*(\\[[\\s\\S]*?\\]);", html)
+registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\[[\s\S]*?\]);", html)
 if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
