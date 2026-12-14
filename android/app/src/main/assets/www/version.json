@@ -4,6 +4,6 @@
   "versionCode": 347,
   "updatedAt": "2026-12-14",
   "releaseNotes": "イベント情報の公式ページ読み取りと詳細リンクを改善。旧バージョンからの自動更新互換性を維持。",
-  "htmlSha256": "de3e332919b9c6bae8ef9b554ca8b3e5bd46b59ca0dc9ba15083033e70989d23",
+  "htmlSha256": "7985a0248aadbc2f4fda8ef499cc5600aa48142eaae0fc549310d46bb5d3f40a",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
