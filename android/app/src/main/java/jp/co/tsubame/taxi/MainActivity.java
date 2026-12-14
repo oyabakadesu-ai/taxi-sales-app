@@ -716,7 +716,7 @@ public class MainActivity extends Activity {
       IOException lastError=null;
       for(int attempt=0;attempt<2;attempt++){
         try{
-          return downloadVenueHtml(address,10000,16000);
+          return downloadVenueHtml(address,8000,10000);
         }catch(IOException error){
           lastError=error;
           String message=error.getMessage()==null?"":error.getMessage();
