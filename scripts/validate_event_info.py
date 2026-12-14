@@ -69,21 +69,23 @@ if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in 
 if "前回取得情報・再確認中" not in html or "isVenueEventDetailCandidate" not in java or "detailLimit=" not in java:
     raise SystemExit("Event cache age and venue-specific official detail-page selection must remain visible and bounded")
 
-# Home layout restoration and dedicated page separation must remain explicit.
+# The current navigation groups the calendar, reports, analysis and performance
+# panels into their dedicated app pages without creating separate event-detail pages.
 navigation = extract_function("setupAppNavigation")
 for required in (
-    "const pageNames=['home','events','reports','analysis','performance','settings']",
-    "['currentAdvicePanel','homeGoalPanel','recentWorkPanel','assistantPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'].forEach(id=>move(id,'home'))",
-    "move('eventCalendarPanel','events')",
-    "['entry','records','photo'].forEach(id=>move(id,'reports'))",
-    "['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'))",
-    "move('performanceCalendarPanel','performance')",
-    "move('cloudBackupSettingsPanel','settings')",
-    "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)",
+    "const groups={",
+    "home:['currentAdvicePanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel']",
+    "performance:['performanceCalendarPanel']",
+    "analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel']",
+    "reports:['entry','records','photo']",
+    "events:['eventCalendarPanel']",
+    "pages[key]=page",
     "setAppPage('home',false)",
 ):
     if required not in navigation:
         raise SystemExit("Home/page layout assignment is missing: " + required)
+if "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)" not in navigation:
+    raise SystemExit("Goal period control must remain inside the analysis goal panel")
 if ".app-page.active{display:block}" not in html or 'data-page="home"' not in html:
     raise SystemExit("Dedicated page visibility or home navigation is missing")
 reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
