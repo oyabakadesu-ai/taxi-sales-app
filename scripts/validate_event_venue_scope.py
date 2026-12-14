@@ -428,10 +428,15 @@ for required in (
     'if("クロコくんホール".equals(venue))',
     'if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue))',
     'failure.put("requestedUrl",failedUrl)',
-    'failure.put("errorType",classifyVenueDetailFailure(failureMessage))',
-    'failure.put("failureStage","詳細ページ取得")',
+    'failure.put("errorType",taskStarted?classifyVenueDetailFailure(failureMessage):"処理待ちタイムアウト")',
+    'failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち")',
     'failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)))',
-    'failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)))',
+    'failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-(taskStarted?taskStartedAt:detailQueuedAt.get(detailIndex))))',
+    'failure.put("referer",pages[index][1])',
+    'newFixedThreadPool(8)',
+    'detailBatchDeadline=System.currentTimeMillis()+125000L',
+    'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)',
+    'downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)',
 ):
     if required not in java:
         raise SystemExit("Android venue-specific detail reader/diagnostic contract missing: " + required)
