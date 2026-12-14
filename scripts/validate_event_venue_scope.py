@@ -101,6 +101,7 @@ assert.strictEqual(venueEventDateMatches('12月19 2026','2026-12-19',true),true,
   'COMTEC official detail date format must match the event date');
 assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false,
   'COMTEC detail date matching must reject a different day');
+global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const comtecDetailFixture = {
   url:'https://portbase.co.jp/schedule/20261219/',
   html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p><p>OPEN 15:00 / START 15:45</p></body></html>'
