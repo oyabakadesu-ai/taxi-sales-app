@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression checks for official event source matching, times and drill-down UI."""
+"""CI regression checks for official event source matching, detail retrieval, times and drill-down UI."""
 # Includes abbreviated organizer-title matching and wrong-year rejection.
 from pathlib import Path
 import re
@@ -44,6 +44,28 @@ expected_venues = [
 ]
 if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
+
+# Detail-page requests are bounded, less bursty, and retry only transient failures.
+if "newFixedThreadPool(4)" not in java or "downloadVenueDetailHtml(requestedDetailUrl)" not in java:
+    raise SystemExit("Detail-page fetching must use a smaller worker pool and the resilient downloader")
+if "private String downloadVenueDetailHtml(String address)" not in java:
+    raise SystemExit("Transient detail-page retry helper is missing")
+if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
+    raise SystemExit("Detail-page wait must allow the bounded retry window to finish")
+if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
+    raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
+
+# Every external organizer host accepted by venue-specific trust rules must also be downloadable.
+allowlist_start = java.find("private boolean isAllowedVenueEventDownloadHost")
+allowlist_end = java.find("\n  // 地下鉄全線", allowlist_start)
+download_allowlist = java[allowlist_start:allowlist_end]
+for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardgame.com",
+               "mineralfesta.info", "sundayfolk.com", "hazkycarmusicevent.com",
+               "japan-mba.org", "nmixxjapan.com"):
+    if '"' + domain + '"' not in download_allowlist:
+        raise SystemExit("Trusted official event host is missing from download allowlist: " + domain)
+if 'h.endsWith("."+domain)' not in download_allowlist:
+    raise SystemExit("Official event download allowlist must accept trusted subdomains consistently")
 
 # Android retrieves the nine registered sources as one bounded batch.
 # The WebView reports source failures separately from extraction failures.
@@ -123,6 +145,8 @@ for required in (
         raise SystemExit("Event refresh recovery contract missing: " + required)
 if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not in html or "詳細ページ取得失敗 " not in html:
     raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
+if "個別詳細ページの取得失敗 " not in html or "failure.error||'原因不明'" not in html:
+    raise SystemExit("Each failed official detail URL and its reason must be inspectable from the venue card")
 for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventHint", "renderNagoyaHomeEventTop3", "selectNagoyaHomeEventTop3"):
     if removed in html:
         raise SystemExit("Home event TOP3 must be fully removed: " + removed)

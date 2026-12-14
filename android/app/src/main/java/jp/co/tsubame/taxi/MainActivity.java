@@ -710,11 +710,37 @@ public class MainActivity extends Activity {
         return p.matches(".*/(?:event|events|concert)/.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
       return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
+    // 個別詳細ページは会場一覧より応答が遅い場合があるため、短い一時障害だけ1回再試行する。
+    // 403/404など恒久的な拒否・不存在は再試行せず、取得失敗として正直に記録する。
+    private String downloadVenueDetailHtml(String address) throws IOException {
+      IOException lastError=null;
+      for(int attempt=0;attempt<2;attempt++){
+        try{
+          return downloadVenueHtml(address,8000,10000);
+        }catch(IOException error){
+          lastError=error;
+          String message=error.getMessage()==null?"":error.getMessage();
+          if(message.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")||
+             message.contains("転送先ドメインが許可されていません")||
+             message.contains("HTTPS以外への接続")||
+             message.contains("ページが大きすぎます"))throw error;
+          if(attempt==0){
+            try{Thread.sleep(800);}
+            catch(InterruptedException interrupted){
+              Thread.currentThread().interrupt();
+              throw new IOException("詳細ページの再試行が中断されました",interrupted);
+            }
+          }
+        }
+      }
+      throw lastError==null?new IOException("詳細ページを取得できませんでした"):lastError;
+    }
+
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
-        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
@@ -771,21 +797,21 @@ public class MainActivity extends Activity {
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueHtml(requestedDetailUrl,8000,10000));
+                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl));
                   return detail;
                 }));
               }
               for(int detailIndex=0;detailIndex<detailFutures.size();detailIndex++){
                 java.util.concurrent.Future<org.json.JSONObject> future=detailFutures.get(detailIndex);
                 try{
-                  detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
+                  detailPages.put(future.get(40,java.util.concurrent.TimeUnit.SECONDS));
                 }catch(Exception detailError){
                   future.cancel(true);
                   try{
                     Throwable cause=detailError.getCause()==null?detailError:detailError.getCause();
                     org.json.JSONObject failure=new org.json.JSONObject();
                     failure.put("url",orderedDetailUrls.get(detailIndex));
-                    failure.put("error",cause.getMessage()==null?cause.getClass().getSimpleName():cause.getMessage());
+                    failure.put("error",cause.getClass().getSimpleName()+(cause.getMessage()==null?"":": "+cause.getMessage()));
                     detailFailures.put(failure);
                   }catch(Exception ignored){}
                 }
@@ -1055,6 +1081,8 @@ public class MainActivity extends Activity {
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
         c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
         c.setRequestProperty("Accept","text/html,application/xhtml+xml");
+        c.setRequestProperty("Accept-Language","ja,en-US;q=0.9,en;q=0.8");
+        c.setRequestProperty("Cache-Control","no-cache");
         int code=c.getResponseCode();
         if(code==301||code==302||code==303||code==307||code==308){
           String location=c.getHeaderField("Location");c.disconnect();c=null;
@@ -1106,8 +1134,8 @@ public class MainActivity extends Activity {
   private boolean isAllowedVenueEventDownloadHost(String host){
     if(host==null)return false;
     String h=host.toLowerCase(java.util.Locale.ROOT);
-    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","merryrockparade.jp","www.merryrockparade.jp","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp"};
-    for(String domain:allowed)if(h.equals(domain))return true;
+    String[] allowed={"www.kotsu.city.nagoya.jp","kotsu.city.nagoya.jp","map.kotsu.city.nagoya.jp","prd.kotsu.city.nagoya.jp","www.ig-arena.jp","ig-arena.jp","aichi-budo.sakura.ne.jp","www.nagoya-dome.co.jp","www.nespa.or.jp","www-stage.aac.pref.aichi.jp","pref.aichi.jp","www.pref.aichi.jp","sd-milk.com","www.sd-milk.com","jarsia.jp","www.jarsia.jp","sileague.aichi.jp","www.sileague.aichi.jp","nagoya-dolphins.jp","www.nagoya-dolphins.jp","bleague.jp","www.bleague.jp","fuyusupo.jp","www.fuyusupo.jp","merryrockparade.jp","www.merryrockparade.jp","portbase.co.jp","www.portbase.co.jp","nagoya-shimin.hall-info.jp","nagoya-congress-center.jp","www.nagoya-congress-center.jp","www.zepp.co.jp","www.aichiskyexpo.com","aichiskyexpo.com","portmesse.com","www.portmesse.com","nagoya-grampus.jp","www.nagoya-grampus.jp","traininfo.jr-central.co.jp","top.meitetsu.co.jp","www.kintetsu.jp","kintetsu.jp","www.aonamiline.co.jp","javada.or.jp","jeed.go.jp","kids.jiii.or.jp","onepiece-cardgame.com","mineralfesta.info","sundayfolk.com","hazkycarmusicevent.com","japan-mba.org","nmixxjapan.com"};
+    for(String domain:allowed)if(h.equals(domain)||h.endsWith("."+domain))return true;
     return false;
   }
 

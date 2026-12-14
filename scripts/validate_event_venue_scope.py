@@ -67,6 +67,17 @@ if "isVenueEventDetailCandidate" not in java_source or "detailPageFailures" not 
     raise SystemExit("Official detail-page selection and per-URL failure diagnostics are required")
 if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_source:
     raise SystemExit("Official detail-page fetch counts must be returned to the WebView")
+# Every host accepted by the venue-specific trust rules must also be reachable by the downloader.
+download_start = java_source.find("private boolean isAllowedVenueEventDownloadHost")
+download_end = java_source.find("\n  // 地下鉄全線", download_start)
+download_allowlist = java_source[download_start:download_end]
+for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardgame.com",
+               "mineralfesta.info", "sundayfolk.com", "hazkycarmusicevent.com",
+               "japan-mba.org", "nmixxjapan.com"):
+    if '"' + domain + '"' not in download_allowlist:
+        raise SystemExit("Trusted official event host is missing from download allowlist: " + domain)
+if 'h.endsWith("."+domain)' not in download_allowlist:
+    raise SystemExit("Official event download allowlist must accept trusted subdomains consistently")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
  
