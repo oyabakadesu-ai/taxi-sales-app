@@ -60,11 +60,19 @@ if "isTrustedVenueEventRecord(x)" not in cache_loader:
 if "isRecentVenueEventRecord(record)" not in cache_loader:
     raise SystemExit("Cached event freshness must be checked")
 
-helpers = "\n".join(extract_function(name) for name in (
+helpers = "\\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
-    "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine",
+    "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
+    "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
 ))
+parser_source = parser
+if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
+    raise SystemExit("Niterra parser must prefer richer multi-time start values")
+if "venueMonthContextForNode(table,yearMonth)" not in parser_source:
+    raise SystemExit("Niterra monthly table rows must inherit the table month context")
+if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
+    raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
 assert.strictEqual(isVenueEventTitleCandidate('MORE NEWS','Zepp Nagoya'), false);
@@ -79,6 +87,21 @@ for (const title of [
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月13日(土)','2026-12-12'), false);
+assert.strictEqual(venueEventEvidenceHasDate('12日 公演名','2026-12-12',{year:2026,month:12}), true,
+  'day-only official table row must match its explicit December 2026 heading');
+assert.strictEqual(venueEventEvidenceHasDate('12日 公演名','2026-11-12',{year:2026,month:12}), false,
+  'December day-only row must not match November');
+assert.strictEqual(venueEventEvidenceHasDate('12日 公演名','2025-12-12',{year:2026,month:12}), false,
+  'day-only row must not match another year');
+assert.strictEqual(venueEventEvidenceHasDate('11月12日 公演名','2026-12-12',{year:2026,month:12}), false,
+  'explicit conflicting month must override surrounding month context');
+assert.strictEqual(venueMergeTimeValue('18:00','13:00、18:00'),'13:00、18:00',
+  'multiple Niterra start times must replace a single time');
+assert.strictEqual(venueMergeTimeValue('13:00、18:00','18:00'),'13:00、18:00',
+  'a later single time must not erase multiple Niterra start times');
+assert.strictEqual(venueMergeTimeValue('13:00','18:00'),'13:00',
+  'equal-information single times must retain stable first-source ordering');
+
 assert.strictEqual(venueEventEvidenceHasDateRange('2026年12月18日～2026年12月20日','2026-12-19'), true);
 assert.strictEqual(venueEventEvidenceHasDateRange('2026年12月18日～2026年12月20日','2026-12-21'), false);
 assert.strictEqual(venueEventEvidenceHasDateRange('12月18日～20日','2026-12-19'), true);
