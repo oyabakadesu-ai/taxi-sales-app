@@ -85,7 +85,8 @@ for venue, url, signatures in EXPECTED:
         fail(f"{venue}: expected HTTP 200, got {status}")
     if "text/html" not in content_type.lower() and "application/xhtml+xml" not in content_type.lower():
         fail(f"{venue}: unexpected content type: {content_type}")
-    if urlparse(final_url).netloc.lower() != parsed.netloc.lower():
+    final_host = urlparse(final_url).netloc.lower().removeprefix("www.")
+    if final_host != parsed.netloc.lower().removeprefix("www."):
         fail(f"{venue}: redirected outside its registered official host: {final_url}")
     page = body.decode(charset, errors="replace")
     if len(page) < 1000:
