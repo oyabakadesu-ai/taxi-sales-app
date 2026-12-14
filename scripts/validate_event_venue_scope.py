@@ -84,7 +84,9 @@ if "isRecentVenueEventRecord(x)" not in cache_loader or "||x.stale" in cache_loa
 if "(isRecentVenueEventRecord(e)||e.stale)" in renderer:
     raise SystemExit("Stale event records must not bypass the one-month expiry during rendering")
 
-helpers = "\n".join(extract_function(name) for name in (
+reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
+reader_source = reader_path.read_text(encoding="utf-8")
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + "\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
@@ -111,6 +113,13 @@ assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false
   'COMTEC detail date matching must reject a different day');
 global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const parseVenueFixture = (markup,venue,url) => venueParseRegisteredVenueHtml(markup,venue,url);
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('開場時間').type,'open');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.classifyTemporalLabel('最終入場').type,'lastAdmission');
+const timeConflict = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開場',value:'16:00'},
+  {source:'公式主催者ページ',label:'OPEN',value:'17:00'}
+],'open',value=>value);
+assert.strictEqual(timeConflict.status,'conflict','different official opening times must remain unresolved');
 
 // 1) IG Arena: detail-page body contains date, OPEN/START, and artist.
 const igFixture = new (require('jsdom').JSDOM)(
