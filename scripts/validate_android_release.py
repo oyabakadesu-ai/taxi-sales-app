@@ -14,7 +14,6 @@ manifest = (root / "android/app/src/main/AndroidManifest.xml").read_text(encodin
 version_manifest = json.loads((root / "android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
 html_asset = (root / "android/app/src/main/assets/www/index.html").read_bytes()
 ocr_asset = (root / "android/app/src/main/assets/www/ocr-coordinate-map.js").read_bytes()
-print("DIAGNOSTIC htmlSha256=" + hashlib.sha256(html_asset).hexdigest())
 
 def step_has_main_gate(name):
     start = workflow.find(f"- name: {name}")
