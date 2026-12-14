@@ -135,8 +135,6 @@ if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not i
     raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 if "個別詳細ページの取得失敗 " not in html or "failure.error||'原因不明'" not in html:
     raise SystemExit("Each failed official detail URL and its reason must be inspectable from the venue card")
-# 
-    raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventHint", "renderNagoyaHomeEventTop3", "selectNagoyaHomeEventTop3"):
     if removed in html:
         raise SystemExit("Home event TOP3 must be fully removed: " + removed)
