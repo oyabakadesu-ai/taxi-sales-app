@@ -172,8 +172,8 @@ if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not 
     raise SystemExit("Fresh venue parsing must filter candidates and preserve cache fallback when extraction is empty")
 if "前回取得情報・再確認中" not in html:
     raise SystemExit("Stale event records must be visibly marked in calendar details")
-if "nagoyaVenueEventsList" in event_renderer or "cards.push(" in event_renderer:
-    raise SystemExit("Event renderer must not depend on removed home TOP3 cards")
+if "nagoyaVenueEventsList" in event_renderer or "renderNagoyaHomeEventTop3" in html or "selectNagoyaHomeEventTop3" in html:
+    raise SystemExit("Event renderer must not depend on removed home TOP3 components")
 if "renderEventCalendar();renderEventAssistantAdvice();" not in event_renderer:
     raise SystemExit("Event updates must continue to refresh the calendar and assistant advice")
 
