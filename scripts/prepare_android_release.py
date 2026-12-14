@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Assign a fresh patch version to every official Android APK release build."""
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -34,6 +35,10 @@ def calculate_next_version(base_version, base_code, latest_tag):
     if next_code <= int(base_code):
         raise ValueError("Generated Android versionCode did not increase")
     return next_version, next_code
+
+
+def sha256_text(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def github_get(path):
@@ -82,16 +87,6 @@ def main():
     gradle = re.sub(r"versionName\s+'[^']+'", f"versionName '{version}'", gradle, count=1)
     gradle_path.write_text(gradle, encoding="utf-8")
 
-    manifest_path = ROOT / "android/app/src/main/assets/www/version.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest.update({
-        "version": version,
-        "versionName": version,
-        "versionCode": code,
-        "updatedAt": datetime.now(timezone.utc).date().isoformat(),
-    })
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
     html_path = ROOT / "android/app/src/main/assets/www/index.html"
     html = html_path.read_text(encoding="utf-8")
     html, count = re.subn(
@@ -103,6 +98,29 @@ def main():
     if count != 1:
         raise SystemExit("Could not update the bundled HTML revision marker")
     html_path.write_text(html, encoding="utf-8")
+
+    # v1.9.251-and-earlier downloads version.json first and requires exact asset hashes.
+    # Hash the final HTML after updating its revision marker.
+    ocr_path = ROOT / "android/app/src/main/assets/www/ocr-coordinate-map.js"
+    if not ocr_path.is_file():
+        raise SystemExit("OCR coordinate map asset is missing")
+    html_sha256 = sha256_text(html)
+    ocr_sha256 = sha256_text(ocr_path.read_text(encoding="utf-8"))
+    for digest in (html_sha256, ocr_sha256):
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise SystemExit("Generated asset SHA-256 is invalid")
+
+    manifest_path = ROOT / "android/app/src/main/assets/www/version.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest.update({
+        "version": version,
+        "versionName": version,
+        "versionCode": code,
+        "updatedAt": datetime.now(timezone.utc).date().isoformat(),
+        "htmlSha256": html_sha256,
+        "ocrCoordinateMapSha256": ocr_sha256,
+    })
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     (ROOT / "release-version.txt").write_text(f"{version}\n{code}\n", encoding="utf-8")
     print(f"Prepared unique official Android release: {version} (versionCode {code})")
