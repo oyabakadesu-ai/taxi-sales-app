@@ -60,7 +60,7 @@ if "isTrustedVenueEventRecord(x)" not in cache_loader:
 if "isRecentVenueEventRecord(record)" not in cache_loader:
     raise SystemExit("Cached event freshness must be checked")
 
-helpers = "\\n".join(extract_function(name) for name in (
+helpers = "\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
