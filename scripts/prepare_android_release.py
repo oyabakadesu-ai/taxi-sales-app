@@ -37,8 +37,8 @@ def calculate_next_version(base_version, base_code, latest_tag):
     return next_version, next_code
 
 
-def sha256_text(value):
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+def sha256_bytes(value):
+    return hashlib.sha256(value).hexdigest()
 
 
 def github_get(path):
@@ -104,8 +104,8 @@ def main():
     ocr_path = ROOT / "android/app/src/main/assets/www/ocr-coordinate-map.js"
     if not ocr_path.is_file():
         raise SystemExit("OCR coordinate map asset is missing")
-    html_sha256 = sha256_text(html)
-    ocr_sha256 = sha256_text(ocr_path.read_text(encoding="utf-8"))
+    html_sha256 = sha256_bytes(html_path.read_bytes())
+    ocr_sha256 = sha256_bytes(ocr_path.read_bytes())
     for digest in (html_sha256, ocr_sha256):
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise SystemExit("Generated asset SHA-256 is invalid")
