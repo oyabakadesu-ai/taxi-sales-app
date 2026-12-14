@@ -191,8 +191,8 @@ for required in ("event-calendar-count-legend", "通常イベント", "季節限
         raise SystemExit("Calendar count legend is missing: " + required)
 if "https://www.zepp.co.jp/hall/nagoya/" not in html:
     raise SystemExit("Zepp source must use the official hall schedule page")
-if 'detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")' not in java:
-    raise SystemExit("Winter Sports organizer page must be fetched as a trusted official detail source")
+if '"fuyusupo.jp"' not in java or "isVenueEventDetailCandidate" not in java:
+    raise SystemExit("Winter Sports organizer links must be eligible trusted event details")
 if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "venueEventEvidenceFromNode(dateKey,title,node,venue,explicitEvidence)" not in html:
     raise SystemExit("Zepp event candidates must be tied to one dated official detail link in a verified card")
 event_renderer = extract_function("renderVenueEventPages")
@@ -209,16 +209,16 @@ if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
     raise SystemExit("Seasonal event official links must use the Android external-link bridge")
 if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
     raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
-if 'detailUrls.add("https://sd-milk.com/contents/1135525")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java:
-    raise SystemExit("Known M!LK and NMIXX official event detail pages must be fetched directly")
-if 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10015")' not in java:
-    raise SystemExit("NMIXX official event detail pages must be fetched directly")
+if '"sd-milk.com"' not in java or '"nmixxjapan.com"' not in java or "isTrustedVenueEventHost" not in java:
+    raise SystemExit("Aichi Sky Expo and Croco Hall official organizer domains must be trusted")
+if '"nmixxjapan.com"' not in java or '"クロコくんホール".equals(venue)' not in java:
+    raise SystemExit("NMIXX official detail host must be scoped to Croco Hall")
 if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
-if '"nmixxjapan.com".equals(host)' not in java:
+if '"nmixxjapan.com"' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
-if "if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}" not in event_renderer or "取得失敗 '+failedVenues+' 会場" not in event_renderer:
-    raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
+if "if(freshPage){" not in event_renderer or "failedVenues++" not in event_renderer or "取得失敗 '+failedVenues+'：" not in event_renderer:
+    raise SystemExit("Event page must distinguish missing venue responses from parser failures")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
