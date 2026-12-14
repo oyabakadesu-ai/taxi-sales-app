@@ -220,8 +220,8 @@ if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
     raise SystemExit("Official time parsing must receive the venue context")
-if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
-    raise SystemExit("Event records must be de-duplicated again before saving")
+if "dedupeVenueEventRecords(allEvents.filter(isTrustedVenueEventRecord))" not in event_renderer:
+    raise SystemExit("Verified event records must be de-duplicated again before saving")
 location_start = java.find("private class LocationBridge")
 location_end = java.find("// 海上保安庁", location_start + 1)
 location_bridge = java[location_start:location_end if location_end > location_start else len(java)]
