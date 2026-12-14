@@ -1112,7 +1112,7 @@ public class MainActivity extends Activity {
       if(!allowed)throw new IOException("許可されていないクルーズ情報源です");
       HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
       c.setInstanceFollowRedirects(true);c.setConnectTimeout(8000);c.setReadTimeout(10000);
-      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
       c.setRequestProperty("Accept","text/html,application/xhtml+xml");
       try{
         int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
