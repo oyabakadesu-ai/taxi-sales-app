@@ -5057,7 +5057,7 @@ function renderVenueEventPages(payload){
   });
   // 部分抽出か完全抽出かを判定できない通常の取得結果では、既存イベントを削除しない。
   // 公式取得側が完全抽出を明示した場合だけ、対象期間内の旧記録を置き換える。
-  if(freshPage&&events.length&&page&&page.extractionComplete===true)
+  if(freshPage&&events.length&&page&&page.extractionComplete===true){
    const currentEventKeys=new Set(events.map(ev=>[ev.dateKey,source.venue,String(ev.title||ev.label||'').replace(/^\d{1,2}月\d{1,2}日\s*/,'').trim()].join('|')));
    for(let i=allEvents.length-1;i>=0;i--){
     const saved=allEvents[i];
