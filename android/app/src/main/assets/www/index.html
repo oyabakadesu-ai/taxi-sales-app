@@ -4600,7 +4600,7 @@ function venueEventStructuredTimes(source,event){
    };
    doc.querySelectorAll('script[type="application/ld+json"]').forEach(script=>{try{visit(JSON.parse(script.textContent||''));}catch(e){}});
   }catch(e){}
- }else if(titleMatches(raw)){
+ }else if(!(event&&event.detailPageVerified)&&titleMatches(raw)){
   const positions=[raw.indexOf(title),...titleParts.map(part=>raw.indexOf(part))].filter(x=>x>=0);
   const at=positions.length?Math.min(...positions):0;
   const text=raw.slice(Math.max(0,at-900),Math.min(raw.length,at+2200));
