@@ -79,6 +79,7 @@ cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
 # Keep the one-calendar-month boundary and month-end clamp covered by the executable Node assertions.
+# Reject legacy cache evidence generated from unscoped page-wide text.
 freshness = extract_function("isRecentVenueEventRecord")
 if ".setUTCMonth(" not in freshness or ".setUTCDate(0)" not in freshness:
     raise SystemExit("Verified event freshness must use a clamped one-calendar-month deadline")
