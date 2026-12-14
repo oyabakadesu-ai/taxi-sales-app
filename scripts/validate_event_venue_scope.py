@@ -64,6 +64,11 @@ if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/mai
     raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
+ 
+# The Vanterin Dome date/time row is a sibling of the event link. Preserve both
+# when extracting the time context; parsing only the link parent loses OPEN/START.
+if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
+    raise SystemExit("Vanterin Dome parser must pass the matched date/time row into time extraction")
 
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
@@ -80,7 +85,9 @@ helpers = "\n".join(extract_function(name) for name in (
     "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
-    "eventTimeStatus", "eventTimeLabel"
+    "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail",
+    "normalizeVenueClock", "venueTimeCapture", "venueWinterSportsTimes", "venueEventStructuredTimes",
+    "venueEventArtistNames", "venueParseRegisteredVenueHtml"
 ))
 parser_source = parser
 if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
@@ -91,6 +98,116 @@ if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
     raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
+assert.strictEqual(venueEventEvidenceHasDate('2026 12.19 SAT','2026-12-19'),true,
+  'Zepp year-space-month.day date must pass official evidence verification');
+assert.strictEqual(venueEventEvidenceHasDate('2026 12.18 SAT','2026-12-19'),false,
+  'Zepp evidence must reject a different day');
+
+
+assert.strictEqual(venueEventDateMatches('12月19 2026','2026-12-19',true),true,
+  'COMTEC official detail date format must match the event date');
+assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false,
+  'COMTEC detail date matching must reject a different day');
+global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
+const parseVenueFixture = (markup,venue,url) => venueParseRegisteredVenueHtml(markup,venue,url);
+
+// 1) IG Arena: detail-page body contains date, OPEN/START, and artist.
+const igFixture = new (require('jsdom').JSDOM)(
+  '<html><body><h1>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</h1>'
+  +'<p>2026年12月19日（土）</p><p>アーティスト BUMP OF CHICKEN</p>'
+  +'<p>OPEN / START：17:00 / 18:00</p></body></html>');
+const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
+const igBodyText = igFixture.window.document.body.textContent.replace(/\\s+/g,' ').trim();
+const igDirectTimes = venueEventStructuredTimes(igBodyText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',dateKey:'2026-12-19',venue:'IGアリーナ'});
+assert.deepStrictEqual([igDirectTimes.open,igDirectTimes.start],['17:00','18:00'],
+  'IG Arena official OPEN/START pair must be parsed from its detail page text');
+assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
+assert.strictEqual(igEvents[0].openTime,'17:00');
+assert.strictEqual(igEvents[0].startTime,'18:00');
+
+// 2) Vantelin Dome: date/time row and event-title link are sibling elements.
+const domeFixture = new (require('jsdom').JSDOM)(
+  '<html><body><div><p>2026年12月19日（土） 開場 --- ／ 開始 17:00</p>'
+  +'<p><a href="/event/hey-say-jump">Hey! Say! JUMP DOME TOUR 2026-2027 Juliet</a></p></div></body></html>');
+const domeEvents = parseVenueFixture(domeFixture.serialize(),'バンテリンドーム ナゴヤ','https://www.nagoya-dome.co.jp/sp/eventcalen.php');
+assert.strictEqual(domeEvents.length,1,'Vantelin Dome sibling date/time row must match its event link');
+assert.strictEqual(domeEvents[0].startTime,'17:00');
+const domeTimes = venueEventStructuredTimes('2026年12月19日（土） 開場 --- ／ 開始 17:00 Hey! Say! JUMP DOME TOUR 2026-2027 Juliet',
+  {title:'Hey! Say! JUMP DOME TOUR 2026-2027 Juliet',dateKey:'2026-12-19',venue:'バンテリンドーム ナゴヤ'});
+assert.strictEqual(domeTimes.openUnpublished,true,'official dash for opening time must be recognized as unpublished');
+
+// 3) Port Messe: official multi-day card must expand the event across both dates.
+const portMesseFixture = new (require('jsdom').JSDOM)(
+  '<html><body><article class="event-card"><h3>MERRY ROCK PARADE 2026</h3>'
+  +'<p>2026年12月19日～20日</p><p>会場：全館</p>'
+  +'<a href="/events/merry-rock-parade">MERRY ROCK PARADE 2026</a></article></body></html>');
+const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya');
+
+const portMesseEvents = portMesseRaw
+  .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
+assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
+  'Port Messe official multi-day event must expand to both dated records');
+
+// 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
+
+// 5) Croco-kun Hall: date/time and title are separate columns in the official monthly table.
+const crocoFixture = new (require('jsdom').JSDOM)(
+  '<html><body><h2>2026年12月</h2><table><tbody><tr>'
+  +'<td>2026年12月19日（土） 開場9:00 開演9:50</td>'
+  +'<td><a href="/event/marching">第54回マーチングバンド全国大会</a></td>'
+  +'<td>主催者</td></tr></tbody></table></body></html>');
+const crocoEvents = parseVenueFixture(crocoFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
+assert.strictEqual(crocoEvents.length,1,'Croco-kun Hall monthly table must yield its event');
+assert.strictEqual(crocoEvents[0].openTime,'09:00');
+assert.strictEqual(crocoEvents[0].startTime,'09:50');
+
+// 6) Zepp Nagoya: card heading, date and OPEN/START are not necessarily inside the event link.
+const zeppFixture = new (require('jsdom').JSDOM)(
+  '<html><body><article class="event-card"><p>2026 12.19 SAT</p>'
+  +'<h3>天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』</h3>'
+  +'<p>[OPEN] 16:30 [START] 17:00</p><a href="/hall/nagoya/schedule/single/123/">READ MORE</a>'
+  +'</article></body></html>');
+const zeppEvents = parseVenueFixture(zeppFixture.serialize(),'Zepp Nagoya','https://www.zepp.co.jp/hall/nagoya/schedule/?_d=19&_m=12&_y=2026');
+assert.strictEqual(zeppEvents.length,1,'Zepp event card must be extracted even when its link says READ MORE');
+assert.strictEqual(zeppEvents[0].title,'天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』');
+assert.strictEqual(zeppEvents[0].openTime,'16:30');
+assert.strictEqual(zeppEvents[0].startTime,'17:00');
+
+// 7) COMTEC is checked below for its date-in-URL detail page and year-after-day date format.
+
+// 8) Niterra: both Forest Hall and Village Hall rows must retain their own start times.
+const niterraFixture = new (require('jsdom').JSDOM)(
+  '<html><body><h2>2026年12月</h2>'
+  +'<table><tr><th>開催日</th><th>催物名称</th><th>主催・問合せ先</th><th>開演時間</th><th>料金等</th></tr>'
+  +'<tr><td>19日(土)</td><td>第５回クロエパフォ－マンスシンデレラ</td><td>主催者</td><td>14:30</td><td>指定席</td></tr></table>'
+  +'<table><tr><th>開催日</th><th>催物名称</th><th>主催・問合せ先</th><th>開演時間</th><th>料金等</th></tr>'
+  +'<tr><td>19日(土)</td><td>第38回 日本の響き 大地の舞</td><td>東海太鼓センター</td><td>12:30</td><td>自由席</td></tr></table>'
+  +'</body></html>');
+const niterraEvents = parseVenueFixture(niterraFixture.serialize(),'Niterra日本特殊陶業市民会館','https://nagoya-shimin.hall-info.jp/kaikan/event/849.html');
+assert.strictEqual(niterraEvents.length,2,'Niterra monthly tables must yield both 12/19 events');
+assert.strictEqual(niterraEvents.find(event=>event.title.includes('クロエ')).startTime,'14:30');
+assert.strictEqual(niterraEvents.find(event=>event.title.includes('大地の舞')).startTime,'12:30');
+
+// 9) Century Hall: generic event card must explicitly name the hall and preserve its times.
+const centuryFixture = new (require('jsdom').JSDOM)(
+  '<html><body><article class="event-card"><h3>センチュリーホール年末公演</h3>'
+  +'<p>2026年12月19日 開場13:00 開演14:00</p><p>会場：センチュリーホール</p>'
+  +'<a href="/event/century-001">詳細</a></article></body></html>');
+const centuryEvents = parseVenueFixture(centuryFixture.serialize(),'センチュリーホール','https://nagoya-congress-center.jp/');
+assert.strictEqual(centuryEvents.length,1,'Century Hall event card must yield its event');
+assert.strictEqual(centuryEvents[0].openTime,'13:00');
+assert.strictEqual(centuryEvents[0].startTime,'14:00');
+assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'),false);
+console.log('All nine venue-specific parser regression fixtures passed.');
+
+const comtecDetailFixture = {
+  url:'https://portbase.co.jp/schedule/20261219/',
+  html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p><p>OPEN 15:00 / START 15:45</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([comtecDetailFixture],{
+  title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecDetailFixture,'COMTEC detail page must be matched despite year-after-day date format');
+
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
 assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
   'officially stated undecided/unpublished time must be marked unpublished');
@@ -118,6 +235,8 @@ for (const title of [
   'Zeppがアパレルブランド「ZPZP」を始動！','冬季休館のお知らせ'
 ]) assert.strictEqual(isVenueEventTitleCandidate(title,'Zepp Nagoya'), false, 'noise must be rejected: '+title);
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
+assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'), false,
+  'social share links must not be treated as COMTEC events');
 assert.strictEqual(isVenueEventTitleCandidate('イベント公式HPへ','Aichi Sky Expo'), false,
   'official website CTA must not be treated as a second event title');
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
@@ -213,6 +332,9 @@ assert.strictEqual(isTrustedVenueEventRecord(trusted), true);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidenceVersion:2}), false);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,verified:false}}), false);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,method:'official-text-line'}}), false, 'old whole-page text fallback evidence must be discarded');
+assert.strictEqual(isTrustedVenueEventRecord({...trusted,title:'Share',venue:'COMTEC PORTBASE',
+  evidence:{...trusted.evidence,title:'Share'}}),false,
+  'legacy cached COMTEC Share records must be discarded');
 console.log('Strict venue evidence tests passed');
 """
 # Fetch the current official Aichi Sky Expo monthly page and test its real HTML DOM.

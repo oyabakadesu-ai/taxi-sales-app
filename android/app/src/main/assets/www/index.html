@@ -3909,6 +3909,8 @@ function venueUpcomingSnippets(raw,venue){
 function isVenueEventTitleCandidate(value,venue){
  const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(title.length<4||title.length>160)return false;
+ // COMTECのSNS共有リンクがイベント名として残るのを防ぐ。
+ if(/^share$/i.test(title))return false;
  // COMTEC PORTBASEの詳細ページにある日付付き「前/次のスケジュール」リンクをイベント名にしない。
  if(/^(?:前のスケジュール|次のスケジュール|前のイベント|次のイベント|前へ|次へ|PREVIOUS|NEXT)$/i.test(title))return false;
  if(/^(?:MORE\s+NEWS|NEWS|OTHER|SPORTS|スポーツ|ホール[A-ZＡ-Ｚ0-9０-９]+|イベント|公演|開催情報|イベント一覧|公演一覧|スケジュール|SCHEDULE|詳細|こちら|もっと見る|公式サイト|イベント公式HPへ|イベント公式サイトへ|公式HPへ|公式サイトへ|READ MORE|施設案内|会場案内)$/i.test(title))return false;
@@ -3953,7 +3955,8 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
  const match=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
  if(!match)return false;
  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
- const text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
+ const spacedText=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+ const text=spacedText.replace(/\s+/g,'');
  const valid=(y,m,d)=>m>=1&&m<=12&&d>=1&&d<=31&&new Date(y,m-1,d).getFullYear()===y&&new Date(y,m-1,d).getMonth()===m-1&&new Date(y,m-1,d).getDate()===d;
  const fullPatterns=[
   /(?<!\d)(20\d{2})年0?(\d{1,2})月0?(\d{1,2})日?/g,
@@ -3968,6 +3971,20 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
    const y=Number(item[1]),m=Number(item[2]),d=Number(item[3]);
    if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
   }
+ }
+ const zeppFull=/(?<!\d)(20\d{2})\s+0?(\d{1,2})[./-]0?(\d{1,2})(?!\d)/g;
+ let zeppDate;
+ while((zeppDate=zeppFull.exec(spacedText))){
+  hasFullDate=true;
+  const y=Number(zeppDate[1]),m=Number(zeppDate[2]),d=Number(zeppDate[3]);
+  if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
+ }
+ const monthDayYearPattern=/(?<!\d)0?(\d{1,2})月0?(\d{1,2})日?\s+(20\d{2})(?:年)?(?!\d)/g;
+ let monthDayYearMatch;
+ while((monthDayYearMatch=monthDayYearPattern.exec(spacedText))){
+  hasFullDate=true;
+  const m=Number(monthDayYearMatch[1]),d=Number(monthDayYearMatch[2]),y=Number(monthDayYearMatch[3]);
+  if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
  }
  if(hasFullDate)return false;
  const monthDayPatterns=[
@@ -4009,7 +4026,8 @@ function venueEventHasConflictingLocation(value,venue){
  const location=/(?:会場|開催場所|開催地|VENUE|LOCATION)\s*[:：]\s*([^|｜。;；]{2,100})/i.exec(String(value||''));
  if(location&&own&&!own.aliases.some(alias=>canonical(location[1]).includes(canonical(alias)))){
   // ポートメッセ公式一覧は「全館」「第1展示館」「コンベンションセンターホールA」など館内会場名で掲載する。
-  const portMesseSubVenue=currentName===canonical('Port Messe Nagoya')&&/^(?:全館|第[1-3]展示館|コンベンションセンター(?:ホール[A-Z])?|コンベンションセンターホール[A-Z]?|イベントホール)(?:\s|$)/i.test(String(location[1]||'').normalize('NFKC').trim());
+  // DOM textContent can concatenate adjacent card elements without whitespace; accept the known Port Messe sub-venue prefix.
+  const portMesseSubVenue=currentName===canonical('Port Messe Nagoya')&&/^(?:全館|第[1-3]展示館|コンベンションセンター(?:ホール[A-Z])?|コンベンションセンターホール[A-Z]?|イベントホール)/i.test(String(location[1]||'').normalize('NFKC').trim());
   if(!portMesseSubVenue)return false;
  }
  if(currentName.includes('zepp nagoya')&&/\b(?:KT\s+)?Zepp\s+(?:Asia|Divercity|Fukuoka|Haneda|Kuala Lumpur|Namba|New Taipei|Osaka|Sapporo|Shinjuku|Yokohama)\b/i.test(text))return false;
@@ -4073,6 +4091,7 @@ function isTrustedVenueEventRecord(record){
  const evidence=record.evidence;
  if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
  if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
+ if(!isVenueEventTitleCandidate(record.title,record.venue))return false;
  return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card'].includes(evidence.method);
 }
 function isVenueNavigationHref(value){
@@ -4227,7 +4246,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
       const next=textOf(nodes[j]);if(dateKeys(next).length)break;
       const anchor=nodes[j].parentElement&&nodes[j].parentElement.closest('a[href]');
       if(!anchor)continue;
-      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,href:anchor.getAttribute('href')||''});break;}
+      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,timeText:line+' '+textOf(anchor.parentElement),href:anchor.getAttribute('href')||''});break;}
      }
     }
     break;
@@ -4296,6 +4315,9 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
        add(dates[0],title,node);break;
       }
      });
+      // Zepp's official listing separates title, date, and OPEN/START across a card.
+      // Scan the smallest event-card containers instead of relying only on link text.
+      scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]');
     }
     break;
    }
@@ -4403,7 +4425,7 @@ function normalizeVenueClock(value){
  return String(hour).padStart(2,'0')+':'+String(Number(m[3]!==undefined?m[3]:(m[4]||'0'))).padStart(2,'0');
 }
 function venueTimeCapture(context,labels){
- const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
+ const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock;
  const m=new RegExp(pattern,'i').exec(String(context||''));
  return m?normalizeVenueClock(m[1]):'';
@@ -4485,7 +4507,8 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
  const full=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
  const zeppFull=new RegExp('(?:^|[^0-9])'+year+'\\s+0?'+month+'[./-]0?'+day+'(?=$|[^0-9])');
- if(full.test(text)||zeppFull.test(text))return true;
+ const monthDayYear=new RegExp('(?:^|[^0-9])0?'+month+'月0?'+day+'日?\\s+'+year+'(?:年)?(?=$|[^0-9])');
+ if(full.test(text)||zeppFull.test(text)||monthDayYear.test(text))return true;
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
  if(heading){
   const tail=heading[1];
@@ -4507,7 +4530,7 @@ function venueWinterSportsTimes(source,event){
  const trustedWinterSource=/^https:\/\/(?:www\.)?fuyusupo\.jp\//i.test(sourceUrl);
  if(!/バンテリンドーム/.test(text)&&!trustedWinterSource)return {matched:false};
  const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
- const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[（(]?[日月火水木金土](?:曜)?[）)]?\\s*)?((?:[01]?\d|2[0-3]):[0-5]\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\d|2[0-3]):[0-5]\d)');
+ const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[（(]?[日月火水木金土](?:曜)?[）)]?\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)');
  const match=pattern.exec(text);
  if(!match)return {matched:false};
  return {open:'',start:normalizeVenueClock(match[1]),end:normalizeVenueClock(match[2]),matched:true,endInvalid:false,endType:/最終入場/.test(text)?'last-admission':'',openUnpublished:false,startUnpublished:false,endUnpublished:false};
@@ -4531,7 +4554,7 @@ function venueEventStructuredTimes(source,event){
    try{plain=(new DOMParser().parseFromString(raw,'text/html').body.textContent)||'';}catch(e){plain='';}
   }
   plain=plain.replace(/\s+/g,' ').trim();
-  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2})/g;
+  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}|[01]?\d月[0-3]?\d日?\s+20\d{2})/g;
   const dateTokens=Array.from(plain.matchAll(datePattern));
   const targetTokens=dateTokens.filter(token=>venueEventDateMatches(token[0],dateKey,false));
   targetTokens.forEach(token=>{
@@ -4592,7 +4615,7 @@ function venueEventStructuredTimes(source,event){
   const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
   return !!context&&new RegExp(pattern,'i').test(context);
  };
- const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
+ const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
  const combined=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i').exec(context);
  const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
@@ -4657,7 +4680,10 @@ function venueFindEventDetailPage(detailPages,event){
    const text=(new DOMParser().parseFromString(raw,'text/html').body.textContent||'').replace(/\s+/g,' ');
    const titleScore=venueEventTitleMatchScore(raw,title);
    if(titleScore<=0)return;
-   const dateMatch=venueEventDateMatches(text,dateKey,true);
+   const detailUrlDate=String(detail.url||'').match(/\/schedule\/(20\d{2})(\d{2})(\d{2})(?:-\d+)?\/?$/);
+   const detailUrlDateKey=detailUrlDate?detailUrlDate[1]+'-'+detailUrlDate[2]+'-'+detailUrlDate[3]:'';
+   const dateMatch=venueEventDateMatches(text,dateKey,true)||
+    (venue==='COMTEC PORTBASE'&&detailUrlDateKey===dateKey);
    // 日付が明記されているのに別日なら除外。日付欄がない詳細ページは、
    // イベント名が完全一致する場合だけ時刻取得候補として許可する。
    if(venueTextHasExplicitDate(text)&&!dateMatch)return;
