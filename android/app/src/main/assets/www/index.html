@@ -4212,7 +4212,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
       const href=a.getAttribute('href')||'';
       if(!/\/events\/\d+/.test(href))return;
-      const title=(textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'')).replace(/^Image:\\s*/i,'');
+      const title=(textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'')).replace(/^Image:\s*/i,'');
       if(!title)return;
       let node=a;
       for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
