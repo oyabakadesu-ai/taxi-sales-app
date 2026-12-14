@@ -210,3 +210,8 @@ print("9-venue source registry, venue-specific parsers, strict cache migration a
 evidence = extract_function("venueEventEvidenceFromNode")
 if "headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title)" not in evidence:
     raise SystemExit("Dated official event list cards with a single title heading must be accepted")
+
+# IG detail pages can contain multiple official dates for one event.
+ig_parser = extract_function("venueParseRegisteredVenueHtml")
+if "dates.forEach(dateKey=>add(dateKey,title,titleNode||doc.body" not in ig_parser:
+    raise SystemExit("IG Arena multi-date detail pages must produce one event record per date")
