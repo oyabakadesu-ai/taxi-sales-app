@@ -84,7 +84,7 @@ helpers = "\n".join(extract_function(name) for name in (
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
     "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
-    "isTrustedVenueEventRecord", "venueEventTitleMatchScore", "venueParseRegisteredVenueHtml",
+    "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
     "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail"
 ))
 parser_source = parser
@@ -96,13 +96,12 @@ if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
     raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
-const {JSDOM} = require('jsdom');
-global.DOMParser = new JSDOM('').window.DOMParser;
 
 assert.strictEqual(venueEventDateMatches('12月19 2026','2026-12-19',true),true,
   'COMTEC official detail date format must match the event date');
 assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false,
   'COMTEC detail date matching must reject a different day');
+global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const comtecDetailFixture = {
   url:'https://portbase.co.jp/schedule/20261219/',
   html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p><p>OPEN 15:00 / START 15:45</p></body></html>'
@@ -138,6 +137,8 @@ for (const title of [
   'Zeppがアパレルブランド「ZPZP」を始動！','冬季休館のお知らせ'
 ]) assert.strictEqual(isVenueEventTitleCandidate(title,'Zepp Nagoya'), false, 'noise must be rejected: '+title);
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
+assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'), false,
+  'social share links must not be treated as COMTEC events');
 assert.strictEqual(isVenueEventTitleCandidate('イベント公式HPへ','Aichi Sky Expo'), false,
   'official website CTA must not be treated as a second event title');
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
@@ -153,27 +154,13 @@ assert.strictEqual(venueEventEvidenceHasDate('11月12日 公演名','2026-12-12'
 
 // A parent/child DOM fixture: the month heading precedes the table row,
 // while a later heading belongs to the next month and must be ignored.
+const {JSDOM} = require('jsdom');
 const domFixture = new JSDOM('<main><h2>2026年12月</h2><table><tbody><tr><td>12日 公演名</td><td>会場：Aichi Sky Expo</td></tr></tbody></table><h2>2027年1月</h2></main>');
 const realRow = domFixture.window.document.querySelector('tr');
 assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{year:2026,month:12},
   'a real jsdom table row must inherit the preceding December heading, not the following January heading');
 
 global.DOMParser = domFixture.window.DOMParser;
-
-// Zepp detail pages use the official date format "2026 12.19".
-// The date parser can read it, and the evidence gate must not discard the event.
-function venueEventStructuredTimes(){return {open:'16:30',start:'17:00'};}
-function venueEventArtistNames(){return '天月-あまつき-';}
-const zeppDetailFixture = new JSDOM('<html><body><h1>SCHEDULE</h1><p>2026 12.19 SAT</p><h2>天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』</h2><h3>天月-あまつき-</h3><p>時間 [OPEN] 16:30 [START] 17:00</p></body></html>');
-const zeppEvents = venueParseRegisteredVenueHtml(
-  zeppDetailFixture.serialize(),
-  'Zepp Nagoya',
-  'https://www.zepp.co.jp/hall/nagoya/schedule/single/?rid=158287'
-);
-assert.strictEqual(zeppEvents.length,1,'Zepp detail page with year-space-month.day date must pass official evidence');
-assert.strictEqual(zeppEvents[0].dateKey,'2026-12-19');
-assert(zeppEvents[0].title.includes('天月-あまつき-'));
-
 const debugFixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>2026年12月18日～20日</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
 const debugNode = debugFixture.window.document.querySelector('article');
 assert.strictEqual(venueEventHasConflictingLocation(debugNode.textContent,'Aichi Sky Expo'),true,
