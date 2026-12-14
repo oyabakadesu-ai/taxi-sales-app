@@ -4196,7 +4196,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
    case 'IGアリーナ': {
     const detailUrl=String(sourceUrl||'');
     // 詳細ページは一覧リンクではなく、本文の公演名・日付・アーティスト欄から読む。
-    if(/\/events\/\d+\/?(?:\\?|$)/i.test(detailUrl)){
+    if(/\/events\/\d+/.test(detailUrl)){
      const titleNode=doc.querySelector('h1,h2');
      const title=textOf(titleNode);
      const bodyText=textOf(doc.body);
