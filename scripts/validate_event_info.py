@@ -126,13 +126,13 @@ for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventH
 # Event details must open within their own row; no separate detail page is used.
 for required in (
     'data-event-index="',
-    "function eventDetailMarkup(event)",
-    'data-event-detail',
-    'class="event-inline-detail"',
-    "button.parentElement.querySelector('[data-event-detail]')",
-    "box.classList.toggle('open')",
-    "開催時刻",
-    "公式情報を確認",
+    "function toggleEventCalendarDetail(button,event)",
+    "button.getAttribute('aria-controls')",
+    "document.getElementById(detailsId)",
+    "details.innerHTML=",
+    "details.classList.toggle('hidden',!opening)",
+    "eventTimeLabel(event,'start')",
+    "公式情報の掲載ページを開く",
 ):
     if required not in html:
         raise SystemExit("Inline event accordion contract missing: " + required)
