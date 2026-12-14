@@ -85,11 +85,11 @@ if "(isRecentVenueEventRecord(e)||e.stale)" not in renderer:
 
 reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
 reader_source = reader_path.read_text(encoding="utf-8")
-registry_match = re.search(r"const\\s+NAGOYA_VENUE_SOURCES\\s*=\\s*(\\[[\\s\\S]*?\\]);", html)
+registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\\[[\s\\S]*?\\]);", html)
 if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
-helpers = "global.window = globalThis;\\n" + reader_source + "\\n" + venue_registry + "\\n" + "\\n".join(extract_function(name) for name in (
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "\n".join(extract_function(name) for name in (
     "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
@@ -127,7 +127,7 @@ const igFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日（土）</p><p>アーティスト BUMP OF CHICKEN</p>'
   +'<p>OPEN / START：17:00 / 18:00</p></body></html>');
 const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
-const igBodyText = igFixture.window.document.body.textContent.replace(/\\s+/g,' ').trim();
+const igBodyText = igFixture.window.document.body.textContent.replace(/\s+/g,' ').trim();
 const igDirectTimes = venueEventStructuredTimes(igBodyText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',dateKey:'2026-12-19',venue:'IGアリーナ'});
 assert.deepStrictEqual([igDirectTimes.open,igDirectTimes.start],['17:00','18:00'],
   'IG Arena official OPEN/START pair must be parsed from its detail page text');
