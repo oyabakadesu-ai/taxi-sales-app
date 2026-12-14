@@ -64,6 +64,11 @@ if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/mai
     raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
+ 
+# The Vanterin Dome date/time row is a sibling of the event link. Preserve both
+# when extracting the time context; parsing only the link parent loses OPEN/START.
+if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
+    raise SystemExit("Vanterin Dome parser must pass the matched date/time row into time extraction")
 
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
