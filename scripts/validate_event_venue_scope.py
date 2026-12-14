@@ -78,8 +78,11 @@ if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
-if "isRecentVenueEventRecord(x)" not in cache_loader or "stale:!isRecentVenueEventRecord(x)" not in cache_loader:
-    raise SystemExit("Expired verified event records must be retained with a stale marker")
+freshness = extract_function("isRecentVenueEventRecord")
+if ".setUTCMonth(" not in freshness or ".setUTCDate(0)" not in freshness:
+    raise SystemExit("Verified event freshness must use a clamped one-calendar-month deadline")
+if "isRecentVenueEventRecord(record)" not in cache_loader or "stale:!isRecentVenueEventRecord(record)" not in cache_loader:
+    raise SystemExit("Cache freshness must use the restored verification timestamp and retain expired records as stale")
 if "(isRecentVenueEventRecord(e)||e.stale)" not in renderer:
     raise SystemExit("Stale verified events must remain available as fallback until a fresh source replaces them")
 
