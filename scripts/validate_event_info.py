@@ -751,6 +751,30 @@ if "e.stale?'（前回取得情報・再確認中）':''" not in advice:
     raise SystemExit("Cached event information without a fresh verification timestamp must be visibly marked stale")
 if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
     raise SystemExit("Noncritical home network refreshes must start after the first UI render")
+
+# Venue-specific event-card context and actionable per-URL diagnostics.
+for required in (
+    "extractVenueEventContext(html,detailMatcher.start(),pages[index][0])",
+    "hasVenueEventDateEvidence",
+    "クロコくんホール",
+    "Aichi Sky Expo",
+    "Port Messe Nagoya",
+    'failure.put("requestedUrl",failedUrl)',
+    'failure.put("errorType",classifyVenueDetailFailure(failureMessage))',
+    'failure.put("failureStage","詳細ページ取得")',
+):
+    if required not in java:
+        raise SystemExit("Venue-specific detail diagnostics contract missing: " + required)
+for required in (
+    "失敗した公式ページを開く",
+    "failure.errorType||'通信・取得エラー'",
+    "failure.attempts||'不明'",
+    "failure.requestedUrl||failure.url||'不明'",
+):
+    if required not in html:
+        raise SystemExit("Per-URL diagnostic display contract missing: " + required)
+print("Venue-specific event-card context and detailed failure diagnostics checks passed")
+
 print("Home startup lazy-loading and event-cache performance checks passed")
 
 # 2026-12-14: current IG/Zepp official markup and Android external venue links.
