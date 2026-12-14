@@ -688,7 +688,7 @@ public class MainActivity extends Activity {
       else if("Port Messe Nagoya".equals(venue))
         allowed=new String[]{"fuyusupo.jp","merryrockparade.jp","mineralfesta.info","sundayfolk.com","hazkycarmusicevent.com"};
       else if("クロコくんホール".equals(venue))
-        allowed=new String[]{"japan-mba.org","sundayfolk.com"};
+        allowed=new String[]{"japan-mba.org","sundayfolk.com","nmixxjapan.com"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
     }
