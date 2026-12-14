@@ -3923,11 +3923,39 @@ function isVenueEventTitleCandidate(value,venue){
  return true;
 }
 function venueEventEvidenceHasDate(value,dateKey){
- const parts=String(dateKey||'').split('-').map(Number);
- if(parts.length!==3||!parts.every(Number.isFinite))return false;
- const [year,month,day]=parts,text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
- const forms=[year+'年'+month+'月'+day+'日',year+'/'+month+'/'+day,year+'.'+month+'.'+day,year+'-'+month+'-'+day,String(year)+String(month).padStart(2,'0')+String(day).padStart(2,'0'),month+'月'+day+'日',month+'/'+day,month+'.'+day,day+'日'];
- return forms.some(form=>text.includes(form));
+ const match=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
+ if(!match)return false;
+ const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+ const text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
+ const valid=(y,m,d)=>m>=1&&m<=12&&d>=1&&d<=31&&new Date(y,m-1,d).getFullYear()===y&&new Date(y,m-1,d).getMonth()===m-1&&new Date(y,m-1,d).getDate()===d;
+ const fullPatterns=[
+  /(?<!\d)(20\d{2})年0?(\d{1,2})月0?(\d{1,2})日?/g,
+  /(?<!\d)(20\d{2})[/. -]0?(\d{1,2})[/. -]0?(\d{1,2})日?/g,
+  /(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)/g
+ ];
+ let hasFullDate=false;
+ for(let i=0;i<fullPatterns.length;i++){
+  const pattern=fullPatterns[i];let item;
+  while((item=pattern.exec(text))){
+   hasFullDate=true;
+   const y=Number(item[1]),m=Number(item[2]),d=Number(item[3]);
+   if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
+  }
+ }
+ if(hasFullDate)return false;
+ const monthDayPatterns=[
+  /(?<!\d)0?(\d{1,2})月0?(\d{1,2})日?/g,
+  /(?<!\d)0?(\d{1,2})[/. -]0?(\d{1,2})(?!\d)/g
+ ];
+ let hasMonthDay=false;
+ for(const pattern of monthDayPatterns){
+  let item;while((item=pattern.exec(text))){hasMonthDay=true;if(Number(item[1])===month&&Number(item[2])===day)return true;}
+ }
+ if(hasMonthDay)return false;
+ // 月見出しを別に持つ公式月間表では、行の日付が「12日」のみの場合がある。
+ // ただし、年付き・月日付きの日付が含まれる場合は上の厳密照合を優先する。
+ const dayOnly=new RegExp('(?:^|[^0-9])0?'+day+'日(?=$|[^0-9])');
+ return dayOnly.test(text);
 }
 function venueEventHasConflictingLocation(value,venue){
  const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
@@ -4305,8 +4333,10 @@ function venueTimeCapture(context,labels){
 }
 function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
+ const storedStart=event&&event.venue==='Niterra日本特殊陶業市民会館'?String(event.start||event.startTime||''):'';
+ const start=storedStart.includes('、')?storedStart:times.start;
  const label=(value,unpublished,listed,invalid)=>value||(invalid?'時刻情報に不整合':(unpublished||!listed?'公式未掲載':'取得失敗'));
- return '開始時刻：'+label(times.start,times.startUnpublished,times.startListed,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid)+(times.endType==='last-admission'?'（最終入場）':'')+(times.open?'（開場 '+times.open+'）':'');
+ return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid)+(times.endType==='last-admission'?'（最終入場）':'')+(times.open?'（開場 '+times.open+'）':'');
 }
 function venueParseMultiDayHtml(html,existing,venue){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
@@ -4928,7 +4958,7 @@ function renderVenueEventPages(payload){
     if(!times.endType&&listingTimes.endType)times.endType=listingTimes.endType;
    }
    const openTime=times.open||ev.openTime||'';
-   const startTime=times.start||ev.startTime||'';
+   const startTime=source.venue==='Niterra日本特殊陶業市民会館'?(ev.startTime||times.start||''):(times.start||ev.startTime||'');
    let endTime=times.end||ev.endTime||'',endInvalid=!!times.endInvalid;
    if(startTime&&endTime){
     const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
