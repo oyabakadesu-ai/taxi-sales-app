@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/information-reading-core.js'
       - 'android/app/src/main/assets/www/version.json'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/validate_android_ui.py'
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/information-reading-core.js'
       - 'android/app/src/main/assets/www/version.json'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/validate_android_ui.py'
