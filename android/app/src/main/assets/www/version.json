@@ -3,7 +3,7 @@
   "versionName": "1.9.261",
   "versionCode": 347,
   "updatedAt": "2026-12-14",
-  "releaseNotes": "公式イベント情報の読み取り改善。時刻の不一致検出、会場別詳細ページ取得診断、古い保存情報の明示に対応。",
+  "releaseNotes": "公式イベント情報の読み取り修正。会場別詳細ページの情報取得、開場・開演などの時刻照合、矛盾・取得失敗の明示、古い保存情報の保持を改善。",
   "htmlSha256": "81b9e6d7a33bc2906771fbfc2dfa3933ff273e8bd3952927d9d8096daab93870",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
