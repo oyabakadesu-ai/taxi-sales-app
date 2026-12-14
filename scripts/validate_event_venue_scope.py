@@ -87,7 +87,7 @@ if "(isRecentVenueEventRecord(e)||e.stale)" in renderer:
 reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
 reader_source = reader_path.read_text(encoding="utf-8")
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + "\n".join(extract_function(name) for name in (
-    "normalizeVenueEventName", "normalizeVenueEventTitle", "venueEventDateAllowed",
+    "normalizeVenueEventName", "venueEventDateAllowed",
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
