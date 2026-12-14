@@ -14,10 +14,7 @@ java = java_path.read_text(encoding="utf-8")
 workflow = workflow_path.read_text(encoding="utf-8")
 
 def extract_function(name):
-    match = re.search(r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?\n\}", html, re.S)
-    if not match:
-        raise SystemExit("Missing event function: " + name)
-    return match.group(0)
+    # Extract a complete top-level function by using the next top-level function\n    # declaration as the boundary. A first-newline-closing-brace regex can stop\n    # inside nested blocks and silently omit dependencies from the Node harness.\n    match = re.search(\n        r"function " + re.escape(name) + r"\\([^)]*\\)\\s*\\{.*?(?=\\nfunction |\\Z)",\n        html,\n        re.S,\n    )\n    if not match:\n        raise SystemExit("Missing event function: " + name)\n    return match.group(0).rstrip()
 
 # Keep the Android fetch targets and WebView's registered venue list exactly aligned.
 js_venues_match = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
