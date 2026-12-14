@@ -52,7 +52,7 @@ if "private String downloadVenueDetailHtml(String address)" not in java:
     raise SystemExit("Transient detail-page retry helper is missing")
 if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
     raise SystemExit("Detail-page wait must allow the bounded retry window to finish")
-if "HTTP\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
+if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
     raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
 
 # Android retrieves the nine registered sources as one bounded batch.
