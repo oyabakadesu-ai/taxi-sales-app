@@ -67,6 +67,7 @@ jobs:
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
+          node --check android/app/src/main/assets/www/information-reading-core.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
