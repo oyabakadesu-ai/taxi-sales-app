@@ -22,7 +22,7 @@ EXPECTED = [
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php", (r"イベントカレンダー", r"開場", r"開始")),
     ("Port Messe Nagoya", "https://portmesse.com/events", (r"イベント", r"20\d{2}", r"MERRY ROCK|イベント")),
     ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/", (r"イベント情報|イベント", r"20\d{2}", r"event")),
-    ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html", (r"コンサート等イベント情報|イベント名", r"開場[:：]|開演[:：]", r"20\\d{2}年\\s*\\d{1,2}月")),
+    ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html", (r"コンサート等イベント情報|イベント名", r"開場[:：]|開演[:：]", r"20\d{2}年\s*\d{1,2}月")),
     ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/", (r"SCHEDULE", r"\[OPEN\]", r"\[START\]")),
     ("COMTEC PORTBASE", "https://portbase.co.jp/schedule/", (r"EVENT LIST|公演一覧|SCHEDULE", r"20\d{2}", r"公演|ライブ")),
     ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/", (r"公演イベント情報|イベントカレンダー", r"2026年12月|2027年1月", r"Niterra日本特殊陶業市民会館")),
