@@ -4891,7 +4891,7 @@ function venueEventArtistNames(source,event){
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
    const clean=String(name||'').replace(/\s+/g,' ').trim();
-   const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金)/i;
+   const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金|\\bTICKET\\b|\\bACCESS\\b|TIME\\s*TABLE|AREA\\s*MAP|ATTENTION|\\bNEWS\\b|\\bGOODS\\b|\\bFAQ\\b|\\bHOME\\b|\\bABOUT\\b|\\bCONTACT\\b|\\bSCHEDULE\\b|\\bMENU\\b)/i;
    const navigation=/^(出演者|アーティスト|出演|artist|artists|performer|performers|home|about|ticket|access|time table|area map|attention|news|goods|faq|contact|link|schedule|menu|\d{1,2}\.\d{1,2}\s+(?:sat|sun))$/i;
    if(clean&&clean.length<=100&&!noise.test(clean)&&!navigation.test(clean)&&!found.includes(clean))found.push(clean);
   });
