@@ -8,6 +8,7 @@ import tempfile
 from urllib.request import Request, urlopen
 
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+java = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
 
 def extract_function(name):
     match = re.search(r"^function " + re.escape(name) + r"\([^{}]*\)\s*\{.*?^\}", html, re.S | re.M)
@@ -419,3 +420,27 @@ if "headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title
 ig_parser = extract_function("venueParseRegisteredVenueHtml")
 if "dates.forEach(dateKey=>add(dateKey,title,titleNode||doc.body" not in ig_parser:
     raise SystemExit("IG Arena multi-date detail pages must produce one event record per date")
+
+# Android's detail-page candidates must be tied to venue-specific event-card context.
+for required in (
+    "extractVenueEventContext(html,detailMatcher.start(),pages[index][0])",
+    "hasVenueEventDateEvidence",
+    'if("クロコくんホール".equals(venue))',
+    'if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue))',
+    'failure.put("requestedUrl",failedUrl)',
+    'failure.put("errorType",classifyVenueDetailFailure(failureMessage))',
+    'failure.put("failureStage","詳細ページ取得")',
+    'failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)))',
+    'failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)))',
+):
+    if required not in java:
+        raise SystemExit("Android venue-specific detail reader/diagnostic contract missing: " + required)
+for required in (
+    "失敗した公式ページを開く",
+    "failure.errorType||'通信・取得エラー'",
+    "failure.attempts||'不明'",
+    "failure.requestedUrl||failure.url||'不明'",
+):
+    if required not in renderer and required not in html:
+        raise SystemExit("Per-URL failure diagnostic display missing: " + required)
+print("Android venue-specific detail candidates and actionable diagnostics validated")
