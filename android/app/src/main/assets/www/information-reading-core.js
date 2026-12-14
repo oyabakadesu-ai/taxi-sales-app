@@ -48,9 +48,9 @@
   text=text.replace(/\s*(?:\[\s*)?(?:OPEN|START|PRICE)(?:\s*\])?\s*[:：]?\s*(?:\d{1,2}[:：]\d{2}|\/|指定席|自由席|¥|￥).*$/i,'');
   text=text.replace(/\s*(?:お問合せ|お問い合わせ|READ\s+MORE).*$/i,'');
   text=text.replace(/\s+/g,' ').replace(/^[\s|｜:：/／・]+|[\s|｜:：/／・]+$/g,'').trim();
-  const words=text.split(' '),deduped=[];
-  words.forEach(word=>{if(!word||deduped[deduped.length-1]===word)return;deduped.push(word);});
-  return deduped.join(' ').trim();
+  const words=text.split(' ');
+  if(words.length>1&&words[0]&&words[0]===words[1])words.splice(1,1);
+  return words.join(' ').trim();
  }
  root.TSUBAME_INFORMATION_READER={classifyTemporalLabel,reconcileTemporalCandidates,decodeEventDisplayText,cleanEventDisplayTitle};
 })(typeof window!=='undefined'?window:globalThis);
