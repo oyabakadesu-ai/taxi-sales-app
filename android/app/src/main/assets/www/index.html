@@ -4833,6 +4833,7 @@ function eventCancellationStatus(source,title){
  }
  return '';
 }
+const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 function loadEventCalendarCache(){
  try{
   const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
