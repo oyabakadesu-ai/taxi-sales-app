@@ -55,7 +55,7 @@ if "venueEventDateAllowed(ev,source.venue)" not in renderer:
     raise SystemExit("Event date and venue scope must be checked before saving")
 if renderer.count("venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url)") < 2:
     raise SystemExit("Official detail-page URL must be passed into the venue parser")
-if "schedule/single" not in parser or "sourceUrl" not in parser:
+if r"schedule\/single" not in parser or "sourceUrl" not in parser:
     raise SystemExit("Zepp Nagoya detail pages must be parsed using their official schedule detail URL")
 if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8"):
     raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
