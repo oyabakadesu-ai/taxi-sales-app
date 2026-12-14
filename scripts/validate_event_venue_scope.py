@@ -223,7 +223,7 @@ if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in offic
     raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
 
 live_dom_tests = r"""
-const officialHtml = ${json.dumps(official_html, ensure_ascii=False)};
+const officialHtml = __OFFICIAL_HTML__;
 const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
@@ -234,7 +234,7 @@ const officialEvents = venueParseMultiDayHtml(officialHtml, [], 'Aichi Sky Expo'
 assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
   'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
-"""
+""".replace("__OFFICIAL_HTML__", json.dumps(official_html, ensure_ascii=False))
 subprocess.run(["node", "-e", helpers + "\\n" + tests + "\\n" + live_dom_tests], check=True)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
