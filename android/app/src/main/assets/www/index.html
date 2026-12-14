@@ -4227,7 +4227,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
       const next=textOf(nodes[j]);if(dateKeys(next).length)break;
       const anchor=nodes[j].parentElement&&nodes[j].parentElement.closest('a[href]');
       if(!anchor)continue;
-      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,href:anchor.getAttribute('href')||''});break;}
+      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,timeText:line+' '+textOf(anchor.parentElement),href:anchor.getAttribute('href')||''});break;}
      }
     }
     break;
