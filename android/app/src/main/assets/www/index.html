@@ -4836,7 +4836,7 @@ function loadEventCalendarCache(){
    // 公式情報を再取得できたときだけ新しい内容で置き換える。
    const sourceCache=JSON.parse(localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');
    const sourceSavedAt=new Map((Array.isArray(sourceCache)?sourceCache:[]).filter(x=>x&&x.venue).map(x=>[x.venue,x.savedAt||'']));
-   tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
+   tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
     const verifiedAt=x.verifiedAt||sourceSavedAt.get(x.venue)||'';
     const record={...x,verifiedAt};
     return {...record,stale:!isRecentVenueEventRecord(x)||!!x.stale};
