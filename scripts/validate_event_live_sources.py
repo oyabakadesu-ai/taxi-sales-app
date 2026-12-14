@@ -17,7 +17,7 @@ HTML_PATH = Path("android/app/src/main/assets/www/index.html")
 EXPECTED = [
     ("IGアリーナ", "https://www.ig-arena.jp/events/", (r"/events/", r"20\d{2}", r"イベント|EVENTS")),
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php", (r"イベントカレンダー", r"開場", r"開始")),
-    ("Port Messe Nagoya", "https://portmesse.com/events", (r"イベント", r"2026年12月|20\\d{2}", r"MERRY ROCK|イベント")),
+    ("Port Messe Nagoya", "https://portmesse.com/events", (r"イベント", r"2026年12月|20\d{2}", r"MERRY ROCK|イベント")),
     ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/", (r"イベント情報|イベント", r"20\d{2}", r"event")),
     ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html", (r"月間行事予定|Todays Event", r"開場時間|開演時間|イベント")),
     ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/", (r"SCHEDULE", r"\[OPEN\]", r"\[START\]")),
