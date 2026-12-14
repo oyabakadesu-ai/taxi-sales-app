@@ -60,8 +60,13 @@ if renderer.count("venueParseRegisteredVenueHtml(detail.html,source.venue,detail
     raise SystemExit("Official detail-page URL must be passed into the venue parser")
 if r"schedule\/single" not in parser or "sourceUrl" not in parser:
     raise SystemExit("Zepp Nagoya detail pages must be parsed using their official schedule detail URL")
-if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8"):
-    raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
+java_source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
+if '"Zepp Nagoya".equals(pages[index][0])' not in java_source or "detailLimit=" not in java_source or "?20:8" not in java_source:
+    raise SystemExit("Zepp and other detail-heavy venues must retain the 20-page fetch limit")
+if "isVenueEventDetailCandidate" not in java_source or "detailPageFailures" not in java_source:
+    raise SystemExit("Official detail-page selection and per-URL failure diagnostics are required")
+if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_source:
+    raise SystemExit("Official detail-page fetch counts must be returned to the WebView")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
  
@@ -73,17 +78,22 @@ if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
-if "isRecentVenueEventRecord(x)" not in cache_loader or "||x.stale" in cache_loader:
-    raise SystemExit("Expired or unknown-age event records must be removed, not retained as stale")
-if "(isRecentVenueEventRecord(e)||e.stale)" in renderer:
-    raise SystemExit("Stale event records must not bypass the one-month expiry during rendering")
+if "isRecentVenueEventRecord(x)" not in cache_loader or "stale:!isRecentVenueEventRecord(x)" not in cache_loader:
+    raise SystemExit("Expired verified event records must be retained with a stale marker")
+if "(isRecentVenueEventRecord(e)||e.stale)" not in renderer:
+    raise SystemExit("Stale verified events must remain available as fallback until a fresh source replaces them")
 
-helpers = "\n".join(extract_function(name) for name in (
-    "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
+reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
+reader_source = reader_path.read_text(encoding="utf-8")
+registry_match = re.search(r"const\\s+NAGOYA_VENUE_SOURCES\\s*=\\s*(\\[[\\s\\S]*?\\]);", html)
+if not registry_match:
+    raise SystemExit("Registered venue source array is missing from the app")
+venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
+helpers = "global.window = globalThis;\\n" + reader_source + "\\n" + venue_registry + "\\n" + "\\n".join(extract_function(name) for name in (
+    "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
-    "localDateString", "venueParseMultiDayHtml",
-    "isRecentVenueEventRecord",
+    "localDateString", "venueParseMultiDayHtml", "isRecentVenueEventRecord",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
     "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail",
     "normalizeVenueClock", "venueTimeCapture", "venueWinterSportsTimes", "venueEventStructuredTimes",
@@ -221,6 +231,13 @@ assert.strictEqual(eventTimeStatus('',false,true,false),'unreadable',
 assert.strictEqual(eventTimeStatus('',false,false,false),'unreadable',
   'missing time evidence must not be mislabeled as officially unpublished');
 assert.strictEqual(eventTimeStatus('',false,true,true),'invalid');
+assert.strictEqual(eventTimeStatus('',false,true,false,true),'conflict');
+assert.strictEqual(eventTimeLabel({startStatus:'conflict'},'start'),'公式情報が不一致');
+const timeConflict = window.TSUBAME_INFORMATION_READER.reconcileTemporalCandidates([
+  {source:'公式会場ページ',label:'開場',value:'16:00'},
+  {source:'公式主催者ページ',label:'OPEN',value:'17:00'}
+], 'open', normalizeVenueClock);
+assert.strictEqual(timeConflict.status,'conflict','different official opening times must remain a conflict');
 assert.strictEqual(eventTimeLabel({startStatus:'unreadable'},'start'),'取得失敗');
 assert.strictEqual(eventTimeLabel({startStatus:'unpublished'},'start'),'公式未掲載');
 assert.strictEqual(eventTimeLabel({start:'18:00',startStatus:'unreadable'},'start'),'18:00');
