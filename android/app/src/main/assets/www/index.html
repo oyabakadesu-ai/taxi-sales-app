@@ -4822,7 +4822,8 @@ function loadEventCalendarCache(){
   }
  }catch(e){tsubameEventRecords=[];}
 }
-function eventTimeStatus(value,unpublished,matched,invalid){
+function eventTimeStatus(value,unpublished,matched,invalid,conflict){
+ if(conflict)return 'conflict';
  if(String(value||'').trim())return 'available';
  if(invalid)return 'invalid';
  // 公式ページに「未定・未掲載」と明記されている場合だけ公式未掲載とする。
@@ -4834,6 +4835,7 @@ function eventTimeLabel(event,key){
  const value=String(event&&event[key]||'').trim();
  if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':value;
  const status=event&&event[key+'Status'];
+ if(status==='conflict')return '公式情報が不一致';
  if(status==='unreadable')return '取得失敗';
  if(status==='invalid')return '時刻情報に不整合';
  return '公式未掲載';
