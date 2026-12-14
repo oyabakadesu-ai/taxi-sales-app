@@ -11,19 +11,18 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 import re
-import sys
 import time
 
 HTML_PATH = Path("android/app/src/main/assets/www/index.html")
 EXPECTED = [
-    ("IGアリーナ", "https://www.ig-arena.jp/events/", (r"/events/", r"20\\d{2}", r"イベント|EVENTS")),
+    ("IGアリーナ", "https://www.ig-arena.jp/events/", (r"/events/", r"20\d{2}", r"イベント|EVENTS")),
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php", (r"イベントカレンダー", r"開場", r"開始")),
-    ("Port Messe Nagoya", "https://portmesse.com/events", (r"近日開催", r"イベント", r"20\\d{2}")),
-    ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/", (r"イベント情報|イベント", r"20\\d{2}", r"event")),
+    ("Port Messe Nagoya", "https://portmesse.com/events", (r"近日開催", r"イベント", r"20\d{2}")),
+    ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/", (r"イベント情報|イベント", r"20\d{2}", r"event")),
     ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html", (r"月間行事予定|Todays Event", r"開場時間|開演時間|イベント")),
-    ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/", (r"SCHEDULE", r"\\[OPEN\\]", r"\\[START\\]")),
-    ("COMTEC PORTBASE", "https://portbase.co.jp/schedule/", (r"EVENT LIST|公演一覧|SCHEDULE", r"20\\d{2}", r"公演|ライブ")),
-    ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/", (r"催事案内|開催日", r"開演時間|催物名称", r"20\\d{2}")),
+    ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/", (r"SCHEDULE", r"\[OPEN\]", r"\[START\]")),
+    ("COMTEC PORTBASE", "https://portbase.co.jp/schedule/", (r"EVENT LIST|公演一覧|SCHEDULE", r"20\d{2}", r"公演|ライブ")),
+    ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/", (r"催事案内|開催日", r"開演時間|催物名称", r"20\d{2}")),
     ("センチュリーホール", "https://nagoya-congress-center.jp/", (r"センチュリーホール", r"改修中|休場期間|大規模改修",)),
 ]
 
@@ -47,10 +46,10 @@ def fail(message):
     raise SystemExit(message)
 
 html = HTML_PATH.read_text(encoding="utf-8")
-registry = re.search(r"const NAGOYA_VENUE_SOURCES=\\[(.*?)\\];", html, re.S)
+registry = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 if not registry:
     fail("NAGOYA_VENUE_SOURCES registry was not found")
-actual = re.findall(r"\\{venue:'([^']+)',url:'([^']+)'\\}", registry.group(1))
+actual = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", registry.group(1))
 if actual != [(name, url) for name, url, _ in EXPECTED]:
     fail("The app's nine official source URLs differ from the live-test allowlist")
 
@@ -101,7 +100,7 @@ for venue, url, signatures in EXPECTED:
     if missing:
         fail(f"{venue}: official page signature missing: {', '.join(missing)}")
     if venue != "センチュリーホール":
-        has_date = bool(re.search(r"20\\d{2}\\s*(?:年|[./-])\\s*\\d{1,2}|20\\d{2}\\s+\\d{1,2}[./]\\d{1,2}|\\d{1,2}月\\d{1,2}日", visible))
+        has_date = bool(re.search(r"20\d{2}\s*(?:年|[./-])\s*\d{1,2}|20\d{2}\s+\d{1,2}[./]\d{1,2}|\d{1,2}月\d{1,2}日", visible))
         if not has_date:
             fail(f"{venue}: no recognizable dated schedule text found on the official page")
     else:
