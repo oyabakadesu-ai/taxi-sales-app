@@ -4532,8 +4532,7 @@ function venueEventStructuredTimes(source,event){
  const hasConflictingDate=text=>venueTextHasExplicitDate(text)&&!hasDate(text);
  const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
  const contexts=[];
- // 公式詳細ページに複数日分の時刻が並ぶ場合、対象日から次の日付見出しまでを独立して解析する。
- // 詳細ページ自体はイベント名・対象日で選別済みのものに限って、この補助判定を使う。
+ // 詳細ページに複数日分の時刻がある場合は、対象日の見出しから次の日付までを独立して扱う。
  if(event&&event.detailPageVerified){
   let plain=raw;
   if(raw.trim().startsWith('<')){
@@ -4544,10 +4543,9 @@ function venueEventStructuredTimes(source,event){
   const dateTokens=Array.from(plain.matchAll(datePattern));
   const targetTokens=dateTokens.filter(token=>venueEventDateMatches(token[0],dateKey,false));
   targetTokens.forEach(token=>{
-   const index=dateTokens.indexOf(token);
-   const next=dateTokens[index+1];
-   const segment=plain.slice(token.index, next?next.index:Math.min(plain.length,token.index+1800));
-   if(segment.length&&timeMarker.test(segment))contexts.push({text:segment,dated:true,hasTime:true});
+   const index=dateTokens.indexOf(token),next=dateTokens[index+1];
+   const segment=plain.slice(token.index,next?next.index:Math.min(plain.length,token.index+1800));
+   if(segment.length&&timeMarker.test(segment))contexts.push({text:segment,dated:true,hasTime:true,source:'公式詳細ページ'});
   });
  }
  const attrText=node=>{
@@ -4571,7 +4569,7 @@ function venueEventStructuredTimes(source,event){
      const text=(current.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(current);
      const exactTitle=venueEventTitleMatchScore(text,title)>=1;
      if(text.length>2400||!titleMatches(text)||hasConflictingDate(text)||(!hasDate(text)&&!exactTitle))continue;
-     contexts.push({text:all,dated:true,hasTime:timeMarker.test(all)});
+     contexts.push({text:all,dated:true,hasTime:timeMarker.test(all),source:event&&event.sourceUrl?'公式詳細ページ':'公式会場ページ'});
     }
    });
    const visit=value=>{
@@ -4581,7 +4579,7 @@ function venueEventStructuredTimes(source,event){
     if(titleMatches(name)||titleMatches(String(value.description||''))){
      const start=String(value.startDate||''),end=String(value.endDate||'');
      const inRange=!!start&&start.slice(0,10)<=dateKey&&(!end||end.slice(0,10)>=dateKey);
-     if(inRange){schemaStart=start;schemaEnd=end;matched=true;contexts.push({text:[name,start,end,String(value.description||'')].join(' '),dated:true,hasTime:true});}
+     if(inRange){schemaStart=start;schemaEnd=end;matched=true;contexts.push({text:[name,start,end,String(value.description||'')].join(' '),dated:true,hasTime:true,source:'公式構造化データ'});}
     }
     Object.keys(value).forEach(key=>visit(value[key]));
    };
@@ -4591,38 +4589,63 @@ function venueEventStructuredTimes(source,event){
   const positions=[raw.indexOf(title),...titleParts.map(part=>raw.indexOf(part))].filter(x=>x>=0);
   const at=positions.length?Math.min(...positions):0;
   const text=raw.slice(Math.max(0,at-900),Math.min(raw.length,at+2200));
-  if(hasDate(text)||(!venueTextHasExplicitDate(text)&&venueEventTitleMatchScore(text,title)>=1)){contexts.push({text,dated:true,hasTime:timeMarker.test(text)});matched=true;}
+  if(hasDate(text)||(!venueTextHasExplicitDate(text)&&venueEventTitleMatchScore(text,title)>=1)){contexts.push({text,dated:true,hasTime:timeMarker.test(text),source:'公式テキスト'});matched=true;}
  }
- contexts.sort((a,b)=>(Number(b.hasTime)-Number(a.hasTime))||a.text.length-b.text.length);
- const selected=contexts.find(item=>item.dated&&item.hasTime)||contexts.find(item=>item.dated);
- context=selected?selected.text:'';matched=!!selected||matched;
- const iso=value=>{const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
- const explicitUnpublished=labels=>{
+ const matchingContexts=contexts.filter(item=>item.dated&&item.hasTime);
+ const selected=matchingContexts.sort((a,b)=>a.text.length-b.text.length)[0]||contexts.find(item=>item.dated);
+ context=selected?selected.text:'';
+ matched=!!selected||matched;
+ const clock='((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
+ const combinedPattern=new RegExp('(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*'+clock+'\s*[／/]\s*'+clock,'i');
+ const explicitUnpublished=(text,labels)=>{
   const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
-  return !!context&&new RegExp(pattern,'i').test(context);
+  return new RegExp(pattern,'i').test(text);
  };
- const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
- const combined=/(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))\s*[／/]\s*((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))/i.exec(context);
- const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
- const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
- let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
- let finish=beforeLabel('試合終了')||venueTimeCapture(context,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')||iso(schemaEnd);
- const range=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-|から)\\s*'+clock+'(?:\\s*まで)?').exec(context);
- if(range){if(!start)start=normalizeVenueClock(range[1]);if(!finish)finish=normalizeVenueClock(range[2]);}
+ const beforeLabel=(text,labels)=>{const m=new RegExp(clock+'\s*(?:頃)?\s*(?:'+labels+')','i').exec(text);return m?normalizeVenueClock(m[1]):'';};
+ const candidateSets={open:[],start:[],end:[]};
+ const listed={open:false,start:false,end:false};
+ const unpublished={open:false,start:false,end:false};
+ const add=(kind,label,value,ctx)=>{
+  if(value)candidateSets[kind].push({source:ctx.source||'公式ページ',label,value});
+ };
+ const inspect=ctx=>{
+  const text=String(ctx.text||'');
+  const combined=combinedPattern.exec(text);
+  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?');
+  const start=combined?normalizeVenueClock(combined[2]):(beforeLabel(text,'試合開始|TIP\s*OFF')||venueTimeCapture(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?'));
+  const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?');
+  listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
+  listed.start=listed.start||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?)/i.test(text);
+  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?)/i.test(text);
+  add('open','OPEN / 開場',open,ctx);add('start','START / 開演',start,ctx);add('end','END / 終演',end,ctx);
+  if(!open&&explicitUnpublished(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?')){unpublished.open=true;add('open','開場','未掲載',ctx);}
+  if(!start&&explicitUnpublished(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')){unpublished.start=true;add('start','開演','未掲載',ctx);}
+  if(!end&&explicitUnpublished(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')){unpublished.end=true;add('end','終演','未掲載',ctx);}
+ };
+ matchingContexts.forEach(inspect);
+ if(schemaStart){const value=(String(schemaStart).match(/T([0-2]?\d):([0-5]\d)/)||[]);if(value.length)add('start','START',String(Number(value[1])).padStart(2,'0')+':'+value[2],{source:'公式構造化データ'});}
+ if(schemaEnd){const value=(String(schemaEnd).match(/T([0-2]?\d):([0-5]\d)/)||[]);if(value.length)add('end','END',String(Number(value[1])).padStart(2,'0')+':'+value[2],{source:'公式構造化データ'});}
+ const reader=window.TSUBAME_INFORMATION_READER;
+ const reconcile=(kind)=>reader&&reader.reconcileTemporalCandidates?reader.reconcileTemporalCandidates(candidateSets[kind],kind,normalizeVenueClock):{status:'missing',value:'',conflicts:[]};
+ const results={open:reconcile('open'),start:reconcile('start'),end:reconcile('end')};
+ const timeConflicts={};
+ Object.keys(results).forEach(kind=>{if(results[kind].status==='conflict')timeConflicts[kind]=results[kind].conflicts;});
+ const iso=value=>{const m=String(value||'').match(/T([0-2]?\d):([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
+ let finish=results.end.value;
+ const startValue=results.start.value;
  let endInvalid=false;
- if(start&&finish){
+ if(startValue&&finish){
   const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
-  if(minutes(finish)<minutes(start)){finish='';endInvalid=true;}
+  if(minutes(finish)<minutes(startValue)){finish='';endInvalid=true;}
  }
  return {
-  open,start,end:finish,matched,endInvalid,
-  endType:/最終入場/.test(context)?'last-admission':'',
-  openListed:!!context&&/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?)/i.test(context),
-  startListed:!!context&&/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?)/i.test(context),
-  endListed:!!context&&/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?)/i.test(context),
-  openUnpublished:!open&&explicitUnpublished('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?'),
-  startUnpublished:!start&&explicitUnpublished('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?'),
-  endUnpublished:!finish&&!endInvalid&&explicitUnpublished('終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\\s*TIME)?|ENDS?')
+  open:results.open.value,start:startValue,end:finish,matched,
+  endInvalid,endType:/最終入場/.test(context)?'last-admission':'',
+  openListed:listed.open,startListed:listed.start,endListed:listed.end,
+  openUnpublished:!results.open.value&&(results.open.status==='unpublished'||unpublished.open),
+  startUnpublished:!results.start.value&&(results.start.status==='unpublished'||unpublished.start),
+  endUnpublished:!finish&&!endInvalid&&(results.end.status==='unpublished'||unpublished.end),
+  timeConflicts
  };
 }
 function venueEventTitleMatchScore(source,title){
