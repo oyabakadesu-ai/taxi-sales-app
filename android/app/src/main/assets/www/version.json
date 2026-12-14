@@ -1,9 +1,9 @@
 {
-  "version": "1.9.262",
-  "versionName": "1.9.262",
-  "versionCode": 348,
+  "version": "1.9.263",
+  "versionName": "1.9.263",
+  "versionCode": 349,
   "updatedAt": "2026-12-15",
-  "releaseNotes": "イベント情報の取得負荷を抑制し、公式サイトのアクセス制限応答を検出。9会場の取得診断をAndroid通信条件に近づけました。",
+  "releaseNotes": "イベント取得の同時通信を抑制し、アクセス制限ページを検出。キャッシュ保存キーを修復し、出演者・タイムテーブルの公式関連ページも取得。",
   "htmlSha256": "e7b3393953cfee8254cdaa43bc15d8e5c61c4aa5171d639a7deed78819b61cc3",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
