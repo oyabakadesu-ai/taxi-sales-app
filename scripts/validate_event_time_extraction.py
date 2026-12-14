@@ -64,6 +64,12 @@ const cases = [
     dateKey:"2026-12-19",
     source:"2026年12月19日(土) Share 開場17:30 開演18:00",
     expected:["17:30","18:00",""]
+  },
+  {
+    title:"Hey! Say! JUMP DOME TOUR 2026-2027 Juliet",
+    dateKey:"2026-12-19",
+    source:"2026年12月19日（土） 開場17:00 開演18:00 Hey! Say! JUMP DOME TOUR 2026-2027 Juliet",
+    expected:["17:00","18:00",""]
   }
 ];
 for (const item of cases) {
@@ -80,6 +86,12 @@ const wrongDate = venueEventStructuredTimes(
   {title:"BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis",dateKey:"2026-12-19",venue:"IGアリーナ"}
 );
 assert.strictEqual(wrongDate.matched,false,"time data from another date must not be reused");
+const comtecDetailTimes = venueEventStructuredTimes(
+  "12月19 2026 Share OPEN 17:30 / START 18:00",
+  {title:"Share",dateKey:"2026-12-19",venue:"COMTEC PORTBASE",detailPageVerified:true}
+);
+assert.deepStrictEqual([comtecDetailTimes.open,comtecDetailTimes.start],["17:30","18:00"],
+  "COMTEC detail-page date format with year after month/day must retain its official time context");
 
 const winter = venueEventStructuredTimes(
   "バンテリンドーム ナゴヤ 冬スポ!! WINTER SPORTS FESTA 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。",
