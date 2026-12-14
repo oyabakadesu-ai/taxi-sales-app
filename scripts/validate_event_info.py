@@ -14,11 +14,16 @@ java = java_path.read_text(encoding="utf-8")
 workflow = workflow_path.read_text(encoding="utf-8")
 
 def extract_function(name):
-    match = re.search(r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?\n\}", html, re.S)
+    if name == "venueEventHasConflictingLocation":
+        # This helper contains a standalone nested-block close; use the next
+        # top-level function declaration so its complete body reaches Node.
+        pattern = r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?(?=\nfunction |\Z)"
+    else:
+        pattern = r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?\n\}"
+    match = re.search(pattern, html, re.S)
     if not match:
         raise SystemExit("Missing event function: " + name)
-    return match.group(0)
-
+    return match.group(0).rstrip()
 # Keep the Android fetch targets and WebView's registered venue list exactly aligned.
 js_venues_match = re.search(r"const NAGOYA_VENUE_SOURCES=\[(.*?)\];", html, re.S)
 java_venues_match = re.search(r"private final String\[\]\[\] pages=\{(.*?)\n    \};", java, re.S)
@@ -40,29 +45,25 @@ expected_venues = [
 if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
-# Android event requests report per-venue progress, and the WebView renderer
-# releases its in-flight lock even when parsing/rendering throws.
+# Android retrieves the nine registered sources as one bounded batch.
+# The WebView reports source failures separately from extraction failures.
 for required in (
-    "function updateVenueEventProgress(requestId,completed,total)",
-    "公式会場情報を取得中…",
-    "}catch(error){",
-    "}finally{",
+    "function refreshNagoyaEvents(force)",
+    "AndroidVenueEventsBridge.fetchUpcomingEvents()",
+    "function renderVenueEventPages(payload)",
     "nagoyaEventsFetchInFlight=false;",
+    "公式ページ取得 ",
+    "イベント抽出 ",
+    "取得失敗 ",
 ):
     if required not in html:
-        raise SystemExit("Event pipeline recovery contract missing: " + required)
-if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
-    raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
-if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
-    raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-if "nagoyaVenueEventPartialResults.push(item)" not in html:
-    raise SystemExit("Partial venue payloads must be collected until the final combined response")
+        raise SystemExit("Event batch refresh contract missing: " + required)
+if "final String payload=array.toString()" not in java or "latch.await(140" not in java:
+    raise SystemExit("Android must return a bounded combined response for all registered venues")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
-if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
-    raise SystemExit("Persisted home/calendar event records must track freshness and stale fallback state")
-if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in html:
-    raise SystemExit("Partial rendering must keep the fetch lock until the final response")
+if "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
+    raise SystemExit("Persisted event records must track one-month freshness and stale fallback state")
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
@@ -70,24 +71,26 @@ if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not
     raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
 if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
     raise SystemExit("Performer extraction must never infer an artist from the event title")
-if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
-    raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
+if "前回取得情報・再確認中" not in html or "isVenueEventDetailCandidate" not in java or "detailLimit=" not in java:
+    raise SystemExit("Event cache age and venue-specific official detail-page selection must remain visible and bounded")
 
-# Home layout restoration and dedicated page separation must remain explicit.
+# The current navigation groups the calendar, reports, analysis and performance
+# panels into their dedicated app pages without creating separate event-detail pages.
 navigation = extract_function("setupAppNavigation")
 for required in (
-    "const pageNames=['home','events','reports','analysis','performance','settings']",
-    "['currentAdvicePanel','homeGoalPanel','recentWorkPanel','assistantPanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel'].forEach(id=>move(id,'home'))",
-    "move('eventCalendarPanel','events')",
-    "['entry','records','photo'].forEach(id=>move(id,'reports'))",
-    "['analysisOverviewPanel','analysisDetailPanel'].forEach(id=>move(id,'analysis'))",
-    "move('performanceCalendarPanel','performance')",
-    "move('cloudBackupSettingsPanel','settings')",
-    "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)",
+    "const groups={",
+    "home:['currentAdvicePanel','nearbyStationsPanel','railDisruptionPanel','nagoyaShipArrivalsPanel']",
+    "performance:['performanceCalendarPanel']",
+    "analysis:['homeGoalPanel','analysisOverviewPanel','analysisDetailPanel']",
+    "reports:['entry','records','photo']",
+    "events:['eventCalendarPanel']",
+    "pages[key]=page",
     "setAppPage('home',false)",
 ):
     if required not in navigation:
         raise SystemExit("Home/page layout assignment is missing: " + required)
+if "if(goalPanel&&periodEl)goalPanel.appendChild(periodEl)" not in navigation:
+    raise SystemExit("Goal period control must remain inside the analysis goal panel")
 if ".app-page.active{display:block}" not in html or 'data-page="home"' not in html:
     raise SystemExit("Dedicated page visibility or home navigation is missing")
 reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
@@ -111,14 +114,15 @@ if "github.ref == 'refs/heads/main'" not in publish_job:
 for required in (
     "let nagoyaEventsFetchTimeout=null;",
     "nagoyaEventsFetchTimeout=setTimeout(",
-    "nagoyaEventsActiveRequestId=requestId;",
-    "requestId!==nagoyaEventsActiveRequestId",
+    "clearTimeout(nagoyaEventsFetchTimeout)",
     "公式情報の取得がタイムアウトしました",
     "const status=document.getElementById('eventCalendarUpdated');",
-    "ensureEventCalendarRendered();",
+    "nagoyaEventsFetchInFlight=false;",
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
+if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not in html or "詳細ページ取得失敗 " not in html:
+    raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventHint", "renderNagoyaHomeEventTop3", "selectNagoyaHomeEventTop3"):
     if removed in html:
         raise SystemExit("Home event TOP3 must be fully removed: " + removed)
@@ -127,13 +131,13 @@ for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventH
 # Event details must open within their own row; no separate detail page is used.
 for required in (
     'data-event-index="',
-    "function eventDetailMarkup(event)",
-    'data-event-detail',
-    'class="event-inline-detail"',
-    "button.parentElement.querySelector('[data-event-detail]')",
-    "box.classList.toggle('open')",
-    "開催時刻",
-    "公式情報を確認",
+    "function toggleEventCalendarDetail(button,event)",
+    "button.getAttribute('aria-controls')",
+    "document.getElementById(detailsId)",
+    "details.innerHTML=",
+    "details.classList.toggle('hidden',!opening)",
+    "eventTimeLabel(event,'start')",
+    "公式情報の掲載ページを開く",
 ):
     if required not in html:
         raise SystemExit("Inline event accordion contract missing: " + required)
@@ -166,15 +170,15 @@ if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_
 if "function venueTextHasExplicitDate(value)" not in html:
     raise SystemExit("Event detail time parser must detect conflicting dates")
 cache_loader = extract_function("loadEventCalendarCache")
-if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(record)" not in cache_loader:
-    raise SystemExit("Only evidence-verified event records may survive the cache migration")
+if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(x)" not in cache_loader:
+    raise SystemExit("Only evidence-verified and fresh event records may survive the cache migration")
 event_renderer = extract_function("renderVenueEventPages")
-if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in event_renderer:
-    raise SystemExit("Fresh venue parsing must filter candidates and replace stale fallback records")
+if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not in event_renderer or "if(events.length){" not in event_renderer:
+    raise SystemExit("Fresh venue parsing must filter candidates and preserve cache fallback when extraction is empty")
 if "前回取得情報・再確認中" not in html:
     raise SystemExit("Stale event records must be visibly marked in calendar details")
-if "nagoyaVenueEventsList" in event_renderer or "cards.push(" in event_renderer:
-    raise SystemExit("Event renderer must not depend on removed home TOP3 cards")
+if "nagoyaVenueEventsList" in event_renderer or "renderNagoyaHomeEventTop3" in html or "selectNagoyaHomeEventTop3" in html:
+    raise SystemExit("Event renderer must not depend on removed home TOP3 components")
 if "renderEventCalendar();renderEventAssistantAdvice();" not in event_renderer:
     raise SystemExit("Event updates must continue to refresh the calendar and assistant advice")
 
@@ -189,15 +193,15 @@ for required in ("event-calendar-count-legend", "通常イベント", "季節限
         raise SystemExit("Calendar count legend is missing: " + required)
 if "https://www.zepp.co.jp/hall/nagoya/" not in html:
     raise SystemExit("Zepp source must use the official hall schedule page")
-if 'detailUrls.add("https://www.fuyusupo.jp/event/18_aichi2/")' not in java:
-    raise SystemExit("Winter Sports organizer page must be fetched as a trusted official detail source")
-if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "venueEventEvidenceFromNode(dateKey,title,node,venue,explicitEvidence)" not in html:
+if '"fuyusupo.jp"' not in java or "isVenueEventDetailCandidate" not in java:
+    raise SystemExit("Winter Sports organizer links must be eligible trusted event details")
+if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue," not in html:
     raise SystemExit("Zepp event candidates must be tied to one dated official detail link in a verified card")
 event_renderer = extract_function("renderVenueEventPages")
 if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
-if "eventRecordKey(x)===eventRecordKey(item)" not in event_renderer:
-    raise SystemExit("Event upsert must use the normalized date/venue/title key")
+if "const key=eventRecordKey(normalized)" not in html or "const venue=rawVenue.includes" not in html:
+    raise SystemExit("Event de-duplication must use normalized date/venue/title keys")
 # The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
 if "title.includes('ellowbucks')&&title.includes('zepptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
@@ -207,31 +211,35 @@ if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
     raise SystemExit("Seasonal event official links must use the Android external-link bridge")
 if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
     raise SystemExit("Official venue pages must be allowed by the Android external-link bridge")
-if 'detailUrls.add("https://sd-milk.com/contents/1135525")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java:
-    raise SystemExit("Known M!LK and NMIXX official event detail pages must be fetched directly")
-if 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10010")' not in java or 'detailUrls.add("https://nmixxjapan.com/s/222o/news/detail/10015")' not in java:
-    raise SystemExit("NMIXX official event detail pages must be fetched directly")
+if '"sd-milk.com"' not in java or '"nmixxjapan.com"' not in java or "isTrustedVenueEventHost" not in java:
+    raise SystemExit("Aichi Sky Expo and Croco Hall official organizer domains must be trusted")
+if '"nmixxjapan.com"' not in java or '"クロコくんホール".equals(venue)' not in java:
+    raise SystemExit("NMIXX official detail host must be scoped to Croco Hall")
 if '"merryrockparade.jp"' not in java:
     raise SystemExit("MERRY ROCK PARADE official detail host must be trusted for Port Messe")
-if '"nmixxjapan.com".equals(host)' not in java:
+if '"nmixxjapan.com"' not in java:
     raise SystemExit("NMIXX official event host must be trusted for its venue")
-if "if(freshPage)success++;else if(!isPartial){failedVenues++;venueFailureCounted=true;}" not in event_renderer or "取得失敗 '+failedVenues+' 会場" not in event_renderer:
-    raise SystemExit("Event page must show missing venue responses as acquisition failures after the final response")
+if "if(freshPage){" not in event_renderer or "failedVenues++" not in event_renderer or "取得失敗 '+failedVenues+'：" not in event_renderer:
+    raise SystemExit("Event page must distinguish missing venue responses from parser failures")
 if "if(category==='催事')return;" in event_renderer:
     raise SystemExit("Ordinary registered-venue events must not be filtered out of the event page")
 if "venue:source.venue" not in event_renderer:
     raise SystemExit("Official time parsing must receive the venue context")
-if "dedupeVenueEventRecords(allEvents)" not in event_renderer:
-    raise SystemExit("Event records must be de-duplicated again before saving")
+if "dedupeVenueEventRecords(allEvents.filter(isTrustedVenueEventRecord))" not in event_renderer:
+    raise SystemExit("Verified event records must be de-duplicated again before saving")
 location_start = java.find("private class LocationBridge")
 location_end = java.find("// 海上保安庁", location_start + 1)
 location_bridge = java[location_start:location_end if location_end > location_start else len(java)]
 if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equals(host)' not in location_bridge:
     raise SystemExit("Winter Sports official source must be allowed by Android external-link bridge")
 
-helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
+registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\[[\s\S]*?\]);", html)
+if not registry_match:
+    raise SystemExit("Registered venue source array is missing from the app")
+venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -409,29 +417,30 @@ assert.strictEqual(winterSourceUrlOnly.start,'11:00');
 assert.strictEqual(winterSourceUrlOnly.end,'20:00');
 
 // Existing duplicate records must collapse to one event while retaining verified times.
+const trustedEventRecord = event => ({...event,evidenceVersion:3,evidence:{version:1,method:'official-event-card',dateKey:event.dateKey,title:event.title,verified:true}});
 const duplicateRecords = dedupeVenueEventRecords([
   {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'18:00',start:'19:00',url:'https://www.zepp.co.jp/hall/nagoya/'},
   {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'',start:'',startStatus:'unreadable'}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(duplicateRecords.length,1);
 assert.strictEqual(duplicateRecords[0].open,'18:00');
 assert.strictEqual(duplicateRecords[0].start,'19:00');
 const yellowBucksCrossSource = dedupeVenueEventRecords([
   {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026',venue:'Zepp Nagoya',open:'18:00',start:'19:00'},
   {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya（別表記）',open:'',start:''}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(yellowBucksCrossSource.length,1);
 assert.strictEqual(yellowBucksCrossSource[0].start,'19:00');
 const portMesseAliasDuplicates = dedupeVenueEventRecords([
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',open:'',start:'',startStatus:'unreadable'},
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',open:'',start:'',startStatus:'unpublished'}
-]);
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',open:'',start:'',startStatus:'unreadable'},
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',open:'',start:'',startStatus:'unpublished'}
+].map(trustedEventRecord));
 assert.strictEqual(portMesseAliasDuplicates.length,1);
 assert.strictEqual(portMesseAliasDuplicates[0].startStatus,'unpublished');
 const artistMerge = dedupeVenueEventRecords([
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',artists:'04 Limited Sazabys'},
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',artists:''}
-]);
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',artists:'04 Limited Sazabys'},
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',artists:''}
+].map(trustedEventRecord));
 assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
@@ -453,7 +462,7 @@ assert.strictEqual(merry19.start,'11:00');
 const nmixxVenueAlias = dedupeVenueEventRecords([
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'日本ガイシホール',open:'',start:'',startStatus:'unreadable'},
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール',open:'17:00',start:'18:00'}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(nmixxVenueAlias.length,1);
 assert.strictEqual(nmixxVenueAlias[0].venue,'クロコくんホール');
 assert.strictEqual(nmixxVenueAlias[0].start,'18:00');
