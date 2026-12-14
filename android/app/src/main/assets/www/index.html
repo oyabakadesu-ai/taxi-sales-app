@@ -4720,7 +4720,8 @@ function venueFindEventDetailPage(detailPages,event){
    // イベント名が完全一致する場合だけ時刻取得候補として許可する。
    if(venueTextHasExplicitDate(text)&&!dateMatch)return;
    if(!dateMatch&&titleScore<1)return;
-   const score=titleScore*10+(dateMatch?3:0)+(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
+   const artistScore=venueEventArtistNames(raw,{title,dateKey,venue})?4:0;
+   const score=titleScore*10+(dateMatch?3:0)+(timeMarkerForDetail(text)?2:0)+artistScore+(detail.url?1:0);
    if(score>bestScore){best=detail;bestScore=score;}
   }catch(e){}
  });
@@ -4891,7 +4892,8 @@ function venueEventArtistNames(source,event){
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
    const clean=String(name||'').replace(/\s+/g,' ').trim();
    const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金)/i;
-   if(clean&&clean.length<=100&&!noise.test(clean)&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
+   const navigation=/^(出演者|アーティスト|出演|artist|artists|performer|performers|home|about|ticket|access|time table|area map|attention|news|goods|faq|contact|link|schedule|menu|\d{1,2}\.\d{1,2}\s+(?:sat|sun))$/i;
+   if(clean&&clean.length<=100&&!noise.test(clean)&&!navigation.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
@@ -4909,7 +4911,7 @@ function venueEventArtistNames(source,event){
    };
    if(doc.querySelectorAll){
     doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
-    doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist]').forEach(node=>{
+    doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist],[class*="artist"] a,[class*="performer"] a').forEach(node=>{
      const value=node.getAttribute('data-artist')||node.textContent||'';
      if(value)add(value);
     });
