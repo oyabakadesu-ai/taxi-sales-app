@@ -711,24 +711,39 @@ public class MainActivity extends Activity {
       return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
     // 会場ごとの一覧構造からイベント枠の文脈を取り出す。固定位置ではなく、日付・イベント情報を含む行/カードを使う。
+    private String extractBalancedVenueElement(String html,int start,String tag){
+      if(html==null||start<0||start>=html.length())return "";
+      java.util.regex.Matcher tags=java.util.regex.Pattern.compile("(?is)</?"+tag+"\\b[^>]*>").matcher(html);
+      tags.region(start,html.length());
+      int depth=0;
+      while(tags.find()){
+        String token=tags.group();
+        if(token.matches("(?is)</"+tag+"\\b.*"))depth--;
+        else if(!token.matches("(?is).*/\\s*>$"))depth++;
+        if(depth==0)return html.substring(start,Math.min(html.length(),tags.end()));
+      }
+      return html.substring(start,Math.min(html.length(),start+5000));
+    }
+    // 会場ごとの一覧構造からイベント枠の文脈を取り出す。固定位置ではなく、日付・イベント情報を含む行/カードを使う。
     private String extractVenueEventContext(String html,int anchorStart,String venue){
       if(html==null||anchorStart<0||anchorStart>html.length())return "";
       String lower=html.toLowerCase(java.util.Locale.ROOT);
       if("クロコくんホール".equals(venue)){
-        int start=lower.lastIndexOf("<tr",anchorStart);
-        int end=start>=0?lower.indexOf("</tr>",anchorStart):-1;
-        if(start>=0&&end>anchorStart)return html.substring(start,Math.min(html.length(),end+5));
+        int row=lower.lastIndexOf("<tr",anchorStart);
+        if(row>=0)return extractBalancedVenueElement(html,row,"tr");
       }
       if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue)){
-        java.util.regex.Matcher cards=java.util.regex.Pattern.compile("(?is)<(?:article|li|div)\\b[^>]*(?:class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"])?[^>]*>").matcher(html);
-        int start=-1;
-        while(cards.find()&&cards.start()<anchorStart)start=cards.start();
-        if(start>=0){
-          int end=lower.indexOf("</",anchorStart);
-          if(end>anchorStart)return html.substring(start,Math.min(html.length(),Math.min(end+80,start+5000)));
+        java.util.regex.Matcher cards=java.util.regex.Pattern.compile(
+          "(?is)<(?:article|li)\\b[^>]*>|<div\\b[^>]*class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"][^>]*>")
+          .matcher(html);
+        int cardStart=-1;String cardTag="";
+        while(cards.find()&&cards.start()<anchorStart){
+          cardStart=cards.start();
+          cardTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
         }
+        if(cardStart>=0)return extractBalancedVenueElement(html,cardStart,cardTag);
       }
-      int start=Math.max(0,anchorStart-900),end=Math.min(html.length(),anchorStart+1400);
+      int start=Math.max(0,anchorStart-1200),end=Math.min(html.length(),anchorStart+1800);
       return html.substring(start,end);
     }
     private boolean hasVenueEventDateEvidence(String value){
