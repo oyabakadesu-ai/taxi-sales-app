@@ -39,6 +39,12 @@ assert.strictEqual(venueEventEvidenceHasDate("2026 12.19 SAT", "2026-12-19"), tr
   "Zepp's official year-space-month.day date format must pass event evidence verification");
 assert.strictEqual(venueEventEvidenceHasDate("2026 12.18 SAT", "2026-12-19"), false,
   "Zepp evidence must still reject a different event date");
+assert.strictEqual(venueEventEvidenceHasDate("12月19 2026", "2026-12-19"), true,
+  "COMTEC year-after-day date format must pass event evidence verification");
+assert.strictEqual(venueEventEvidenceHasDate("12月19 2025", "2026-12-19"), false,
+  "COMTEC year-after-day evidence must reject another year");
+assert.strictEqual(venueEventDateMatches("12月19 2026", "2026-12-19", true), true,
+  "COMTEC year-after-day date format must match the event date");
 
 const cases = [
   {
