@@ -665,7 +665,7 @@ public class MainActivity extends Activity {
     private final String[][] pages={
       {"IGアリーナ","https://www.ig-arena.jp/events/"},
       {"バンテリンドーム ナゴヤ","https://www.nagoya-dome.co.jp/sp/eventcalen.php"},
-      {"Port Messe Nagoya","https://portmesse.com/events/upcoming"},
+      {"Port Messe Nagoya","https://portmesse.com/events"},
       {"Aichi Sky Expo","https://www.aichiskyexpo.com/ase-event/"},
       {"クロコくんホール","https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"},
       {"Zepp Nagoya","https://www.zepp.co.jp/hall/nagoya/schedule/"},
@@ -726,7 +726,7 @@ public class MainActivity extends Activity {
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
                 .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<8){
+              while(detailMatcher.find()&&detailUrls.size()<("COMTEC PORTBASE".equals(pages[index][0])||"Zepp Nagoya".equals(pages[index][0])?20:8)){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
