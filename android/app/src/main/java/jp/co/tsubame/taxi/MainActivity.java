@@ -736,12 +736,14 @@ public class MainActivity extends Activity {
         java.util.regex.Matcher cards=java.util.regex.Pattern.compile(
           "(?is)<(?:article|li)\\b[^>]*>|<div\\b[^>]*class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"][^>]*>")
           .matcher(html);
-        int cardStart=-1;String cardTag="";
+        int cardStart=-1;String cardTag="",nearestContext="";
         while(cards.find()&&cards.start()<anchorStart){
-          cardStart=cards.start();
-          cardTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
+          String candidateTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
+          String candidate=extractBalancedVenueElement(html,cards.start(),candidateTag);
+          cardStart=cards.start();cardTag=candidateTag;nearestContext=candidate;
+          if(hasVenueEventDateEvidence(candidate))return candidate;
         }
-        if(cardStart>=0)return extractBalancedVenueElement(html,cardStart,cardTag);
+        if(cardStart>=0)return nearestContext;
       }
       int start=Math.max(0,anchorStart-1200),end=Math.min(html.length(),anchorStart+1800);
       return html.substring(start,end);
