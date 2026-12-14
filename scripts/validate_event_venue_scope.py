@@ -204,3 +204,9 @@ subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
 print("9-venue source registry, venue-specific parsers, strict cache migration and event filtering validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
+
+# Official event cards may put the title in a heading and the only link on
+# a separate "event official website" label. The dated card itself is valid evidence.
+evidence = extract_function("venueEventEvidenceFromNode")
+if "headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title)" not in evidence:
+    raise SystemExit("Dated official event list cards with a single title heading must be accepted")
