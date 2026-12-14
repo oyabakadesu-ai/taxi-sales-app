@@ -710,7 +710,6 @@ public class MainActivity extends Activity {
         return p.matches(".*/(?:event|events|concert)/.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
       return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
-    // 会場ごとの一覧構造からイベント枠の文脈を取り出す。固定位置ではなく、日付・イベント情報を含む行/カードを使う。
     private String extractBalancedVenueElement(String html,int start,String tag){
       if(html==null||start<0||start>=html.length())return "";
       java.util.regex.Matcher tags=java.util.regex.Pattern.compile("(?is)</?"+tag+"\\b[^>]*>").matcher(html);
@@ -736,11 +735,11 @@ public class MainActivity extends Activity {
         java.util.regex.Matcher cards=java.util.regex.Pattern.compile(
           "(?is)<(?:article|li)\\b[^>]*>|<div\\b[^>]*class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"][^>]*>")
           .matcher(html);
-        int cardStart=-1;String cardTag="",nearestContext="";
+        int cardStart=-1;String nearestContext="";
         while(cards.find()&&cards.start()<anchorStart){
           String candidateTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
           String candidate=extractBalancedVenueElement(html,cards.start(),candidateTag);
-          cardStart=cards.start();cardTag=candidateTag;nearestContext=candidate;
+          cardStart=cards.start();nearestContext=candidate;
           if(hasVenueEventDateEvidence(candidate))return candidate;
         }
         if(cardStart>=0)return nearestContext;
