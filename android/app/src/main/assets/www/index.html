@@ -3953,7 +3953,8 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
  const match=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
  if(!match)return false;
  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
- const text=String(value||'').normalize('NFKC').replace(/\s+/g,'');
+ const spacedText=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
+ const text=spacedText.replace(/\s+/g,'');
  const valid=(y,m,d)=>m>=1&&m<=12&&d>=1&&d<=31&&new Date(y,m-1,d).getFullYear()===y&&new Date(y,m-1,d).getMonth()===m-1&&new Date(y,m-1,d).getDate()===d;
  const fullPatterns=[
   /(?<!\d)(20\d{2})年0?(\d{1,2})月0?(\d{1,2})日?/g,
@@ -3968,6 +3969,13 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
    const y=Number(item[1]),m=Number(item[2]),d=Number(item[3]);
    if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
   }
+ }
+ const zeppFull=/(?<!\\d)(20\\d{2})\\s+0?(\\d{1,2})[./-]0?(\\d{1,2})(?!\\d)/g;
+ let zeppDate;
+ while((zeppDate=zeppFull.exec(spacedText))){
+  hasFullDate=true;
+  const y=Number(zeppDate[1]),m=Number(zeppDate[2]),d=Number(zeppDate[3]);
+  if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
  }
  if(hasFullDate)return false;
  const monthDayPatterns=[
