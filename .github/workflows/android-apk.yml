@@ -61,13 +61,15 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
         run: python3 scripts/validate_event_venue_scope.py
+      - name: Live-check all nine official event sources
+        run: python3 scripts/validate_event_live_sources.py
       - name: Validate app JavaScript and JSON assets
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           python3 - <<'PY'
-          import json, pathlib, re
+          import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
           gradle = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
@@ -90,6 +92,10 @@ jobs:
               raise SystemExit("version.json and Android version declaration do not match")
           if expected not in html:
               raise SystemExit(f"HTML revision marker does not match Android versionName: expected {expected}")
+          for key, asset in (("htmlSha256", "index.html"), ("ocrCoordinateMapSha256", "ocr-coordinate-map.js")):
+              actual = hashlib.sha256((pathlib.Path("android/app/src/main/assets/www") / asset).read_bytes()).hexdigest()
+              if manifest.get(key) != actual:
+                  raise SystemExit(f"version.json {key} does not match {asset}")
           print(f"Android, manifest and bundled HTML revision checks passed: {app_version} (code {app_code})")
           PY
           python3 - <<'PY'
@@ -391,6 +397,7 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
+          gradle --stop
       - name: Build signed release APK
         timeout-minutes: 20
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}

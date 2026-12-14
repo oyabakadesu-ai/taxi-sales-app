@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Regression checks for strict venue-scoped event extraction."""
 from pathlib import Path
+import os
 import re
 import subprocess
+import tempfile
+from urllib.request import Request, urlopen
 
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
 
@@ -115,6 +118,8 @@ for (const title of [
   'Zeppがアパレルブランド「ZPZP」を始動！','冬季休館のお知らせ'
 ]) assert.strictEqual(isVenueEventTitleCandidate(title,'Zepp Nagoya'), false, 'noise must be rejected: '+title);
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
+assert.strictEqual(isVenueEventTitleCandidate('イベント公式HPへ','Aichi Sky Expo'), false,
+  'official website CTA must not be treated as a second event title');
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月13日(土)','2026-12-12'), false);
 assert.strictEqual(venueEventEvidenceHasDate('12日 公演名','2026-12-12',{year:2026,month:12}), true,
@@ -135,9 +140,19 @@ assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{ye
   'a real jsdom table row must inherit the preceding December heading, not the following January heading');
 
 global.DOMParser = domFixture.window.DOMParser;
+const debugFixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>2026年12月18日～20日</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
+const debugNode = debugFixture.window.document.querySelector('article');
+assert.strictEqual(venueEventHasConflictingLocation(debugNode.textContent,'Aichi Sky Expo'),true,
+  'official event card must be recognized as belonging to Aichi Sky Expo');
+assert.strictEqual(venueEventEvidenceHasDateRange(debugNode.textContent,'2026-12-18'),true,
+  'first date in official multi-day card must be recognized by range evidence');
+assert.ok(venueEventEvidenceFromNode('2026-12-18','M!LK ARENA TOUR 2026-2027',debugNode,'Aichi Sky Expo',
+  {method:'official-multi-day-card',dateText:debugNode.textContent}),
+  'first day in a multi-day official event card must pass evidence verification');
+
 function parseMultiDayFixture(dateText) {
-  const fixture = new JSDOM('<article class="event-card"><h3>冬の音楽フェスティバル</h3><p>'
-    +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/event/123">冬の音楽フェスティバル</a></article>');
+  const fixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>'
+    +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
   return venueParseMultiDayHtml(fixture.serialize(),[],'Aichi Sky Expo');
 }
 const multiDayDateTexts = [
@@ -200,7 +215,47 @@ assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.ev
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,method:'official-text-line'}}), false, 'old whole-page text fallback evidence must be discarded');
 console.log('Strict venue evidence tests passed');
 """
-subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
-print("9-venue source registry, venue-specific parsers, strict cache migration and event filtering validated")
+# Fetch the current official Aichi Sky Expo monthly page and test its real HTML DOM.
+# This deliberately complements the synthetic unit fixtures above: the parser must
+# handle the production page's actual card markup and English weekday date labels.
+official_url = "https://www.aichiskyexpo.com/ase-event/?ym=202612"
+request = Request(official_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(request, timeout=25) as response:
+    official_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in official_html:
+    raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
+
+live_dom_tests = r"""
+const fs = require('fs');
+const officialHtml = fs.readFileSync(process.env.OFFICIAL_EVENT_HTML_FIXTURE, 'utf8');
+const officialDoc = new JSDOM(officialHtml).window.document;
+const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
+  .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
+assert(officialCards.length > 0, 'actual official page DOM must expose the M!LK event card');
+const officialEvents = venueParseMultiDayHtml(officialHtml, [], 'Aichi Sky Expo')
+  .filter(event => event.title.includes('M!LK ARENA TOUR 2026-2027'))
+  .map(event => event.dateKey).sort();
+assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
+  'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
+console.log('Live Aichi Sky Expo official DOM extraction passed');
+"""
+with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
+    fixture.write(official_html)
+    fixture.flush()
+    test_env = os.environ.copy()
+    test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
+    subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
+print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
+
+# Official event cards may put the title in a heading and the only link on
+# a separate "event official website" label. The dated card itself is valid evidence.
+evidence = extract_function("venueEventEvidenceFromNode")
+if "headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title)" not in evidence:
+    raise SystemExit("Dated official event list cards with a single title heading must be accepted")
+
+# IG detail pages can contain multiple official dates for one event.
+ig_parser = extract_function("venueParseRegisteredVenueHtml")
+if "dates.forEach(dateKey=>add(dateKey,title,titleNode||doc.body" not in ig_parser:
+    raise SystemExit("IG Arena multi-date detail pages must produce one event record per date")

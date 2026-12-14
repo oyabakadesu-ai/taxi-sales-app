@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Guard the single signed-release APK path and in-app updater contract."""
+import hashlib
+import json
 from pathlib import Path
 import re
 import sys
@@ -9,6 +11,9 @@ java = (root / "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java")
 gradle = (root / "android/app/build.gradle").read_text(encoding="utf-8")
 workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 manifest = (root / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+version_manifest = json.loads((root / "android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
+html_asset = (root / "android/app/src/main/assets/www/index.html").read_bytes()
+ocr_asset = (root / "android/app/src/main/assets/www/ocr-coordinate-map.js").read_bytes()
 
 def step_has_main_gate(name):
     start = workflow.find(f"- name: {name}")
@@ -35,7 +40,10 @@ checks = {
     "main-only signed APK build": step_has_main_gate("Build signed release APK"),
     "main-only APK verification": all(step_has_main_gate(name) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
     "main-only release artifact": "success() && github.ref == 'refs/heads/main'" in workflow[workflow.find("      - uses: actions/upload-artifact@v4"):workflow.find("  publish:")],
-    "PR compiles without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and "assembleDebug" not in workflow,
+    "PR validation compiles sources without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and workflow.count("gradle -p android assembleRelease -x lintVitalAnalyzeRelease") == 1 and step_has_main_gate("Build signed release APK"),
+    "no PR/test APK build or upload path": all(token not in workflow for token in ("Configure PR test APK signing", "Build signed PR test APK", "Verify signed PR test APK", "Upload signed PR test APK", "tsubame-taxi-pr-test-apk")),
+    "legacy updater HTML SHA-256 manifest": version_manifest.get("htmlSha256") == hashlib.sha256(html_asset).hexdigest(),
+    "legacy updater OCR SHA-256 manifest": version_manifest.get("ocrCoordinateMapSha256") == hashlib.sha256(ocr_asset).hexdigest(),
     "release signature verification": "verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
     "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
     "official Release asset upload without replacement": 'gh release upload "$TAG" "$UPDATER_APK"' in workflow and "--clobber" not in workflow and 'tsubame-taxi.apk' in workflow,
@@ -53,12 +61,12 @@ failed = [label for label, passed in checks.items() if not passed]
 if failed:
     sys.exit("Release updater validation failed: " + ", ".join(failed))
 
-for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-taxi-debug-apk", "build_mode:", "inputs.build_mode"):
+for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-taxi-debug-apk", "tsubame-taxi-pr-test-apk", "Build signed PR test APK", "build_mode:", "inputs.build_mode"):
     if forbidden in workflow or forbidden in gradle:
         sys.exit("Test/debug APK path remains: " + forbidden)
 for workflow_file in (root / ".github/workflows").glob("*.yml"):
     content = workflow_file.read_text(encoding="utf-8")
-    for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-event-test-apk", "tsubame-taxi-debug-apk"):
+    for forbidden in ("assembleDebug", "app-debug.apk", "tsubame-event-test-apk", "tsubame-taxi-debug-apk", "tsubame-taxi-pr-test-apk"):
         if forbidden in content:
             sys.exit(f"Test/debug APK workflow remains in {workflow_file}: {forbidden}")
 if re.search(r"buildTypes\s*\\{\s*debug\s*\\{", gradle):

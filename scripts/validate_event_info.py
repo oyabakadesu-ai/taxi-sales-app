@@ -719,3 +719,17 @@ if "e.stale?'（前回取得情報・再確認中）':''" not in advice:
 if "setTimeout(()=>{refreshNagoyaShipArrivals();refreshRailDisruptions(true);},900);" not in html:
     raise SystemExit("Noncritical home network refreshes must start after the first UI render")
 print("Home startup lazy-loading and event-cache performance checks passed")
+
+# 2026-12-14: current IG/Zepp official markup and Android external venue links.
+ig_parser = extract_function("venueParseRegisteredVenueHtml")
+if "a.getAttribute('aria-label')" not in ig_parser or "artistSource:doc.body" not in ig_parser:
+    raise SystemExit("IG Arena image-only event links and official detail pages must be parsed")
+if "Array.from(doc.querySelectorAll('h1,h2,h3,h4'))" not in ig_parser:
+    raise SystemExit("Zepp official detail title must support the current h3 markup")
+for host in ("portbase.co.jp", "portmesse.com", "nagoya-shimin.hall-info.jp", "nagoya-congress-center.jp"):
+    if '"' + host + '".equals(host)' not in java:
+        raise SystemExit("Android external official venue link is not allowlisted: " + host)
+
+renderer = extract_function("renderVenueEventPages")
+if "noSchedule++" not in renderer or "対象期間の公演情報なし" not in renderer:
+    raise SystemExit("Century Hall renovation must not be mislabeled as a parser failure")
