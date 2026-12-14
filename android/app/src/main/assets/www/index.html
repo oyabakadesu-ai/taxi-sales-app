@@ -4675,7 +4675,7 @@ function venueEventTitleMatchScore(source,title){
  const parts=String(title||'').split(/[／/]/).map(normalize).filter(x=>x.length>=4);
  const raw=String(source||'');
   const reader=window.TSUBAME_INFORMATION_READER;
-  const plain=reader&&reader.decodeEventDisplayText?reader.decodeEventDisplayText(raw):raw.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\\s+/g,' ').trim();
+  const plain=reader&&reader.decodeEventDisplayText?reader.decodeEventDisplayText(raw):String(raw||'').replace(/\s+/g,' ').trim();
  const candidates=[plain,...Array.from(raw.matchAll(/<(?:h1|h2|h3|title)[^>]*>([\s\S]*?)<\/(?:h1|h2|h3|title)>/gi),m=>m[1].replace(/<[^>]+>/g,' '))].map(normalize).filter(x=>x.length>=4);
  let best=0;
  for(const part of parts){
