@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Regression checks for strict venue-scoped event extraction."""
 from pathlib import Path
-import json
+import os
 import re
 import subprocess
+import tempfile
 from urllib.request import Request, urlopen
 
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
@@ -223,7 +224,8 @@ if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in offic
     raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
 
 live_dom_tests = r"""
-const officialHtml = __OFFICIAL_HTML__;
+const fs = require('fs');
+const officialHtml = fs.readFileSync(process.env.OFFICIAL_EVENT_HTML_FIXTURE, 'utf8');
 const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
@@ -234,8 +236,13 @@ const officialEvents = venueParseMultiDayHtml(officialHtml, [], 'Aichi Sky Expo'
 assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
   'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
-""".replace("__OFFICIAL_HTML__", json.dumps(official_html, ensure_ascii=False))
-subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True)
+"""
+with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
+    fixture.write(official_html)
+    fixture.flush()
+    test_env = os.environ.copy()
+    test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
+    subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
