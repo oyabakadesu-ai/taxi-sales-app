@@ -235,7 +235,7 @@ assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
   'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """.replace("__OFFICIAL_HTML__", json.dumps(official_html, ensure_ascii=False))
-subprocess.run(["node", "-e", helpers + "\\n" + tests + "\\n" + live_dom_tests], check=True)
+subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
