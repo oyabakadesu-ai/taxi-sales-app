@@ -4154,7 +4154,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
    }
    return [...new Set(found.filter(Boolean))];
   };
-  const cleanTitle=value=>String(value||'').replace(/\s+/g,' ').replace(/^(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();
+   const cleanTitle=value=>{const reader=window.TSUBAME_INFORMATION_READER;const decoded=reader&&reader.cleanEventDisplayTitle?reader.cleanEventDisplayTitle(value):String(value||'').replace(/\s+/g,' ').trim();return decoded.replace(/^(?:催物名(?:称)?|イベント名|催事名|公演名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();};
   const titleOf=(node,cells)=>{
    const candidates=[];
    if(cells&&cells.length>1)candidates.push(textOf(cells[1]));
@@ -4674,7 +4674,8 @@ function venueEventTitleMatchScore(source,title){
  const normalize=value=>String(value||'').normalize('NFKC').replace(/システムインテグレーション/g,'SI').toLowerCase().replace(/[\s　、。，．・：:;；!！?？「」『』（）()\[\]【】〈〉《》'"’“”〜～ー‐‑–—_／/]/g,'');
  const parts=String(title||'').split(/[／/]/).map(normalize).filter(x=>x.length>=4);
  const raw=String(source||'');
- const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
+  const reader=window.TSUBAME_INFORMATION_READER;
+  const plain=reader&&reader.decodeEventDisplayText?reader.decodeEventDisplayText(raw):raw.replace(/<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\\s+/g,' ').trim();
  const candidates=[plain,...Array.from(raw.matchAll(/<(?:h1|h2|h3|title)[^>]*>([\s\S]*?)<\/(?:h1|h2|h3|title)>/gi),m=>m[1].replace(/<[^>]+>/g,' '))].map(normalize).filter(x=>x.length>=4);
  let best=0;
  for(const part of parts){
