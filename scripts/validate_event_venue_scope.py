@@ -70,7 +70,8 @@ helpers = "\n".join(extract_function(name) for name in (
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
     "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
-    "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
+    "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
+    "eventTimeStatus", "eventTimeLabel"
 ))
 parser_source = parser
 if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
@@ -81,6 +82,17 @@ if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
     raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
+assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
+assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
+  'officially stated undecided/unpublished time must be marked unpublished');
+assert.strictEqual(eventTimeStatus('',false,true,false),'unreadable',
+  'matching event title without a readable time must be marked unreadable');
+assert.strictEqual(eventTimeStatus('',false,false,false),'unreadable',
+  'missing time evidence must not be mislabeled as officially unpublished');
+assert.strictEqual(eventTimeStatus('',false,true,true),'invalid');
+assert.strictEqual(eventTimeLabel({startStatus:'unreadable'},'start'),'取得失敗');
+assert.strictEqual(eventTimeLabel({startStatus:'unpublished'},'start'),'公式未掲載');
+assert.strictEqual(eventTimeLabel({start:'18:00',startStatus:'unreadable'},'start'),'18:00');
 assert.strictEqual(isVenueEventTitleCandidate('MORE NEWS','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('OTHER','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('Zepp Fukuoka','Zepp Nagoya'), false);
