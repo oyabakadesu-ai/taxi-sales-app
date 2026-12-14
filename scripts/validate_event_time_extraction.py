@@ -13,7 +13,9 @@ def extract_function(name):
         raise SystemExit("Missing event-time helper: " + name)
     return match.group(0)
 
-helpers = "\n".join(extract_function(name) for name in (
+reader_source = Path("android/app/src/main/assets/www/information-reading-core.js").read_text(encoding="utf-8")
+# The production WebView exposes window; mirror that contract in Node's test context.
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + "\n".join(extract_function(name) for name in (
     "normalizeVenueClock",
     "venueTimeCapture",
     "venueEventEvidenceHasDate",
