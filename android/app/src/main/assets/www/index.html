@@ -4616,7 +4616,7 @@ function venueEventStructuredTimes(source,event){
   return !!context&&new RegExp(pattern,'i').test(context);
  };
  const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
- const combined=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i').exec(context);
+ const combined=/(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))\s*[／/]\s*((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))/i.exec(context);
  const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
  let start=combined?normalizeVenueClock(combined[2]):(beforeLabel('試合開始|TIP\\s*OFF')||venueTimeCapture(context,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||iso(schemaStart));
@@ -4876,7 +4876,7 @@ function venueEventArtistNames(source,event){
    const context=plain.slice(Math.max(0,at-240),Math.min(plain.length,at+title.length+900));
    const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,120})/i.exec(context);
    if(m){
-    const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト)/i)[0];
+    const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト|\bOPEN\b|\bSTART\b|\bEND\b)/i)[0];
     add(value.split(/[、,／/|｜・]/).map(x=>x.trim()).filter(Boolean));
    }
    // クロコくんホールの公式詳細は、催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名直後の括弧書きが出演者表記。
