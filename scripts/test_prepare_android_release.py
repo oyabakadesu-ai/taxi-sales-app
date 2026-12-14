@@ -1,6 +1,6 @@
 import unittest
 
-from prepare_android_release import calculate_next_version, sha256_text
+from prepare_android_release import calculate_next_version, sha256_bytes
 
 
 class ReleaseVersionTests(unittest.TestCase):
@@ -12,7 +12,7 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_asset_sha256_uses_utf8_content(self):
         self.assertEqual(
-            sha256_text("abc"),
+            sha256_bytes(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         )
 
