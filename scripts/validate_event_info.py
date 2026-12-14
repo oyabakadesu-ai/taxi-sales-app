@@ -417,29 +417,30 @@ assert.strictEqual(winterSourceUrlOnly.start,'11:00');
 assert.strictEqual(winterSourceUrlOnly.end,'20:00');
 
 // Existing duplicate records must collapse to one event while retaining verified times.
+const trustedEventRecord = event => ({...event,evidenceVersion:3,evidence:{version:1,method:'official-event-card',dateKey:event.dateKey,title:event.title,verified:true}});
 const duplicateRecords = dedupeVenueEventRecords([
   {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'18:00',start:'19:00',url:'https://www.zepp.co.jp/hall/nagoya/'},
   {dateKey:'2026-12-11',title:'¥ellow Bucks ¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya',open:'',start:'',startStatus:'unreadable'}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(duplicateRecords.length,1);
 assert.strictEqual(duplicateRecords[0].open,'18:00');
 assert.strictEqual(duplicateRecords[0].start,'19:00');
 const yellowBucksCrossSource = dedupeVenueEventRecords([
   {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026',venue:'Zepp Nagoya',open:'18:00',start:'19:00'},
   {dateKey:'2026-12-11',title:'¥ellow Bucks Zepp Tour 2026 Zepp Nagoya',venue:'Zepp Nagoya（別表記）',open:'',start:''}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(yellowBucksCrossSource.length,1);
 assert.strictEqual(yellowBucksCrossSource[0].start,'19:00');
 const portMesseAliasDuplicates = dedupeVenueEventRecords([
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',open:'',start:'',startStatus:'unreadable'},
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',open:'',start:'',startStatus:'unpublished'}
-]);
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',open:'',start:'',startStatus:'unreadable'},
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',open:'',start:'',startStatus:'unpublished'}
+].map(trustedEventRecord));
 assert.strictEqual(portMesseAliasDuplicates.length,1);
 assert.strictEqual(portMesseAliasDuplicates[0].startStatus,'unpublished');
 const artistMerge = dedupeVenueEventRecords([
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',artists:'04 Limited Sazabys'},
-  {dateKey:'2026-12-13',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',artists:''}
-]);
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',artists:'04 Limited Sazabys'},
+  {dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'ポートメッセなごや',artists:''}
+].map(trustedEventRecord));
 assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
@@ -461,7 +462,7 @@ assert.strictEqual(merry19.start,'11:00');
 const nmixxVenueAlias = dedupeVenueEventRecords([
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'日本ガイシホール',open:'',start:'',startStatus:'unreadable'},
   {dateKey:'2026-12-12',title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”',venue:'クロコくんホール',open:'17:00',start:'18:00'}
-]);
+].map(trustedEventRecord));
 assert.strictEqual(nmixxVenueAlias.length,1);
 assert.strictEqual(nmixxVenueAlias[0].venue,'クロコくんホール');
 assert.strictEqual(nmixxVenueAlias[0].start,'18:00');
