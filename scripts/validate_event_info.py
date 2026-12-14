@@ -109,11 +109,10 @@ if "github.ref == 'refs/heads/main'" not in publish_job:
 for required in (
     "let nagoyaEventsFetchTimeout=null;",
     "nagoyaEventsFetchTimeout=setTimeout(",
-    "nagoyaEventsActiveRequestId=requestId;",
-    "requestId!==nagoyaEventsActiveRequestId",
+    "clearTimeout(nagoyaEventsFetchTimeout)",
     "公式情報の取得がタイムアウトしました",
     "const status=document.getElementById('eventCalendarUpdated');",
-    "ensureEventCalendarRendered();",
+    "nagoyaEventsFetchInFlight=false;",
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
