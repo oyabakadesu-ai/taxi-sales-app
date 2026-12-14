@@ -440,6 +440,7 @@ for required in (
     "failure.errorType||'通信・取得エラー'",
     "failure.attempts||'不明'",
     "failure.requestedUrl||failure.url||'不明'",
+    "failure.httpStatus||'不明'",
 ):
     if required not in renderer and required not in html:
         raise SystemExit("Per-URL failure diagnostic display missing: " + required)
