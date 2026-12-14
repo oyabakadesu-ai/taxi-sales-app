@@ -4084,7 +4084,7 @@ function isVenueNavigationHref(value){
  if(!href||/^(?:#|javascript:|mailto:|tel:)/.test(href))return true;
  return /(?:news|column|goods|shop|access|about|facility|hall\/(?!nagoya)|\/hall\/(?:asia|divercity|fukuoka|haneda|kuala|namba|sapporo|shinjuku|yokohama))/i.test(href);
 }
-function venueParseRegisteredVenueHtml(html,venue){
+function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
  const base=[]; // 全文テキストの汎用抽出は別会場リンク・ニュースを拾うため使わない。
  const result=Array.isArray(base)?base.slice():[];
  if(!html||!String(html).trim().startsWith('<'))return result;
@@ -4158,9 +4158,10 @@ function venueParseRegisteredVenueHtml(html,venue){
    if(!dateKey||!isVenueEventTitleCandidate(title,venue))return;
    const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,{...(explicitEvidence&&typeof explicitEvidence==='object'?explicitEvidence:{}),dateContext:explicitEvidence&&explicitEvidence.dateContext||venueMonthContextForNode(node,yearMonth)});
    if(!evidence)return;
-   const text=textOf(node);
+   const text=String(explicitEvidence&&explicitEvidence.timeText||textOf(node));
+   const artistSource=String(explicitEvidence&&explicitEvidence.artistSource||(node&&node.outerHTML?node.outerHTML:text));
    const times=venueEventStructuredTimes(text,{title,dateKey,venue});
-   const artists=venueEventArtistNames(node&&node.outerHTML?node.outerHTML:text,{title,venue});
+   const artists=venueEventArtistNames(artistSource,{title,venue});
    const record={dateKey,title,label:Number(dateKey.slice(5,7))+'月'+Number(dateKey.slice(8,10))+'日　'+title,evidence};
    if(times.open)record.openTime=times.open;
    if(times.start)record.startTime=times.start;
@@ -4245,21 +4246,27 @@ function venueParseRegisteredVenueHtml(html,venue){
      // 主催者・問い合わせ先ではなく、イベント名セルに付記された出演者だけ採用する。
      const suffix=linkedTitle?cellText.slice(cellText.indexOf(linkedTitle)+linkedTitle.length).trim():'';
      const performer=suffix.match(/^[（(]([^（）()]{1,60})[）)]/);
-     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
-    });
-    scanNodes('article,[class*="event"],[class*="Event"],[class*="schedule"]');
+     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.t   case 'Zepp Nagoya': {
+    // 公式の公演詳細ページは /schedule/single/?rid=...。見出し・出演者・OPEN/STARTを別々に読む。
+    const detailUrl=String(sourceUrl||'');
+    if(/\\/hall\\/nagoya\\/schedule\\/single\\//i.test(detailUrl)){
+     const bodyText=textOf(doc.body);
+     const dates=dateKeys(bodyText);
+     const titleNode=doc.querySelector('h2');
+     const title=cleanTitle(textOf(titleNode));
+     if(dates.length===1&&title&&title.length<=160){
+      add(dates[0],title,titleNode,{
+       method:'official-date-detail-link',
+       dateText:bodyText,
+       href:detailUrl,
+       timeText:bodyText,
+       artistSource:doc.body&&doc.body.outerHTML?doc.body.outerHTML:bodyText
+      });
+     }
+    }
     break;
    }
-   case 'Zepp Nagoya':
-    // 催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名リンクから同じ日付・OPEN/STARTを含む最小カードを探す。
-    doc.querySelectorAll('a[href]').forEach(a=>{
-     const title=cleanTitle(textOf(a)),href=a.getAttribute('href')||'';
-     if(!isVenueEventTitleCandidate(title,venue)||isVenueNavigationHref(href))return;
-     let node=a;
-     for(let depth=0;node&&node!==doc.body&&depth<5;depth++,node=node.parentElement){
-      const text=textOf(node);if(text.length>650)continue;
-      const dates=dateKeys(text);if(!dates.length||dates.length>3)continue;
-      const eventLinks=Array.from(node.querySelectorAll('a[href]')).filter(link=>isVenueEventTitleCandidate(textOf(link),venue)&&!isVenueNavigationHref(link.getAttribute('href')));
+Href(link.getAttribute('href')));
       if(eventLinks.length!==1||eventLinks[0]!==a)continue;
       add(dates[0],title,node);break;
      }
@@ -4968,7 +4975,7 @@ function renderVenueEventPages(payload){
    // 例：Niterra市民会館は入口ページに月別リンクだけがあり、開催日・催物表はリンク先に掲載される。
    (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
     if(!detail||!detail.html)return;
-    let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue);
+    let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url);
     if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
     detailEvents.forEach(candidate=>{
      const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
@@ -5001,7 +5008,7 @@ function renderVenueEventPages(payload){
       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
       (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
        if(!detail||!detail.html)return;
-       let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue);
+       let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url);
        if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
        detailEvents.forEach(candidate=>{
         const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
