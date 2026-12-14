@@ -136,8 +136,8 @@ assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{ye
 
 global.DOMParser = domFixture.window.DOMParser;
 function parseMultiDayFixture(dateText) {
-  const fixture = new JSDOM('<article class="event-card"><h3>冬の音楽フェスティバル</h3><p>'
-    +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/event/123">冬の音楽フェスティバル</a></article>');
+  const fixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>'
+    +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
   return venueParseMultiDayHtml(fixture.serialize(),[],'Aichi Sky Expo');
 }
 const multiDayDateTexts = [
