@@ -48,8 +48,8 @@ if js_venues != expected_venues or java_venues != expected_venues:
 # Detail-page requests are bounded, less bursty, and retry only transient failures.
 if "newFixedThreadPool(8)" not in java or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
     raise SystemExit("Detail-page fetching must use bounded parallelism and the official venue page as referer")
-if 'future.get(125,java.util.concurrent.TimeUnit.SECONDS)' not in java:
-    raise SystemExit("Queued detail-page requests must not be mistaken for 40-second network timeouts")
+if 'detailBatchDeadline=System.currentTimeMillis()+125000L' not in java or 'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)' not in java:
+    raise SystemExit("All detail requests for one venue must share a single bounded deadline")
 if 'detailStartedAt.get(detailIndex).get()' not in java or '"処理待ちタイムアウト"' not in java:
     raise SystemExit("Queue wait failures must be distinguished from actual network fetch failures")
 if 'setRequestProperty("Referer",referer)' not in java:
