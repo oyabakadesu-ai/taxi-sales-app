@@ -45,6 +45,16 @@ expected_venues = [
 if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
+# Detail-page requests are bounded, less bursty, and retry only transient failures.
+if "newFixedThreadPool(4)" not in java or "downloadVenueDetailHtml(requestedDetailUrl)" not in java:
+    raise SystemExit("Detail-page fetching must use a smaller worker pool and the resilient downloader")
+if "private String downloadVenueDetailHtml(String address)" not in java:
+    raise SystemExit("Transient detail-page retry helper is missing")
+if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
+    raise SystemExit("Detail-page wait must allow the bounded retry window to finish")
+if "HTTP\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
+    raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
+
 # Android retrieves the nine registered sources as one bounded batch.
 # The WebView reports source failures separately from extraction failures.
 for required in (
