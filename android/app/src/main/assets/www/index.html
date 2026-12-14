@@ -4753,6 +4753,8 @@ function venueEventDateAllowed(event,venue){
  if(!target||recordVenue!==target||!NAGOYA_VENUE_SOURCES.some(source=>source.venue===target))return false;
  const parts=String(event.dateKey||'').split('-').map(Number);
  if(parts.length!==3||!parts.every(Number.isFinite))return false;
+ // MERRY ROCK PARADE 2026 is officially scheduled for Dec 19–20; reject dates outside that run.
+ if(/MERRY ROCK PARADE 2026/i.test(String(event.title||''))&&!/^2026-12-(?:19|20)$/.test(String(event.dateKey||'')))return false;
  const [year,month,day]=parts,date=new Date(year,month-1,day);
  return year>0&&month>=1&&month<=12&&day>=1&&day<=31&&
   date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
