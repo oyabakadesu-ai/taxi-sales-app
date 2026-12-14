@@ -913,8 +913,75 @@ public class MainActivity extends Activity {
                   }catch(Exception ignored){}
                 }
               }
+              // 詳細ページから、出演者・タイムテーブルを示す公式サブページも1段だけ追跡する。
+              // 例：Port Messe → MERRY ROCK公式ページ → ARTISTページ。
+              java.util.LinkedHashMap<String,String> nestedDetailReferers=new java.util.LinkedHashMap<>();
+              for(int parentIndex=0;parentIndex<detailPages.length()&&nestedDetailReferers.size()<4;parentIndex++){
+                org.json.JSONObject parent=detailPages.optJSONObject(parentIndex);
+                if(parent==null)continue;
+                String parentHtml=parent.optString("html","");
+                String parentAddress=parent.optString("url","");
+                if(parentHtml.isEmpty()||parentAddress.isEmpty())continue;
+                try{
+                  URL parentBase=new URL(parentAddress);
+                  java.util.regex.Matcher nestedMatcher=java.util.regex.Pattern
+                    .compile("(?is)<a\\b[^>]*href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"][^>]*>(.*?)</a>")
+                    .matcher(parentHtml);
+                  while(nestedMatcher.find()&&nestedDetailReferers.size()<4){
+                    String label=nestedMatcher.group(2).replaceAll("(?is)<[^>]+>"," ").replace("&nbsp;"," ").replace("&amp;","&").replaceAll("\\s+"," ").trim();
+                    if(!label.matches("(?is).*(?:ARTISTS?|出演者一覧|出演アーティスト|出演者|LINE\\s*UP|TIME\\s*TABLE|タイムテーブル).*"))continue;
+                    String href=nestedMatcher.group(1).replace("&amp;","&").trim();
+                    if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
+                    URL nestedUrl=new URL(parentBase,href);
+                    if(!"https".equalsIgnoreCase(nestedUrl.getProtocol()))continue;
+                    if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),nestedUrl.getHost()))continue;
+                    String nestedAddress=nestedUrl.toString();
+                    if(detailUrls.contains(nestedAddress)||nestedDetailReferers.containsKey(nestedAddress))continue;
+                    nestedDetailReferers.put(nestedAddress,parentAddress);
+                  }
+                }catch(Exception ignored){}
+              }
+              java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> nestedFutures=new java.util.ArrayList<>();
+              java.util.ArrayList<String> nestedAddresses=new java.util.ArrayList<>(nestedDetailReferers.keySet());
+              for(String nestedAddress:nestedAddresses){
+                final String requestedNestedUrl=nestedAddress;
+                final String nestedReferer=nestedDetailReferers.get(nestedAddress);
+                nestedFutures.add(detailExecutor.submit(() -> {
+                  org.json.JSONObject nested=new org.json.JSONObject();
+                  nested.put("url",requestedNestedUrl);
+                  nested.put("requestedUrl",requestedNestedUrl);
+                  nested.put("referer",nestedReferer);
+                  nested.put("pageRole","出演者・タイムテーブル関連ページ");
+                  nested.put("html",downloadVenueDetailHtml(requestedNestedUrl,nestedReferer));
+                  return nested;
+                }));
+              }
+              final long nestedDeadline=System.currentTimeMillis()+15000L;
+              for(int nestedIndex=0;nestedIndex<nestedFutures.size();nestedIndex++){
+                try{
+                  long remainingWait=Math.max(1L,nestedDeadline-System.currentTimeMillis());
+                  detailPages.put(nestedFutures.get(nestedIndex).get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS));
+                }catch(Exception nestedError){
+                  nestedFutures.get(nestedIndex).cancel(true);
+                  try{
+                    Throwable cause=nestedError.getCause()==null?nestedError:nestedError.getCause();
+                    String failureMessage=cause.getClass().getSimpleName()+(cause.getMessage()==null?"":": "+cause.getMessage());
+                    String failedUrl=nestedAddresses.get(nestedIndex);
+                    org.json.JSONObject failure=new org.json.JSONObject();
+                    failure.put("venue",pages[index][0]);
+                    failure.put("url",failedUrl);
+                    failure.put("requestedUrl",failedUrl);
+                    failure.put("referer",nestedDetailReferers.get(failedUrl));
+                    failure.put("failureStage","出演者・タイムテーブル関連ページ取得");
+                    failure.put("errorType",classifyVenueDetailFailure(failureMessage));
+                    failure.put("error",failureMessage);
+                    failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
+                    detailFailures.put(failure);
+                  }catch(Exception ignored){}
+                }
+              }
               item.put("detailPages",detailPages);
-              item.put("detailPageCandidates",orderedDetailUrls.size());
+              item.put("detailPageCandidates",orderedDetailUrls.size()+nestedDetailReferers.size());
               item.put("detailPageFetched",detailPages.length());
               item.put("detailPageFailures",detailFailures);
             }catch(Exception e){
@@ -923,7 +990,7 @@ public class MainActivity extends Activity {
             results[index]=item;latch.countDown();
           });
         }
-        try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(145,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         venueExecutor.shutdownNow();
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
