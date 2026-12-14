@@ -64,6 +64,11 @@ if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/mai
     raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
+ 
+# The Vanterin Dome date/time row is a sibling of the event link. Preserve both
+# when extracting the time context; parsing only the link parent loses OPEN/START.
+if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
+    raise SystemExit("Vanterin Dome parser must pass the matched date/time row into time extraction")
 
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
@@ -80,7 +85,7 @@ helpers = "\n".join(extract_function(name) for name in (
     "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
-    "eventTimeStatus", "eventTimeLabel"
+    "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail"
 ))
 parser_source = parser
 if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
@@ -91,6 +96,19 @@ if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
     raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
+
+assert.strictEqual(venueEventDateMatches('12月19 2026','2026-12-19',true),true,
+  'COMTEC official detail date format must match the event date');
+assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false,
+  'COMTEC detail date matching must reject a different day');
+const comtecDetailFixture = {
+  url:'https://portbase.co.jp/schedule/20261219/',
+  html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p><p>OPEN 15:00 / START 15:45</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([comtecDetailFixture],{
+  title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecDetailFixture,'COMTEC detail page must be matched despite year-after-day date format');
+
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
 assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
   'officially stated undecided/unpublished time must be marked unpublished');
