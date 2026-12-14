@@ -4,6 +4,6 @@
   "versionCode": 347,
   "updatedAt": "2026-12-14",
   "releaseNotes": "公式イベント情報の読み取り改善。時刻の不一致検出、会場別詳細ページ取得診断、古い保存情報の明示に対応。",
-  "htmlSha256": "033a80eafa168204c2fd7c65e56e1babdfaadaa9ed8bb91f5ecf81a89d7f487c",
+  "htmlSha256": "106075e52f94accc762d801062058d4e8db19ee255c119287e5a5fc4a547c3bd",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
