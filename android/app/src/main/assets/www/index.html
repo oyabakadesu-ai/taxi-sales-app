@@ -4979,15 +4979,17 @@ function renderEventCalendar(){
  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+eventCalendarMonthOffset);
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
  monthLabel.textContent=year+'年'+(month+1)+'月';
- const counts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))counts[e.dateKey]=(counts[e.dateKey]||0)+1;});
+ const normalCounts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))normalCounts[e.dateKey]=(normalCounts[e.dateKey]||0)+1;});
+ renderSeasonalEventNotice(prefix);
  let cells=['日','月','火','水','木','金','土'].map(w=>'<div class="weekday">'+w+'</div>');
  for(let i=0;i<first;i++)cells.push('<div class="day empty"></div>');
- for(let d=1;d<=days;d++){const key=prefix+'-'+String(d).padStart(2,'0'),count=counts[key]||0,selected=key===eventCalendarSelectedDate;cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+(count?count+'件':'')+'</span></button>');}
+ for(let d=1;d<=days;d++){const key=prefix+'-'+String(d).padStart(2,'0'),normalCount=normalCounts[key]||0,seasonalCount=seasonalEventForDate(key).length,count=normalCount+seasonalCount,selected=key===eventCalendarSelectedDate;cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count normal-count">'+(normalCount?normalCount+'件':'')+'</span><span class="count seasonal-count">'+(seasonalCount?seasonalCount+'件':'')+'</span></button>');}
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
- const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
- selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
+ const normalDayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate),seasonalDayEvents=seasonalEventForDate(eventCalendarSelectedDate);
+ const dayEvents=[...normalDayEvents,...seasonalDayEvents].sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
+ selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（通常 '+normalDayEvents.length+'件・季節限定 '+seasonalDayEvents.length+'件）';
  dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'" aria-expanded="false" aria-controls="event-inline-detail-'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button><div id="event-inline-detail-'+i+'" class="ship-date-details hidden" style="padding:0 10px 10px"></div></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
  dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>toggleEventCalendarDetail(button,dayEvents[Number(button.dataset.eventIndex)])));
 }
