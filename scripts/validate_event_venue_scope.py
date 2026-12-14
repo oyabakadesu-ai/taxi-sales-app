@@ -124,6 +124,11 @@ assert.deepStrictEqual([igDirectTimes.open,igDirectTimes.start],['17:00','18:00'
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
 assert.strictEqual(igEvents[0].openTime,'17:00');
 assert.strictEqual(igEvents[0].startTime,'18:00');
+assert.strictEqual(igEvents[0].artists,'BUMP OF CHICKEN',
+  'IG Arena performer extraction must stop before concatenated OPEN/START labels');
+const igArtistText='BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis2026年12月19日（土）アーティスト BUMP OF CHICKENOPEN / START：17:00 / 18:00';
+assert.strictEqual(venueEventArtistNames(igArtistText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',venue:'IGアリーナ'}),
+  'BUMP OF CHICKEN','performer text must stop before time labels even when DOM text has no separator');
 
 // 2) Vantelin Dome: date/time row and event-title link are sibling elements.
 const domeFixture = new (require('jsdom').JSDOM)(
