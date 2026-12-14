@@ -3909,6 +3909,8 @@ function venueUpcomingSnippets(raw,venue){
 function isVenueEventTitleCandidate(value,venue){
  const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(title.length<4||title.length>160)return false;
+ // COMTECのSNS共有リンクがイベント名として残るのを防ぐ。
+ if(/^share$/i.test(title))return false;
  // COMTEC PORTBASEの詳細ページにある日付付き「前/次のスケジュール」リンクをイベント名にしない。
  if(/^(?:前のスケジュール|次のスケジュール|前のイベント|次のイベント|前へ|次へ|PREVIOUS|NEXT)$/i.test(title))return false;
  if(/^(?:MORE\s+NEWS|NEWS|OTHER|SPORTS|スポーツ|ホール[A-ZＡ-Ｚ0-9０-９]+|イベント|公演|開催情報|イベント一覧|公演一覧|スケジュール|SCHEDULE|詳細|こちら|もっと見る|公式サイト|イベント公式HPへ|イベント公式サイトへ|公式HPへ|公式サイトへ|READ MORE|施設案内|会場案内)$/i.test(title))return false;
@@ -4073,6 +4075,7 @@ function isTrustedVenueEventRecord(record){
  const evidence=record.evidence;
  if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
  if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
+ if(!isVenueEventTitleCandidate(record.title,record.venue))return false;
  return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card'].includes(evidence.method);
 }
 function isVenueNavigationHref(value){
