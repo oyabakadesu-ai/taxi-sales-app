@@ -4093,7 +4093,7 @@ function isTrustedVenueEventRecord(record){
  if(!evidence||evidence.version!==1||evidence.verified!==true)return false;
  if(evidence.dateKey!==record.dateKey||evidence.title!==record.title)return false;
  if(!isVenueEventTitleCandidate(record.title,record.venue))return false;
- return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card','official-text-line'].includes(evidence.method);
+ return ['official-date-detail-link','official-event-table-row','official-event-card','official-detail-link','official-multi-day-card'].includes(evidence.method);
 }
 function isVenueNavigationHref(value){
  const href=String(value||'').trim().toLowerCase();
