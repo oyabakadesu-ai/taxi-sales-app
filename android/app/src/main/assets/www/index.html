@@ -4420,8 +4420,10 @@ function venueEventTimeInfo(source,event){
  const times=venueEventStructuredTimes(source,event);
  const storedStart=event&&event.venue==='Niterra日本特殊陶業市民会館'?String(event.start||event.startTime||''):'';
  const start=storedStart.includes('、')?storedStart:times.start;
- const label=(value,unpublished,listed,invalid)=>value||(invalid?'時刻情報に不整合':(unpublished||!listed?'公式未掲載':'取得失敗'));
- return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false)+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid)+(times.endType==='last-admission'?'（最終入場）':'')+(times.open?'（開場 '+times.open+'）':'');
+ const conflicts=event&&event.timeConflicts||{};
+ const hasConflict=key=>!!(conflicts[key]||(times.timeConflicts&&times.timeConflicts[key]));
+ const label=(value,unpublished,listed,invalid,conflict)=>conflict?'公式情報が不一致':(value||(invalid?'時刻情報に不整合':(unpublished||!listed?'公式未掲載':'取得失敗')));
+ return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false,hasConflict('start'))+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid,hasConflict('end'))+(times.endType==='last-admission'?'（最終入場）':'')+(hasConflict('open')?'（開場：公式情報が不一致）':(times.open?'（開場 '+times.open+'）':''));
 }
 function venueParseMultiDayHtml(html,existing,venue){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
