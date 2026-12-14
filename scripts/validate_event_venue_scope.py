@@ -249,6 +249,9 @@ assert.strictEqual(isTrustedVenueEventRecord(trusted), true);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidenceVersion:2}), false);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,verified:false}}), false);
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.evidence,method:'official-text-line'}}), false, 'old whole-page text fallback evidence must be discarded');
+assert.strictEqual(isTrustedVenueEventRecord({...trusted,title:'Share',venue:'COMTEC PORTBASE',
+  evidence:{...trusted.evidence,title:'Share'}}), false,
+  'legacy cached COMTEC Share records must be discarded');
 console.log('Strict venue evidence tests passed');
 """
 # Fetch the current official Aichi Sky Expo monthly page and test its real HTML DOM.
