@@ -62,6 +62,11 @@ if r"schedule\/single" not in parser or "sourceUrl" not in parser:
     raise SystemExit("Zepp Nagoya detail pages must be parsed using their official schedule detail URL")
 if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8"):
     raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
+java_source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
+if "isVenueEventDetailCandidate" not in java_source or "detailPageFailures" not in java_source:
+    raise SystemExit("Official detail-page selection and per-URL failure diagnostics are required")
+if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_source:
+    raise SystemExit("Official detail-page fetch counts must be returned to the WebView")
 if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.text" in renderer:
     raise SystemExit("Legacy generic parser or text-only fallback is still active")
  
