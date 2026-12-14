@@ -4299,6 +4299,10 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
        add(dates[0],title,node);break;
       }
      });
+     // Zeppの公式一覧では、公演名・日付・OPEN/STARTがカード内に分かれており、
+     // リンク文字列が「READ MORE」やカード全体の長文になる場合がある。
+     // 日付を含む最小カードを見出し単位で解析し、リンク文字列だけに依存しない。
+     scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]');
     }
     break;
    }
