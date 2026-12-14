@@ -4246,8 +4246,12 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      // 主催者・問い合わせ先ではなく、イベント名セルに付記された出演者だけ採用する。
      const suffix=linkedTitle?cellText.slice(cellText.indexOf(linkedTitle)+linkedTitle.length).trim():'';
      const performer=suffix.match(/^[（(]([^（）()]{1,60})[）)]/);
-     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.t   case 'Zepp Nagoya': {
-    // 公式の公演詳細ページは /schedule/single/?rid=...。見出し・出演者・OPEN/STARTを別々に読む。
+     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
+    });
+    scanNodes('article,[class*="event"],[class*="Event"],[class*="schedule"]');
+    break;
+   }
+   case 'Zepp Nagoya': {
     const detailUrl=String(sourceUrl||'');
     if(/\/hall\/nagoya\/schedule\/single\//i.test(detailUrl)){
      const bodyText=textOf(doc.body);
@@ -4263,15 +4267,23 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
        artistSource:doc.body&&doc.body.outerHTML?doc.body.outerHTML:bodyText
       });
      }
+    }else{
+     // 一覧ページでは日付・OPEN/STARTを含む最小カードと公演名リンクを結び付ける。
+     doc.querySelectorAll('a[href]').forEach(a=>{
+      const title=cleanTitle(textOf(a)),href=a.getAttribute('href')||'';
+      if(!isVenueEventTitleCandidate(title,venue)||isVenueNavigationHref(href))return;
+      let node=a;
+      for(let depth=0;node&&node!==doc.body&&depth<5;depth++,node=node.parentElement){
+       const text=textOf(node);if(text.length>650)continue;
+       const dates=dateKeys(text);if(!dates.length||dates.length>3)continue;
+       const eventLinks=Array.from(node.querySelectorAll('a[href]')).filter(link=>isVenueEventTitleCandidate(textOf(link),venue)&&!isVenueNavigationHref(link.getAttribute('href')));
+       if(eventLinks.length!==1||eventLinks[0]!==a)continue;
+       add(dates[0],title,node);break;
+      }
+     });
     }
     break;
    }
-Href(link.getAttribute('href')));
-      if(eventLinks.length!==1||eventLinks[0]!==a)continue;
-      add(dates[0],title,node);break;
-     }
-    });
-    break;
    case 'COMTEC PORTBASE':
     // 公演詳細URL自体に YYYYMMDD が含まれるため、リンク先の日付も使う。
     doc.querySelectorAll('a[href*="/schedule/"]').forEach(a=>{
