@@ -3940,7 +3940,7 @@ function venueMonthContextForNode(node,fallback){
  const headings=Array.from(doc.querySelectorAll('h1,h2,h3,h4,caption,[class*="month"],[class*="Month"]'));
  let context=base;
  headings.forEach(el=>{
-  if(el===node||((el.compareDocumentPosition(node)&4)!==0))return;
+  if(el===node||((el.compareDocumentPosition(node)&4)===0))return;
   const found=read(el.textContent);
   if(found&&found.month>=1&&found.month<=12)context=found;
  });
@@ -4306,7 +4306,7 @@ function venueParseRegisteredVenueHtml(html,venue){
       const context=venueMonthContextForNode(table,yearMonth);
       const dayMatch=textOf(dateCell).match(/^\s*(\d{1,2})日/);
       const dates=dateKeys(textOf(dateCell));
-      const key=dates[0]||(dayMatch&&context.month?validDate(context.year,context.month,dayMatch[1]):'');
+      const key=dayMatch&&context.month?validDate(context.year,context.month,dayMatch[1]):(dates[0]||'');
       let title=textOf(cells[columns.title]||cells[1]);
       if(/^(?:\^|＾|〃)$/.test(title))title=lastTitle;
       else if(title&&/^(?:利用あり|施設点検日|ホール点検日)$/.test(title))lastTitle='';
