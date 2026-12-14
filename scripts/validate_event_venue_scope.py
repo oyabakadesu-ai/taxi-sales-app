@@ -66,6 +66,7 @@ helpers = "\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
+    "localDateString", "venueParseMultiDayHtml",
     "isRecentVenueEventRecord",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
 ))
@@ -101,45 +102,34 @@ assert.strictEqual(venueEventEvidenceHasDate('11月12日 公演名','2026-12-12'
 
 // A parent/child DOM fixture: the month heading precedes the table row,
 // while a later heading belongs to the next month and must be ignored.
-function makeElement(tag,text,children=[]) {
-  const el={tagName:String(tag).toUpperCase(),className:'',_text:text||'',children,parentNode:null,ownerDocument:null};
-  children.forEach(child=>child.parentNode=el);
-  Object.defineProperty(el,'textContent',{get(){return this._text+this.children.map(child=>child.textContent).join('');}});
-  el.querySelectorAll=function(selector){
-    const selectors=selector.split(',').map(value=>value.trim()),found=[];
-    const matches=node=>selectors.some(part=>{
-      if(/^[a-z0-9]+$/i.test(part))return node.tagName.toLowerCase()===part.toLowerCase();
-      if(part==='[class*="month"]')return String(node.className||'').includes('month');
-      if(part==='[class*="Month"]')return String(node.className||'').includes('Month');
-      return false;
-    });
-    const visit=node=>node.children.forEach(child=>{if(matches(child))found.push(child);visit(child);});
-    visit(this);return found;
-  };
-  el.querySelector=function(selector){return this.querySelectorAll(selector)[0]||null;};
-  el.closest=function(selector){
-    let current=this;
-    while(current){if(selector==='table'&&current.tagName==='TABLE')return current;current=current.parentNode;}
-    return null;
-  };
-  el.compareDocumentPosition=function(other){
-    const ordered=[];
-    const visit=node=>{ordered.push(node);node.children.forEach(visit);};
-    visit(this.ownerDocument.documentElement);
-    return ordered.indexOf(other)>ordered.indexOf(this)?4:2;
-  };
-  return el;
+const {JSDOM} = require('jsdom');
+const domFixture = new JSDOM('<main><h2>2026年12月</h2><table><tbody><tr><td>12日 公演名</td><td>会場：Aichi Sky Expo</td></tr></tbody></table><h2>2027年1月</h2></main>');
+const realRow = domFixture.window.document.querySelector('tr');
+assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{year:2026,month:12},
+  'a real jsdom table row must inherit the preceding December heading, not the following January heading');
+
+global.DOMParser = domFixture.window.DOMParser;
+function parseMultiDayFixture(dateText) {
+  const fixture = new JSDOM('<article class="event-card"><h3>冬の音楽フェスティバル</h3><p>'
+    +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/event/123">冬の音楽フェスティバル</a></article>');
+  return venueParseMultiDayHtml(fixture.serialize(),[],'Aichi Sky Expo');
 }
-const priorHeading=makeElement('h2','2026年12月');
-const rowNode=makeElement('tr','',[makeElement('td','12日 公演名')]);
-const tableNode=makeElement('table','',[makeElement('tbody','',[rowNode])]);
-const laterHeading=makeElement('h2','2027年1月');
-const rootNode=makeElement('main','',[priorHeading,tableNode,laterHeading]);
-const documentNode={documentElement:rootNode,querySelectorAll(selector){return rootNode.querySelectorAll(selector);}};
-function attachDocument(node){node.ownerDocument=documentNode;node.children.forEach(attachDocument);}
-attachDocument(rootNode);
-assert.deepStrictEqual(venueMonthContextForNode(rowNode,{year:2026,month:1}),{year:2026,month:12},
-  'a table row must inherit the preceding 2026 December heading, not the following January heading');
+const multiDayDateTexts = [
+  '2026年12月18日～20日',
+  '12月18日～20日',
+  '2026年12月18日～2026年12月20日',
+  '12月18日～12月20日'
+];
+for (const dateText of multiDayDateTexts) {
+  const events = parseMultiDayFixture(dateText);
+  assert.strictEqual(events.length,3,'multi-day parser must expand all 3 days: '+dateText+'; got '+JSON.stringify(events));
+  const parts = events.map(event=>event.dateKey.split('-').map(Number));
+  assert(parts.every(([year,month,day])=>month===12),'expanded dates must remain in December: '+dateText);
+  assert.deepStrictEqual(parts.map(part=>part[2]),[18,19,20],'expanded days must be 18, 19, 20: '+dateText);
+  assert(events.every(event=>event.evidence&&event.evidence.method==='official-multi-day-card'),
+    'each expanded day must retain official multi-day evidence: '+dateText);
+}
+
 
 assert.strictEqual(isRecentVenueEventRecord({verifiedAt:'2026-01-31T00:00:00Z'},Date.parse('2026-02-28T00:00:00Z')),true,
   'January month-end cache remains valid through the clamped February month-end');

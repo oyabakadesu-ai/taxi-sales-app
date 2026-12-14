@@ -4384,7 +4384,8 @@ function venueParseMultiDayHtml(html,existing,venue){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
  const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?)';
- const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*'+token,'g');
+ const dayOnly='([0-3]?\\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?';
+ const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:'+token+'|'+dayOnly+')','g');
  const parseToken=(value,yearHint)=>{
   const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(][日月火水木金土祝][)）])?$/);
   if(!m)return null;
@@ -4408,7 +4409,18 @@ function venueParseMultiDayHtml(html,existing,venue){
   let match,rangeFound=false;
   while((match=rangeRe.exec(text))){
    const startToken=match[1],endToken=match[5],startYear=match[2]?Number(match[2]):undefined;
-   const from=parseToken(startToken,startYear),to=parseToken(endToken,startYear||(from&&from.getFullYear()));
+   const from=parseToken(startToken,startYear);
+   let to=endToken?parseToken(endToken,Number(match[6])||startYear||(from&&from.getFullYear())):null;
+   // 「12月18日～20日」の終了日は、開始日と同じ月・年として扱う。
+   if(!endToken&&match[9]&&from){
+    const endDay=Number(match[9]);
+    to=new Date(from.getFullYear(),from.getMonth(),endDay);
+    if(to.getMonth()!==from.getMonth()||to.getDate()!==endDay)to=null;
+    if(to&&to<from){
+     to=new Date(from.getFullYear(),from.getMonth()+1,endDay);
+     if(to.getDate()!==endDay)to=null;
+    }
+   }
    if(!from||!to)continue;
    if(to<from&&to.getMonth()<from.getMonth())to.setFullYear(to.getFullYear()+1);
    const span=Math.round((to-from)/86400000);if(span<0||span>30)continue;
