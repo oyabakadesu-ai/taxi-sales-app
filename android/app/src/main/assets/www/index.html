@@ -4804,12 +4804,16 @@ let nagoyaEventsActiveRequestId='';
 let nagoyaEventsRequestSequence=0;
 let nagoyaVenueEventPartialResults=[];
 const EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000;
-const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;
+// 保存済みイベントの鮮度は固定日数ではなく、確認日時から1暦月で判定する。
+// 月末をまたぐ場合は翌月末日に丸める（1/31 → 2/28 または 2/29）。
 function isRecentVenueEventRecord(event,now){
  if(now===undefined)now=Date.now();
  const verifiedAt=Date.parse(event&&event.verifiedAt||'');
- const age=now-verifiedAt;
- return Number.isFinite(verifiedAt)&&age>=0&&age<=EVENT_RECORD_CACHE_MAX_AGE_MS;
+ if(!Number.isFinite(verifiedAt)||verifiedAt>now)return false;
+ const expiry=new Date(verifiedAt),originalDay=expiry.getUTCDate();
+ expiry.setUTCMonth(expiry.getUTCMonth()+1);
+ if(expiry.getUTCDate()!==originalDay)expiry.setUTCDate(0);
+ return now<=expiry.getTime();
 }
 function localEventMonthKey(date=new Date()){
  return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');
@@ -4839,7 +4843,7 @@ function loadEventCalendarCache(){
    tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
     const verifiedAt=x.verifiedAt||sourceSavedAt.get(x.venue)||'';
     const record={...x,verifiedAt};
-    return {...record,stale:!isRecentVenueEventRecord(x)||!!x.stale};
+    return {...record,stale:!isRecentVenueEventRecord(record)||!!x.stale};
    }).filter(x=>venueEventDateAllowed(x,x.venue))
     .map(x=>{
      const category=eventCategory(x.title,x.venue);
