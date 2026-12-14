@@ -41,6 +41,8 @@ if "if(!freshPage){" not in renderer or "if(!freshPage&&page&&page.error)" in re
     raise SystemExit("Missing venue responses must also fall back to the previous official cache")
 if "Array.isArray(activePage.detailPages)" not in renderer or "venueParseRegisteredVenueHtml(detail.html,source.venue)" not in renderer:
     raise SystemExit("Official venue detail pages must also be parsed for event dates and titles")
+if "Array.isArray(activePage.detailPages)" not in renderer[renderer.find("parseFallback++"):]:
+    raise SystemExit("Cached official detail pages must be reparsed when a fresh page has no usable events")
 if renderer.count("venueParseMultiDayHtml(activePage.html,events,source.venue)") < 2:
     raise SystemExit("Fresh and cached multi-day HTML parsing must receive its registered venue")
 if renderer.count("venueParseMultiDayHtml(activePage.text,events,source.venue)") < 2:
