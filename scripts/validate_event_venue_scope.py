@@ -136,6 +136,8 @@ for (const title of [
   'Zeppがアパレルブランド「ZPZP」を始動！','冬季休館のお知らせ'
 ]) assert.strictEqual(isVenueEventTitleCandidate(title,'Zepp Nagoya'), false, 'noise must be rejected: '+title);
 assert.strictEqual(isVenueEventTitleCandidate('M!LK ARENA TOUR 2026-2027','Aichi Sky Expo'), true);
+assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'), false,
+  'social share links must not be treated as COMTEC events');
 assert.strictEqual(isVenueEventTitleCandidate('イベント公式HPへ','Aichi Sky Expo'), false,
   'official website CTA must not be treated as a second event title');
 assert.strictEqual(venueEventEvidenceHasDate('2026年12月12日(土)','2026-12-12'), true);
