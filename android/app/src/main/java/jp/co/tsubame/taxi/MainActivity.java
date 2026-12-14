@@ -766,10 +766,12 @@ public class MainActivity extends Activity {
     }
     private String classifyVenueDetailFailure(String message){
       String value=message==null?"":message;
-      if(value.matches("(?is).*HTTP\\s+403.*"))return "アクセス拒否（403）";
+      if(value.matches("(?is).*HTTP\\s+401.*"))return "認証が必要（401）";
+      if(value.matches("(?is).*HTTP\\s+403.*"))return "アクセス制限（403）";
       if(value.matches("(?is).*HTTP\\s+404.*"))return "ページ不存在（404）";
+      if(value.matches("(?is).*HTTP\\s+410.*"))return "ページ公開終了（410）";
       if(value.matches("(?is).*HTTP\\s+429.*"))return "アクセス頻度制限（429）";
-      if(value.contains("転送先ドメイン"))return "許可外ドメインへの転送";
+      if(value.contains("許可されていません")||value.contains("許可外"))return "許可リスト対象外の公式リンク先";
       if(value.contains("HTTPS以外"))return "HTTPS以外への転送";
       if(value.contains("転送回数"))return "転送ループ/上限超過";
       if(value.contains("タイムアウト")||value.toLowerCase(java.util.Locale.ROOT).contains("timeout"))return "タイムアウト";
@@ -779,20 +781,20 @@ public class MainActivity extends Activity {
     }
     // 個別詳細ページは会場一覧より応答が遅い場合があるため、短い一時障害だけ1回再試行する。
     // 403/404など恒久的な拒否・不存在は再試行せず、取得失敗として正直に記録する。
-    private String downloadVenueDetailHtml(String address) throws IOException {
+    private String downloadVenueDetailHtml(String address,String referer) throws IOException {
       IOException lastError=null;
       for(int attempt=0;attempt<2;attempt++){
         try{
-          return downloadVenueHtml(address,8000,10000);
+          return downloadVenueHtml(address,10000,15000,referer);
         }catch(IOException error){
           lastError=error;
           String message=error.getMessage()==null?"":error.getMessage();
           if(message.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")||
-             message.contains("転送先ドメインが許可されていません")||
+             message.contains("許可されていません")||
              message.contains("HTTPS以外への接続")||
              message.contains("ページが大きすぎます"))throw error;
           if(attempt==0){
-            try{Thread.sleep(800);}
+            try{Thread.sleep(message.matches("(?is).*HTTP\\s+429.*")?1800:900);}
             catch(InterruptedException interrupted){
               Thread.currentThread().interrupt();
               throw new IOException("詳細ページの再試行が中断されました",interrupted);
@@ -807,7 +809,7 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
-        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
         for(int i=0;i<pages.length;i++){
           final int index=i;
           new Thread(() -> {
@@ -860,21 +862,28 @@ public class MainActivity extends Activity {
               }
               java.util.ArrayList<String> orderedDetailUrls=new java.util.ArrayList<>(detailUrls);
               java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
-              java.util.ArrayList<Long> detailStartedAt=new java.util.ArrayList<>();
+              java.util.ArrayList<java.util.concurrent.atomic.AtomicLong> detailStartedAt=new java.util.ArrayList<>();
+              java.util.ArrayList<Long> detailQueuedAt=new java.util.ArrayList<>();
               for(String detailUrl:orderedDetailUrls){
-                detailStartedAt.add(System.currentTimeMillis());
+                java.util.concurrent.atomic.AtomicLong startedAt=new java.util.concurrent.atomic.AtomicLong(0L);
+                detailStartedAt.add(startedAt);
+                detailQueuedAt.add(System.currentTimeMillis());
                 final String requestedDetailUrl=detailUrl;
+                final String sourceReferer=pages[index][1];
                 detailFutures.add(detailExecutor.submit(() -> {
+                  startedAt.set(System.currentTimeMillis());
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl));
+                  detail.put("requestedUrl",requestedDetailUrl);
+                  detail.put("referer",sourceReferer);
+                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl,sourceReferer));
                   return detail;
                 }));
               }
               for(int detailIndex=0;detailIndex<detailFutures.size();detailIndex++){
                 java.util.concurrent.Future<org.json.JSONObject> future=detailFutures.get(detailIndex);
                 try{
-                  detailPages.put(future.get(40,java.util.concurrent.TimeUnit.SECONDS));
+                  detailPages.put(future.get(125,java.util.concurrent.TimeUnit.SECONDS));
                 }catch(Exception detailError){
                   future.cancel(true);
                   try{
@@ -885,13 +894,15 @@ public class MainActivity extends Activity {
                     failure.put("venue",pages[index][0]);
                     failure.put("url",failedUrl);
                     failure.put("requestedUrl",failedUrl);
-                    failure.put("failureStage","詳細ページ取得");
-                    failure.put("errorType",classifyVenueDetailFailure(failureMessage));
-                    failure.put("error",failureMessage);
-                    failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
+                    long taskStartedAt=detailStartedAt.get(detailIndex).get();
+                    boolean taskStarted=taskStartedAt>0L;
+                    failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち");
+                    failure.put("errorType",taskStarted?classifyVenueDetailFailure(failureMessage):"処理待ちタイムアウト");
+                    failure.put("error",taskStarted?failureMessage:"詳細ページ取得処理が混雑し、通信開始前に待ち時間上限へ達しました");
+                    failure.put("attempts",!taskStarted?0:failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
                     java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\s+(\\d{3})").matcher(failureMessage);
                     if(httpMatcher.find())failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)));
-                    failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)));
+                    failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-(taskStarted?taskStartedAt:detailQueuedAt.get(detailIndex))));
                     detailFailures.put(failure);
                   }catch(Exception ignored){}
                 }
@@ -1151,6 +1162,10 @@ public class MainActivity extends Activity {
   }
 
   private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs) throws IOException {
+    return downloadVenueHtml(address,connectTimeoutMs,readTimeoutMs,null);
+  }
+
+  private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     HttpURLConnection c=null;
     try{
@@ -1162,6 +1177,7 @@ public class MainActivity extends Activity {
         c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
         c.setRequestProperty("Accept","text/html,application/xhtml+xml");
         c.setRequestProperty("Accept-Language","ja,en-US;q=0.9,en;q=0.8");
+        if(referer!=null&&!referer.trim().isEmpty())c.setRequestProperty("Referer",referer);
         c.setRequestProperty("Cache-Control","no-cache");
         int code=c.getResponseCode();
         if(code==301||code==302||code==303||code==307||code==308){
