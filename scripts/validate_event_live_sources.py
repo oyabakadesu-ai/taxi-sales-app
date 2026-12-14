@@ -50,15 +50,15 @@ def check_source(venue, url, signatures):
     if parsed.scheme != "https" or not parsed.netloc:
         stop(f"Invalid non-HTTPS official source configured for {venue}: {url}")
     request = Request(url, headers={
-        "User-Agent": "TsubameTaxiOfficialEventValidation/1.1 (+https://github.com/oyabakadesu-ai/taxi-sales-app)",
+        "User-Agent": "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
         "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "ja,en;q=0.8",
+        "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
     })
     response = None
     error = None
     for attempt in range(2):
         try:
-            response = urlopen(request, timeout=12)
+            response = urlopen(request, timeout=25)
             break
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
             error = exc
@@ -113,7 +113,8 @@ actual = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", registry.group(1))
 if actual != [(name, url) for name, url, _ in EXPECTED]:
     stop("The app's nine official source URLs differ from the live-test allowlist")
 
-with ThreadPoolExecutor(max_workers=len(EXPECTED)) as pool:
+# Match the Android bridge's bounded three-venue source-fetch concurrency.
+with ThreadPoolExecutor(max_workers=3) as pool:
     futures = [pool.submit(check_source, venue, url, signatures) for venue, url, signatures in EXPECTED]
     checked = [future.result() for future in futures]
 

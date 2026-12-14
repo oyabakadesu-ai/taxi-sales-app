@@ -1,9 +1,9 @@
 {
-  "version": "1.9.261",
-  "versionName": "1.9.261",
-  "versionCode": 347,
-  "updatedAt": "2026-12-14",
-  "releaseNotes": "公式イベント情報の読み取り修正。会場別詳細ページの情報取得、開場・開演などの時刻照合、矛盾・取得失敗の明示、古い保存情報の保持を改善。",
-  "htmlSha256": "8c50a21f7d8fd3db4c861a0a31a5af8f495d7711c8990d4177c3cb7d3385abc1",
+  "version": "1.9.266",
+  "versionName": "1.9.266",
+  "versionCode": 352,
+  "updatedAt": "2026-12-15",
+  "releaseNotes": "イベント取得の通信負荷・アクセス制限対策、端末内キャッシュ修復、公式出演者ページの取得・選択・ナビ項目除外を改善。",
+  "htmlSha256": "5963444762923cab7ba1a2505dba0f07618a670bcf3ee8f2ef67de326e69b190",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }

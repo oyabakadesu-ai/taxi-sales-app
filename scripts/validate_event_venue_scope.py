@@ -72,6 +72,11 @@ if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_
 download_start = java_source.find("private boolean isAllowedVenueEventDownloadHost")
 download_end = java_source.find("\n  // 地下鉄全線", download_start)
 download_allowlist = java_source[download_start:download_end]
+detail_download_start = java_source.find("private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer)")
+detail_download_end = java_source.find("private boolean isAllowedVenueEventDownloadHost", detail_download_start)
+detail_downloader = java_source[detail_download_start:detail_download_end]
+if 'Chrome/120.0.0.0 Mobile Safari/537.36' not in detail_downloader or 'setRequestProperty("Referer",referer)' not in detail_downloader:
+    raise SystemExit("Official event detail requests must use browser headers and the source page as Referer")
 for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardgame.com",
                "mineralfesta.info", "sundayfolk.com", "hazkycarmusicevent.com",
                "japan-mba.org", "nmixxjapan.com"):
@@ -88,6 +93,10 @@ if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
     raise SystemExit("Vanterin Dome parser must pass the matched date/time row into time extraction")
 
 cache_loader = extract_function("loadEventCalendarCache")
+if "const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';" not in html:
+    raise SystemExit("Persistent event cache storage key must be defined in the app")
+if "s.setDomStorageEnabled(true);" not in java:
+    raise SystemExit("Android WebView DOM storage must be enabled for persistent event cache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
 # Keep the one-calendar-month boundary and month-end clamp covered by the executable Node assertions.
@@ -106,7 +115,8 @@ registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\[[\s\S]*?\]);"
 if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
-helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "\n".join(extract_function(name) for name in (
+cache_globals = "const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1'; let tsubameEventRecords=[];"
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + cache_globals + "\n" + "\n".join(extract_function(name) for name in (
     "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
@@ -114,7 +124,7 @@ helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registr
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
     "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail",
     "normalizeVenueClock", "venueTimeCapture", "venueWinterSportsTimes", "venueEventStructuredTimes",
-    "venueEventArtistNames", "venueParseRegisteredVenueHtml"
+    "venueEventArtistNames", "venueParseRegisteredVenueHtml", "eventCategory", "eventPriorityScore", "loadEventCalendarCache"
 ))
 parser_source = parser
 if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
@@ -179,6 +189,26 @@ const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
   'Port Messe official multi-day event must expand to both dated records');
+
+// Port Messe organizer detail pages may link to a separate official artist page.
+const merryArtistFixture = new (require('jsdom').JSDOM)(
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
+  +'<p>2026年12月19日(土) ポートメッセなごや OPEN 9:00 START 11:00</p>'
+  +'<h2>ARTIST</h2><ul class="artist-list"><li><a href="https://www.aimyong.net/">あいみょん</a></li>'
+  +'<li><a href="https://www.kishidan.com/">氣志團</a></li></ul></body></html>');
+const merryEvent = {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'};
+const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),merryEvent);
+assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團'),
+  'Port Messe linked official artist page must expose performer names');
+const merryHomeFixture = new (require('jsdom').JSDOM)(
+  '<html><body><nav><a>ARTIST</a><a>TICKET</a><a>ACCESS</a></nav>'
+  +'<h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日(土) OPEN 9:00 START 11:00</p></body></html>');
+const merrySelected = venueFindEventDetailPage([
+  {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
+  {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
+],merryEvent);
+assert(merrySelected && merrySelected.url.endsWith('/artist.html'),
+  'detail selection must prefer the official page with actual performer names over a navigation-only page');
 
 // 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
 
@@ -374,6 +404,33 @@ assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.ev
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,title:'Share',venue:'COMTEC PORTBASE',
   evidence:{...trusted.evidence,title:'Share'}}),false,
   'legacy cached COMTEC Share records must be discarded');
+// Persistent localStorage cache: save, reload after a simulated app restart, and mark expired records stale.
+const cacheValues = new Map();
+global.localStorage = {
+  getItem:key => cacheValues.has(key) ? cacheValues.get(key) : null,
+  setItem:(key,value) => cacheValues.set(key,String(value))
+};
+const cacheVerifiedAt = new Date(Date.now()-24*60*60*1000).toISOString();
+const cacheRecord = {
+  dateKey:'2026-12-16',title:'M!LK ARENA TOUR 2026-2027',venue:'Aichi Sky Expo',
+  evidenceVersion:3,verifiedAt:cacheVerifiedAt,
+  evidence:{version:1,method:'official-event-card',dateKey:'2026-12-16',title:'M!LK ARENA TOUR 2026-2027',verified:true}
+};
+cacheValues.set(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify([cacheRecord]));
+cacheValues.set('tsubame_nagoya_venue_events_v1',JSON.stringify([{venue:'Aichi Sky Expo',savedAt:cacheVerifiedAt}]));
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'verified event cache must load from localStorage');
+assert.strictEqual(tsubameEventRecords[0].stale,false,'fresh verified cache must not be marked stale');
+tsubameEventRecords=[];
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'event cache must restore after simulated app restart');
+cacheRecord.verifiedAt=new Date(Date.now()-62*24*60*60*1000).toISOString();
+cacheValues.set(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify([cacheRecord]));
+tsubameEventRecords=[];
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'expired verified events remain available as fallback');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'expired verified events must be marked stale');
+console.log('Persistent event cache save/reload/expiry tests passed');
 console.log('Strict venue evidence tests passed');
 """
 # Fetch the current official Aichi Sky Expo monthly page and test its real HTML DOM.
@@ -428,10 +485,22 @@ for required in (
     'if("クロコくんホール".equals(venue))',
     'if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue))',
     'failure.put("requestedUrl",failedUrl)',
-    'failure.put("errorType",classifyVenueDetailFailure(failureMessage))',
-    'failure.put("failureStage","詳細ページ取得")',
+    'failure.put("errorType",taskStarted?classifyVenueDetailFailure(failureMessage):"処理待ちタイムアウト")',
+    'failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち")',
     'failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)))',
-    'failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)))',
+    'failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-(taskStarted?taskStartedAt:detailQueuedAt.get(detailIndex))))',
+    'failure.put("referer",pages[index][1])',
+    'venueExecutor=java.util.concurrent.Executors.newFixedThreadPool(3)',
+    'venueExecutor.submit(() -> {',
+    'venueExecutor.shutdownNow();',
+    'nestedDetailReferers',
+    '出演者・タイムテーブル関連ページ',
+    'ARTISTS?|出演者一覧|出演アーティスト',
+    'newFixedThreadPool(4)',
+    '公式サイトのアクセス制限ページ（ボット対策）を受信しました',
+    'detailBatchDeadline=System.currentTimeMillis()+125000L',
+    'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)',
+    'downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)',
 ):
     if required not in java:
         raise SystemExit("Android venue-specific detail reader/diagnostic contract missing: " + required)

@@ -102,7 +102,19 @@ const winter = venueEventStructuredTimes(
 assert.deepStrictEqual([winter.start,winter.end,winter.endType],["15:00","20:00","last-admission"],
   "Winter Sports numeric time range must be extracted and retain its last-admission meaning");
 
-console.log("Official event time extraction regression tests passed");
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.cleanEventDisplayTitle(
+ "2026 12.19 SAT 天月-あまつき- 天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』 [OPEN] 16:30 [START] 17:00 [PRICE] 指定席/ ¥7,700 [お問合せ] UTAGEカスタマーセンター READ MORE"
+), "天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』",
+ "title must exclude date, duplicate artist, times, price, inquiry and read-more text");
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.cleanEventDisplayTitle(
+ "BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis"
+), "BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis",
+ "normal event title must be preserved");
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.decodeEventDisplayText(
+ "天月 &#91;OPEN&#93; 16:30 &amp; LIVE"
+), "天月 [OPEN] 16:30 & LIVE",
+ "HTML entities must be decoded");
+console.log("Official event time and minimal display-title regression tests passed");
 """
 subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
 print("Official event time extraction helpers and representative venue fixtures validated")

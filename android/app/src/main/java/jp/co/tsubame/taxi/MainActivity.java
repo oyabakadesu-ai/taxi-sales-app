@@ -766,10 +766,13 @@ public class MainActivity extends Activity {
     }
     private String classifyVenueDetailFailure(String message){
       String value=message==null?"":message;
-      if(value.matches("(?is).*HTTP\\s+403.*"))return "アクセス拒否（403）";
+      if(value.matches("(?is).*HTTP\\s+401.*"))return "認証が必要（401）";
+      if(value.matches("(?is).*HTTP\\s+403.*"))return "アクセス制限（403）";
       if(value.matches("(?is).*HTTP\\s+404.*"))return "ページ不存在（404）";
+      if(value.matches("(?is).*HTTP\\s+410.*"))return "ページ公開終了（410）";
       if(value.matches("(?is).*HTTP\\s+429.*"))return "アクセス頻度制限（429）";
-      if(value.contains("転送先ドメイン"))return "許可外ドメインへの転送";
+      if(value.contains("アクセス制限ページ")||value.contains("ボット対策"))return "アクセス制限（ボット対策）";
+      if(value.contains("許可されていません")||value.contains("許可外"))return "許可リスト対象外の公式リンク先";
       if(value.contains("HTTPS以外"))return "HTTPS以外への転送";
       if(value.contains("転送回数"))return "転送ループ/上限超過";
       if(value.contains("タイムアウト")||value.toLowerCase(java.util.Locale.ROOT).contains("timeout"))return "タイムアウト";
@@ -779,20 +782,21 @@ public class MainActivity extends Activity {
     }
     // 個別詳細ページは会場一覧より応答が遅い場合があるため、短い一時障害だけ1回再試行する。
     // 403/404など恒久的な拒否・不存在は再試行せず、取得失敗として正直に記録する。
-    private String downloadVenueDetailHtml(String address) throws IOException {
+    private String downloadVenueDetailHtml(String address,String referer) throws IOException {
       IOException lastError=null;
       for(int attempt=0;attempt<2;attempt++){
         try{
-          return downloadVenueHtml(address,8000,10000);
+          return downloadVenueHtml(address,10000,15000,referer);
         }catch(IOException error){
           lastError=error;
           String message=error.getMessage()==null?"":error.getMessage();
           if(message.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")||
-             message.contains("転送先ドメインが許可されていません")||
+             message.contains("許可されていません")||
+             message.contains("アクセス制限ページ")||
              message.contains("HTTPS以外への接続")||
              message.contains("ページが大きすぎます"))throw error;
           if(attempt==0){
-            try{Thread.sleep(800);}
+            try{Thread.sleep(message.matches("(?is).*HTTP\\s+429.*")?1800:900);}
             catch(InterruptedException interrupted){
               Thread.currentThread().interrupt();
               throw new IOException("詳細ページの再試行が中断されました",interrupted);
@@ -807,10 +811,11 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
+        final java.util.concurrent.ExecutorService venueExecutor=java.util.concurrent.Executors.newFixedThreadPool(3);
         final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
         for(int i=0;i<pages.length;i++){
           final int index=i;
-          new Thread(() -> {
+          venueExecutor.submit(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html;
@@ -860,21 +865,30 @@ public class MainActivity extends Activity {
               }
               java.util.ArrayList<String> orderedDetailUrls=new java.util.ArrayList<>(detailUrls);
               java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
-              java.util.ArrayList<Long> detailStartedAt=new java.util.ArrayList<>();
+              java.util.ArrayList<java.util.concurrent.atomic.AtomicLong> detailStartedAt=new java.util.ArrayList<>();
+              java.util.ArrayList<Long> detailQueuedAt=new java.util.ArrayList<>();
               for(String detailUrl:orderedDetailUrls){
-                detailStartedAt.add(System.currentTimeMillis());
+                java.util.concurrent.atomic.AtomicLong startedAt=new java.util.concurrent.atomic.AtomicLong(0L);
+                detailStartedAt.add(startedAt);
+                detailQueuedAt.add(System.currentTimeMillis());
                 final String requestedDetailUrl=detailUrl;
+                final String sourceReferer=pages[index][1];
                 detailFutures.add(detailExecutor.submit(() -> {
+                  startedAt.set(System.currentTimeMillis());
                   org.json.JSONObject detail=new org.json.JSONObject();
                   detail.put("url",requestedDetailUrl);
-                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl));
+                  detail.put("requestedUrl",requestedDetailUrl);
+                  detail.put("referer",sourceReferer);
+                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl,sourceReferer));
                   return detail;
                 }));
               }
+              final long detailBatchDeadline=System.currentTimeMillis()+125000L;
               for(int detailIndex=0;detailIndex<detailFutures.size();detailIndex++){
                 java.util.concurrent.Future<org.json.JSONObject> future=detailFutures.get(detailIndex);
                 try{
-                  detailPages.put(future.get(40,java.util.concurrent.TimeUnit.SECONDS));
+                  long remainingWait=Math.max(1L,detailBatchDeadline-System.currentTimeMillis());
+                  detailPages.put(future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS));
                 }catch(Exception detailError){
                   future.cancel(true);
                   try{
@@ -885,28 +899,99 @@ public class MainActivity extends Activity {
                     failure.put("venue",pages[index][0]);
                     failure.put("url",failedUrl);
                     failure.put("requestedUrl",failedUrl);
-                    failure.put("failureStage","詳細ページ取得");
+                    failure.put("referer",pages[index][1]);
+                    long taskStartedAt=detailStartedAt.get(detailIndex).get();
+                    boolean taskStarted=taskStartedAt>0L;
+                    failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち");
+                    failure.put("errorType",taskStarted?classifyVenueDetailFailure(failureMessage):"処理待ちタイムアウト");
+                    failure.put("error",taskStarted?failureMessage:"詳細ページ取得処理が混雑し、通信開始前に待ち時間上限へ達しました");
+                    failure.put("attempts",!taskStarted?0:failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
+                    java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\s+(\\d{3})").matcher(failureMessage);
+                    if(httpMatcher.find())failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)));
+                    failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-(taskStarted?taskStartedAt:detailQueuedAt.get(detailIndex))));
+                    detailFailures.put(failure);
+                  }catch(Exception ignored){}
+                }
+              }
+              // 詳細ページから、出演者・タイムテーブルを示す公式サブページも1段だけ追跡する。
+              // 例：Port Messe → MERRY ROCK公式ページ → ARTISTページ。
+              java.util.LinkedHashMap<String,String> nestedDetailReferers=new java.util.LinkedHashMap<>();
+              for(int parentIndex=0;parentIndex<detailPages.length()&&nestedDetailReferers.size()<4;parentIndex++){
+                org.json.JSONObject parent=detailPages.optJSONObject(parentIndex);
+                if(parent==null)continue;
+                String parentHtml=parent.optString("html","");
+                String parentAddress=parent.optString("url","");
+                if(parentHtml.isEmpty()||parentAddress.isEmpty())continue;
+                try{
+                  URL parentBase=new URL(parentAddress);
+                  java.util.regex.Matcher nestedMatcher=java.util.regex.Pattern
+                    .compile("(?is)<a\\b[^>]*href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"][^>]*>(.*?)</a>")
+                    .matcher(parentHtml);
+                  while(nestedMatcher.find()&&nestedDetailReferers.size()<4){
+                    String label=nestedMatcher.group(2).replaceAll("(?is)<[^>]+>"," ").replace("&nbsp;"," ").replace("&amp;","&").replaceAll("\\s+"," ").trim();
+                    if(!label.matches("(?is).*(?:ARTISTS?|出演者一覧|出演アーティスト|出演者|LINE\\s*UP|TIME\\s*TABLE|タイムテーブル).*"))continue;
+                    String href=nestedMatcher.group(1).replace("&amp;","&").trim();
+                    if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
+                    URL nestedUrl=new URL(parentBase,href);
+                    if(!"https".equalsIgnoreCase(nestedUrl.getProtocol()))continue;
+                    if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),nestedUrl.getHost()))continue;
+                    String nestedAddress=nestedUrl.toString();
+                    if(detailUrls.contains(nestedAddress)||nestedDetailReferers.containsKey(nestedAddress))continue;
+                    nestedDetailReferers.put(nestedAddress,parentAddress);
+                  }
+                }catch(Exception ignored){}
+              }
+              java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> nestedFutures=new java.util.ArrayList<>();
+              java.util.ArrayList<String> nestedAddresses=new java.util.ArrayList<>(nestedDetailReferers.keySet());
+              for(String nestedAddress:nestedAddresses){
+                final String requestedNestedUrl=nestedAddress;
+                final String nestedReferer=nestedDetailReferers.get(nestedAddress);
+                nestedFutures.add(detailExecutor.submit(() -> {
+                  org.json.JSONObject nested=new org.json.JSONObject();
+                  nested.put("url",requestedNestedUrl);
+                  nested.put("requestedUrl",requestedNestedUrl);
+                  nested.put("referer",nestedReferer);
+                  nested.put("pageRole","出演者・タイムテーブル関連ページ");
+                  nested.put("html",downloadVenueDetailHtml(requestedNestedUrl,nestedReferer));
+                  return nested;
+                }));
+              }
+              final long nestedDeadline=System.currentTimeMillis()+15000L;
+              for(int nestedIndex=0;nestedIndex<nestedFutures.size();nestedIndex++){
+                try{
+                  long remainingWait=Math.max(1L,nestedDeadline-System.currentTimeMillis());
+                  detailPages.put(nestedFutures.get(nestedIndex).get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS));
+                }catch(Exception nestedError){
+                  nestedFutures.get(nestedIndex).cancel(true);
+                  try{
+                    Throwable cause=nestedError.getCause()==null?nestedError:nestedError.getCause();
+                    String failureMessage=cause.getClass().getSimpleName()+(cause.getMessage()==null?"":": "+cause.getMessage());
+                    String failedUrl=nestedAddresses.get(nestedIndex);
+                    org.json.JSONObject failure=new org.json.JSONObject();
+                    failure.put("venue",pages[index][0]);
+                    failure.put("url",failedUrl);
+                    failure.put("requestedUrl",failedUrl);
+                    failure.put("referer",nestedDetailReferers.get(failedUrl));
+                    failure.put("failureStage","出演者・タイムテーブル関連ページ取得");
                     failure.put("errorType",classifyVenueDetailFailure(failureMessage));
                     failure.put("error",failureMessage);
                     failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
-                    java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\s+(\\d{3})").matcher(failureMessage);
-                    if(httpMatcher.find())failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)));
-                    failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)));
                     detailFailures.put(failure);
                   }catch(Exception ignored){}
                 }
               }
               item.put("detailPages",detailPages);
-              item.put("detailPageCandidates",orderedDetailUrls.size());
+              item.put("detailPageCandidates",orderedDetailUrls.size()+nestedDetailReferers.size());
               item.put("detailPageFetched",detailPages.length());
               item.put("detailPageFailures",detailFailures);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }
             results[index]=item;latch.countDown();
-          }).start();
+          });
         }
-        try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        try{latch.await(145,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        venueExecutor.shutdownNow();
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
@@ -1099,7 +1184,7 @@ public class MainActivity extends Activity {
       if(!allowed)throw new IOException("許可されていないクルーズ情報源です");
       HttpURLConnection c=(HttpURLConnection)parsed.openConnection();
       c.setInstanceFollowRedirects(true);c.setConnectTimeout(8000);c.setReadTimeout(10000);
-      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+      c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
       c.setRequestProperty("Accept","text/html,application/xhtml+xml");
       try{
         int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
@@ -1151,6 +1236,10 @@ public class MainActivity extends Activity {
   }
 
   private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs) throws IOException {
+    return downloadVenueHtml(address,connectTimeoutMs,readTimeoutMs,null);
+  }
+
+  private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer) throws IOException {
     java.net.URL parsed=new java.net.URL(address);
     HttpURLConnection c=null;
     try{
@@ -1159,9 +1248,10 @@ public class MainActivity extends Activity {
         if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
         c=(HttpURLConnection)parsed.openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         c.setRequestProperty("Accept","text/html,application/xhtml+xml");
         c.setRequestProperty("Accept-Language","ja,en-US;q=0.9,en;q=0.8");
+        if(referer!=null&&!referer.trim().isEmpty())c.setRequestProperty("Referer",referer);
         c.setRequestProperty("Cache-Control","no-cache");
         int code=c.getResponseCode();
         if(code==301||code==302||code==303||code==307||code==308){
@@ -1204,6 +1294,8 @@ public class MainActivity extends Activity {
       try{charset=charsetName==null?java.nio.charset.StandardCharsets.UTF_8:java.nio.charset.Charset.forName(charsetName);}
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform|cloudflare ray id|checking your browser|verify you are human|人間であることを確認|アクセスを拒否)").matcher(html).find())
+        throw new IOException("公式サイトのアクセス制限ページ（ボット対策）を受信しました");
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;

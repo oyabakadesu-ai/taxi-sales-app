@@ -2,7 +2,7 @@
 <!-- Android 1.9.229 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.261 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.266 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -4154,7 +4154,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
    }
    return [...new Set(found.filter(Boolean))];
   };
-  const cleanTitle=value=>String(value||'').replace(/\s+/g,' ').replace(/^(?:催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名|イベント名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();
+   const cleanTitle=value=>{const reader=window.TSUBAME_INFORMATION_READER;const decoded=reader&&reader.cleanEventDisplayTitle?reader.cleanEventDisplayTitle(value):String(value||'').replace(/\s+/g,' ').trim();return decoded.replace(/^(?:催物名(?:称)?|イベント名|催事名|公演名|催物名称|イベント|公演)\s*[|｜:：]?\s*/,'').trim();};
   const titleOf=(node,cells)=>{
    const candidates=[];
    if(cells&&cells.length>1)candidates.push(textOf(cells[1]));
@@ -4674,7 +4674,8 @@ function venueEventTitleMatchScore(source,title){
  const normalize=value=>String(value||'').normalize('NFKC').replace(/システムインテグレーション/g,'SI').toLowerCase().replace(/[\s　、。，．・：:;；!！?？「」『』（）()\[\]【】〈〉《》'"’“”〜～ー‐‑–—_／/]/g,'');
  const parts=String(title||'').split(/[／/]/).map(normalize).filter(x=>x.length>=4);
  const raw=String(source||'');
- const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
+  const reader=window.TSUBAME_INFORMATION_READER;
+  const plain=reader&&reader.decodeEventDisplayText?reader.decodeEventDisplayText(raw):String(raw||'').replace(/\s+/g,' ').trim();
  const candidates=[plain,...Array.from(raw.matchAll(/<(?:h1|h2|h3|title)[^>]*>([\s\S]*?)<\/(?:h1|h2|h3|title)>/gi),m=>m[1].replace(/<[^>]+>/g,' '))].map(normalize).filter(x=>x.length>=4);
  let best=0;
  for(const part of parts){
@@ -4719,7 +4720,8 @@ function venueFindEventDetailPage(detailPages,event){
    // イベント名が完全一致する場合だけ時刻取得候補として許可する。
    if(venueTextHasExplicitDate(text)&&!dateMatch)return;
    if(!dateMatch&&titleScore<1)return;
-   const score=titleScore*10+(dateMatch?3:0)+(timeMarkerForDetail(text)?2:0)+(detail.url?1:0);
+   const artistScore=venueEventArtistNames(raw,{title,dateKey,venue})?4:0;
+   const score=titleScore*10+(dateMatch?3:0)+(timeMarkerForDetail(text)?2:0)+artistScore+(detail.url?1:0);
    if(score>bestScore){best=detail;bestScore=score;}
   }catch(e){}
  });
@@ -4832,6 +4834,7 @@ function eventCancellationStatus(source,title){
  }
  return '';
 }
+const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 function loadEventCalendarCache(){
  try{
   const value=JSON.parse(localStorage.getItem(EVENT_CALENDAR_STORAGE_KEY)||'[]');
@@ -4888,8 +4891,9 @@ function venueEventArtistNames(source,event){
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
    const clean=String(name||'').replace(/\s+/g,' ').trim();
-   const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金)/i;
-   if(clean&&clean.length<=100&&!noise.test(clean)&&!/^(出演者|アーティスト|出演|artist|performer)$/i.test(clean)&&!found.includes(clean))found.push(clean);
+   const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金|\bTICKET\b|\bACCESS\b|TIME\s*TABLE|AREA\s*MAP|ATTENTION|\bNEWS\b|\bGOODS\b|\bFAQ\b|\bHOME\b|\bABOUT\b|\bCONTACT\b|\bSCHEDULE\b|\bMENU\b)/i;
+   const navigation=/^(出演者|アーティスト|出演|artist|artists|performer|performers|home|about|ticket|access|time table|area map|attention|news|goods|faq|contact|link|schedule|menu|\d{1,2}\.\d{1,2}\s+(?:sat|sun))$/i;
+   if(clean&&clean.length<=100&&!noise.test(clean)&&!navigation.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
@@ -4907,7 +4911,7 @@ function venueEventArtistNames(source,event){
    };
    if(doc.querySelectorAll){
     doc.querySelectorAll('script[type="application/ld+json"]').forEach(node=>{try{visit(JSON.parse(node.textContent||''));}catch(e){}});
-    doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist]').forEach(node=>{
+    doc.querySelectorAll('[itemprop="performer"],[class*="artist"],[class*="performer"],[data-artist],[class*="artist"] a,[class*="performer"] a').forEach(node=>{
      const value=node.getAttribute('data-artist')||node.textContent||'';
      if(value)add(value);
     });
@@ -4949,7 +4953,7 @@ function venueEventArtistNames(source,event){
  return found.join('、');
 }
 function eventDetailMarkup(event){
- return '<div class="event-inline-detail" data-event-detail><b>詳細</b>'+(event.stale?'<p class="muted" style="margin:6px 0">前回取得情報・再確認中</p>':'')+'<p class="muted" style="margin:6px 0">会場：'+eventEscape(event.venue)+'<br>開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'<br>分類：'+eventEscape(event.category)+'</p>'+(event.description?'<p class="muted">'+eventEscape(event.description)+'</p>':'')+(event.artists?'<p class="muted"><b>出演者：</b>'+eventEscape(event.artists)+'</p>':'')+'<div style="border-top:1px solid #dce4e9;padding-top:8px;margin-top:8px"><b>開催時刻</b><p class="muted" style="margin:5px 0">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終了：'+eventEscape(eventTimeLabel(event,'end'))+'</p></div>'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式情報源の確認が必要</span>')+'</div>';
+ return '<div class="event-inline-detail" data-event-detail><b>詳細</b>'+(event.stale?'<p class="muted" style="margin:6px 0">前回取得情報・再確認中</p>':'')+'<p class="muted" style="margin:6px 0">会場：'+eventEscape(event.venue)+'<br>開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'</p><p class="muted"><b>出演者：</b>'+eventEscape(event.artists||event.performers||'未確認')+'</p><div style="border-top:1px solid #dce4e9;padding-top:8px;margin-top:8px"><b>開催時刻</b><p class="muted" style="margin:5px 0">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</p></div>'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">公式情報を確認 ↗</a>':'<span class="muted">公式情報源の確認が必要</span>')+'</div>';
 }
 function renderSeasonalEventNotice(prefix){
  const button=document.getElementById('eventCalendarSeasonNotice'),list=document.getElementById('eventCalendarSeasonList'),count=document.getElementById('eventCalendarSeasonCount');
@@ -5008,7 +5012,7 @@ function renderEventCalendar(){
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
  const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
- dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'" aria-expanded="false" aria-controls="event-inline-detail-'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+' ／ '+eventEscape(e.category)+'<br>開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button><div id="event-inline-detail-'+i+'" class="ship-date-details hidden" style="padding:0 10px 10px"></div></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
+ dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'" aria-expanded="false" aria-controls="event-inline-detail-'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+'<br>開演・開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終演・終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button><div id="event-inline-detail-'+i+'" class="ship-date-details hidden" style="padding:0 10px 10px"></div></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
  dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>toggleEventCalendarDetail(button,dayEvents[Number(button.dataset.eventIndex)])));
 }
 function toggleEventCalendarDetail(button,event){
@@ -5019,7 +5023,7 @@ function toggleEventCalendarDetail(button,event){
   const period=event.periodStart&&event.periodEnd&&event.periodStart!==event.periodEnd?event.periodStart.replace(/-/g,'/')+' ～ '+event.periodEnd.replace(/-/g,'/'):'';
   const sourceLabel=event.url?'公式情報の掲載ページを開く':'公式情報の掲載ページは未取得';
   const status=event.status==='cancelled'?'（開催中止）':event.status==='postponed'?'（延期）':event.status==='date-changed'?'（日程変更・旧日程）':'';
-  details.innerHTML='<article style="border-top:1px solid #dce4e9;padding:10px 2px 3px"><div style="font-size:16px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">分類：'+eventEscape(event.category)+'</div>'+(period?'<div class="muted">開催期間：'+eventEscape(period)+'</div>':'')+'<div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+((event.artists||event.performers)?'<div class="muted">出演者：'+eventEscape(event.artists||event.performers)+'</div>':'')+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
+  details.innerHTML='<article style="border-top:1px solid #dce4e9;padding:10px 2px 3px"><div style="font-size:16px;font-weight:750">'+eventEscape(event.venue)+'</div><div style="font-weight:700;margin-top:4px">'+eventEscape(event.title)+status+'</div><div class="muted">開催日：'+eventEscape(event.dateKey.replace(/-/g,'/'))+'</div><div class="muted" style="margin-top:5px">出演者：'+eventEscape(event.artists||event.performers||'未確認')+'</div><div class="muted" style="margin-top:5px">開場：'+eventEscape(eventTimeLabel(event,'open'))+'<br>開演・開始：'+eventEscape(eventTimeLabel(event,'start'))+'<br>終演・終了：'+eventEscape(eventTimeLabel(event,'end'))+'</div>'+(event.venue==='Aichi Sky Expo'?'<div class="muted" style="margin-top:5px">会場は名古屋交通圏外です。イベント終了後などに名古屋方面へ戻る乗客が発生する可能性を、営業判断の補助情報として扱います。</div>':'')+'<div class="muted" style="font-size:11px;margin-top:7px">'+(event.url?'<a href="#" data-url="'+eventEscape(event.url)+'" onclick="openVenueEventSource(this.dataset.url);return false">'+sourceLabel+'</a>':sourceLabel)+'</div></article>';
   details.dataset.rendered='true';
  }
  details.classList.toggle('hidden',!opening);

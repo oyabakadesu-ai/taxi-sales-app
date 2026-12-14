@@ -46,8 +46,14 @@ if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
 # Detail-page requests are bounded, less bursty, and retry only transient failures.
-if "newFixedThreadPool(4)" not in java or "downloadVenueDetailHtml(requestedDetailUrl)" not in java:
-    raise SystemExit("Detail-page fetching must use a smaller worker pool and the resilient downloader")
+if "newFixedThreadPool(8)" not in java or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
+    raise SystemExit("Detail-page fetching must use bounded parallelism and the official venue page as referer")
+if 'detailBatchDeadline=System.currentTimeMillis()+125000L' not in java or 'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)' not in java:
+    raise SystemExit("All detail requests for one venue must share a single bounded deadline")
+if 'detailStartedAt.get(detailIndex).get()' not in java or '"処理待ちタイムアウト"' not in java:
+    raise SystemExit("Queue wait failures must be distinguished from actual network fetch failures")
+if 'setRequestProperty("Referer",referer)' not in java:
+    raise SystemExit("Official detail requests must include the parent venue page as Referer")
 if "private String downloadVenueDetailHtml(String address)" not in java:
     raise SystemExit("Transient detail-page retry helper is missing")
 if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
