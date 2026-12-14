@@ -169,8 +169,8 @@ cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(record)" not in cache_loader:
     raise SystemExit("Only evidence-verified event records may survive the cache migration")
 event_renderer = extract_function("renderVenueEventPages")
-if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage&&parsedEventCount>0)" not in event_renderer:
-    raise SystemExit("Fresh venue parsing must filter candidates and replace stale fallback records")
+if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not in event_renderer or "if(events.length){" not in event_renderer:
+    raise SystemExit("Fresh venue parsing must filter candidates and preserve cache fallback when extraction is empty")
 if "前回取得情報・再確認中" not in html:
     raise SystemExit("Stale event records must be visibly marked in calendar details")
 if "nagoyaVenueEventsList" in event_renderer or "cards.push(" in event_renderer:
