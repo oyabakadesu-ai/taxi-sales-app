@@ -55,9 +55,6 @@ checks = {
     "existing release and tag collision refusal": "Refusing to overwrite existing GitHub Release" in workflow and "Refusing to reuse existing Git tag" in workflow,
     "internet permission": "android.permission.INTERNET" in manifest,
 }
-actual_html_sha256 = hashlib.sha256(html_asset).hexdigest()
-if version_manifest.get("htmlSha256") != actual_html_sha256:
-    print("HTML SHA-256 diagnostic: manifest=" + str(version_manifest.get("htmlSha256")) + " actual=" + actual_html_sha256)
 for label, passed in checks.items():
     print(("PASS" if passed else "FAIL") + ": " + label)
 failed = [label for label, passed in checks.items() if not passed]
