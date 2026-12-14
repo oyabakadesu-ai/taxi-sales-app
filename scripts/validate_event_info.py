@@ -119,6 +119,8 @@ for required in (
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
+if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not in html or "詳細ページ取得失敗 " not in html:
+    raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 for removed in ("nagoyaEventsPanel", "nagoyaVenueEventsList", "nagoyaLocalEventHint", "renderNagoyaHomeEventTop3", "selectNagoyaHomeEventTop3"):
     if removed in html:
         raise SystemExit("Home event TOP3 must be fully removed: " + removed)
