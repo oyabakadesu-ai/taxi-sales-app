@@ -4661,7 +4661,10 @@ function venueFindEventDetailPage(detailPages,event){
    const text=(new DOMParser().parseFromString(raw,'text/html').body.textContent||'').replace(/\s+/g,' ');
    const titleScore=venueEventTitleMatchScore(raw,title);
    if(titleScore<=0)return;
-   const dateMatch=venueEventDateMatches(text,dateKey,true);
+   const detailUrlDate=String(detail.url||'').match(/\/schedule\/(20\d{2})(\d{2})(\d{2})(?:-\d+)?\/?$/);
+   const detailUrlDateKey=detailUrlDate?detailUrlDate[1]+'-'+detailUrlDate[2]+'-'+detailUrlDate[3]:'';
+   const dateMatch=venueEventDateMatches(text,dateKey,true)||
+    (venue==='COMTEC PORTBASE'&&detailUrlDateKey===dateKey);
    // 日付が明記されているのに別日なら除外。日付欄がない詳細ページは、
    // イベント名が完全一致する場合だけ時刻取得候補として許可する。
    if(venueTextHasExplicitDate(text)&&!dateMatch)return;
