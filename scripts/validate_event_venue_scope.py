@@ -93,6 +93,10 @@ if "timeText:line+' '+textOf(anchor.parentElement)" not in parser:
     raise SystemExit("Vanterin Dome parser must pass the matched date/time row into time extraction")
 
 cache_loader = extract_function("loadEventCalendarCache")
+if "const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';" not in html:
+    raise SystemExit("Persistent event cache storage key must be defined in the app")
+if "s.setDomStorageEnabled(true);" not in java:
+    raise SystemExit("Android WebView DOM storage must be enabled for persistent event cache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
 # Keep the one-calendar-month boundary and month-end clamp covered by the executable Node assertions.
@@ -111,7 +115,8 @@ registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\[[\s\S]*?\]);"
 if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
-helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "\n".join(extract_function(name) for name in (
+cache_globals = "const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1'; let tsubameEventRecords=[];"
+helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + cache_globals + "\n" + "\n".join(extract_function(name) for name in (
     "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
@@ -119,7 +124,7 @@ helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registr
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore",
     "eventTimeStatus", "eventTimeLabel", "venueEventDateMatches", "venueTextHasExplicitDate", "venueFindEventDetailPage", "timeMarkerForDetail",
     "normalizeVenueClock", "venueTimeCapture", "venueWinterSportsTimes", "venueEventStructuredTimes",
-    "venueEventArtistNames", "venueParseRegisteredVenueHtml"
+    "venueEventArtistNames", "venueParseRegisteredVenueHtml", "eventCategory", "eventPriorityScore", "loadEventCalendarCache"
 ))
 parser_source = parser
 if "venueMergeTimeValue(result[at].startTime,record.startTime)" not in parser_source:
@@ -379,6 +384,33 @@ assert.strictEqual(isTrustedVenueEventRecord({...trusted,evidence:{...trusted.ev
 assert.strictEqual(isTrustedVenueEventRecord({...trusted,title:'Share',venue:'COMTEC PORTBASE',
   evidence:{...trusted.evidence,title:'Share'}}),false,
   'legacy cached COMTEC Share records must be discarded');
+// Persistent localStorage cache: save, reload after a simulated app restart, and mark expired records stale.
+const cacheValues = new Map();
+global.localStorage = {
+  getItem:key => cacheValues.has(key) ? cacheValues.get(key) : null,
+  setItem:(key,value) => cacheValues.set(key,String(value))
+};
+const cacheVerifiedAt = new Date(Date.now()-24*60*60*1000).toISOString();
+const cacheRecord = {
+  dateKey:'2026-12-16',title:'M!LK ARENA TOUR 2026-2027',venue:'Aichi Sky Expo',
+  evidenceVersion:3,verifiedAt:cacheVerifiedAt,
+  evidence:{version:1,method:'official-event-card',dateKey:'2026-12-16',title:'M!LK ARENA TOUR 2026-2027',verified:true}
+};
+cacheValues.set(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify([cacheRecord]));
+cacheValues.set('tsubame_nagoya_venue_events_v1',JSON.stringify([{venue:'Aichi Sky Expo',savedAt:cacheVerifiedAt}]));
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'verified event cache must load from localStorage');
+assert.strictEqual(tsubameEventRecords[0].stale,false,'fresh verified cache must not be marked stale');
+tsubameEventRecords=[];
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'event cache must restore after simulated app restart');
+cacheRecord.verifiedAt=new Date(Date.now()-62*24*60*60*1000).toISOString();
+cacheValues.set(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify([cacheRecord]));
+tsubameEventRecords=[];
+loadEventCalendarCache();
+assert.strictEqual(tsubameEventRecords.length,1,'expired verified events remain available as fallback');
+assert.strictEqual(tsubameEventRecords[0].stale,true,'expired verified events must be marked stale');
+console.log('Persistent event cache save/reload/expiry tests passed');
 console.log('Strict venue evidence tests passed');
 """
 # Fetch the current official Aichi Sky Expo monthly page and test its real HTML DOM.
