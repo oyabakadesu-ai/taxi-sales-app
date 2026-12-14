@@ -844,7 +844,9 @@ public class MainActivity extends Activity {
               }
               java.util.ArrayList<String> orderedDetailUrls=new java.util.ArrayList<>(detailUrls);
               java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
+              java.util.ArrayList<Long> detailStartedAt=new java.util.ArrayList<>();
               for(String detailUrl:orderedDetailUrls){
+                detailStartedAt.add(System.currentTimeMillis());
                 final String requestedDetailUrl=detailUrl;
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
@@ -871,7 +873,9 @@ public class MainActivity extends Activity {
                     failure.put("errorType",classifyVenueDetailFailure(failureMessage));
                     failure.put("error",failureMessage);
                     failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
-                    failure.put("elapsedMs",0);
+                    java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\\\s+(\\\\d{3})").matcher(failureMessage);
+                    if(httpMatcher.find())failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)));
+                    failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)));
                     detailFailures.put(failure);
                   }catch(Exception ignored){}
                 }
