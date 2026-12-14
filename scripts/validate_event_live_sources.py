@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import time
@@ -55,14 +56,14 @@ def check_source(venue, url, signatures):
     })
     response = None
     error = None
-    for attempt in range(3):
+    for attempt in range(2):
         try:
-            response = urlopen(request, timeout=25)
+            response = urlopen(request, timeout=12)
             break
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
             error = exc
             if attempt < 2:
-                time.sleep(2 * (attempt + 1))
+                time.sleep(1)
     if response is None:
         message = str(error or "unknown network error")
         state = "ACCESS_LIMITED" if re.search(r"403|429|captcha|cloudflare|forbidden", message, re.I) else "FETCH_FAILED"
@@ -112,9 +113,12 @@ actual = re.findall(r"\{venue:'([^']+)',url:'([^']+)'\}", registry.group(1))
 if actual != [(name, url) for name, url, _ in EXPECTED]:
     stop("The app's nine official source URLs differ from the live-test allowlist")
 
+with ThreadPoolExecutor(max_workers=len(EXPECTED)) as pool:
+    futures = [pool.submit(check_source, venue, url, signatures) for venue, url, signatures in EXPECTED]
+    checked = [future.result() for future in futures]
+
 results = []
-for venue, url, signatures in EXPECTED:
-    state, detail = check_source(venue, url, signatures)
+for (venue, _, _), (state, detail) in zip(EXPECTED, checked):
     results.append((venue, state, detail))
     prefix = "PASS" if state == "PASS" else "UNVERIFIED"
     print(f"{prefix} {venue}: {state} — {detail}")
