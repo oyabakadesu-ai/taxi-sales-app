@@ -4313,6 +4313,9 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
        if(eventLinks.length!==1||eventLinks[0]!==a)continue;
        add(dates[0],title,node);break;
       }
+      // Zepp's official listing separates title, date, and OPEN/START across a card.
+      // Scan the smallest event-card containers instead of relying only on link text.
+      scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]');
      });
     }
     break;
