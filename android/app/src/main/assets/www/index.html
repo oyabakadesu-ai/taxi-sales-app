@@ -4249,7 +4249,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.t   case 'Zepp Nagoya': {
     // 公式の公演詳細ページは /schedule/single/?rid=...。見出し・出演者・OPEN/STARTを別々に読む。
     const detailUrl=String(sourceUrl||'');
-    if(/\\/hall\\/nagoya\\/schedule\\/single\\//i.test(detailUrl)){
+    if(/\/hall\/nagoya\/schedule\/single\//i.test(detailUrl)){
      const bodyText=textOf(doc.body);
      const dates=dateKeys(bodyText);
      const titleNode=doc.querySelector('h2');
