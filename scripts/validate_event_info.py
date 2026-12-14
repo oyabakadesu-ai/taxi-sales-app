@@ -230,7 +230,7 @@ if '"fuyusupo.jp".equals(host)' not in location_bridge or '"www.fuyusupo.jp".equ
 
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
