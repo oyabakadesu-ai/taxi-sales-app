@@ -57,13 +57,16 @@ if "venueParseOfficialHtml" in renderer or "venueUpcomingSnippets(activePage.tex
 cache_loader = extract_function("loadEventCalendarCache")
 if "isTrustedVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Old cache records without official evidence must be removed")
-if "isRecentVenueEventRecord(record)" not in cache_loader:
-    raise SystemExit("Cached event freshness must be checked")
+if "isRecentVenueEventRecord(x)" not in cache_loader or "||x.stale" in cache_loader:
+    raise SystemExit("Expired or unknown-age event records must be removed, not retained as stale")
+if "(isRecentVenueEventRecord(e)||e.stale)" in renderer:
+    raise SystemExit("Stale event records must not bypass the one-month expiry during rendering")
 
 helpers = "\n".join(extract_function(name) for name in (
     "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
+    "isRecentVenueEventRecord",
     "isTrustedVenueEventRecord", "venueEventTitleMatchScore"
 ))
 parser_source = parser
@@ -95,6 +98,57 @@ assert.strictEqual(venueEventEvidenceHasDate('12日 公演名','2025-12-12',{yea
   'day-only row must not match another year');
 assert.strictEqual(venueEventEvidenceHasDate('11月12日 公演名','2026-12-12',{year:2026,month:12}), false,
   'explicit conflicting month must override surrounding month context');
+
+// A parent/child DOM fixture: the month heading precedes the table row,
+// while a later heading belongs to the next month and must be ignored.
+function makeElement(tag,text,children=[]) {
+  const el={tagName:String(tag).toUpperCase(),className:'',_text:text||'',children,parentNode:null,ownerDocument:null};
+  children.forEach(child=>child.parentNode=el);
+  Object.defineProperty(el,'textContent',{get(){return this._text+this.children.map(child=>child.textContent).join('');}});
+  el.querySelectorAll=function(selector){
+    const selectors=selector.split(',').map(value=>value.trim()),found=[];
+    const matches=node=>selectors.some(part=>{
+      if(/^[a-z0-9]+$/i.test(part))return node.tagName.toLowerCase()===part.toLowerCase();
+      if(part==='[class*="month"]')return String(node.className||'').includes('month');
+      if(part==='[class*="Month"]')return String(node.className||'').includes('Month');
+      return false;
+    });
+    const visit=node=>node.children.forEach(child=>{if(matches(child))found.push(child);visit(child);});
+    visit(this);return found;
+  };
+  el.querySelector=function(selector){return this.querySelectorAll(selector)[0]||null;};
+  el.closest=function(selector){
+    let current=this;
+    while(current){if(selector==='table'&&current.tagName==='TABLE')return current;current=current.parentNode;}
+    return null;
+  };
+  el.compareDocumentPosition=function(other){
+    const ordered=[];
+    const visit=node=>{ordered.push(node);node.children.forEach(visit);};
+    visit(this.ownerDocument.documentElement);
+    return ordered.indexOf(other)>ordered.indexOf(this)?4:2;
+  };
+  return el;
+}
+const priorHeading=makeElement('h2','2026年12月');
+const rowNode=makeElement('tr','',[makeElement('td','12日 公演名')]);
+const tableNode=makeElement('table','',[makeElement('tbody','',[rowNode])]);
+const laterHeading=makeElement('h2','2027年1月');
+const rootNode=makeElement('main','',[priorHeading,tableNode,laterHeading]);
+const documentNode={documentElement:rootNode,querySelectorAll(selector){return rootNode.querySelectorAll(selector);}};
+function attachDocument(node){node.ownerDocument=documentNode;node.children.forEach(attachDocument);}
+attachDocument(rootNode);
+assert.deepStrictEqual(venueMonthContextForNode(rowNode,{year:2026,month:1}),{year:2026,month:12},
+  'a table row must inherit the preceding 2026 December heading, not the following January heading');
+
+assert.strictEqual(isRecentVenueEventRecord({verifiedAt:'2026-01-31T00:00:00Z'},Date.parse('2026-02-28T00:00:00Z')),true,
+  'January month-end cache remains valid through the clamped February month-end');
+assert.strictEqual(isRecentVenueEventRecord({verifiedAt:'2026-01-31T00:00:00Z'},Date.parse('2026-03-01T00:00:00Z')),false,
+  'January month-end cache expires after one calendar month');
+assert.strictEqual(isRecentVenueEventRecord({verifiedAt:'2026-01-15T00:00:00Z'},Date.parse('2026-02-15T00:00:00Z')+1),false,
+  'cache must expire immediately after its one-month deadline');
+assert.strictEqual(isRecentVenueEventRecord({verifiedAt:''},Date.parse('2026-02-15T00:00:00Z')),false,
+  'records without a verification timestamp must not be retained');
 assert.strictEqual(venueMergeTimeValue('18:00','13:00、18:00'),'13:00、18:00',
   'multiple Niterra start times must replace a single time');
 assert.strictEqual(venueMergeTimeValue('13:00、18:00','18:00'),'13:00、18:00',
