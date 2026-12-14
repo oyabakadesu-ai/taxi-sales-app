@@ -4756,8 +4756,18 @@ function venueEventDateAllowed(event,venue){
  // MERRY ROCK PARADE 2026 is officially scheduled for Dec 19–20; reject dates outside that run.
  if(/MERRY ROCK PARADE 2026/i.test(String(event.title||''))&&!/^2026-12-(?:19|20)$/.test(String(event.dateKey||'')))return false;
  const [year,month,day]=parts,date=new Date(year,month-1,day);
- return year>0&&month>=1&&month<=12&&day>=1&&day<=31&&
-  date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day;
+ if(!(year>0&&month>=1&&month<=12&&day>=1&&day<=31&&
+  date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day))return false;
+ const eventDate=String(event.dateKey||'');
+ const periodStart=String(event.periodStart||eventDate),periodEnd=String(event.periodEnd||eventDate);
+ const validPeriodDate=value=>{
+  if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(value))return false;
+  const [y,m,d]=value.split('-').map(Number),parsed=new Date(y,m-1,d);
+  return parsed.getFullYear()===y&&parsed.getMonth()===m-1&&parsed.getDate()===d;
+ };
+ if(!validPeriodDate(periodStart)||!validPeriodDate(periodEnd)||periodStart>periodEnd||
+  eventDate<periodStart||eventDate>periodEnd)return false;
+ return true;
 }
 function eventCategory(title,venue){
  const s=String(title||''),v=String(venue||'');
