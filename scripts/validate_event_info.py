@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression checks for official event source matching, times and drill-down UI."""
+"""CI regression checks for official event source matching, detail retrieval, times and drill-down UI."""
 # Includes abbreviated organizer-title matching and wrong-year rejection.
 from pathlib import Path
 import re
