@@ -4202,17 +4202,17 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      const bodyText=textOf(doc.body);
      const dates=dateKeys(bodyText);
      if(title&&dates.length){
-      add(dates[0],title,titleNode||doc.body,{
+      dates.forEach(dateKey=>add(dateKey,title,titleNode||doc.body,{
        method:'official-date-detail-link',dateText:bodyText,href:detailUrl,
        timeText:bodyText,artistSource:doc.body&&doc.body.outerHTML?doc.body.outerHTML:bodyText
-      });
+      }));
      }
     }else{
      // 一覧カードのリンクは画像だけの場合があるため、画像alt/aria-labelも公演名候補に使う。
      doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
       const href=a.getAttribute('href')||'';
       if(!/\/events\/\d+/.test(href))return;
-      const title=textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'');
+      const title=(textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'')).replace(/^Image:\\s*/i,'');
       if(!title)return;
       let node=a;
       for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
@@ -4279,7 +4279,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      const bodyText=textOf(doc.body);
      const dates=dateKeys(bodyText);
      // 現行のZepp詳細ページは公演タイトルがh3で出力される場合がある。
-     const titleNode=doc.querySelector('h1,h2,h3,h4');
+     const titleNode=Array.from(doc.querySelectorAll('h1,h2,h3,h4')).find(node=>isVenueEventTitleCandidate(textOf(node),venue));
      const title=cleanTitle(textOf(titleNode));
      if(dates.length===1&&title&&title.length<=160){
       add(dates[0],title,titleNode,{
@@ -4992,7 +4992,7 @@ function renderVenueEventPages(payload){
  if(windowEnd.getDate()!==windowStart.getDate())windowEnd.setDate(0);
  const dateKeyOf=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const windowStartKey=dateKeyOf(windowStart),windowEndKey=dateKeyOf(windowEnd);
- let success=0,failedVenues=0,parsedVenues=0,usingCache=0,parseFallback=0;const failedVenueNames=[],parseFailedVenueNames=[];const cards=[],nextCache=cached.filter(x=>x&&x.venue).map(x=>({...x,venue:normalizeVenueEventName(x.venue)})).filter(x=>{const savedAt=Date.parse(x.savedAt||'');const age=Date.now()-savedAt;return NAGOYA_VENUE_SOURCES.some(source=>source.venue===x.venue)&&Number.isFinite(savedAt)&&age>=0&&age<=EVENT_SOURCE_CACHE_MAX_AGE_MS&&(x.html||x.text);}),allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&isRecentVenueEventRecord(e)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
+ let success=0,failedVenues=0,parsedVenues=0,usingCache=0,parseFallback=0,noSchedule=0;const failedVenueNames=[],parseFailedVenueNames=[],noScheduleVenueNames=[];const cards=[],nextCache=cached.filter(x=>x&&x.venue).map(x=>({...x,venue:normalizeVenueEventName(x.venue)})).filter(x=>{const savedAt=Date.parse(x.savedAt||'');const age=Date.now()-savedAt;return NAGOYA_VENUE_SOURCES.some(source=>source.venue===x.venue)&&Number.isFinite(savedAt)&&age>=0&&age<=EVENT_SOURCE_CACHE_MAX_AGE_MS&&(x.html||x.text);}),allEvents=dedupeVenueEventRecords(tsubameEventRecords.filter(e=>isTrustedVenueEventRecord(e)&&isRecentVenueEventRecord(e)&&(e.dateKey<windowStartKey||e.dateKey<=windowEndKey)));
  for(const source of NAGOYA_VENUE_SOURCES){
   const page=data.find(x=>normalizeVenueEventName(x.venue)===source.venue);
   if(!page||!(page.html||page.text)){failedVenues++;failedVenueNames.push(source.venue+(page&&page.error?'（'+page.error+'）':'（応答なし）'));}
@@ -5032,6 +5032,9 @@ function renderVenueEventPages(payload){
     const at=nextCache.findIndex(x=>x.venue===source.venue);
     const saved={venue:source.venue,url:source.url,html:page.html||'',text:page.text||'',detailPages:page.detailPages||[],savedAt:new Date().toISOString()};
     if(at>=0)nextCache[at]=saved;else nextCache.push(saved);
+   }else if(source.venue==='センチュリーホール'&&/改修中|休場期間/.test(pageText)){
+    // 公式サイトが改修・休場を明示し、対象期間の公演予定を掲載していない場合は解析失敗にしない。
+    noSchedule++;noScheduleVenueNames.push(source.venue);
    }else{
     parseFallback++;parseFailedVenueNames.push(source.venue);
     if(previous){
@@ -5145,7 +5148,7 @@ function renderVenueEventPages(payload){
  tsubameEventRecords=dedupeVenueEventRecords(allEvents.filter(isTrustedVenueEventRecord)).sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||b.priority-a.priority);
  try{localStorage.setItem(EVENT_CALENDAR_STORAGE_KEY,JSON.stringify(tsubameEventRecords))}catch(e){}
  // 全会場の取得成功時に月次収集完了を記録。失敗した月次収集は翌日以降も再試行する。
- if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+failedVenues+'：'+(failedVenueNames.join('、')||'なし')+'・抽出失敗 '+parseFallback+'：'+(parseFailedVenueNames.join('、')||'なし')+'）。';
+ if(status)status.textContent='対象期間 '+windowStartKey.replace(/-/g,'/')+'〜'+windowEndKey.replace(/-/g,'/')+' ／ 公式ページ取得 '+success+'/'+NAGOYA_VENUE_SOURCES.length+' 件 ／ イベント抽出 '+parsedVenues+' 会場 ／ 前回情報で補完 '+usingCache+' 会場（取得失敗 '+failedVenues+'：'+(failedVenueNames.join('、')||'なし')+'・抽出失敗 '+parseFallback+'：'+(parseFailedVenueNames.join('、')||'なし')+'・対象期間の公演情報なし '+noSchedule+'：'+(noScheduleVenueNames.join('、')||'なし')+'）。';
  if(status)status.textContent='最終取得：'+new Date().toLocaleString('ja-JP')+' ／ '+status.textContent;
  renderEventCalendar();renderEventAssistantAdvice();
 }
