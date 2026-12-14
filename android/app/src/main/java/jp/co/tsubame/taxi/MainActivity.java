@@ -880,10 +880,12 @@ public class MainActivity extends Activity {
                   return detail;
                 }));
               }
+              final long detailBatchDeadline=System.currentTimeMillis()+125000L;
               for(int detailIndex=0;detailIndex<detailFutures.size();detailIndex++){
                 java.util.concurrent.Future<org.json.JSONObject> future=detailFutures.get(detailIndex);
                 try{
-                  detailPages.put(future.get(125,java.util.concurrent.TimeUnit.SECONDS));
+                  long remainingWait=Math.max(1L,detailBatchDeadline-System.currentTimeMillis());
+                  detailPages.put(future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS));
                 }catch(Exception detailError){
                   future.cancel(true);
                   try{
