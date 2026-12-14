@@ -4905,8 +4905,8 @@ function renderVenueEventPages(payload){
     if(previous){
      activePage=previous;stale=true;usingCache++;
      pageText='';
-     if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseRegisteredVenueHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events);}
-     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events);}
+     if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseRegisteredVenueHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);}
+     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);}
     }
    }
   }
