@@ -119,7 +119,8 @@ const igFixture = new (require('jsdom').JSDOM)(
 const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
 const igBodyText = igFixture.window.document.body.textContent.replace(/\\s+/g,' ').trim();
 const igDirectTimes = venueEventStructuredTimes(igBodyText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',dateKey:'2026-12-19',venue:'IGアリーナ'});
-console.log('IG DEBUG',JSON.stringify({igBodyText,igDirectTimes,igEvents}));
+assert.deepStrictEqual([igDirectTimes.open,igDirectTimes.start],['17:00','18:00'],
+  'IG Arena official OPEN/START pair must be parsed from its detail page text');
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
 assert.strictEqual(igEvents[0].openTime,'17:00');
 assert.strictEqual(igEvents[0].startTime,'18:00');
@@ -141,7 +142,7 @@ const portMesseFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日～20日</p><p>会場：全館</p>'
   +'<a href="/events/merry-rock-parade">MERRY ROCK PARADE 2026</a></article></body></html>');
 const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya');
-console.log('PORTMESSE DEBUG',JSON.stringify({body:portMesseFixture.window.document.body.textContent,raw:portMesseRaw}));
+
 const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
