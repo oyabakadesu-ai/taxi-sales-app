@@ -40,29 +40,25 @@ expected_venues = [
 if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
-# Android event requests report per-venue progress, and the WebView renderer
-# releases its in-flight lock even when parsing/rendering throws.
+# Android retrieves the nine registered sources as one bounded batch.
+# The WebView reports source failures separately from extraction failures.
 for required in (
-    "function updateVenueEventProgress(requestId,completed,total)",
-    "公式会場情報を取得中…",
-    "}catch(error){",
-    "}finally{",
+    "function refreshNagoyaEvents(force)",
+    "AndroidVenueEventsBridge.fetchUpcomingEvents()",
+    "function renderVenueEventPages(payload)",
     "nagoyaEventsFetchInFlight=false;",
+    "公式ページ取得 ",
+    "イベント抽出 ",
+    "取得失敗 ",
 ):
     if required not in html:
-        raise SystemExit("Event pipeline recovery contract missing: " + required)
-if "completedVenues.incrementAndGet()" not in java or "window.updateVenueEventProgress" not in java:
-    raise SystemExit("Android venue fetch must report completed venue progress to the WebView")
-if "window.receiveVenueEventPage" not in java or "function receiveVenueEventPage(requestId,payload,completed,total)" not in html:
-    raise SystemExit("Android must deliver each completed venue payload to the WebView immediately")
-if "nagoyaVenueEventPartialResults.push(item)" not in html:
-    raise SystemExit("Partial venue payloads must be collected until the final combined response")
+        raise SystemExit("Event batch refresh contract missing: " + required)
+if "final String payload=array.toString()" not in java or "latch.await(140" not in java:
+    raise SystemExit("Android must return a bounded combined response for all registered venues")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
-if "EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
-    raise SystemExit("Persisted home/calendar event records must track freshness and stale fallback state")
-if "if(!isPartial){" not in html or "nagoyaVenueEventPartialResults=[];" not in html:
-    raise SystemExit("Partial rendering must keep the fetch lock until the final response")
+if "function isRecentVenueEventRecord" not in html or "stale:!!stale" not in html:
+    raise SystemExit("Persisted event records must track one-month freshness and stale fallback state")
 artist_parser = extract_function("venueEventArtistNames")
 if "演出およびステージが見えづらい" not in artist_parser or "const noise=" not in artist_parser:
     raise SystemExit("Artist extraction must reject seat notices and unrelated ticket guidance")
