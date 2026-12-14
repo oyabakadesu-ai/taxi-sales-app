@@ -771,6 +771,7 @@ public class MainActivity extends Activity {
       if(value.matches("(?is).*HTTP\\s+404.*"))return "ページ不存在（404）";
       if(value.matches("(?is).*HTTP\\s+410.*"))return "ページ公開終了（410）";
       if(value.matches("(?is).*HTTP\\s+429.*"))return "アクセス頻度制限（429）";
+      if(value.contains("アクセス制限ページ")||value.contains("ボット対策"))return "アクセス制限（ボット対策）";
       if(value.contains("許可されていません")||value.contains("許可外"))return "許可リスト対象外の公式リンク先";
       if(value.contains("HTTPS以外"))return "HTTPS以外への転送";
       if(value.contains("転送回数"))return "転送ループ/上限超過";
@@ -791,6 +792,7 @@ public class MainActivity extends Activity {
           String message=error.getMessage()==null?"":error.getMessage();
           if(message.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")||
              message.contains("許可されていません")||
+             message.contains("アクセス制限ページ")||
              message.contains("HTTPS以外への接続")||
              message.contains("ページが大きすぎます"))throw error;
           if(attempt==0){
@@ -809,10 +811,11 @@ public class MainActivity extends Activity {
       new Thread(() -> {
         final org.json.JSONObject[] results=new org.json.JSONObject[pages.length];
         final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(pages.length);
-        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(8);
+        final java.util.concurrent.ExecutorService venueExecutor=java.util.concurrent.Executors.newFixedThreadPool(3);
+        final java.util.concurrent.ExecutorService detailExecutor=java.util.concurrent.Executors.newFixedThreadPool(4);
         for(int i=0;i<pages.length;i++){
           final int index=i;
-          new Thread(() -> {
+          venueExecutor.submit(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
             try{
               String html;
@@ -921,6 +924,7 @@ public class MainActivity extends Activity {
           }).start();
         }
         try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        venueExecutor.shutdownNow();
         detailExecutor.shutdownNow();
         org.json.JSONArray array=new org.json.JSONArray();
         for(int i=0;i<results.length;i++)if(results[i]!=null)array.put(results[i]);
@@ -1223,6 +1227,8 @@ public class MainActivity extends Activity {
       try{charset=charsetName==null?java.nio.charset.StandardCharsets.UTF_8:java.nio.charset.Charset.forName(charsetName);}
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform|cloudflare ray id|checking your browser|verify you are human|人間であることを確認|アクセスを拒否)").matcher(html).find())
+        throw new IOException("公式サイトのアクセス制限ページ（ボット対策）を受信しました");
       html=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       return html.length()>650000?html.substring(0,650000):html;
