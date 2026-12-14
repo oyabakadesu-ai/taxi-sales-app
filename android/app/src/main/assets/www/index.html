@@ -4995,7 +4995,24 @@ function renderVenueEventPages(payload){
     if(previous){
      activePage=previous;stale=true;usingCache++;
      pageText='';
-     if(activePage.html){try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}events=venueParseRegisteredVenueHtml(activePage.html,source.venue);if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);}
+     if(activePage.html){
+      try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
+      events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
+      if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
+      (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
+       if(!detail||!detail.html)return;
+       let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue);
+       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
+       detailEvents.forEach(candidate=>{
+        const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
+        if(sameIndex<0){events.push(candidate);return;}
+        const existing=events[sameIndex];
+        ['openTime','endTime','artists','periodStart','periodEnd'].forEach(field=>{if(!existing[field]&&candidate[field])existing[field]=candidate[field];});
+        if(candidate.startTime)existing.startTime=venueMergeTimeValue(existing.startTime,candidate.startTime);
+        if(existing.evidence&&candidate.evidence&&candidate.evidence.href&&!existing.evidence.href)existing.evidence={...existing.evidence,href:candidate.evidence.href};
+       });
+      });
+     }
      else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);}
     }
    }
