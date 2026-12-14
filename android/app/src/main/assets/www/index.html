@@ -3870,8 +3870,19 @@ function refreshNagoyaEvents(force){
  if(nagoyaEventsFetchInFlight)return;
  nagoyaEventsFetchInFlight=true;
  const status=document.getElementById('eventCalendarUpdated');
+ if(nagoyaEventsFetchTimeout)clearTimeout(nagoyaEventsFetchTimeout);
  if(status)status.textContent='今日から1か月先まで、優先9会場の公式情報を確認しています…';
- if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){AndroidVenueEventsBridge.fetchUpcomingEvents();return}
+ nagoyaEventsFetchTimeout=setTimeout(()=>{
+  nagoyaEventsFetchTimeout=null;
+  if(!nagoyaEventsFetchInFlight)return;
+  nagoyaEventsFetchInFlight=false;
+  if(status)status.textContent='公式情報の取得がタイムアウトしました。前回保存した情報があれば引き続き表示します。';
+ },150000);
+ if(window.AndroidVenueEventsBridge&&AndroidVenueEventsBridge.fetchUpcomingEvents){
+  try{AndroidVenueEventsBridge.fetchUpcomingEvents();return;}
+  catch(error){if(status)status.textContent='公式情報の取得を開始できませんでした。';}
+ }
+ if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
  nagoyaEventsFetchInFlight=false;
  if(status)status.textContent='イベント情報を取得できません。アプリ本体の更新状態を確認してください。';
 }
@@ -5012,6 +5023,7 @@ function renderEventAssistantAdvice(){
 }
 
 function renderVenueEventPages(payload){
+ if(nagoyaEventsFetchTimeout){clearTimeout(nagoyaEventsFetchTimeout);nagoyaEventsFetchTimeout=null;}
  nagoyaEventsFetchInFlight=false;
  let data=[];try{data=JSON.parse(payload||'[]')}catch(e){}
  const status=document.getElementById('eventCalendarUpdated');
