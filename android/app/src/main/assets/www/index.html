@@ -4839,7 +4839,7 @@ function loadEventCalendarCache(){
    tsubameEventRecords=value.filter(x=>isTrustedVenueEventRecord(x)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(x.dateKey)&&x.title&&x.venue).map(x=>{
     const verifiedAt=x.verifiedAt||sourceSavedAt.get(x.venue)||'';
     const record={...x,verifiedAt};
-    return {...record,stale:!isRecentVenueEventRecord(record)||!!record.stale};
+    return {...record,stale:!isRecentVenueEventRecord(x)||!!x.stale};
    }).filter(x=>venueEventDateAllowed(x,x.venue))
     .map(x=>{
      const category=eventCategory(x.title,x.venue);
