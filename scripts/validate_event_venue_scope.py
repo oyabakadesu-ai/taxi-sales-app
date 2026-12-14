@@ -117,6 +117,9 @@ const igFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日（土）</p><p>アーティスト BUMP OF CHICKEN</p>'
   +'<p>OPEN / START：17:00 / 18:00</p></body></html>');
 const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
+const igBodyText = igFixture.window.document.body.textContent.replace(/\\s+/g,' ').trim();
+const igDirectTimes = venueEventStructuredTimes(igBodyText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',dateKey:'2026-12-19',venue:'IGアリーナ'});
+console.log('IG DEBUG',JSON.stringify({igBodyText,igDirectTimes,igEvents}));
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
 assert.strictEqual(igEvents[0].openTime,'17:00');
 assert.strictEqual(igEvents[0].startTime,'18:00');
