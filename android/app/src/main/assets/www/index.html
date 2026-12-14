@@ -4761,7 +4761,7 @@ function venueEventDateAllowed(event,venue){
  const eventDate=String(event.dateKey||'');
  const periodStart=String(event.periodStart||eventDate),periodEnd=String(event.periodEnd||eventDate);
  const validPeriodDate=value=>{
-  if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(value))return false;
+  if(value.length!==10||value[4]!=='-'||value[7]!=='-')return false;
   const [y,m,d]=value.split('-').map(Number),parsed=new Date(y,m-1,d);
   return parsed.getFullYear()===y&&parsed.getMonth()===m-1&&parsed.getDate()===d;
  };
