@@ -230,9 +230,15 @@ const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
 assert(officialCards.length > 0, 'actual official page DOM must expose the M!LK event card');
+console.log('LIVE DOM CARD DEBUG', JSON.stringify(officialCards.slice(0,12).map(node => ({
+  tag:node.tagName,className:String(node.className||''),text:node.textContent.replace(/\\s+/g,' ').trim().slice(0,700),
+  headings:Array.from(node.querySelectorAll('h1,h2,h3,h4,h5')).map(h=>h.textContent.trim()),
+  titleCandidates:Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"]')).map(h=>({text:h.textContent.trim(),valid:isVenueEventTitleCandidate(h.textContent,'')}))
+}))));
 const officialEvents = venueParseMultiDayHtml(officialHtml, [], 'Aichi Sky Expo')
   .filter(event => event.title.includes('M!LK ARENA TOUR 2026-2027'))
   .map(event => event.dateKey).sort();
+console.log('LIVE DOM PARSED EVENTS', JSON.stringify(officialEvents));
 assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
   'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
