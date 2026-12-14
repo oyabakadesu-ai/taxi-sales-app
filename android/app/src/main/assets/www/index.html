@@ -4314,6 +4314,9 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
        add(dates[0],title,node);break;
       }
      });
+      // Zepp's official listing separates title, date, and OPEN/START across a card.
+      // Scan the smallest event-card containers instead of relying only on link text.
+      scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]');
     }
     break;
    }
@@ -4333,9 +4336,6 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
       if(title&&!dateKeys(title).length&&!/^\d{1,2}月\d{1,2}/.test(title)){add(key,title,node,{method:'official-date-detail-link',dateText:href,href});break;}
      }
     });
-      // Zepp's official listing separates title, date, and OPEN/START across a card.
-      // Scan the smallest event-card containers instead of relying only on link text.
-      scanNodes('article,li,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"],[class*="performance"]');
     scanNodes('article,li,[class*="event"],[class*="schedule"],[class*="performance"]');
     break;
    case 'Niterra日本特殊陶業市民会館': {
