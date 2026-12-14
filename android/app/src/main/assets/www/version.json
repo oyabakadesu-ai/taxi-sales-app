@@ -4,6 +4,6 @@
   "versionCode": 347,
   "updatedAt": "2026-12-14",
   "releaseNotes": "公式イベント情報の読み取り修正。会場別詳細ページの情報取得、開場・開演などの時刻照合、矛盾・取得失敗の明示、古い保存情報の保持を改善。",
-  "htmlSha256": "78eae03b90d399458eb864c84abd061f1a0ee3997a46d5073c5366e3035ec72c",
+  "htmlSha256": "21b8172b3a80665ba134f33ecfd6a445d17dbc8fa4e2b51464e97180c257cab9",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
