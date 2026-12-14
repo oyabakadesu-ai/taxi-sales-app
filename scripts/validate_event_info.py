@@ -195,8 +195,8 @@ if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "const evid
 event_renderer = extract_function("renderVenueEventPages")
 if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
-if "eventRecordKey(x)===eventRecordKey(item)" not in event_renderer:
-    raise SystemExit("Event upsert must use the normalized date/venue/title key")
+if "const key=eventRecordKey(normalized)" not in html or "const venue=rawVenue.includes" not in html:
+    raise SystemExit("Event de-duplication must use normalized date/venue/title keys")
 # The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
 if "title.includes('ellowbucks')&&title.includes('zepptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
