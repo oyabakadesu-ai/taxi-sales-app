@@ -102,6 +102,12 @@ assert.strictEqual(eventTimeLabel({start:'18:00',startStatus:'unreadable'},'star
 assert.strictEqual(isVenueEventTitleCandidate('MORE NEWS','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('OTHER','Zepp Nagoya'), false);
 assert.strictEqual(isVenueEventTitleCandidate('Zepp Fukuoka','Zepp Nagoya'), false);
+assert.strictEqual(isVenueEventTitleCandidate('前のスケジュール','COMTEC PORTBASE'), false,
+  'COMTEC previous-schedule navigation must never become an event title');
+assert.strictEqual(isVenueEventTitleCandidate('次のスケジュール','COMTEC PORTBASE'), false,
+  'COMTEC next-schedule navigation must never become an event title');
+assert.strictEqual(isVenueEventTitleCandidate('次のイベント','COMTEC PORTBASE'), false,
+  'generic next-event navigation must never become an event title');
 for (const title of [
   'KT Zepp Yokohama','Zepp Asia (Zeppアジア) 最新情報','Zepp Divercity (TOKYO)',
   'Zepp Fukuoka','Zepp Hall（中止）','Zepp Kuala Lumpur','Zepp Sapporo',
