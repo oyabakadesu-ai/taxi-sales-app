@@ -139,8 +139,8 @@ const debugFixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 
 const debugNode = debugFixture.window.document.querySelector('article');
 assert.strictEqual(venueEventHasConflictingLocation(debugNode.textContent,'Aichi Sky Expo'),true,
   'official event card must be recognized as belonging to Aichi Sky Expo');
-assert.strictEqual(venueEventEvidenceHasDate(debugNode.textContent,'2026-12-18'),true,
-  'first date in official multi-day card must be recognized');
+assert.strictEqual(venueEventEvidenceHasDateRange(debugNode.textContent,'2026-12-18'),true,
+  'first date in official multi-day card must be recognized by range evidence');
 assert.ok(venueEventEvidenceFromNode('2026-12-18','M!LK ARENA TOUR 2026-2027',debugNode,'Aichi Sky Expo',
   {method:'official-multi-day-card',dateText:debugNode.textContent}),
   'first day in a multi-day official event card must pass evidence verification');
