@@ -7,7 +7,7 @@ import subprocess
 html = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
 
 def extract_function(name):
-    match = re.search(r"^function " + re.escape(name) + r"\([^)]*\)\s*\{.*?^\}", html, re.S | re.M)
+    match = re.search(r"^function " + re.escape(name) + r"\([^{}]*\)\s*\{.*?^\}", html, re.S | re.M)
     if not match:
         raise SystemExit("Missing event evidence helper: " + name)
     return match.group(0)
