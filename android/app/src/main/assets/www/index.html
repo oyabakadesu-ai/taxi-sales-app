@@ -3922,7 +3922,31 @@ function isVenueEventTitleCandidate(value,venue){
  if(/^(?:OPEN|START|開場|開演|開始)\s*[:：]?\s*\d{1,2}[:：]\d{2}/i.test(title))return false;
  return true;
 }
-function venueEventEvidenceHasDate(value,dateKey){
+function venueMonthContextForNode(node,fallback){
+ const base={year:Number(fallback&&fallback.year)||0,month:Number(fallback&&fallback.month)||0};
+ if(!node||!node.ownerDocument)return base;
+ const doc=node.ownerDocument,table=node.closest&&node.closest('table');
+ const read=value=>{
+  const text=String(value||'').normalize('NFKC');
+  let m=text.match(/(20\d{2})\s*(?:年|[./-])\s*(\d{1,2})\s*月?/);
+  if(m)return {year:Number(m[1]),month:Number(m[2])};
+  m=text.match(/(?:^|\s)(\d{1,2})\s*月(?:間|分|の|$|\s)/);
+  return m?{year:base.year,month:Number(m[1])}:null;
+ };
+ if(table){
+  const caption=table.querySelector('caption'),found=caption&&read(caption.textContent);
+  if(found&&found.month>=1&&found.month<=12)return found;
+ }
+ const headings=Array.from(doc.querySelectorAll('h1,h2,h3,h4,caption,[class*="month"],[class*="Month"]'));
+ let context=base;
+ headings.forEach(el=>{
+  if(el===node||((el.compareDocumentPosition(node)&4)!==0))return;
+  const found=read(el.textContent);
+  if(found&&found.month>=1&&found.month<=12)context=found;
+ });
+ return context;
+}
+function venueEventEvidenceHasDate(value,dateKey,dateContext){
  const match=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
  if(!match)return false;
  const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
@@ -3954,6 +3978,8 @@ function venueEventEvidenceHasDate(value,dateKey){
  if(hasMonthDay)return false;
  // 月見出しを別に持つ公式月間表では、行の日付が「12日」のみの場合がある。
  // ただし、年付き・月日付きの日付が含まれる場合は上の厳密照合を優先する。
+ const context=dateContext&&typeof dateContext==='object'?dateContext:{};
+ if(Number(context.year)!==year||Number(context.month)!==month)return false;
  const dayOnly=new RegExp('(?:^|[^0-9])0?'+day+'日(?=$|[^0-9])');
  return dayOnly.test(text);
 }
@@ -4029,7 +4055,7 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const titleNodes=node&&node.querySelectorAll?Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
  const titles=[...new Set(titleNodes.map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue)))];
  const hasOtherTitle=titles.some(value=>value!==title&&venueEventTitleMatchScore(value,title)<0.85);
- const dateInNode=venueEventEvidenceHasDate(text,dateKey),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey),dateInRange=extra.method==='official-multi-day-card'&&venueEventEvidenceHasDateRange(extra.dateText||text,dateKey);
+ const dateInNode=venueEventEvidenceHasDate(text,dateKey,extra.dateContext),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey,extra.dateContext),dateInRange=extra.method==='official-multi-day-card'&&venueEventEvidenceHasDateRange(extra.dateText||text,dateKey);
  const explicitHref=String(extra.href||'').trim();
  const explicitDateLink=extra.method==='official-date-detail-link'&&dateInExplicit&&!!explicitHref&&!isVenueNavigationHref(explicitHref);
  const cells=node&&node.querySelectorAll?node.querySelectorAll(':scope > th,:scope > td').length:0;
@@ -4128,7 +4154,7 @@ function venueParseRegisteredVenueHtml(html,venue){
   const add=(dateKey,title,node,explicitEvidence)=>{
    title=cleanTitle(title);
    if(!dateKey||!isVenueEventTitleCandidate(title,venue))return;
-   const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,explicitEvidence);
+   const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,{...(explicitEvidence&&typeof explicitEvidence==='object'?explicitEvidence:{}),dateContext:explicitEvidence&&explicitEvidence.dateContext||venueMonthContextForNode(node,yearMonth)});
    if(!evidence)return;
    const text=textOf(node);
    const times=venueEventStructuredTimes(text,{title,dateKey,venue});
@@ -4141,7 +4167,7 @@ function venueParseRegisteredVenueHtml(html,venue){
    const at=result.findIndex(x=>x.dateKey===dateKey&&venueEventTitleMatchScore(x.title,title)>=0.88);
    if(at>=0){
     if(!result[at].openTime&&record.openTime)result[at].openTime=record.openTime;
-    if(!result[at].startTime&&record.startTime)result[at].startTime=record.startTime;
+    if(record.startTime)result[at].startTime=venueMergeTimeValue(result[at].startTime,record.startTime);
     if(!result[at].endTime&&record.endTime)result[at].endTime=record.endTime;
     if(!result[at].artists&&record.artists)result[at].artists=record.artists;
    }else result.push(record);
@@ -4149,7 +4175,11 @@ function venueParseRegisteredVenueHtml(html,venue){
   const scanNodes=(selector,maxText=1800)=>{
    doc.querySelectorAll(selector).forEach(node=>{
     const text=textOf(node);if(text.length<8||text.length>maxText)return;
-    const dates=dateKeys(text);if(!dates.length)return;
+    const context=venueMonthContextForNode(node,yearMonth);
+    let dates=dateKeys(text);
+    const dayOnly=text.match(/^\s*(\d{1,2})日(?:[（(]|\s|$)/);
+    if(dayOnly&&context.month)dates=[validDate(context.year,context.month,dayOnly[1])].filter(Boolean);
+    if(!dates.length)return;
     const cells=node.matches('tr')?Array.from(node.querySelectorAll(':scope > th,:scope > td')):[];
     const title=titleOf(node,cells);if(!title)return;
     dates.forEach(key=>add(key,title,node));
@@ -4273,15 +4303,16 @@ function venueParseRegisteredVenueHtml(html,venue){
        return;
       }
       const dateCell=cells[columns.date]||cells[0];
+      const context=venueMonthContextForNode(table,yearMonth);
       const dayMatch=textOf(dateCell).match(/^\s*(\d{1,2})日/);
       const dates=dateKeys(textOf(dateCell));
-      const key=dates[0]||(dayMatch&&yearMonth.month?validDate(yearMonth.year,yearMonth.month,dayMatch[1]):'');
+      const key=dates[0]||(dayMatch&&context.month?validDate(context.year,context.month,dayMatch[1]):'');
       let title=textOf(cells[columns.title]||cells[1]);
       if(/^(?:\^|＾|〃)$/.test(title))title=lastTitle;
       else if(title&&/^(?:利用あり|施設点検日|ホール点検日)$/.test(title))lastTitle='';
       else if(title.length>=4)lastTitle=title;
       if(!key||title.length<4)return;
-      add(key,title,row);
+      add(key,title,row,{dateContext:context});
       const record=result.find(item=>item.dateKey===key&&venueEventTitleMatchScore(item.title,title)>=0.88);
       if(!record)return;
       const clockList=value=>{
@@ -4310,9 +4341,18 @@ function venueParseRegisteredVenueHtml(html,venue){
   const key=item.dateKey+'|'+String(item.title||'').normalize('NFKC').replace(/[\s　・:：「」『』（）()【】]/g,'').toLowerCase();
   const old=unique.get(key);
   if(!old)unique.set(key,item);
-  else ['openTime','startTime','endTime','artists'].forEach(field=>{if(!old[field]&&item[field])old[field]=item[field];});
+  else ['openTime','endTime','artists'].forEach(field=>{if(!old[field]&&item[field])old[field]=item[field];});
+  if(old&&item.startTime)old.startTime=venueMergeTimeValue(old.startTime,item.startTime);
  });
  return [...unique.values()].sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.title.localeCompare(b.title,'ja'));
+}
+function venueMergeTimeValue(current,incoming){
+ const oldValue=String(current||'').trim(),newValue=String(incoming||'').trim();
+ if(!newValue)return oldValue;
+ if(!oldValue)return newValue;
+ const split=value=>[...new Set(value.split(/[、,，／/|]+/).map(x=>x.trim()).filter(Boolean))];
+ const oldParts=split(oldValue),newParts=split(newValue);
+ return newParts.length>oldParts.length?newValue:oldValue;
 }
 function normalizeVenueClock(value){
  const m=String(value||'').trim().match(/^(午前|午後)?\s*([01]?\d|2[0-3])(?:(?:[:：]([0-5]\d))|(?:時([0-5]?\d)?分?))$/);
@@ -4915,7 +4955,8 @@ function renderVenueEventPages(payload){
      const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
      if(sameIndex<0){events.push(candidate);return;}
      const existing=events[sameIndex];
-     ['openTime','startTime','endTime','artists','periodStart','periodEnd'].forEach(field=>{if(!existing[field]&&candidate[field])existing[field]=candidate[field];});
+     ['openTime','endTime','artists','periodStart','periodEnd'].forEach(field=>{if(!existing[field]&&candidate[field])existing[field]=candidate[field];});
+     if(candidate.startTime)existing.startTime=venueMergeTimeValue(existing.startTime,candidate.startTime);
      if(existing.evidence&&candidate.evidence&&candidate.evidence.href&&!existing.evidence.href)existing.evidence={...existing.evidence,href:candidate.evidence.href};
     });
    });
