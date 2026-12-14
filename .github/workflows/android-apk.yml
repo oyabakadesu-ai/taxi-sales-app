@@ -376,6 +376,32 @@ jobs:
               raise SystemExit("Printed detail OCR should keep one original image pass")
           print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
           PY
+      # Pull requests need an installable test APK without merging or publishing a release.
+      - name: Build installable PR debug APK
+        if: ${{ github.event_name == 'pull_request' }}
+        timeout-minutes: 20
+        run: gradle -p android assembleDebug
+      - name: Verify PR debug APK
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -s "$APK"
+          test -n "$AAPT"
+          test -n "$APKSIGNER"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi'"
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -t "$APK"
+          sha256sum "$APK"
+      - name: Upload PR debug APK for device testing
+        if: ${{ success() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsubame-taxi-pr-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Check release signing credentials
         id: signing_status
         run: |
