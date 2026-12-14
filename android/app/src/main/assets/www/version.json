@@ -4,6 +4,6 @@
   "versionCode": 351,
   "updatedAt": "2026-12-15",
   "releaseNotes": "イベント取得の通信負荷・アクセス制限対策、キャッシュ保存修復、出演者関連ページの取得とナビ項目誤認防止を改善。",
-  "htmlSha256": "182c00814235455d760fbc28d50c505fbd270a7fbae4818e06d4996382a77fbf",
+  "htmlSha256": "b50dd0e8a790d83711997722af38ee35c7f839d8bb8ece4e1b57a60bf7b1ffad",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
