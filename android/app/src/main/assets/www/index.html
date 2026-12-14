@@ -4064,10 +4064,12 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const cells=node&&node.querySelectorAll?node.querySelectorAll(':scope > th,:scope > td').length:0;
  const semanticClass=/(?:event|schedule|performance|program|concert|live|公演|催事)/i.test(className+' '+String(node&&node.getAttribute&&node.getAttribute('data-type')||''));
  const tableRow=tag==='tr'&&cells>=2&&dateInNode,semanticCard=semanticClass&&dateInNode,detailLinkCard=dateInNode&&validLinks.length===1;
- const multiDayCard=extra.method==='official-multi-day-card'&&(dateInNode||dateInRange)&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1);
- const verified=!hasOtherTitle&&(explicitDateLink||tableRow||semanticCard||detailLinkCard||multiDayCard);
+ // 公式一覧は日付・見出し・外部公式HPリンクを別々に配置する場合がある。
+ const headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title);
+ const multiDayCard=extra.method==='official-multi-day-card'&&(dateInNode||dateInRange)&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1||headingCard);
+ const verified=!hasOtherTitle&&(explicitDateLink||tableRow||semanticCard||detailLinkCard||headingCard||multiDayCard);
  if(!verified)return null;
- const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':multiDayCard?'official-multi-day-card':semanticClass?'official-event-card':'official-detail-link';
+ const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':multiDayCard?'official-multi-day-card':headingCard?'official-event-card':semanticClass?'official-event-card':'official-detail-link';
  return {version:1,method,dateKey,title,verified:true,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit||dateInRange?String(extra.dateText||text).slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
 }
 function venueEventEvidenceFromTextLine(dateKey,title,line){
@@ -4191,20 +4193,38 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
    });
   };
   switch(venue){
-   case 'IGアリーナ':
-    // 公式イベント詳細へのリンクと、その直近の日付・催物名(?:称)?|イベント名|催事名|催物名(?:称)?|イベント名|催事名|公演名カードを結び付ける。
-    doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
-     const href=a.getAttribute('href')||'';
-     if(!/\/events\/\d+/.test(href))return;
-     let node=a;
-     for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
-      const text=textOf(node);if(text.length>1800)continue;
-      const dates=dateKeys(text);if(!dates.length)continue;
-      add(dates[0],textOf(a),node);break;
+   case 'IGアリーナ': {
+    const detailUrl=String(sourceUrl||'');
+    // 詳細ページは一覧リンクではなく、本文の公演名・日付・アーティスト欄から読む。
+    if(/\\/events\\/\\d+\\/?(?:\\?|$)/i.test(detailUrl)){
+     const titleNode=doc.querySelector('h1,h2');
+     const title=textOf(titleNode);
+     const bodyText=textOf(doc.body);
+     const dates=dateKeys(bodyText);
+     if(title&&dates.length){
+      add(dates[0],title,titleNode||doc.body,{
+       method:'official-date-detail-link',dateText:bodyText,href:detailUrl,
+       timeText:bodyText,artistSource:doc.body&&doc.body.outerHTML?doc.body.outerHTML:bodyText
+      });
      }
-    });
-    scanNodes('article,[class*="event-card"],[class*="event_item"],[class*="eventItem"]');
+    }else{
+     // 一覧カードのリンクは画像だけの場合があるため、画像alt/aria-labelも公演名候補に使う。
+     doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
+      const href=a.getAttribute('href')||'';
+      if(!/\\/events\\/\\d+/.test(href))return;
+      const title=textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'');
+      if(!title)return;
+      let node=a;
+      for(let depth=0;node&&node!==doc.body&&depth<7;depth++,node=node.parentElement){
+       const text=textOf(node);if(text.length>1800)continue;
+       const dates=dateKeys(text);if(!dates.length)continue;
+       add(dates[0],title,node);break;
+      }
+     });
+     scanNodes('article,[class*="event-card"],[class*="event_item"],[class*="eventItem"]');
+    }
     break;
+   }
    case 'バンテリンドーム ナゴヤ': {
     // 日付・開場/開始時刻のテキスト行の後ろに置かれたイベントリンクを文書順で対応付ける。
     const walker=doc.createTreeWalker(doc.body,4),nodes=[];let textNode;
@@ -4258,7 +4278,8 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
     if(/\/hall\/nagoya\/schedule\/single\//i.test(detailUrl)){
      const bodyText=textOf(doc.body);
      const dates=dateKeys(bodyText);
-     const titleNode=doc.querySelector('h2');
+     // 現行のZepp詳細ページは公演タイトルがh3で出力される場合がある。
+     const titleNode=doc.querySelector('h1,h2,h3,h4');
      const title=cleanTitle(textOf(titleNode));
      if(dates.length===1&&title&&title.length<=160){
       add(dates[0],title,titleNode,{
