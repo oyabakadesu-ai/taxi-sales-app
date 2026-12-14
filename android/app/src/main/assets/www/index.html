@@ -4016,35 +4016,27 @@ function venueEventHasConflictingLocation(value,venue){
  return !groups.some(group=>canonical(group.name)===currentName?false:group.aliases.some(alias=>text.includes(canonical(alias))));
 }
 function venueEventEvidenceHasDateRange(value,dateKey){
- const target=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
+ const target=String(dateKey||'').match(/^(20\\d{2})-(\\d{2})-(\\d{2})$/);
  if(!target)return false;
- const targetDate=new Date(Number(target[1]),Number(target[2])-1,Number(target[3]));
- const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ');
- const sep='(?:～|〜|~|－|–|—|-|から)';
- const token='((?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?)';
- const fullRange=new RegExp(token+'\\s*'+sep+'\\s*'+token,'g');
- let match;
- while((match=fullRange.exec(text))){
-  const sy=Number(match[2]||target[1]),sm=Number(match[3]),sd=Number(match[4]);
-  const ey=Number(match[6]||match[2]||target[1]),em=Number(match[7]||match[3]),ed=Number(match[8]);
-  const from=new Date(sy,sm-1,sd),to=new Date(ey,em-1,ed);
-  if(from.getFullYear()!==sy||from.getMonth()!==sm-1||from.getDate()!==sd||to.getMonth()!==em-1||to.getDate()!==ed)continue;
-  if(to<from&&em<sm)to.setFullYear(to.getFullYear()+1);
-  if(targetDate>=from&&targetDate<=to)return true;
- }
- const monthDayRange=new RegExp('((?:(20\d{2})年)?([01]?\d)月([0-3]?\d)日)\\s*'+sep+'\\s*([0-3]?\d)日','g');
- while((match=monthDayRange.exec(text))){
-  const year=Number(match[2]||target[1]),month=Number(match[3]),fromDay=Number(match[4]),toDay=Number(match[5]);
-  const from=new Date(year,month-1,fromDay),to=new Date(year,month-1,toDay);
-  if(to<from)to.setMonth(to.getMonth()+1);
-  if(targetDate>=from&&targetDate<=to)return true;
- }
- const shortRange=new RegExp('((?:(20\d{2})[./-])?([01]?\d)[./-]([0-3]?\d))\\s*'+sep+'\\s*([0-3]?\d)(?:日)?','g');
- while((match=shortRange.exec(text))){
-  const year=Number(match[2]||target[1]),month=Number(match[3]),fromDay=Number(match[4]),toDay=Number(match[5]);
-  const from=new Date(year,month-1,fromDay),to=new Date(year,month-1,toDay);
-  if(to<from)to.setMonth(to.getMonth()+1);
-  if(targetDate>=from&&targetDate<=to)return true;
+ const targetYear=Number(target[1]),targetMonth=Number(target[2]),targetDay=Number(target[3]);
+ const text=String(value||'').normalize('NFKC').replace(/\\s+/g,' ');
+ const separator='(?:～|〜|~|－|–|—|-|から)';
+ const patterns=[
+  /(?:(20\\d{2})年)?(\\d{1,2})月(\\d{1,2})日?\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:(20\\d{2})年)?(?:(\\d{1,2})月)?(\\d{1,2})日?/g,
+  /(?:(20\\d{2})[./-])?(\\d{1,2})[./-](\\d{1,2})\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:(20\\d{2})[./-])?(?:(\\d{1,2})[./-])?(\\d{1,2})/g
+ ];
+ for(let p=0;p<patterns.length;p++){
+  let match;
+  while((match=patterns[p].exec(text))){
+   const startYear=Number(match[1]||targetYear),startMonth=Number(match[2]),startDay=Number(match[3]);
+   const endYear=Number(match[4]||match[1]||targetYear),endMonth=Number(match[5]||startMonth),endDay=Number(match[6]);
+   const from=new Date(startYear,startMonth-1,startDay),to=new Date(endYear,endMonth-1,endDay);
+   if(from.getFullYear()!==startYear||from.getMonth()!==startMonth-1||from.getDate()!==startDay)continue;
+   if(to.getFullYear()!==endYear||to.getMonth()!==endMonth-1||to.getDate()!==endDay)continue;
+   if(to<from&&endMonth<startMonth)to.setFullYear(to.getFullYear()+1);
+   const targetDate=new Date(targetYear,targetMonth-1,targetDay);
+   if(targetDate>=from&&targetDate<=to)return true;
+  }
  }
  return false;
 }
