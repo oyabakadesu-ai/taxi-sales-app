@@ -96,6 +96,8 @@ if "venueMonthContextForNode(node,yearMonth)" not in parser_source:
     raise SystemExit("Venue event rows must inherit their surrounding month heading")
 tests = r"""
 const assert = require('assert');
+const {JSDOM} = require('jsdom');
+global.DOMParser = new JSDOM('').window.DOMParser;
 
 assert.strictEqual(venueEventDateMatches('12月19 2026','2026-12-19',true),true,
   'COMTEC official detail date format must match the event date');
@@ -151,7 +153,6 @@ assert.strictEqual(venueEventEvidenceHasDate('11月12日 公演名','2026-12-12'
 
 // A parent/child DOM fixture: the month heading precedes the table row,
 // while a later heading belongs to the next month and must be ignored.
-const {JSDOM} = require('jsdom');
 const domFixture = new JSDOM('<main><h2>2026年12月</h2><table><tbody><tr><td>12日 公演名</td><td>会場：Aichi Sky Expo</td></tr></tbody></table><h2>2027年1月</h2></main>');
 const realRow = domFixture.window.document.querySelector('tr');
 assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{year:2026,month:12},
