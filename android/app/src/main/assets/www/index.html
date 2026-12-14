@@ -1909,7 +1909,7 @@ async function readReportPhoto(){
    if(!item||!item.text||hasMojibake(item.text))return false;
    const hits=keys.reduce((n,k)=>n+(item.text.includes(k)?1:0),0);
    if(type==='sales'){
-    const hasDate=/(?:^|[^0-9])\\d{2}\\s*[/.-]\\s*\\d{1,2}\\s*[/.-]\\s*\\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
+    const hasDate=/(?:^|[^0-9])\d{2}\\s*[/.-]\\s*\d{1,2}\\s*[/.-]\\s*\d{1,2}(?:日)?(?:$|[^0-9])/m.test(normalizeOcrDigits(item.text));
     const start=findLabeledTime(item.text,[/始業/,/出庫/,/出発/,/勤務開始/]);
     const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
     return hasEnoughSalesOcrCoverage(hasDate,start,end,item.confidence,hits);
@@ -4021,7 +4021,7 @@ function venueEventEvidenceHasDateRange(value,dateKey){
  const targetDate=new Date(Number(target[1]),Number(target[2])-1,Number(target[3]));
  const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ');
  const sep='(?:～|〜|~|－|–|—|-|から)';
- const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?)';
+ const token='((?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?)';
  const fullRange=new RegExp(token+'\\s*'+sep+'\\s*'+token,'g');
  let match;
  while((match=fullRange.exec(text))){
@@ -4032,14 +4032,14 @@ function venueEventEvidenceHasDateRange(value,dateKey){
   if(to<from&&em<sm)to.setFullYear(to.getFullYear()+1);
   if(targetDate>=from&&targetDate<=to)return true;
  }
- const monthDayRange=new RegExp('((?:(20\\d{2})年)?([01]?\\d)月([0-3]?\\d)日)\\s*'+sep+'\\s*([0-3]?\\d)日','g');
+ const monthDayRange=new RegExp('((?:(20\d{2})年)?([01]?\d)月([0-3]?\d)日)\\s*'+sep+'\\s*([0-3]?\d)日','g');
  while((match=monthDayRange.exec(text))){
   const year=Number(match[2]||target[1]),month=Number(match[3]),fromDay=Number(match[4]),toDay=Number(match[5]);
   const from=new Date(year,month-1,fromDay),to=new Date(year,month-1,toDay);
   if(to<from)to.setMonth(to.getMonth()+1);
   if(targetDate>=from&&targetDate<=to)return true;
  }
- const shortRange=new RegExp('((?:(20\\d{2})[./-])?([01]?\\d)[./-]([0-3]?\\d))\\s*'+sep+'\\s*([0-3]?\\d)(?:日)?','g');
+ const shortRange=new RegExp('((?:(20\d{2})[./-])?([01]?\d)[./-]([0-3]?\d))\\s*'+sep+'\\s*([0-3]?\d)(?:日)?','g');
  while((match=shortRange.exec(text))){
   const year=Number(match[2]||target[1]),month=Number(match[3]),fromDay=Number(match[4]),toDay=Number(match[5]);
   const from=new Date(year,month-1,fromDay),to=new Date(year,month-1,toDay);
@@ -4196,7 +4196,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
    case 'IGアリーナ': {
     const detailUrl=String(sourceUrl||'');
     // 詳細ページは一覧リンクではなく、本文の公演名・日付・アーティスト欄から読む。
-    if(/\\/events\\/\\d+\\/?(?:\\?|$)/i.test(detailUrl)){
+    if(/\/events\/\d+\/?(?:\\?|$)/i.test(detailUrl)){
      const titleNode=doc.querySelector('h1,h2');
      const title=textOf(titleNode);
      const bodyText=textOf(doc.body);
@@ -4211,7 +4211,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      // 一覧カードのリンクは画像だけの場合があるため、画像alt/aria-labelも公演名候補に使う。
      doc.querySelectorAll('a[href*="/events/"]').forEach(a=>{
       const href=a.getAttribute('href')||'';
-      if(!/\\/events\\/\\d+/.test(href))return;
+      if(!/\/events\/\d+/.test(href))return;
       const title=textOf(a)||a.getAttribute('aria-label')||((a.querySelector('img')&&a.querySelector('img').getAttribute('alt'))||'');
       if(!title)return;
       let node=a;
@@ -4268,7 +4268,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      // 主催者・問い合わせ先ではなく、イベント名セルに付記された出演者だけ採用する。
      const suffix=linkedTitle?cellText.slice(cellText.indexOf(linkedTitle)+linkedTitle.length).trim():'';
      const performer=suffix.match(/^[（(]([^（）()]{1,60})[）)]/);
-     if(record&&performer&&!/[\\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
+     if(record&&performer&&!/[\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
     });
     scanNodes('article,[class*="event"],[class*="Event"],[class*="schedule"]');
     break;
@@ -4411,7 +4411,7 @@ function normalizeVenueClock(value){
  return String(hour).padStart(2,'0')+':'+String(Number(m[3]!==undefined?m[3]:(m[4]||'0'))).padStart(2,'0');
 }
 function venueTimeCapture(context,labels){
- const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
+ const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock;
  const m=new RegExp(pattern,'i').exec(String(context||''));
  return m?normalizeVenueClock(m[1]):'';
@@ -4427,8 +4427,8 @@ function venueParseMultiDayHtml(html,existing,venue){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
- const token='((?:(20\\d{2})[./年-])?([01]?\\d)[./月-]([0-3]?\\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?)';
- const dayOnly='([0-3]?\\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?';
+ const token='((?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?)';
+ const dayOnly='([0-3]?\d)日?(?:\\s*[（(][日月火水木金土祝][)）])?';
  const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:'+token+'|'+dayOnly+')','g');
  const parseToken=(value,yearHint)=>{
   const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(][日月火水木金土祝][)）])?$/);
@@ -4515,7 +4515,7 @@ function venueWinterSportsTimes(source,event){
  const trustedWinterSource=/^https:\/\/(?:www\.)?fuyusupo\.jp\//i.test(sourceUrl);
  if(!/バンテリンドーム/.test(text)&&!trustedWinterSource)return {matched:false};
  const month=Number(dateKey.slice(5,7)),day=Number(dateKey.slice(8,10));
- const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[（(]?[日月火水木金土](?:曜)?[）)]?\\s*)?((?:[01]?\\d|2[0-3]):[0-5]\\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)');
+ const pattern=new RegExp('(?:^|[^0-9])0?'+month+'[./月-]0?'+day+'(?:日)?\\s*(?:[（(]?[日月火水木金土](?:曜)?[）)]?\\s*)?((?:[01]?\d|2[0-3]):[0-5]\d)\\s*(?:〜|～|~|－|–|—|-)\\s*((?:[01]?\d|2[0-3]):[0-5]\d)');
  const match=pattern.exec(text);
  if(!match)return {matched:false};
  return {open:'',start:normalizeVenueClock(match[1]),end:normalizeVenueClock(match[2]),matched:true,endInvalid:false,endType:/最終入場/.test(text)?'last-admission':'',openUnpublished:false,startUnpublished:false,endUnpublished:false};
@@ -4600,7 +4600,7 @@ function venueEventStructuredTimes(source,event){
   const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
   return !!context&&new RegExp(pattern,'i').test(context);
  };
- const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
+ const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
  const combined=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i').exec(context);
  const beforeLabel=labels=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(context);return m?normalizeVenueClock(m[1]):'';};
  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(context,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
@@ -6313,7 +6313,7 @@ function editSavedDocument(id){
  const nextName=prompt('表示名を編集してください。',currentName);if(nextName===null)return;
  const nextDate=prompt('営業日を編集してください（YYYY-MM-DD）。',doc.date||'');if(nextDate===null)return;
  const normalized=String(nextDate).trim();
- if(normalized&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(normalized)){alert('日付はYYYY-MM-DD形式で入力してください。');return}
+ if(normalized&&!/^\d{4}-\d{2}-\d{2}$/.test(normalized)){alert('日付はYYYY-MM-DD形式で入力してください。');return}
  doc.displayName=String(nextName).trim().slice(0,100);
  if(normalized)doc.date=normalized;
  if(doc.sourceOnly&&doc.displayName)doc.originalFileName=doc.displayName;
