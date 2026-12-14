@@ -921,7 +921,7 @@ public class MainActivity extends Activity {
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }
             results[index]=item;latch.countDown();
-          }).start();
+          });
         }
         try{latch.await(140,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         venueExecutor.shutdownNow();
