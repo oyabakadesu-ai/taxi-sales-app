@@ -196,3 +196,5 @@ console.log('Strict venue evidence tests passed');
 """
 subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
 print("9-venue source registry, venue-specific parsers, strict cache migration and event filtering validated")
+
+# Keep this event-scope validation in the main-branch release build trigger.
