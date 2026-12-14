@@ -680,15 +680,35 @@ public class MainActivity extends Activity {
       if(host.equals(base))return true;
       String[] allowed=new String[0];
       if("Aichi Sky Expo".equals(venue))
-        allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp"};
+        allowed=new String[]{"pref.aichi.jp","sd-milk.com","jarsia.jp","sileague.aichi.jp","javada.or.jp","jeed.go.jp","kids.jiii.or.jp","onepiece-cardgame.com"};
       else if("IGアリーナ".equals(venue))
         allowed=new String[]{"nagoya-dolphins.jp","bleague.jp"};
       else if("バンテリンドーム ナゴヤ".equals(venue))
         allowed=new String[]{"fuyusupo.jp"};
       else if("Port Messe Nagoya".equals(venue))
-        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp"};
+        allowed=new String[]{"fuyusupo.jp","merryrockparade.jp","mineralfesta.info","sundayfolk.com","hazkycarmusicevent.com"};
+      else if("クロコくんホール".equals(venue))
+        allowed=new String[]{"japan-mba.org","sundayfolk.com"};
       for(String domain:allowed)if(host.equals(domain)||host.endsWith("."+domain))return true;
       return false;
+    }
+    // 公式会場ページのイベント詳細リンクだけを選び、ニュースや施設案内で上限を消費しない。
+    private boolean isVenueEventDetailCandidate(String venue,String path,String query,String anchorText,boolean sameHost){
+      String label=anchorText==null?"":anchorText.replaceAll("\\s+"," ").trim();
+      if(path==null)return false;
+      String p=path.toLowerCase(java.util.Locale.ROOT);
+      if("IGアリーナ".equals(venue))return p.matches(".*/events/\\d+/?");
+      if("Zepp Nagoya".equals(venue))
+        return p.matches(".*/schedule/single/.*")||(p.matches(".*/schedule/")&&query!=null&&query.matches("(?i).*(?:^|&)_d=\\d+.*"));
+      if("COMTEC PORTBASE".equals(venue))return p.matches(".*/schedule/20\\d{6}/?");
+      if("Niterra日本特殊陶業市民会館".equals(venue))return p.matches(".*/kaikan/event/\\d+\\.html");
+      if("Port Messe Nagoya".equals(venue))
+        return p.matches(".*/events?/\\d+.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
+      if("Aichi Sky Expo".equals(venue))
+        return p.matches(".*/(?:event|events|contents)/.*")||(!sameHost&&label.matches("イベント公式HPへ|イベント公式サイトへ|公式HPへ"));
+      if("クロコくんホール".equals(venue))
+        return p.matches(".*/(?:event|events|concert)/.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
+      return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
     @JavascriptInterface public void fetchUpcomingEvents(){
       new Thread(() -> {
@@ -721,13 +741,16 @@ public class MainActivity extends Activity {
               }
               item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
               org.json.JSONArray detailPages=new org.json.JSONArray();
+              org.json.JSONArray detailFailures=new org.json.JSONArray();
               java.util.LinkedHashSet<String> detailUrls=new java.util.LinkedHashSet<>();
               URL baseUrl=new URL(pages[index][1]);
               java.util.regex.Matcher detailMatcher=java.util.regex.Pattern
-                .compile("(?i)href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"]")
+                .compile("(?is)<a\\b[^>]*href\\s*=\\s*['\\\"]([^'\\\"]+)['\\\"][^>]*>(.*?)</a>")
                 .matcher(html);
-              while(detailMatcher.find()&&detailUrls.size()<("COMTEC PORTBASE".equals(pages[index][0])||"Zepp Nagoya".equals(pages[index][0])?20:8)){
+              int detailLimit=("COMTEC PORTBASE".equals(pages[index][0])||"Zepp Nagoya".equals(pages[index][0])||"Aichi Sky Expo".equals(pages[index][0])||"Port Messe Nagoya".equals(pages[index][0])||"Niterra日本特殊陶業市民会館".equals(pages[index][0]))?20:8;
+              while(detailMatcher.find()&&detailUrls.size()<detailLimit){
                 String href=detailMatcher.group(1).replace("&amp;","&").trim();
+                String anchorText=detailMatcher.group(2).replaceAll("(?is)<[^>]+>"," ").replace("&nbsp;"," ").replace("&amp;","&").replaceAll("\\s+"," ").trim();
                 if(href.isEmpty()||href.startsWith("#")||href.startsWith("javascript:")||href.startsWith("mailto:"))continue;
                 try{
                   URL detailUrl=new URL(baseUrl,href);
@@ -735,15 +758,15 @@ public class MainActivity extends Activity {
                   boolean sameHost=baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost());
                   if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),detailUrl.getHost()))continue;
                   String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
-                  if(!path.matches(".*(?:/events?/|/detail/|/schedule/|/performance/|/concert/|/show/|/match/|/game/|/contents/|/press-release/|/calendar/|/site/|/lp/|/challenge/|/competition/|/news/|/article/|/topics/).*"))continue;
-                  if(!sameHost&&path.equals("/"))continue;
+                  if(!isVenueEventDetailCandidate(pages[index][0],path,detailUrl.getQuery(),anchorText,sameHost))continue;
                   if(baseUrl.getPath().equals(detailUrl.getPath())&&
                      (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;
                   detailUrls.add(detailUrl.toString());
                 }catch(Exception ignored){}
               }
+              java.util.ArrayList<String> orderedDetailUrls=new java.util.ArrayList<>(detailUrls);
               java.util.ArrayList<java.util.concurrent.Future<org.json.JSONObject>> detailFutures=new java.util.ArrayList<>();
-              for(String detailUrl:detailUrls){
+              for(String detailUrl:orderedDetailUrls){
                 final String requestedDetailUrl=detailUrl;
                 detailFutures.add(detailExecutor.submit(() -> {
                   org.json.JSONObject detail=new org.json.JSONObject();
@@ -752,12 +775,25 @@ public class MainActivity extends Activity {
                   return detail;
                 }));
               }
-              for(java.util.concurrent.Future<org.json.JSONObject> future:detailFutures){
+              for(int detailIndex=0;detailIndex<detailFutures.size();detailIndex++){
+                java.util.concurrent.Future<org.json.JSONObject> future=detailFutures.get(detailIndex);
                 try{
                   detailPages.put(future.get(12,java.util.concurrent.TimeUnit.SECONDS));
-                }catch(Exception ignored){future.cancel(true);}
+                }catch(Exception detailError){
+                  future.cancel(true);
+                  try{
+                    Throwable cause=detailError.getCause()==null?detailError:detailError.getCause();
+                    org.json.JSONObject failure=new org.json.JSONObject();
+                    failure.put("url",orderedDetailUrls.get(detailIndex));
+                    failure.put("error",cause.getMessage()==null?cause.getClass().getSimpleName():cause.getMessage());
+                    detailFailures.put(failure);
+                  }catch(Exception ignored){}
+                }
               }
               item.put("detailPages",detailPages);
+              item.put("detailPageCandidates",orderedDetailUrls.size());
+              item.put("detailPageFetched",detailPages.length());
+              item.put("detailPageFailures",detailFailures);
             }catch(Exception e){
               try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
             }
