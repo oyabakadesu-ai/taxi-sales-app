@@ -1,11 +1,11 @@
 (function(root){
  'use strict';
  function classifyTemporalLabel(label){
-  const value=String(label||'').normalize('NFKC').replace(/[\\s　]+/g,' ').trim();
-  if(/最終入場|LAST\\s*ADMISSION/i.test(value))return {type:'lastAdmission',label:value};
-  if(/開場|\\bOPEN\\b/i.test(value))return {type:'open',label:value};
-  if(/開演|開始|試合開始|TIP\\s*OFF|\\bSTART(?:S|\\s*TIME)?\\b/i.test(value))return {type:'start',label:value};
-  if(/終演|終了|試合終了|\\bEND(?:S|\\s*TIME)?\\b/i.test(value))return {type:'end',label:value};
+  const value=String(label||'').normalize('NFKC').replace(/[\s　]+/g,' ').trim();
+  if(/最終入場|LAST\s*ADMISSION/i.test(value))return {type:'lastAdmission',label:value};
+  if(/開場|\bOPEN\b/i.test(value))return {type:'open',label:value};
+  if(/開演|開始|試合開始|TIP\s*OFF|\bSTART(?:S|\s*TIME)?\b/i.test(value))return {type:'start',label:value};
+  if(/終演|終了|試合終了|\bEND(?:S|\s*TIME)?\b/i.test(value))return {type:'end',label:value};
   if(/開催日|公演日|日程|日時|DATE/i.test(value))return {type:'date',label:value};
   return {type:'unknown',label:value};
  }
