@@ -724,7 +724,7 @@ print("Home startup lazy-loading and event-cache performance checks passed")
 ig_parser = extract_function("venueParseRegisteredVenueHtml")
 if "a.getAttribute('aria-label')" not in ig_parser or "artistSource:doc.body" not in ig_parser:
     raise SystemExit("IG Arena image-only event links and official detail pages must be parsed")
-if "doc.querySelector('h1,h2,h3,h4')" not in ig_parser:
+if "Array.from(doc.querySelectorAll('h1,h2,h3,h4'))" not in ig_parser:
     raise SystemExit("Zepp official detail title must support the current h3 markup")
 for host in ("portbase.co.jp", "portmesse.com", "nagoya-shimin.hall-info.jp", "nagoya-congress-center.jp"):
     if '"' + host + '".equals(host)' not in java:
