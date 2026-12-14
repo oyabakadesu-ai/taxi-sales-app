@@ -69,7 +69,7 @@ jobs:
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           python3 - <<'PY'
-          import json, pathlib, re
+          import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
           gradle = pathlib.Path("android/app/build.gradle").read_text(encoding="utf-8")
           html = pathlib.Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
@@ -92,6 +92,10 @@ jobs:
               raise SystemExit("version.json and Android version declaration do not match")
           if expected not in html:
               raise SystemExit(f"HTML revision marker does not match Android versionName: expected {expected}")
+          for key, asset in (("htmlSha256", "index.html"), ("ocrCoordinateMapSha256", "ocr-coordinate-map.js")):
+              actual = hashlib.sha256((pathlib.Path("android/app/src/main/assets/www") / asset).read_bytes()).hexdigest()
+              if manifest.get(key) != actual:
+                  raise SystemExit(f"version.json {key} does not match {asset}")
           print(f"Android, manifest and bundled HTML revision checks passed: {app_version} (code {app_code})")
           PY
           python3 - <<'PY'
@@ -376,47 +380,6 @@ jobs:
               raise SystemExit("Printed detail OCR should keep one original image pass")
           print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
           PY
-      # Pull requests need a test APK signed with the same certificate as the installed app.
-      # Only same-repository PRs are trusted to receive the release signing secret.
-      - name: Configure PR test APK signing
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "PR test APK cannot be signed: release keystore secret is unavailable." >&2; exit 1; }
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "PR test APK cannot be signed: keystore password is unavailable." >&2; exit 1; }
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-pr-test.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-pr-test.jks" >> "$GITHUB_ENV"
-          gradle --stop
-      - name: Build signed PR test APK
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        timeout-minutes: 20
-        run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
-      - name: Verify signed PR test APK
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
-          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          test -s "$APK"
-          test -n "$AAPT"
-          test -n "$APKSIGNER"
-          VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
-          VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
-          "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
-          "$APKSIGNER" verify --verbose "$APK"
-          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
-          printf '%s\\n' "$CERT_OUTPUT"
-          CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-          test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
-          unzip -t "$APK"
-          sha256sum "$APK"
-      - name: Upload signed PR test APK for device testing
-        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: tsubame-taxi-pr-test-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
       - name: Check release signing credentials
         id: signing_status
         run: |
