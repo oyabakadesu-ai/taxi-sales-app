@@ -14,13 +14,13 @@ java = java_path.read_text(encoding="utf-8")
 workflow = workflow_path.read_text(encoding="utf-8")
 
 def extract_function(name):
-    # Extract a complete top-level function by using the next top-level function
-    # declaration as the boundary. This avoids truncating nested blocks.
-    match = re.search(
-        r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?(?=\nfunction |\Z)",
-        html,
-        re.S,
-    )
+    if name == "venueEventHasConflictingLocation":
+        # This helper contains a standalone nested-block close; use the next
+        # top-level function declaration so its complete body reaches Node.
+        pattern = r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?(?=\nfunction |\Z)"
+    else:
+        pattern = r"function " + re.escape(name) + r"\([^)]*\)\s*\{.*?\n\}"
+    match = re.search(pattern, html, re.S)
     if not match:
         raise SystemExit("Missing event function: " + name)
     return match.group(0).rstrip()
