@@ -873,7 +873,7 @@ public class MainActivity extends Activity {
                     failure.put("errorType",classifyVenueDetailFailure(failureMessage));
                     failure.put("error",failureMessage);
                     failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
-                    java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\\\s+(\\\\d{3})").matcher(failureMessage);
+                    java.util.regex.Matcher httpMatcher=java.util.regex.Pattern.compile("HTTP\\s+(\\d{3})").matcher(failureMessage);
                     if(httpMatcher.find())failure.put("httpStatus",Integer.parseInt(httpMatcher.group(1)));
                     failure.put("elapsedMs",Math.max(0L,System.currentTimeMillis()-detailStartedAt.get(detailIndex)));
                     detailFailures.put(failure);
