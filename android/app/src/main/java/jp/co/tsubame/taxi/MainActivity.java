@@ -896,6 +896,7 @@ public class MainActivity extends Activity {
                     failure.put("venue",pages[index][0]);
                     failure.put("url",failedUrl);
                     failure.put("requestedUrl",failedUrl);
+                    failure.put("referer",pages[index][1]);
                     long taskStartedAt=detailStartedAt.get(detailIndex).get();
                     boolean taskStarted=taskStartedAt>0L;
                     failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち");
