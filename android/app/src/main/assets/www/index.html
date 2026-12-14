@@ -4016,18 +4016,18 @@ function venueEventHasConflictingLocation(value,venue){
  return !groups.some(group=>canonical(group.name)===currentName?false:group.aliases.some(alias=>text.includes(canonical(alias))));
 }
 function venueEventEvidenceHasDateRange(value,dateKey){
- const target=String(dateKey||'').match(/^(20\\d{2})-(\\d{2})-(\\d{2})$/);
+ const target=String(dateKey||'').match(/^(20\d{2})-(\d{2})-(\d{2})$/);
  if(!target)return false;
  const targetYear=Number(target[1]),targetMonth=Number(target[2]),targetDay=Number(target[3]);
- const text=String(value||'').normalize('NFKC').replace(/\\s+/g,' ');
+ const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ');
  const separator='(?:～|〜|~|－|–|—|-|から)';
  const patterns=[
-  /(?:(20\\d{2})年)?(\\d{1,2})月(\\d{1,2})日?\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:(20\\d{2})年)?(?:(\\d{1,2})月)?(\\d{1,2})日?/g,
-  /(?:(20\\d{2})[./-])?(\\d{1,2})[./-](\\d{1,2})\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:(20\\d{2})[./-])?(?:(\\d{1,2})[./-])?(\\d{1,2})/g
+  /(?:(20\d{2})年)?(\d{1,2})月(\d{1,2})日?\s*(?:～|〜|~|－|–|—|-|から)\s*(?:(20\d{2})年)?(?:(\d{1,2})月)?(\d{1,2})日?/g,
+  /(?:(20\d{2})[./-])?(\d{1,2})[./-](\d{1,2})\s*(?:～|〜|~|－|–|—|-|から)\s*(?:(20\d{2})[./-])?(?:(\d{1,2})[./-])?(\d{1,2})/g
  ];
- for(let p=0;p<patterns.length;p++){
+ for(const pattern of patterns){
   let match;
-  while((match=patterns[p].exec(text))){
+  while((match=pattern.exec(text))){
    const startYear=Number(match[1]||targetYear),startMonth=Number(match[2]),startDay=Number(match[3]);
    const endYear=Number(match[4]||match[1]||targetYear),endMonth=Number(match[5]||startMonth),endDay=Number(match[6]);
    const from=new Date(startYear,startMonth-1,startDay),to=new Date(endYear,endMonth-1,endDay);
