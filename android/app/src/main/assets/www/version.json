@@ -4,6 +4,6 @@
   "versionCode": 349,
   "updatedAt": "2026-12-15",
   "releaseNotes": "イベント取得の同時通信を抑制し、アクセス制限ページを検出。キャッシュ保存キーを修復し、出演者・タイムテーブルの公式関連ページも取得。",
-  "htmlSha256": "e7b3393953cfee8254cdaa43bc15d8e5c61c4aa5171d639a7deed78819b61cc3",
+  "htmlSha256": "12ee6a251c22770973a113e71b148e9b12e4e67226e660456126c55eece2c5ef",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
