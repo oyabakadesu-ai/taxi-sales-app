@@ -55,6 +55,18 @@ if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
 if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
     raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
 
+# Every external organizer host accepted by venue-specific trust rules must also be downloadable.
+allowlist_start = java.find("private boolean isAllowedVenueEventDownloadHost")
+allowlist_end = java.find("\n  // 地下鉄全線", allowlist_start)
+download_allowlist = java[allowlist_start:allowlist_end]
+for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardgame.com",
+               "mineralfesta.info", "sundayfolk.com", "hazkycarmusicevent.com",
+               "japan-mba.org", "nmixxjapan.com"):
+    if '"' + domain + '"' not in download_allowlist:
+        raise SystemExit("Trusted official event host is missing from download allowlist: " + domain)
+if 'h.endsWith("." + domain)' not in download_allowlist:
+    raise SystemExit("Official event download allowlist must accept trusted subdomains consistently")
+
 # Android retrieves the nine registered sources as one bounded batch.
 # The WebView reports source failures separately from extraction failures.
 for required in (
