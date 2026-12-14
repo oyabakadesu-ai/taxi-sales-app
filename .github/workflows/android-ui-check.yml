@@ -15,9 +15,11 @@ on:
   pull_request:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
+      - 'scripts/validate_event_venue_scope.py'
       - 'scripts/validate_priority_venue_aliases.py'
       - '.github/workflows/android-ui-check.yml'
       - '.github/workflows/android-apk.yml'
