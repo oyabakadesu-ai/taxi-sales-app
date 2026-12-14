@@ -85,7 +85,7 @@ if "(isRecentVenueEventRecord(e)||e.stale)" not in renderer:
 
 reader_path = Path("android/app/src/main/assets/www/information-reading-core.js")
 reader_source = reader_path.read_text(encoding="utf-8")
-registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\\[[\s\\S]*?\\]);", html)
+registry_match = re.search(r"const\s+NAGOYA_VENUE_SOURCES\s*=\s*(\[[\s\S]*?\]);", html)
 if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
