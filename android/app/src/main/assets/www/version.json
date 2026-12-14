@@ -1,9 +1,9 @@
 {
-  "version": "1.9.264",
-  "versionName": "1.9.264",
-  "versionCode": 350,
+  "version": "1.9.265",
+  "versionName": "1.9.265",
+  "versionCode": 351,
   "updatedAt": "2026-12-15",
-  "releaseNotes": "イベント情報の通信負荷抑制、アクセス制限検出、端末内キャッシュ修復、出演者・タイムテーブルの公式関連ページ取得と選択を改善。",
+  "releaseNotes": "イベント取得の通信負荷・アクセス制限対策、キャッシュ保存修復、出演者関連ページの取得とナビ項目誤認防止を改善。",
   "htmlSha256": "182c00814235455d760fbc28d50c505fbd270a7fbae4818e06d4996382a77fbf",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
