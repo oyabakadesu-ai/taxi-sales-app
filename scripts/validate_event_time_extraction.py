@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Focused regression tests for official event-time extraction."""
+from pathlib import Path
+import re
+import subprocess
+
+HTML = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+
+def extract_function(name):
+    pattern = r"^function " + re.escape(name) + r"\([^{}]*\)\s*\{.*?^\}"
+    match = re.search(pattern, HTML, re.S | re.M)
+    if not match:
+        raise SystemExit("Missing event-time helper: " + name)
+    return match.group(0)
+
+helpers = "\n".join(extract_function(name) for name in (
+    "normalizeVenueClock",
+    "venueTimeCapture",
+    "venueTextHasExplicitDate",
+    "venueEventDateMatches",
+    "venueEventTitleMatchScore",
+    "venueWinterSportsTimes",
+    "venueEventStructuredTimes",
+))
+
+tests = r"""
+const assert = require("assert");
+globalThis.DOMParser = class {
+  parseFromString(value) {
+    return {body:{textContent:String(value).replace(/<[^>]*>/g," ")}};
+  }
+};
+
+assert.strictEqual(venueTimeCapture("開演 18:00", "開演|開始"), "18:00");
+assert.strictEqual(venueTimeCapture("開演 18時", "開演|開始"), "18:00");
+assert.strictEqual(venueTimeCapture("開演 午後6時30分", "開演|開始"), "18:30");
+
+const cases = [
+  {
+    title:"BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis",
+    dateKey:"2026-12-19",
+    source:"2026年12月19日（土） BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis OPEN / START：17:00 / 18:00",
+    expected:["17:00","18:00",""]
+  },
+  {
+    title:"NMIXX JAPAN DEBUT SHOWCASE",
+    dateKey:"2026-12-12",
+    source:"2026年12月12日（土） NMIXX JAPAN DEBUT SHOWCASE 開場17:00 開演18:00 終演20:00",
+    expected:["17:00","18:00","20:00"]
+  },
+  {
+    title:"Share",
+    dateKey:"2026-12-19",
+    source:"2026年12月19日(土) Share 開場17:30 開演18:00",
+    expected:["17:30","18:00",""]
+  }
+];
+for (const item of cases) {
+  const parsed = venueEventStructuredTimes(item.source, {
+    title:item.title, dateKey:item.dateKey, venue:"COMTEC PORTBASE"
+  });
+  assert.strictEqual(parsed.matched, true, "matching dated official event must be selected: "+item.title);
+  assert.deepStrictEqual([parsed.open,parsed.start,parsed.end], item.expected,
+    "official opening/start/end times must be extracted: "+item.title);
+}
+
+const wrongDate = venueEventStructuredTimes(
+  "2026年12月18日(金) BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis 開場17:00 開演18:00",
+  {title:"BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis",dateKey:"2026-12-19",venue:"IGアリーナ"}
+);
+assert.strictEqual(wrongDate.matched,false,"time data from another date must not be reused");
+
+const winter = venueEventStructuredTimes(
+  "バンテリンドーム ナゴヤ 冬スポ!! WINTER SPORTS FESTA 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。",
+  {title:"冬スポ!! WINTER SPORTS FESTA",dateKey:"2026-12-11",venue:"バンテリンドーム ナゴヤ"}
+);
+assert.deepStrictEqual([winter.start,winter.end,winter.endType],["15:00","20:00","last-admission"],
+  "Winter Sports numeric time range must be extracted and retain its last-admission meaning");
+
+console.log("Official event time extraction regression tests passed");
+"""
+subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
+print("Official event time extraction helpers and representative venue fixtures validated")
