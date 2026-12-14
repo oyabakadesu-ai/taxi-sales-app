@@ -4595,13 +4595,13 @@ function venueEventStructuredTimes(source,event){
  const selected=matchingContexts.sort((a,b)=>a.text.length-b.text.length)[0]||contexts.find(item=>item.dated);
  context=selected?selected.text:'';
  matched=!!selected||matched;
- const clock='((?:午前|午後)?\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
- const combinedPattern=new RegExp('(?:OPEN|開場)\s*[／/]\s*(?:START|開演)\s*[:：]?\s*'+clock+'\s*[／/]\s*'+clock,'i');
+ const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
+ const combinedPattern=new RegExp('(?:OPEN|開場)\\s*[／/]\\s*(?:START|開演)\\s*[:：]?\\s*'+clock+'\\s*[／/]\\s*'+clock,'i');
  const explicitUnpublished=(text,labels)=>{
   const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*(?:未定|未発表|後日発表|調整中|発表前|TBA|---|――|ー{2,})';
   return new RegExp(pattern,'i').test(text);
  };
- const beforeLabel=(text,labels)=>{const m=new RegExp(clock+'\s*(?:頃)?\s*(?:'+labels+')','i').exec(text);return m?normalizeVenueClock(m[1]):'';};
+ const beforeLabel=(text,labels)=>{const m=new RegExp(clock+'\\s*(?:頃)?\\s*(?:'+labels+')','i').exec(text);return m?normalizeVenueClock(m[1]):'';};
  const candidateSets={open:[],start:[],end:[]};
  const listed={open:false,start:false,end:false};
  const unpublished={open:false,start:false,end:false};
