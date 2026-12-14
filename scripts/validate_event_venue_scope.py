@@ -72,6 +72,11 @@ if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_
 download_start = java_source.find("private boolean isAllowedVenueEventDownloadHost")
 download_end = java_source.find("\n  // 地下鉄全線", download_start)
 download_allowlist = java_source[download_start:download_end]
+detail_download_start = java_source.find("private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer)")
+detail_download_end = java_source.find("private boolean isAllowedVenueEventDownloadHost", detail_download_start)
+detail_downloader = java_source[detail_download_start:detail_download_end]
+if 'Chrome/120.0.0.0 Mobile Safari/537.36' not in detail_downloader or 'setRequestProperty("Referer",referer)' not in detail_downloader:
+    raise SystemExit("Official event detail requests must use browser headers and the source page as Referer")
 for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardgame.com",
                "mineralfesta.info", "sundayfolk.com", "hazkycarmusicevent.com",
                "japan-mba.org", "nmixxjapan.com"):
