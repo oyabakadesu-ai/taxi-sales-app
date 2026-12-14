@@ -35,7 +35,7 @@ checks = {
     "main-only signed APK build": step_has_main_gate("Build signed release APK"),
     "main-only APK verification": all(step_has_main_gate(name) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
     "main-only release artifact": "success() && github.ref == 'refs/heads/main'" in workflow[workflow.find("      - uses: actions/upload-artifact@v4"):workflow.find("  publish:")],
-    "PR compiles without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and "assembleDebug" not in workflow,
+    "PR test APK uses official release signing": "Configure PR test APK signing" in workflow and "github.event.pull_request.head.repo.full_name == github.repository" in workflow and "gradle -p android assembleRelease -x lintVitalAnalyzeRelease" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,\n    "PR test APK is uploaded separately": "tsubame-taxi-pr-test-apk" in workflow and "app-release.apk" in workflow and "retention-days: 14" in workflow,
     "release signature verification": "verify --verbose" in workflow and "f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03" in workflow,
     "main-only publication": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
     "official Release asset upload without replacement": 'gh release upload "$TAG" "$UPDATER_APK"' in workflow and "--clobber" not in workflow and 'tsubame-taxi.apk' in workflow,
