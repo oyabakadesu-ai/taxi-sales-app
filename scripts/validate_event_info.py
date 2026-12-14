@@ -729,3 +729,7 @@ if "doc.querySelector('h1,h2,h3,h4')" not in ig_parser:
 for host in ("portbase.co.jp", "portmesse.com", "nagoya-shimin.hall-info.jp", "nagoya-congress-center.jp"):
     if '"' + host + '".equals(host)' not in java:
         raise SystemExit("Android external official venue link is not allowlisted: " + host)
+
+renderer = extract_function("renderVenueEventPages")
+if "noSchedule++" not in renderer or "対象期間の公演情報なし" not in renderer:
+    raise SystemExit("Century Hall renovation must not be mislabeled as a parser failure")
