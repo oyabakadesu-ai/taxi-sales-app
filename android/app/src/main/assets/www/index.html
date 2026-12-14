@@ -4850,6 +4850,8 @@ function eventTimeLabel(event,key){
  if(status==='invalid')return '時刻情報に不整合';
  return '公式未掲載';
 }
+// 公式情報で期間と会場を確認できた季節イベントだけを登録する。未確認情報は追加しない。
+const SEASONAL_EVENT_CANDIDATES=[];
 function seasonalEventsForMonth(prefix){
  const year=Number(prefix.slice(0,4)),month=Number(prefix.slice(5,7)),monthStart=prefix+'-01',monthEnd=year+'-'+String(month).padStart(2,'0')+'-'+String(new Date(year,month,0).getDate()).padStart(2,'0');
  return SEASONAL_EVENT_CANDIDATES.filter(e=>e.startDate&&e.endDate&&e.startDate<=monthEnd&&e.endDate>=monthStart);
