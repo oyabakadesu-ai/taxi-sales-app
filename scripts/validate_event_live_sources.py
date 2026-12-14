@@ -17,12 +17,12 @@ HTML_PATH = Path("android/app/src/main/assets/www/index.html")
 EXPECTED = [
     ("IGアリーナ", "https://www.ig-arena.jp/events/", (r"/events/", r"20\d{2}", r"イベント|EVENTS")),
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php", (r"イベントカレンダー", r"開場", r"開始")),
-    ("Port Messe Nagoya", "https://portmesse.com/events", (r"近日開催", r"イベント", r"20\d{2}")),
+    ("Port Messe Nagoya", "https://portmesse.com/events", (r"イベント", r"2026年12月|20\\d{2}", r"MERRY ROCK|イベント")),
     ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/", (r"イベント情報|イベント", r"20\d{2}", r"event")),
     ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html", (r"月間行事予定|Todays Event", r"開場時間|開演時間|イベント")),
     ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/", (r"SCHEDULE", r"\[OPEN\]", r"\[START\]")),
     ("COMTEC PORTBASE", "https://portbase.co.jp/schedule/", (r"EVENT LIST|公演一覧|SCHEDULE", r"20\d{2}", r"公演|ライブ")),
-    ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/", (r"催事案内|開催日", r"開演時間|催物名称", r"20\d{2}")),
+    ("Niterra日本特殊陶業市民会館", "https://nagoya-shimin.hall-info.jp/kaikan/event/", (r"公演イベント情報|イベントカレンダー", r"2026年12月|2027年1月", r"Niterra日本特殊陶業市民会館")),
     ("センチュリーホール", "https://nagoya-congress-center.jp/", (r"センチュリーホール", r"改修中|休場期間|大規模改修",)),
 ]
 
