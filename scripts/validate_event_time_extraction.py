@@ -16,6 +16,7 @@ def extract_function(name):
 helpers = "\n".join(extract_function(name) for name in (
     "normalizeVenueClock",
     "venueTimeCapture",
+    "venueEventEvidenceHasDate",
     "venueTextHasExplicitDate",
     "venueEventDateMatches",
     "venueEventTitleMatchScore",
@@ -34,6 +35,10 @@ globalThis.DOMParser = class {
 assert.strictEqual(venueTimeCapture("開演 18:00", "開演|開始"), "18:00");
 assert.strictEqual(venueTimeCapture("開演 18時", "開演|開始"), "18:00");
 assert.strictEqual(venueTimeCapture("開演 午後6時30分", "開演|開始"), "18:30");
+assert.strictEqual(venueEventEvidenceHasDate("2026 12.19 SAT", "2026-12-19"), true,
+  "Zepp's official year-space-month.day date format must pass event evidence verification");
+assert.strictEqual(venueEventEvidenceHasDate("2026 12.18 SAT", "2026-12-19"), false,
+  "Zepp evidence must still reject a different event date");
 
 const cases = [
   {
