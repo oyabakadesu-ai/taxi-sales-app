@@ -64,7 +64,7 @@ for domain in ("javada.or.jp", "jeed.go.jp", "kids.jiii.or.jp", "onepiece-cardga
                "japan-mba.org", "nmixxjapan.com"):
     if '"' + domain + '"' not in download_allowlist:
         raise SystemExit("Trusted official event host is missing from download allowlist: " + domain)
-if 'h.endsWith("." + domain)' not in download_allowlist:
+if 'h.endsWith("."+domain)' not in download_allowlist:
     raise SystemExit("Official event download allowlist must accept trusted subdomains consistently")
 
 # Android retrieves the nine registered sources as one bounded batch.
