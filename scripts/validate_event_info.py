@@ -70,8 +70,8 @@ if "venue==='Zepp Nagoya'" not in artist_parser or "raw.matchAll(/<(h[1-6])" not
     raise SystemExit("Performer extraction must use official fields and Zepp's explicit performer heading")
 if "if(!found.length&&/\\\\b(?:TOUR|SHOWCASE|LIVE|CONCERT|FAN\\\\s*MEETING)" in artist_parser:
     raise SystemExit("Performer extraction must never infer an artist from the event title")
-if "前回取得情報・再確認中" not in html or "detailUrls.size()<8" not in java:
-    raise SystemExit("Event cache age and official detail-page coverage must remain visible and bounded")
+if "前回取得情報・再確認中" not in html or "isVenueEventDetailCandidate" not in java or "detailLimit=" not in java:
+    raise SystemExit("Event cache age and venue-specific official detail-page selection must remain visible and bounded")
 
 # Home layout restoration and dedicated page separation must remain explicit.
 navigation = extract_function("setupAppNavigation")
