@@ -29,7 +29,7 @@ java_venues = re.findall(r'\{"([^"]+)","([^"]+)"\}', java_venues_match.group(1))
 expected_venues = [
     ("IGアリーナ", "https://www.ig-arena.jp/events/"),
     ("バンテリンドーム ナゴヤ", "https://www.nagoya-dome.co.jp/sp/eventcalen.php"),
-    ("Port Messe Nagoya", "https://portmesse.com/events/upcoming"),
+    ("Port Messe Nagoya", "https://portmesse.com/events"),
     ("Aichi Sky Expo", "https://www.aichiskyexpo.com/ase-event/"),
     ("クロコくんホール", "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"),
     ("Zepp Nagoya", "https://www.zepp.co.jp/hall/nagoya/schedule/"),
