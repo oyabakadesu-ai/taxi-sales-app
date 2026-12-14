@@ -710,6 +710,57 @@ public class MainActivity extends Activity {
         return p.matches(".*/(?:event|events|concert)/.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
       return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
+    // 会場ごとの一覧構造からイベント枠の文脈を取り出す。固定位置ではなく、日付・イベント情報を含む行/カードを使う。
+    private String extractVenueEventContext(String html,int anchorStart,String venue){
+      if(html==null||anchorStart<0||anchorStart>html.length())return "";
+      String lower=html.toLowerCase(java.util.Locale.ROOT);
+      if("クロコくんホール".equals(venue)){
+        int start=lower.lastIndexOf("<tr",anchorStart);
+        int end=start>=0?lower.indexOf("</tr>",anchorStart):-1;
+        if(start>=0&&end>anchorStart)return html.substring(start,Math.min(html.length(),end+5));
+      }
+      if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue)){
+        java.util.regex.Matcher cards=java.util.regex.Pattern.compile("(?is)<(?:article|li|div)\\b[^>]*(?:class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"])?[^>]*>").matcher(html);
+        int start=-1;
+        while(cards.find()&&cards.start()<anchorStart)start=cards.start();
+        if(start>=0){
+          int end=lower.indexOf("</",anchorStart);
+          if(end>anchorStart)return html.substring(start,Math.min(html.length(),Math.min(end+80,start+5000)));
+        }
+      }
+      int start=Math.max(0,anchorStart-900),end=Math.min(html.length(),anchorStart+1400);
+      return html.substring(start,end);
+    }
+    private boolean hasVenueEventDateEvidence(String value){
+      return value!=null&&java.util.regex.Pattern.compile("(?i)(?:20\\d{2}\\s*(?:年|[./-])\\s*\\d{1,2}|\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|\\d{1,2}[./]\\d{1,2})").matcher(value).find();
+    }
+    private boolean isVenueEventDetailCandidate(String venue,String path,String query,String anchorText,boolean sameHost,String context){
+      boolean basic=isVenueEventDetailCandidate(venue,path,query,anchorText,sameHost);
+      if(!basic)return false;
+      // 3会場はイベント枠とリンクを結び付ける。日付のない汎用リンクは候補にしない。
+      if("Port Messe Nagoya".equals(venue)||"Aichi Sky Expo".equals(venue)||"クロコくんホール".equals(venue)){
+        String evidence=(context==null?"":context)+" "+(anchorText==null?"":anchorText);
+        if(!hasVenueEventDateEvidence(evidence))return sameHost&&path!=null&&path.matches(".*/(?:events?|event|concert)/\\d+.*");
+        if(anchorText==null||anchorText.trim().length()<3)return false;
+        if("Aichi Sky Expo".equals(venue)&&!sameHost&&
+           !anchorText.matches("(?is).*(?:イベント公式|公式HP|公式サイト|event).*"))return false;
+        if("クロコくんホール".equals(venue)&&!context.toLowerCase(java.util.Locale.ROOT).contains("<tr"))return false;
+      }
+      return true;
+    }
+    private String classifyVenueDetailFailure(String message){
+      String value=message==null?"":message;
+      if(value.matches("(?is).*HTTP\\s+403.*"))return "アクセス拒否（403）";
+      if(value.matches("(?is).*HTTP\\s+404.*"))return "ページ不存在（404）";
+      if(value.matches("(?is).*HTTP\\s+429.*"))return "アクセス頻度制限（429）";
+      if(value.contains("転送先ドメイン"))return "許可外ドメインへの転送";
+      if(value.contains("HTTPS以外"))return "HTTPS以外への転送";
+      if(value.contains("転送回数"))return "転送ループ/上限超過";
+      if(value.contains("タイムアウト")||value.toLowerCase(java.util.Locale.ROOT).contains("timeout"))return "タイムアウト";
+      if(value.contains("SSL")||value.contains("証明書"))return "SSL/TLSエラー";
+      if(value.contains("大きすぎ"))return "ページ容量超過";
+      return "通信・取得エラー";
+    }
     // 個別詳細ページは会場一覧より応答が遅い場合があるため、短い一時障害だけ1回再試行する。
     // 403/404など恒久的な拒否・不存在は再試行せず、取得失敗として正直に記録する。
     private String downloadVenueDetailHtml(String address) throws IOException {
@@ -784,7 +835,8 @@ public class MainActivity extends Activity {
                   boolean sameHost=baseUrl.getHost().equalsIgnoreCase(detailUrl.getHost());
                   if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),detailUrl.getHost()))continue;
                   String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
-                  if(!isVenueEventDetailCandidate(pages[index][0],path,detailUrl.getQuery(),anchorText,sameHost))continue;
+                  String eventContext=extractVenueEventContext(html,detailMatcher.start(),pages[index][0]);
+                  if(!isVenueEventDetailCandidate(pages[index][0],path,detailUrl.getQuery(),anchorText,sameHost,eventContext))continue;
                   if(baseUrl.getPath().equals(detailUrl.getPath())&&
                      (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;
                   detailUrls.add(detailUrl.toString());
@@ -810,8 +862,16 @@ public class MainActivity extends Activity {
                   try{
                     Throwable cause=detailError.getCause()==null?detailError:detailError.getCause();
                     org.json.JSONObject failure=new org.json.JSONObject();
-                    failure.put("url",orderedDetailUrls.get(detailIndex));
-                    failure.put("error",cause.getClass().getSimpleName()+(cause.getMessage()==null?"":": "+cause.getMessage()));
+                    String failureMessage=cause.getClass().getSimpleName()+(cause.getMessage()==null?"":": "+cause.getMessage());
+                    String failedUrl=orderedDetailUrls.get(detailIndex);
+                    failure.put("venue",pages[index][0]);
+                    failure.put("url",failedUrl);
+                    failure.put("requestedUrl",failedUrl);
+                    failure.put("failureStage","詳細ページ取得");
+                    failure.put("errorType",classifyVenueDetailFailure(failureMessage));
+                    failure.put("error",failureMessage);
+                    failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
+                    failure.put("elapsedMs",0);
                     detailFailures.put(failure);
                   }catch(Exception ignored){}
                 }
