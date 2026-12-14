@@ -385,6 +385,7 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "PR test APK cannot be signed: keystore password is unavailable." >&2; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-pr-test.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-pr-test.jks" >> "$GITHUB_ENV"
+          gradle --stop
       - name: Build signed PR test APK
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         timeout-minutes: 20
@@ -433,6 +434,7 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
+          gradle --stop
       - name: Build signed release APK
         timeout-minutes: 20
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
