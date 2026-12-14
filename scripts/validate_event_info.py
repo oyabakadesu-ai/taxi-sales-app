@@ -165,8 +165,8 @@ if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_
 if "function venueTextHasExplicitDate(value)" not in html:
     raise SystemExit("Event detail time parser must detect conflicting dates")
 cache_loader = extract_function("loadEventCalendarCache")
-if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(record)" not in cache_loader:
-    raise SystemExit("Only evidence-verified event records may survive the cache migration")
+if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(x)" not in cache_loader:
+    raise SystemExit("Only evidence-verified and fresh event records may survive the cache migration")
 event_renderer = extract_function("renderVenueEventPages")
 if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not in event_renderer or "if(events.length){" not in event_renderer:
     raise SystemExit("Fresh venue parsing must filter candidates and preserve cache fallback when extraction is empty")
