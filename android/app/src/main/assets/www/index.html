@@ -4575,13 +4575,16 @@ function venueEventStructuredTimes(source,event){
    const doc=new DOMParser().parseFromString(raw,'text/html');
    const selectors='a[href],article,li,tr,[itemtype*="Event"],[class*="event"],[class*="schedule"],[class*="performance"],[class*="program"]';
    const candidates=Array.from(doc.querySelectorAll(selectors)).filter(node=>titleMatches(node.textContent||''));
+   const contextSeen=new Set();
    candidates.forEach(node=>{
     let current=node;
     for(let depth=0;current&&current!==doc.body&&depth<9;depth++,current=current.parentElement){
      const text=(current.textContent||'').replace(/\s+/g,' ').trim(),all=text+' '+attrText(current);
      const exactTitle=venueEventTitleMatchScore(text,title)>=1;
      if(text.length>2400||!titleMatches(text)||hasConflictingDate(text)||(!hasDate(text)&&!exactTitle))continue;
-     contexts.push({text:all,dated:true,hasTime:timeMarker.test(all),source:event&&event.sourceUrl?'公式詳細ページ':'公式会場ページ'});
+     const contextKey=all.replace(/\s+/g,' ').trim();
+     if(!contextSeen.has(contextKey)){contextSeen.add(contextKey);contexts.push({text:all,dated:true,hasTime:timeMarker.test(all),source:event&&event.sourceUrl?'公式詳細ページ':'公式会場ページ'});}
+     break;
     }
    });
    const visit=value=>{
