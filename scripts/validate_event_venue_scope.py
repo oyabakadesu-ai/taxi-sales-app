@@ -60,8 +60,9 @@ if renderer.count("venueParseRegisteredVenueHtml(detail.html,source.venue,detail
     raise SystemExit("Official detail-page URL must be passed into the venue parser")
 if r"schedule\/single" not in parser or "sourceUrl" not in parser:
     raise SystemExit("Zepp Nagoya detail pages must be parsed using their official schedule detail URL")
-if '"Zepp Nagoya".equals(pages[index][0])?20:8' not in Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8"):
-    raise SystemExit("Zepp Nagoya must fetch up to 20 official event detail pages")
+java_source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
+if '"Zepp Nagoya".equals(pages[index][0])' not in java_source or "detailLimit=" not in java_source or "?20:8" not in java_source:
+    raise SystemExit("Zepp and other detail-heavy venues must retain the 20-page fetch limit")
 java_source = Path("android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
 if "isVenueEventDetailCandidate" not in java_source or "detailPageFailures" not in java_source:
     raise SystemExit("Official detail-page selection and per-URL failure diagnostics are required")
