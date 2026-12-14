@@ -190,6 +190,17 @@ const portMesseEvents = portMesseRaw
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
   'Port Messe official multi-day event must expand to both dated records');
 
+// Port Messe organizer detail pages may link to a separate official artist page.
+const merryArtistFixture = new (require('jsdom').JSDOM)(
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
+  +'<p>2026年12月19日(土) ポートメッセなごや OPEN 9:00 START 11:00</p>'
+  +'<h2>ARTIST</h2><ul class="artist-list"><li><a href="https://www.aimyong.net/">あいみょん</a></li>'
+  +'<li><a href="https://www.kishidan.com/">氣志團</a></li></ul></body></html>');
+const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),
+  {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'});
+assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團'),
+  'Port Messe linked official artist page must expose performer names');
+
 // 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
 
 // 5) Croco-kun Hall: date/time and title are separate columns in the official monthly table.
@@ -473,6 +484,9 @@ for required in (
     'venueExecutor=java.util.concurrent.Executors.newFixedThreadPool(3)',
     'venueExecutor.submit(() -> {',
     'venueExecutor.shutdownNow();',
+    'nestedDetailReferers',
+    '出演者・タイムテーブル関連ページ',
+    'ARTISTS?|出演者一覧|出演アーティスト',
     'newFixedThreadPool(4)',
     '公式サイトのアクセス制限ページ（ボット対策）を受信しました',
     'detailBatchDeadline=System.currentTimeMillis()+125000L',
