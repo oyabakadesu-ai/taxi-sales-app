@@ -3977,6 +3977,13 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
   const y=Number(zeppDate[1]),m=Number(zeppDate[2]),d=Number(zeppDate[3]);
   if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
  }
+ const monthDayYearPattern=/(?<!\d)0?(\d{1,2})月0?(\d{1,2})日?\s+(20\d{2})(?:年)?(?!\d)/g;
+ let monthDayYearMatch;
+ while((monthDayYearMatch=monthDayYearPattern.exec(spacedText))){
+  hasFullDate=true;
+  const m=Number(monthDayYearMatch[1]),d=Number(monthDayYearMatch[2]),y=Number(monthDayYearMatch[3]);
+  if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
+ }
  if(hasFullDate)return false;
  const monthDayPatterns=[
   /(?<!\d)0?(\d{1,2})月0?(\d{1,2})日?/g,
@@ -4235,7 +4242,7 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
       const next=textOf(nodes[j]);if(dateKeys(next).length)break;
       const anchor=nodes[j].parentElement&&nodes[j].parentElement.closest('a[href]');
       if(!anchor)continue;
-      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,href:anchor.getAttribute('href')||''});break;}
+      const title=textOf(anchor);if(title.length>=4&&!/^(詳細|こちら|チケット)$/i.test(title)){add(dates[0],title,anchor.parentElement,{method:'official-date-detail-link',dateText:line,timeText:line+' '+textOf(anchor.parentElement),href:anchor.getAttribute('href')||''});break;}
      }
     }
     break;
@@ -4493,7 +4500,8 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
  const full=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
  const zeppFull=new RegExp('(?:^|[^0-9])'+year+'\\s+0?'+month+'[./-]0?'+day+'(?=$|[^0-9])');
- if(full.test(text)||zeppFull.test(text))return true;
+ const monthDayYear=new RegExp('(?:^|[^0-9])0?'+month+'月0?'+day+'日?\\s+'+year+'(?:年)?(?=$|[^0-9])');
+ if(full.test(text)||zeppFull.test(text)||monthDayYear.test(text))return true;
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
  if(heading){
   const tail=heading[1];
@@ -4539,7 +4547,7 @@ function venueEventStructuredTimes(source,event){
    try{plain=(new DOMParser().parseFromString(raw,'text/html').body.textContent)||'';}catch(e){plain='';}
   }
   plain=plain.replace(/\s+/g,' ').trim();
-  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2})/g;
+  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}|[01]?\d月[0-3]?\d日?\s+20\d{2})/g;
   const dateTokens=Array.from(plain.matchAll(datePattern));
   const targetTokens=dateTokens.filter(token=>venueEventDateMatches(token[0],dateKey,false));
   targetTokens.forEach(token=>{
