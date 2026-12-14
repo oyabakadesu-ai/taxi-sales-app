@@ -135,6 +135,16 @@ assert.deepStrictEqual(venueMonthContextForNode(realRow,{year:2026,month:1}),{ye
   'a real jsdom table row must inherit the preceding December heading, not the following January heading');
 
 global.DOMParser = domFixture.window.DOMParser;
+const debugFixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>2026年12月18日～20日</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
+const debugNode = debugFixture.window.document.querySelector('article');
+assert.strictEqual(venueEventHasConflictingLocation(debugNode.textContent,'Aichi Sky Expo'),true,
+  'official event card must be recognized as belonging to Aichi Sky Expo');
+assert.strictEqual(venueEventEvidenceHasDate(debugNode.textContent,'2026-12-18'),true,
+  'first date in official multi-day card must be recognized');
+assert.ok(venueEventEvidenceFromNode('2026-12-18','M!LK ARENA TOUR 2026-2027',debugNode,'Aichi Sky Expo',
+  {method:'official-multi-day-card',dateText:debugNode.textContent}),
+  'first day in a multi-day official event card must pass evidence verification');
+
 function parseMultiDayFixture(dateText) {
   const fixture = new JSDOM('<article class="event-card"><h3>M!LK ARENA TOUR 2026-2027</h3><p>'
     +dateText+'</p><p>会場：Aichi Sky Expo</p><a href="/events/123">M!LK ARENA TOUR 2026-2027</a></article>');
