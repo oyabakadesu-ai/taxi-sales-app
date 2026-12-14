@@ -1177,7 +1177,7 @@ public class MainActivity extends Activity {
         if(!isAllowedVenueEventDownloadHost(parsed.getHost()))throw new IOException("転送先ドメインが許可されていません: "+parsed.getHost());
         c=(HttpURLConnection)parsed.openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(connectTimeoutMs);c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+        c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
         c.setRequestProperty("Accept","text/html,application/xhtml+xml");
         c.setRequestProperty("Accept-Language","ja,en-US;q=0.9,en;q=0.8");
         if(referer!=null&&!referer.trim().isEmpty())c.setRequestProperty("Referer",referer);
