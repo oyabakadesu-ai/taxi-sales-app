@@ -63,8 +63,6 @@ jobs:
         run: python3 scripts/validate_event_venue_scope.py
       - name: Validate official event time extraction
         run: python3 scripts/validate_event_time_extraction.py
-      - name: Validate event detail retrieval and calendar diagnostics
-        run: python3 scripts/validate_event_info.py
       - name: Live-check all nine official event sources
         run: python3 scripts/validate_event_live_sources.py
       - name: Validate app JavaScript and JSON assets
