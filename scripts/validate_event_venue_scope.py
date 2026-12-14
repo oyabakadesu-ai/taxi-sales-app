@@ -113,8 +113,8 @@ const igFixture = new (require('jsdom').JSDOM)(
   +'<p>OPEN / START：17:00 / 18:00</p></body></html>');
 const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
-assert.strictEqual(igEvents[0].openTime,'17:00');
-assert.strictEqual(igEvents[0].startTime,'18:00');
+assert.strictEqual(igEvents[0].openTime,'17:00','IG Arena detail OPEN must be extracted');
+assert.strictEqual(igEvents[0].startTime,'18:00','IG Arena detail START must be extracted');
 
 // 2) Vantelin Dome: date/time row and event-title link are sibling elements.
 const domeFixture = new (require('jsdom').JSDOM)(
@@ -122,7 +122,7 @@ const domeFixture = new (require('jsdom').JSDOM)(
   +'<p><a href="/event/hey-say-jump">Hey! Say! JUMP DOME TOUR 2026-2027 Juliet</a></p></div></body></html>');
 const domeEvents = parseVenueFixture(domeFixture.serialize(),'バンテリンドーム ナゴヤ','https://www.nagoya-dome.co.jp/sp/eventcalen.php');
 assert.strictEqual(domeEvents.length,1,'Vantelin Dome sibling date/time row must match its event link');
-assert.strictEqual(domeEvents[0].startTime,'17:00');
+assert.strictEqual(domeEvents[0].startTime,'17:00','Vantelin Dome START must be extracted from sibling date/time row');
 const domeTimes = venueEventStructuredTimes('2026年12月19日（土） 開場 --- ／ 開始 17:00 Hey! Say! JUMP DOME TOUR 2026-2027 Juliet',
   {title:'Hey! Say! JUMP DOME TOUR 2026-2027 Juliet',dateKey:'2026-12-19',venue:'バンテリンドーム ナゴヤ'});
 assert.strictEqual(domeTimes.openUnpublished,true,'official dash for opening time must be recognized as unpublished');
@@ -147,8 +147,8 @@ const crocoFixture = new (require('jsdom').JSDOM)(
   +'<td>主催者</td></tr></tbody></table></body></html>');
 const crocoEvents = parseVenueFixture(crocoFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
 assert.strictEqual(crocoEvents.length,1,'Croco-kun Hall monthly table must yield its event');
-assert.strictEqual(crocoEvents[0].openTime,'09:00');
-assert.strictEqual(crocoEvents[0].startTime,'09:50');
+assert.strictEqual(crocoEvents[0].openTime,'09:00','Croco-kun Hall OPEN must be extracted from first table cell');
+assert.strictEqual(crocoEvents[0].startTime,'09:50','Croco-kun Hall START must be extracted from first table cell');
 
 // 6) Zepp Nagoya: card heading, date and OPEN/START are not necessarily inside the event link.
 const zeppFixture = new (require('jsdom').JSDOM)(
@@ -159,8 +159,8 @@ const zeppFixture = new (require('jsdom').JSDOM)(
 const zeppEvents = parseVenueFixture(zeppFixture.serialize(),'Zepp Nagoya','https://www.zepp.co.jp/hall/nagoya/schedule/?_d=19&_m=12&_y=2026');
 assert.strictEqual(zeppEvents.length,1,'Zepp event card must be extracted even when its link says READ MORE');
 assert.strictEqual(zeppEvents[0].title,'天月-あまつき- 新規FC開設記念ツアー『#僕らの居場所』');
-assert.strictEqual(zeppEvents[0].openTime,'16:30');
-assert.strictEqual(zeppEvents[0].startTime,'17:00');
+assert.strictEqual(zeppEvents[0].openTime,'16:30','Zepp OPEN must be extracted from the event card');
+assert.strictEqual(zeppEvents[0].startTime,'17:00','Zepp START must be extracted from the event card');
 
 // 7) COMTEC is checked below for its date-in-URL detail page and year-after-day date format.
 
@@ -174,8 +174,8 @@ const niterraFixture = new (require('jsdom').JSDOM)(
   +'</body></html>');
 const niterraEvents = parseVenueFixture(niterraFixture.serialize(),'Niterra日本特殊陶業市民会館','https://nagoya-shimin.hall-info.jp/kaikan/event/849.html');
 assert.strictEqual(niterraEvents.length,2,'Niterra monthly tables must yield both 12/19 events');
-assert.strictEqual(niterraEvents.find(event=>event.title.includes('クロエ')).startTime,'14:30');
-assert.strictEqual(niterraEvents.find(event=>event.title.includes('大地の舞')).startTime,'12:30');
+assert.strictEqual(niterraEvents.find(event=>event.title.includes('クロエ')).startTime,'14:30','Niterra Chloe start time must be retained');
+assert.strictEqual(niterraEvents.find(event=>event.title.includes('大地の舞')).startTime,'12:30','Niterra Daichi no Mai start time must be retained');
 
 // 9) Century Hall: generic event card must explicitly name the hall and preserve its times.
 const centuryFixture = new (require('jsdom').JSDOM)(
@@ -184,8 +184,8 @@ const centuryFixture = new (require('jsdom').JSDOM)(
   +'<a href="/event/century-001">詳細</a></article></body></html>');
 const centuryEvents = parseVenueFixture(centuryFixture.serialize(),'センチュリーホール','https://nagoya-congress-center.jp/');
 assert.strictEqual(centuryEvents.length,1,'Century Hall event card must yield its event');
-assert.strictEqual(centuryEvents[0].openTime,'13:00');
-assert.strictEqual(centuryEvents[0].startTime,'14:00');
+assert.strictEqual(centuryEvents[0].openTime,'13:00','Century Hall OPEN must be extracted from the event card');
+assert.strictEqual(centuryEvents[0].startTime,'14:00','Century Hall START must be extracted from the event card');
 assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'),false);
 console.log('All nine venue-specific parser regression fixtures passed.');
 
