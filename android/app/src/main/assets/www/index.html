@@ -4421,7 +4421,7 @@ function normalizeVenueClock(value){
  return String(hour).padStart(2,'0')+':'+String(Number(m[3]!==undefined?m[3]:(m[4]||'0'))).padStart(2,'0');
 }
 function venueTimeCapture(context,labels){
- const clock='((?:午前|午後)?\\s*(?:[01]?\d|2[0-3])(?:(?:[:：][0-5]\d)|(?:時[0-5]?\d?分?)))';
+ const clock='((?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])(?:(?:[:：][0-5]\\d)|(?:時[0-5]?\\d?分?)))';
  const pattern='(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock;
  const m=new RegExp(pattern,'i').exec(String(context||''));
  return m?normalizeVenueClock(m[1]):'';
