@@ -196,10 +196,19 @@ const merryArtistFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日(土) ポートメッセなごや OPEN 9:00 START 11:00</p>'
   +'<h2>ARTIST</h2><ul class="artist-list"><li><a href="https://www.aimyong.net/">あいみょん</a></li>'
   +'<li><a href="https://www.kishidan.com/">氣志團</a></li></ul></body></html>');
-const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),
-  {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'});
+const merryEvent = {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'};
+const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),merryEvent);
 assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團'),
   'Port Messe linked official artist page must expose performer names');
+const merryHomeFixture = new (require('jsdom').JSDOM)(
+  '<html><body><nav><a>ARTIST</a><a>TICKET</a><a>ACCESS</a></nav>'
+  +'<h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日(土) OPEN 9:00 START 11:00</p></body></html>');
+const merrySelected = venueFindEventDetailPage([
+  {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
+  {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
+],merryEvent);
+assert(merrySelected && merrySelected.url.endsWith('/artist.html'),
+  'detail selection must prefer the official page with actual performer names over a navigation-only page');
 
 // 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
 
