@@ -3970,7 +3970,7 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
    if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
   }
  }
- const zeppFull=/(?<!\\d)(20\\d{2})\\s+0?(\\d{1,2})[./-]0?(\\d{1,2})(?!\\d)/g;
+ const zeppFull=/(?<!\d)(20\d{2})\s+0?(\d{1,2})[./-]0?(\d{1,2})(?!\d)/g;
  let zeppDate;
  while((zeppDate=zeppFull.exec(spacedText))){
   hasFullDate=true;
