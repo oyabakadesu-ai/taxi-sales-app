@@ -42,8 +42,9 @@ diag.record({stage:'CLASSIFY',status:'partial',venue:event.venue,dateKey:event.d
 diag.record({stage:'BODY_PARSE',status:'unknown',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),failureStage:'本文解析'});
 diag.record({stage:'CLASSIFY',status:'unpublished',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event)});
 assert(diag.renderPanel(event).indexOf('要確認 2件')>=0,'partial and unknown count as requiring review; unpublished does not');
-diag.record({stage:'FETCH',status:'failed',venue:event.venue,requestedUrl:'https://example.com/detail',failureStage:'出演者・タイムテーブル関連ページ取得',pageRole:'出演者・タイムテーブル関連ページ',error:'timeout'});
+diag.record({stage:'FETCH',status:'failed',venue:event.venue,requestedUrl:'https://example.com/detail',refererUrl:'https://example.com/list',failureStage:'出演者・タイムテーブル関連ページ取得',pageRole:'出演者・タイムテーブル関連ページ',error:'timeout'});
 rows=diag.getForEvent(event,100);
 assert(rows.some(row=>row.failureStage==='出演者・タイムテーブル関連ページ取得'&&row.pageRole==='出演者・タイムテーブル関連ページ'),'detail failure role and stage must be retained');
 assert(diag.renderPanel(event).indexOf('出演者・タイムテーブル関連ページ取得')>=0,'detail failure stage must be visible');
+assert(diag.renderPanel(event).indexOf('https://example.com/detail')>=0&&diag.renderPanel(event).indexOf('https://example.com/list')>=0,'requested and referer URLs must be visible in diagnostics');
 console.log('Event diagnostic review-count and detail-page role tests passed');
