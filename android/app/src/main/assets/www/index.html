@@ -3910,6 +3910,9 @@ function venueUpcomingSnippets(raw,venue){
 function isVenueEventTitleCandidate(value,venue){
  const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(title.length<4||title.length>160)return false;
+ // 時刻だけの文字列（例：①12:00②17:00）は催物名として登録しない。
+ const clockOnly=title.normalize('NFKC').replace(/(?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])\\s*[:：]\\s*[0-5]\\d/g,' ').replace(/(?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])\\s*時\\s*[0-5]?\\d?\\s*分?/g,' ').replace(/[0-9\\s午前午後時分、,，／/|・()（）［］\\[\\]【】\\-‐‑–—]/g,'');
+ if(!clockOnly&&/(?:[:：]|時)/.test(title))return false;
  // COMTECのSNS共有リンクがイベント名として残るのを防ぐ。
  if(/^share$/i.test(title))return false;
  // COMTEC PORTBASEの詳細ページにある日付付き「前/次のスケジュール」リンクをイベント名にしない。
@@ -4898,7 +4901,44 @@ function venueEventArtistNames(source,event){
  };
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
   .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
- if(raw.trim().startsWith('<')){
+   // COMTECは同じ日付の複数公演が同一ページに載ることがある。
+  // ページ全体の出演者一覧を使わず、イベント名が1つだけ含まれる最小カード内に限定する。
+  if(venue==='COMTEC PORTBASE'){
+   if(!raw.trim().startsWith('<'))return '';
+   try{
+    const doc=new DOMParser().parseFromString(raw,'text/html');
+    const titleNodes=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]'));
+    const matching=titleNodes.filter(node=>{const text=String(node.textContent||'').replace(/\s+/g,' ').trim();return text===title||venueEventTitleMatchScore(text,title)>=0.95;});
+    const scopes=[];
+    matching.forEach(titleNode=>{
+     let node=titleNode.parentElement,scope=null;
+     for(let depth=0;node&&node!==doc.body&&depth<9;depth++,node=node.parentElement){
+      const tag=String(node.tagName||'').toLowerCase(),cls=String(node.className&&node.className.baseVal||node.className||'');
+      if(!(/^(article|li|tr)$/.test(tag)||/(?:event|schedule|performance|program|card|list-item)/i.test(cls)))continue;
+      const names=Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]'))
+       .map(item=>String(item.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue));
+      const distinct=[...new Set(names)];
+      if(distinct.length===1&&(distinct[0]===title||venueEventTitleMatchScore(distinct[0],title)>=0.95)){scope=node;break;}
+     }
+     if(scope&&!scopes.includes(scope))scopes.push(scope);
+    });
+    scopes.forEach(scope=>{
+     const artistNodes=Array.from(scope.querySelectorAll('[itemprop="performer"],[data-artist],[class*="artist"] li,[class*="performer"] li,[class*="artist"] a,[class*="performer"] a'));
+     artistNodes.forEach(node=>{const value=node.getAttribute('data-artist')||node.textContent||'';if(value)add(String(value).split(/[、,，／/|｜\n]+/).map(x=>x.trim()).filter(Boolean));});
+     if(!found.length)scope.querySelectorAll('[class*="artist"],[class*="performer"]').forEach(node=>{
+      if(node.querySelector('li,a,[itemprop="performer"],[data-artist]'))return;
+      const value=String(node.textContent||'').replace(/\s+/g,' ').trim();if(value)add(value.split(/[、,，／/|｜]+/).map(x=>x.trim()).filter(Boolean));
+     });
+     if(!found.length){
+      const scopedText=String(scope.textContent||'').replace(/\s+/g,' ').trim();
+      const m=/(?:出演者一覧|出演アーティスト|出演者|アーティスト|ARTISTS?|LINE\s*UP|出演)\s*[：:]?\s*([^。]{2,120})/i.exec(scopedText);
+      if(m){const value=m[1].split(/(?:催物名(?:称)?|イベント名|催事名|公演名|日時|開催日|会場|開場|開演|終演|終了|時間|料金|チケット|お問い合わせ|主催|公式サイト|OPEN|START|END)/i)[0];add(value.split(/[、,，／/|｜]+/).map(x=>x.trim()).filter(Boolean));}
+     }
+    });
+   }catch(e){}
+   return found.join('、');
+  }
+  if(raw.trim().startsWith('<')){
   try{
    const doc=new DOMParser().parseFromString(raw,'text/html');
    const visit=value=>{
