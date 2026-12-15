@@ -4729,14 +4729,14 @@ function venueEventTitleMatchScore(source,title){
 }
 function venueFindEventDetailPage(detailPages,event){
  if(!Array.isArray(detailPages)||!detailPages.length||!event)return null;
- const title=String(event.title||''),dateKey=String(event.dateKey||''),venue=String(event.venue||(/冬スポ|WINTER\\s*SPORTS/i.test(title)?'バンテリンドーム ナゴヤ':''));
- if(!title||!/^20\\d{2}-\\d{2}-\\d{2}$/.test(dateKey))return null;
+ const title=String(event.title||''),dateKey=String(event.dateKey||''),venue=String(event.venue||(/冬スポ|WINTER\s*SPORTS/i.test(title)?'バンテリンドーム ナゴヤ':''));
+ if(!title||!/^20\d{2}-\d{2}-\d{2}$/.test(dateKey))return null;
  // 冬スポは会場カレンダーから主催者ページへ直接リンクされるが、
  // ページ内の正式名称に「SEASON 26」が省略されるため、公式URLと開催日で結び付ける。
- if(/冬スポ|WINTER\\s*SPORTS/i.test(title)&&venue==='バンテリンドーム ナゴヤ'){
+ if(/冬スポ|WINTER\s*SPORTS/i.test(title)&&venue==='バンテリンドーム ナゴヤ'){
   const official=detailPages.find(detail=>String(detail.url||'').startsWith('https://www.fuyusupo.jp/event/18_aichi2/'));
   if(official){
-   const text=(new DOMParser().parseFromString(String(official.html||''),'text/html').body.textContent||'').replace(/\\s+/g,' ');
+   const text=(new DOMParser().parseFromString(String(official.html||''),'text/html').body.textContent||'').replace(/\s+/g,' ');
    if(venueEventDateMatches(text,dateKey,true))return official;
   }
  }
@@ -4745,26 +4745,26 @@ function venueFindEventDetailPage(detailPages,event){
   try{
    const raw=String(detail.html||'');
    const doc=new DOMParser().parseFromString(raw,'text/html');
-   const text=(doc.body.textContent||'').replace(/\\s+/g,' ');
+   const text=(doc.body.textContent||'').replace(/\s+/g,' ');
    // タイトル判定はページ見出し・公演名/催物名称欄だけで行う。
    // 出演者欄やゲスト欄にイベント名が含まれるだけでは別公演を選ばない。
    const titleEvidence=[];
    doc.querySelectorAll('h1,h2,h3,title').forEach(node=>{
-    const value=(node.textContent||'').replace(/\\s+/g,' ').trim();
+    const value=(node.textContent||'').replace(/\s+/g,' ').trim();
     if(value)titleEvidence.push(value);
    });
    doc.querySelectorAll('table').forEach(table=>{
     const rows=Array.from(table.querySelectorAll('tr'));
     let titleColumn=-1;
     const header=rows.find(row=>Array.from(row.querySelectorAll(':scope > th,:scope > td')).some(cell=>
-      /^(?:公演名|イベント名|催物名称|催事名)$/.test((cell.textContent||'').replace(/\\s+/g,'').trim())));
+      /^(?:公演名|イベント名|催物名称|催事名)$/.test((cell.textContent||'').replace(/\s+/g,'').trim())));
     if(header){
      const cells=Array.from(header.querySelectorAll(':scope > th,:scope > td'));
-     titleColumn=cells.findIndex(cell=>/^(?:公演名|イベント名|催物名称|催事名)$/.test((cell.textContent||'').replace(/\\s+/g,'').trim()));
+     titleColumn=cells.findIndex(cell=>/^(?:公演名|イベント名|催物名称|催事名)$/.test((cell.textContent||'').replace(/\s+/g,'').trim()));
      rows.forEach(row=>{
       const values=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
       if(titleColumn>=0&&values[titleColumn]&&row!==header){
-       const value=(values[titleColumn].textContent||'').replace(/\\s+/g,' ').trim();
+       const value=(values[titleColumn].textContent||'').replace(/\s+/g,' ').trim();
        if(value)titleEvidence.push(value);
       }
      });
@@ -4772,19 +4772,19 @@ function venueFindEventDetailPage(detailPages,event){
    });
    doc.querySelectorAll('tr').forEach(row=>{
     const cells=Array.from(row.querySelectorAll(':scope > th,:scope > td'));
-    if(cells.length>=2&&/^(?:公演名|イベント名|催物名称|催事名)$/.test((cells[0].textContent||'').replace(/\\s+/g,'').trim())){
-     const value=(cells.slice(1).map(cell=>cell.textContent||'').join(' ')).replace(/\\s+/g,' ').trim();
+    if(cells.length>=2&&/^(?:公演名|イベント名|催物名称|催事名)$/.test((cells[0].textContent||'').replace(/\s+/g,'').trim())){
+     const value=(cells.slice(1).map(cell=>cell.textContent||'').join(' ')).replace(/\s+/g,' ').trim();
      if(value)titleEvidence.push(value);
     }
    });
    doc.querySelectorAll('p,li,dt,dd').forEach(node=>{
-    const value=(node.textContent||'').replace(/\\s+/g,' ').trim();
-    const match=value.match(/^(?:公演名|イベント名|催物名称|催事名)\\s*[:：]?\\s*(.+)$/);
+    const value=(node.textContent||'').replace(/\s+/g,' ').trim();
+    const match=value.match(/^(?:公演名|イベント名|催物名称|催事名)\s*[:：]?\s*(.+)$/);
     if(match&&match[1])titleEvidence.push(match[1]);
    });
    const titleScore=venueEventTitleMatchScore(titleEvidence.join(' '),title);
    if(titleScore<=0)return;
-   const detailUrlDate=String(detail.url||'').match(/\\/schedule\\/(20\\d{2})(\\d{2})(\\d{2})(?:-\\d+)?\\/?$/);
+   const detailUrlDate=String(detail.url||'').match(/\/schedule\/(20\d{2})(\d{2})(\d{2})(?:-\d+)?\/?$/);
    const detailUrlDateKey=detailUrlDate?detailUrlDate[1]+'-'+detailUrlDate[2]+'-'+detailUrlDate[3]:'';
    const dateMatch=venueEventDateMatches(text,dateKey,true)||
     (venue==='COMTEC PORTBASE'&&detailUrlDateKey===dateKey);
