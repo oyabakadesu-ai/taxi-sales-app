@@ -590,4 +590,6 @@ if "Collections.sort(rankedDetailUrls" not in java or "orderedDetailUrls.size()>
     raise SystemExit("Fetch cap must be applied after candidate priority sorting")
 if 'item.put("detailPageCandidates",detailUrlPriorities.size()' not in java:
     raise SystemExit("Diagnostics must count all verified candidates separately from fetched pages")
+if "detailUrls.contains(nestedAddress)" in java:
+    raise SystemExit("Nested detail deduplication must use the ranked candidate registry")
 print("Dated card containment, adjacent-card isolation, bounded candidate scanning and priority-before-limit checks passed")
