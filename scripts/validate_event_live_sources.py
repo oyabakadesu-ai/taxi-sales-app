@@ -160,7 +160,7 @@ def check_source(venue, url, signatures):
     record = {"venue": venue, "requested_url": safe_url(url), "redirect_chain": trace.hops, "elapsed_ms": elapsed}
     charset = "utf-8"
     content_type = headers.get("content-type", "")
-    match = re.search(r"charset\\s*=\\s*['\\"]?([\\w.-]+)", content_type, re.I)
+    match = re.search(r"charset\s*=\s*['\"]?([\w.-]+)", content_type, re.I)
     if match: charset = match.group(1)
     page = body.decode(charset, errors="replace")
     probe = PageProbe(); probe.feed(page)
@@ -173,7 +173,7 @@ def check_source(venue, url, signatures):
         combined = page + " " + visible
         missing = [pattern for pattern in signatures if not re.search(pattern, combined, re.I)]
         if missing: state = "PAGE_SIGNATURE_MISMATCH"
-        elif venue != "センチュリーホール" and not re.search(r"20\\d{2}\\s*(?:年|[./-])\\s*\\d{1,2}|20\\d{2}\\s+\\d{1,2}[./]\\d{1,2}|\\d{1,2}月\\d{1,2}日|\\d{1,2}/\\d{1,2}|\\d{1,2}月\\d{1,2}\\s+20\\d{2}", visible): state = "NO_DATED_SCHEDULE_TEXT"
+        elif venue != "センチュリーホール" and not re.search(r"20\d{2}\s*(?:年|[./-])\s*\d{1,2}|20\d{2}\s+\d{1,2}[./]\d{1,2}|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2}|\d{1,2}月\d{1,2}\s+20\d{2}", visible): state = "NO_DATED_SCHEDULE_TEXT"
         elif venue == "センチュリーホール" and not re.search(r"改修中|休場期間|大規模改修", visible): state = "CLOSURE_STATE_NOT_FOUND"
         else: state = "PASS"
     record.update(state=state, http_status=status, final_url=safe_url(final_url), response_headers=headers,
