@@ -160,6 +160,28 @@ assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false
 global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const parseVenueFixture = (markup,venue,url) => venueParseRegisteredVenueHtml(markup,venue,url);
 
+// 0) Croco-kun Hall: official monthly table has date/open/start in cell 1 and title/performer in cell 2.
+const crocoLinkedFixture = new JSDOM('<html><body><h2>2026年12月</h2><table><tbody><tr>'
+  +'<td>16日(水) 開場:17時30分 開演:18時30分</td>'
+  +'<td><a href="/event/kuwata">桑田佳祐 夏祭りツアー2026</a>（桑田佳祐）</td><td>主催者</td>'
+  +'</tr></tbody></table></body></html>');
+const crocoLinkedEvents = parseVenueFixture(crocoLinkedFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
+assert.strictEqual(crocoLinkedEvents.length,1,'Croco-kun official linked table row must yield one event');
+assert.strictEqual(crocoLinkedEvents[0].dateKey,'2026-12-16');
+assert.strictEqual(crocoLinkedEvents[0].openTime,'17:30');
+assert.strictEqual(crocoLinkedEvents[0].startTime,'18:30');
+assert.strictEqual(crocoLinkedEvents[0].artists,'桑田佳祐','performer in the official title-cell suffix must be extracted, not mixed into the event title');
+const crocoPlainFixture = new JSDOM('<html><body><h2>2026年12月</h2><table><tbody><tr>'
+  +'<td>17日(木) 開場:17時30分 開演:18時30分</td>'
+  +'<td>桑田佳祐 夏祭りツアー2026（桑田佳祐）</td><td>主催者</td>'
+  +'</tr></tbody></table></body></html>');
+const crocoPlainEvents = parseVenueFixture(crocoPlainFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
+assert.strictEqual(crocoPlainEvents.length,1,'Croco-kun unlinked table row must yield one event');
+assert.strictEqual(crocoPlainEvents[0].title,'桑田佳祐 夏祭りツアー2026','parenthesized performer must not remain in the event title');
+assert.strictEqual(crocoPlainEvents[0].artists,'桑田佳祐','unlinked table rows must also preserve performer separately');
+assert.strictEqual(crocoPlainEvents[0].openTime,'17:30');
+assert.strictEqual(crocoPlainEvents[0].startTime,'18:30');
+
 // 1) IG Arena: detail-page body contains date, OPEN/START, and artist.
 const igFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</h1>'

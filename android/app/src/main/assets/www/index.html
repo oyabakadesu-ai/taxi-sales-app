@@ -4310,12 +4310,12 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
      const titleLink=cells[1].querySelector('a[href]');
      const linkedTitle=textOf(titleLink);
      const cellText=textOf(cells[1]);
-     const title=linkedTitle||cellText.replace(/\\s*[（(][^）)]*[）)]\\s*$/,'').trim();
+     const title=linkedTitle||cellText.replace(/\s*[（(][^）)]*[）)]\s*$/,'').trim();
      if(!title)return;
      add(dates[0],title,row);
      const record=result.find(x=>x.dateKey===dates[0]&&venueEventTitleMatchScore(x.title,title)>=0.88);
      // 主催者・問い合わせ先ではなく、イベント名セルに付記された出演者だけ採用する。
-     const suffix=linkedTitle?cellText.slice(cellText.indexOf(linkedTitle)+linkedTitle.length).trim():'';
+     const suffix=cellText.slice(linkedTitle?cellText.indexOf(linkedTitle)+linkedTitle.length:title.length).trim();
      const performer=suffix.match(/^[（(]([^（）()]{1,60})[）)]/);
      if(record&&performer&&!/[\/／]|の部|部門|参加者|関係者/.test(performer[1]))record.artists=performer[1].trim();
     });
