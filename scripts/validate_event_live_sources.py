@@ -194,7 +194,7 @@ def main():
         print(json.dumps(item, ensure_ascii=False, sort_keys=True))
         print(f"{'PASS' if item['state']=='PASS' else 'UNVERIFIED'} {item['venue']}: {item['state']} (HTTP {item.get('http_status','n/a')}, {item['elapsed_ms']} ms)")
     passed = sum(item["state"] == "PASS" for item in results)
-    lines = ["### Official event source diagnostics", "", f"- Verified responses: **{passed}/{len(results)}**", "", "| Venue | State | HTTP | ms | Title / reason |", "|---|---|---:|---:|---|---|"]
+    lines = ["### Official event source diagnostics", "", f"- Verified responses: **{passed}/{len(results)}**", "", "| Venue | State | HTTP | ms | Title / reason |", "|---|---|---:|---:|---|"]
     for item in results:
         reason = ", ".join(item.get("challenge_reasons", [])) or item.get("error_message", "") or item.get("html_title", "")
         lines.append(f"| {item['venue']} | {item['state']} | {item.get('http_status','—')} | {item['elapsed_ms']} | {reason.replace('|','/')} |")
