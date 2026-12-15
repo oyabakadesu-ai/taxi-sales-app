@@ -640,8 +640,9 @@ print("Dated card containment, adjacent-card isolation, bounded candidate scanni
 
 # External detail selection and Century Hall venue identity are separate strict checks.
 detail_selector = extract_function("venueFindEventDetailPage")
-for required in ("venueEventTitleMatchScore(raw,title)", "venueEventDateMatches(text,dateKey,true)",
-                 "venueTextHasExplicitDate(text)&&!dateMatch", "if(!dateMatch&&titleScore<1)return"):
+for required in ("venueEventTitleMatchScore(titleEvidence.join(' '),title)", "doc.querySelectorAll('h1,title')",
+                 "venueEventDateMatches(text,dateKey,true)", "venueTextHasExplicitDate(text)&&!dateMatch",
+                 "if(!dateMatch&&titleScore<1)return"):
     if required not in detail_selector:
         raise SystemExit("External detail pages must match event title and date: " + required)
 navigation_filter = extract_function("isVenueNavigationHref")
