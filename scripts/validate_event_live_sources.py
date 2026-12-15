@@ -39,12 +39,19 @@ class PageProbe(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.tags, self.text_parts, self.title_parts = {}, [], []
         self.in_title = False
+        self.skip_depth = 0
     def handle_starttag(self, tag, attrs):
         self.tags[tag] = self.tags.get(tag, 0) + 1
+        if tag.lower() in ("script", "style"):
+            self.skip_depth += 1
         if tag.lower() == "title": self.in_title = True
     def handle_endtag(self, tag):
+        if tag.lower() in ("script", "style") and self.skip_depth:
+            self.skip_depth -= 1
         if tag.lower() == "title": self.in_title = False
     def handle_data(self, data):
+        if self.skip_depth:
+            return
         value = data.strip()
         if value:
             self.text_parts.append(value)
@@ -70,14 +77,29 @@ def safe_excerpt(value, limit=320):
     text = re.sub(r"\s+", " ", text).strip()
     return text[:limit]
 
-def challenge_reasons(page):
-    return [name for name, pattern in CHALLENGES if re.search(pattern, page or "", re.I)]
+def challenge_reasons(page, visible_text=""):
+    # Script bundles often contain captcha/denial strings even on normal pages.
+    # Only treat user-visible challenge text as proof, except for explicit
+    # Cloudflare interstitial markers that are specific to the response body.
+    visible = visible_text or ""
+    reasons = []
+    if re.search(r"cf-chl-|challenge-platform", page or "", re.I) or re.search(
+        r"just a moment|checking your browser|verify you are human", visible, re.I
+    ):
+        reasons.append("cloudflare_challenge")
+    if re.search(r"captcha|recaptcha|hcaptcha|ロボットではないことを確認", visible, re.I):
+        reasons.append("captcha")
+    if re.search(r"checking your browser|verify you are human|人間であることを確認|本人確認", visible, re.I):
+        reasons.append("human_verification")
+    if re.search(r"access denied|アクセスを拒否|forbidden", visible, re.I):
+        reasons.append("access_denied_page")
+    return reasons
 
-def classify_response(status, page, content_type, requested_url, final_url):
+def classify_response(status, page, content_type, requested_url, final_url, visible_text=""):
     if status == 403: return "HTTP_403"
     if status == 429: return "HTTP_429"
     if status != 200: return "HTTP_OTHER_STATUS"
-    reasons = challenge_reasons(page)
+    reasons = challenge_reasons(page, visible_text)
     if reasons: return "HTTP_200_CHALLENGE"
     if "text/html" not in (content_type or "").lower() and "application/xhtml+xml" not in (content_type or "").lower(): return "UNEXPECTED_CONTENT_TYPE"
     requested_host = urlparse(requested_url).netloc.lower().removeprefix("www.")
@@ -132,8 +154,8 @@ def check_source(venue, url, signatures):
     probe = PageProbe(); probe.feed(page)
     visible = " ".join(probe.text_parts)
     title = " ".join(probe.title_parts)[:180]
-    state = classify_response(status, page, content_type, url, final_url)
-    reasons = challenge_reasons(page)
+    state = classify_response(status, page, content_type, url, final_url, visible)
+    reasons = challenge_reasons(page, visible)
     missing = []
     if state == "HTTP_200_UNCLASSIFIED":
         combined = page + " " + visible
@@ -154,7 +176,10 @@ def self_test():
     assert classify_response(200, "<html>cf-chl- challenge-platform</html>", "text/html", "https://a.test/", "https://a.test/") == "HTTP_200_CHALLENGE"
     assert classify_response(200, "<html>" + "x"*1200 + "</html>", "text/html", "https://a.test/", "https://b.test/") == "REDIRECT_OUTSIDE_REGISTERED_HOST"
     assert classify_response(503, "", "text/html", "https://a.test/", "https://a.test/") == "HTTP_OTHER_STATUS"
-    assert challenge_reasons("<title>Verify you are human</title>") == ["human_verification"]
+    assert challenge_reasons("<title>Verify you are human</title>", "Verify you are human") == ["cloudflare_challenge", "human_verification"]
+    assert not challenge_reasons("<script>captcha access denied</script><html><body>普通のイベント一覧</body></html>", "普通のイベント一覧"), "script-only captcha strings must not create a false challenge"
+    probe = PageProbe(); probe.feed("<html><script>captcha secret</script><body>公開イベント一覧</body></html>")
+    assert "captcha" not in " ".join(probe.text_parts) and "公開イベント一覧" in " ".join(probe.text_parts), "script text must not leak into visible body excerpt"
     assert "[email]" in safe_excerpt("Contact a@example.com")
     assert "[phone]" in safe_excerpt("090-1234-5678")
     assert "token" not in safe_url("https://a.test/path?token=secret#x")
