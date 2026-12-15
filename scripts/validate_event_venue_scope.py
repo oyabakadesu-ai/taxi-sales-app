@@ -591,10 +591,31 @@ with urlopen(croco_request, timeout=25) as response:
 if "桑田佳祐" not in croco_html or "16日(水)" not in croco_html:
     raise SystemExit("Official Croco-kun Hall HTML did not contain the expected December 16 event fixture")
 
+portmesse_url = "https://portmesse.com/events"
+portmesse_request = Request(portmesse_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(portmesse_request, timeout=25) as response:
+    portmesse_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+if "MERRY ROCK PARADE 2026" not in portmesse_html or "全館" not in portmesse_html:
+    raise SystemExit("Official Port Messe HTML did not contain the expected multi-day event fixture")
+
+comtec_list_url = "https://portbase.co.jp/schedule/"
+comtec_detail_url = "https://portbase.co.jp/schedule/20261216/"
+comtec_list_request = Request(comtec_list_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(comtec_list_request, timeout=25) as response:
+    comtec_list_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+comtec_detail_request = Request(comtec_detail_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(comtec_detail_request, timeout=25) as response:
+    comtec_detail_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+if "ハルカミライ" not in comtec_list_html or "OPEN 18:00 / START 19:00" not in comtec_detail_html:
+    raise SystemExit("Official COMTEC PORTBASE listing/detail HTML did not contain the expected Dec 16 event fixture")
+
 live_dom_tests = r"""
 const fs = require('fs');
 const officialHtml = fs.readFileSync(process.env.OFFICIAL_EVENT_HTML_FIXTURE, 'utf8');
 const crocoHtml = fs.readFileSync(process.env.OFFICIAL_CROCO_HTML_FIXTURE, 'utf8');
+const portmesseHtml = fs.readFileSync(process.env.OFFICIAL_PORTMESSE_HTML_FIXTURE, 'utf8');
+const comtecListHtml = fs.readFileSync(process.env.OFFICIAL_COMTEC_LIST_HTML_FIXTURE, 'utf8');
+const comtecDetailHtml = fs.readFileSync(process.env.OFFICIAL_COMTEC_DETAIL_HTML_FIXTURE, 'utf8');
 const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
@@ -621,18 +642,43 @@ assert.strictEqual(crocoOfficialEvents.length,1,
 assert.deepStrictEqual([crocoOfficialEvents[0].openTime,crocoOfficialEvents[0].startTime,crocoOfficialEvents[0].artists],
  ['17:30','18:30','桑田佳祐'],
  'actual Croco-kun Hall DOM must preserve performer, OPEN and START separately');
+const portmesseActualEvents = venueParseMultiDayHtml(portmesseHtml,[],'Port Messe Nagoya','https://portmesse.com/events')
+ .filter(event=>event.title.includes('MERRY ROCK PARADE 2026')).map(event=>event.dateKey).sort();
+assert.deepStrictEqual(portmesseActualEvents,['2026-12-19','2026-12-20'],
+ 'actual Port Messe official DOM must expand MERRY ROCK PARADE across both official dates');
+const comtecListEvents = venueParseRegisteredVenueHtml(comtecListHtml,'COMTEC PORTBASE','https://portbase.co.jp/schedule/')
+ .filter(event=>event.dateKey==='2026-12-16'&&event.title.includes('ハルカミライ'));
+assert.strictEqual(comtecListEvents.length,1,
+ 'actual COMTEC official schedule DOM must expose the Dec 16 Harukamirai event');
+const comtecTimes = venueEventStructuredTimes(comtecDetailHtml,
+ {title:'ハルカミライ',dateKey:'2026-12-16',venue:'COMTEC PORTBASE',detailPageVerified:true});
+assert.deepStrictEqual([comtecTimes.open,comtecTimes.start],['18:00','19:00'],
+ 'actual COMTEC detail DOM must preserve OPEN and START separately');
+const comtecArtists = venueEventArtistNames(comtecDetailHtml,
+ {title:'ハルカミライ',dateKey:'2026-12-16',venue:'COMTEC PORTBASE'});
+assert(comtecArtists.includes('SHANK'),
+ 'actual COMTEC detail DOM must preserve the listed guest performer SHANK');
 const skyFailurePage = {venue:'Aichi Sky Expo',detailPageFailures:[{url:'/detail/a'},{url:'/detail/b'}]};
 assert.strictEqual(skyFailurePage.detailPageFailures.length,2,'two detail failures must remain a separate count from one event date');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """
-with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as croco_fixture:
+with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as croco_fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as portmesse_fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as comtec_list_fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as comtec_detail_fixture:
     fixture.write(official_html)
     fixture.flush()
     croco_fixture.write(croco_html)
     croco_fixture.flush()
+    portmesse_fixture.write(portmesse_html)
+    portmesse_fixture.flush()
+    comtec_list_fixture.write(comtec_list_html)
+    comtec_list_fixture.flush()
+    comtec_detail_fixture.write(comtec_detail_html)
+    comtec_detail_fixture.flush()
     test_env = os.environ.copy()
     test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
     test_env["OFFICIAL_CROCO_HTML_FIXTURE"] = croco_fixture.name
+    test_env["OFFICIAL_PORTMESSE_HTML_FIXTURE"] = portmesse_fixture.name
+    test_env["OFFICIAL_COMTEC_LIST_HTML_FIXTURE"] = comtec_list_fixture.name
+    test_env["OFFICIAL_COMTEC_DETAIL_HTML_FIXTURE"] = comtec_detail_fixture.name
     subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
