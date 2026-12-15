@@ -250,7 +250,7 @@ const merrySelected = venueFindEventDetailPage([
   {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
   {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
 ],merryEvent);
-assert(merrySelected && merrySelected.url.endsWith('/artist.html'),
+assert.strictEqual(merrySelected&&merrySelected.url,'https://www.merryrockparade.jp/artist.html',
   'detail selection must prefer the official page with actual performer names over a navigation-only page');
 
 // External detail pages must match both the registered event title and date.
