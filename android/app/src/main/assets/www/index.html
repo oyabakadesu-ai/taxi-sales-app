@@ -5180,12 +5180,12 @@ function renderVenueEventPages(payload){
      pageText='';
      if(activePage.html){
       try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-      events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
-      if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
+      events=venueParseRegisteredVenueHtml(activePage.html,source.venue,activePage.url||source.url);
+      if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue,activePage.url||source.url);
       (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
        if(!detail||!detail.html)return;
        let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url);
-       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
+       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue,detail.url);
        detailEvents.forEach(candidate=>{
         const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
         if(sameIndex<0){events.push(candidate);return;}
