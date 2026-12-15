@@ -605,6 +605,12 @@ const onePieceOfficialEvents = venueParseMultiDayHtml(officialHtml,[],'Aichi Sky
  .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
 assert.deepStrictEqual(onePieceOfficialEvents,['2026-12-27'],
  'actual Aichi Sky Expo official DOM must preserve the published Dec 27 ONE PIECE event');
+const crocoDebugDoc = new JSDOM(crocoHtml).window.document;
+const crocoDebugRows = Array.from(crocoDebugDoc.querySelectorAll('tr')).filter(row=>row.textContent.includes('桑田佳祐'))
+ .map(row=>({cells:Array.from(row.children).map(cell=>(cell.textContent||'').replace(/\\s+/g,' ').trim()),html:row.outerHTML.slice(0,1800)}));
+const crocoDebugLeafs = Array.from(crocoDebugDoc.querySelectorAll('body *')).filter(node=>node.children.length===0&&(node.textContent||'').includes('桑田佳祐'))
+ .slice(0,5).map(node=>({tag:node.tagName,cls:node.className,parent:node.parentElement&&node.parentElement.outerHTML.slice(0,1800)}));
+console.log('CROCO_DOM_DEBUG',JSON.stringify({tables:crocoDebugDoc.querySelectorAll('table').length,rows:crocoDebugDoc.querySelectorAll('tr').length,headings:Array.from(crocoDebugDoc.querySelectorAll('h1,h2,h3,h4')).map(node=>node.textContent.trim()).slice(0,12),matchingRows:crocoDebugRows,matchingLeafs:crocoDebugLeafs,body:crocoDebugDoc.body.textContent.slice(0,1200)}));
 const crocoOfficialEvents = venueParseRegisteredVenueHtml(crocoHtml,'クロコくんホール',"https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html")
  .filter(event=>event.dateKey==='2026-12-16'&&event.title.includes('桑田佳祐'));
 assert.strictEqual(crocoOfficialEvents.length,1,
