@@ -230,6 +230,11 @@ const portMesseFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日～20日</p><p>会場：全館</p>'
   +'<a href="/events/merry-rock-parade">MERRY ROCK PARADE 2026</a></article></body></html>');
 const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya','https://portmesse.com/events');
+const portMesseDirectNode = new (require('jsdom').JSDOM)(portMesseFixture.serialize()).window.document.querySelector('article');
+const portMesseDirectEvidence = venueEventEvidenceFromNode('2026-12-19','MERRY ROCK PARADE 2026',portMesseDirectNode,'Port Messe Nagoya',
+ {method:'official-multi-day-card',dateText:portMesseDirectNode.textContent,dateRangeVerified:true,sourceUrl:'https://portmesse.com/events',officialVenueListing:true});
+assert.ok(portMesseDirectEvidence,'validated Port Messe range evidence must be accepted directly; range='+venueEventEvidenceHasDateRange(portMesseDirectNode.textContent,'2026-12-19'));
+
 const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
