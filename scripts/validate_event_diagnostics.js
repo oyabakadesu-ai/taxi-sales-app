@@ -17,7 +17,7 @@ global.toggleEventCalendarDetail=()=>true;
 require('../android/app/src/main/assets/www/event-diagnostics.js');
 const diag=global.TsubameEventDiagnostics;
 assert(diag && global.__TSUBAME_EVENT_DIAGNOSTICS_INSTALLED,'diagnostic hooks installed');
-assert(diag.record({stage:'FETCH',status:'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),url:'https://example.com/event?session=private&ym=202612#top',httpStatus:200,elapsedMs:1234,
+assert(diag.record({stage:'FETCH',status:'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),url:'https://example.com/event?id=detail-123&session=private&ym=202612#top',httpStatus:200,elapsedMs:1234,
   fetchState:'HTTP_200',finalUrl:'https://example.com/event?token=secret',htmlTitle:'Official schedule',challengeReasons:[],bodyExcerpt:'Official event list test@example.com 090-1234-5678',
   redirectChain:[{status:302,from:'https://example.com/start?token=secret',to:'https://example.com/event'}],
   responseHeaders:{'content-type':'text/html','set-cookie':'private-cookie','x-request-id':'req-123'}}).ok,'record persisted');
@@ -31,7 +31,7 @@ diag.record({stage:'FETCH',status:'failed',venue:event.venue,fetchState:'HTTP_42
 rows=diag.getForEvent(event,100);
 assert(rows.some(row=>row.fetchState==='HTTP_403'&&row.httpStatus===403)&&rows.some(row=>row.fetchState==='HTTP_429'&&row.httpStatus===429),'HTTP 403 and HTTP 429 remain distinct');
 assert(httpRow.responseHeaders['content-type']==='text/html'&&!httpRow.responseHeaders['set-cookie'],'only allowlisted response headers persisted');
-assert(rows.some(row=>row.requestedUrl==='https://example.com/event?ym=202612'),'sensitive query values are removed while non-sensitive query context is retained');
+assert(rows.some(row=>row.requestedUrl==='https://example.com/event?id=detail-123&ym=202612'),'sensitive query values are removed while non-sensitive query context is retained');
 assert(httpRow.requestedUrl==='https://example.com/event?ym=202612'&&httpRow.finalUrl==='https://example.com/event','official event URLs retain required non-sensitive context and strip credentials');
 diag.record({stage:'BODY_PARSE',status:'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),error:'test@example.com 090-1234-5678 https://example.com/?token=abc'});
 rows=diag.getForEvent(event,100);
@@ -45,6 +45,12 @@ global.renderVenueEventPages(JSON.stringify([{venue:event.venue,url:'https://exa
 rows=diag.getForEvent(event,100);
 assert(rows.some(row=>row.sourceKind==='official-http'&&row.httpStatus===200&&row.redirectChain.length===1&&row.htmlTitle==='Venue events'),'native HTTP diagnostics bridged into local diagnostics');
 ['FETCH','BODY_PARSE','CLASSIFY','RECONCILE','CACHE_SAVE'].forEach(stage=>assert(rows.some(row=>row.stage===stage),stage+' diagnostics recorded'));
+assert(rows.some(row=>row.stage==='CACHE_SAVE'&&row.status==='success'),'matching current event payload is confirmed in local cache');
+global.tsubameEventRecords=[Object.assign({},global.tsubameEventRecords[0],{start:'10:30',verifiedAt:'2026-12-16T01:00:00.000Z'})];
+global.renderVenueEventPages('[]');
+rows=diag.getForEvent(event,100);
+const latestCacheCheck=rows.find(row=>row.stage==='CACHE_SAVE');
+assert(latestCacheCheck&&latestCacheCheck.status==='failed','old same-key cache record must not be reported as a successful save for changed event data');
 global.toggleEventCalendarDetail({getAttribute:()=> 'event-detail'},event);
 assert(panel.indexOf('取得・読み取り診断')>=0,'collapsible diagnostic panel attached');
 assert(panel.indexOf('転送：')>=0&&panel.indexOf('応答ヘッダー：')>=0&&panel.indexOf('本文抜粋：')>=0,'HTTP diagnostics visible in the local panel');
