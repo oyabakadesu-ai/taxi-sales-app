@@ -575,3 +575,19 @@ for required in (
     if required not in renderer and required not in html:
         raise SystemExit("Per-URL failure diagnostic display missing: " + required)
 print("Android venue-specific detail candidates and actionable diagnostics validated")
+
+# 2026-12-15: detail candidates must belong to their dated event card, and fetch limits apply after ranking.
+detail_context = java[java.find("private String extractVenueEventContext"):java.find("private boolean hasVenueEventDateEvidence")]
+if "candidateEnd<=anchorStart" not in detail_context or "candidate.length()<selectedLength" not in detail_context:
+    raise SystemExit("Detail links must be contained by the smallest dated event card; adjacent cards cannot lend context")
+if "row+rowContext.length()>anchorStart" not in detail_context:
+    raise SystemExit("Croco-kun Hall detail links must be contained by their own dated table row")
+if "private int venueDetailCandidatePriority" not in java or "hasVenueEventDateEvidence(context)" not in java:
+    raise SystemExit("Detail candidate ranking must prioritize dated event-card evidence")
+if "detailScanLimit=300" not in java or "scannedDetailLinks++<detailScanLimit" not in java:
+    raise SystemExit("Detail link scanning must have a hard upper bound")
+if "Collections.sort(rankedDetailUrls" not in java or "orderedDetailUrls.size()>=detailLimit" not in java:
+    raise SystemExit("Fetch cap must be applied after candidate priority sorting")
+if 'item.put("detailPageCandidates",detailUrlPriorities.size()' not in java:
+    raise SystemExit("Diagnostics must count all verified candidates separately from fetched pages")
+print("Dated card containment, adjacent-card isolation, bounded candidate scanning and priority-before-limit checks passed")
