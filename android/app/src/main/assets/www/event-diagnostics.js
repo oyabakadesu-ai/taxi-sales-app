@@ -8,7 +8,7 @@
   function safeText(value,limit){var text=value==null?'':String(value);return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,limit||MAX_TEXT);}
   function safeUrl(value){
     var raw=safeText(value,1500);if(!raw)return '';
-    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';parsed.search='';parsed.hash='';
+    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';var keys=[];parsed.searchParams.forEach(function(value,key){if(/(?:token|auth|session|secret|email|phone|tel|user|account|key)/i.test(key))keys.push(key);});keys.forEach(function(key){parsed.searchParams.delete(key);});parsed.hash='';
       return parsed.toString().slice(0,1500);
     }catch(e){return '';}
   }
@@ -115,8 +115,9 @@
           record({stage:'RECONCILE',status:hasConflict?'conflict':'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),extractedFields:fields,decision:hasConflict?'情報源間または候補間に競合':'保存対象の時刻候補に競合表示なし'});
           var cacheOk=false;
           try{var storageKey=typeof EVENT_CALENDAR_STORAGE_KEY!=='undefined'?EVENT_CALENDAR_STORAGE_KEY:'';var saved=storageKey?JSON.parse(root.localStorage.getItem(storageKey)||'[]'):[];
-            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event);});}catch(e){cacheOk=false;}
-          record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'端末内イベント記録を確認':'保存を確認できず。原因未特定'});
+            var fields=['dateKey','venue','title','verifiedAt','artists','performers','open','start','end','endType','openStatus','startStatus','endStatus'];
+            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event)&&fields.every(function(field){return String(item[field]==null?'':item[field])===String(event[field]==null?'':event[field]);});});}catch(e){cacheOk=false;}
+          record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),sourceKind:'event-record',cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'今回のイベント内容・確認日時まで端末内保存を確認':'今回のイベント内容の保存を確認できず。前回データだけ残っている可能性あり'});
         });
       }catch(e){}
       return result;
