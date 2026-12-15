@@ -111,7 +111,7 @@
           if(!page||!page.venue)return;
           var freshPage=!!(page.html||page.text),cachedPage=Array.isArray(sourceCache)?sourceCache.find(function(item){return item&&item.venue===page.venue;}):null;
           var cacheAge=cachedPage?Date.now()-Date.parse(cachedPage.savedAt||''):Infinity;
-          var sourceSaved=!!(freshPage&&cachedPage&&cacheAge>=0&&cacheAge<=5*60*1000&&cachedPage.html===(page.html||'')&&cachedPage.text===(page.text||'')&&Array.isArray(cachedPage.detailPages)&&cachedPage.detailPages.length===(Array.isArray(page.detailPages)?page.detailPages.length:0));
+          var sourceSaved=!!(freshPage&&cachedPage&&cacheAge>=0&&cacheAge<=5*60*1000&&cachedPage.url===(page.url||'')&&cachedPage.html===(page.html||'')&&cachedPage.text===(page.text||'')&&JSON.stringify(cachedPage.detailPages||[])===JSON.stringify(page.detailPages||[]));
           var eventSavedThisRun=events.some(function(event){var age=Date.now()-Date.parse(event.verifiedAt||'');return event.venue===page.venue&&!event.stale&&age>=0&&age<=5*60*1000;});
           var sourceStatus=sourceSaved?'success':(freshPage&&eventSavedThisRun?'failed':'skipped');
           record({stage:'CACHE_SAVE',status:sourceStatus,venue:page.venue,sourceKind:'official-source-cache',cacheResult:sourceSaved?'saved':(sourceStatus==='failed'?'not_confirmed':'not_expected'),decision:sourceSaved?'今回取得した公式本文・詳細ページを端末内キャッシュで確認':sourceStatus==='failed'?'今回のイベント抽出は更新されたが、公式本文キャッシュの更新を確認できず':'イベント抽出更新がないため、既存の公式本文キャッシュを保持'});
@@ -125,8 +125,7 @@
           record({stage:'RECONCILE',status:hasConflict?'conflict':'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),extractedFields:fields,decision:hasConflict?'情報源間または候補間に競合':'保存対象の時刻候補に競合表示なし'});
           var cacheOk=false;
           try{var storageKey=typeof EVENT_CALENDAR_STORAGE_KEY!=='undefined'?EVENT_CALENDAR_STORAGE_KEY:'';var saved=storageKey?JSON.parse(root.localStorage.getItem(storageKey)||'[]'):[];
-            var fields=['dateKey','venue','title','verifiedAt','artists','performers','open','start','end','endType','openStatus','startStatus','endStatus'];
-            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event)&&fields.every(function(field){return String(item[field]==null?'':item[field])===String(event[field]==null?'':event[field]);});});}catch(e){cacheOk=false;}
+            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event)&&JSON.stringify(item)===JSON.stringify(event);});}catch(e){cacheOk=false;}
           record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),sourceKind:'event-record',cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'今回のイベント内容・確認日時まで端末内保存を確認':'今回のイベント内容の保存を確認できず。前回データだけ残っている可能性あり'});
         });
       }catch(e){}
