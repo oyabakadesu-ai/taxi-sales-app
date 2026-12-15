@@ -341,6 +341,30 @@ assert.strictEqual(venueFindEventDetailPage([comtecDetailFixture],{
   title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
 }),comtecDetailFixture,'COMTEC detail page must be matched despite year-after-day date format');
 
+// Real-world edge case: COMTEC lists two different performances on 12/19.
+// The Hello! Project trainees and Rosy Chronicle detail URLs share the same
+// date prefix, but must never be cross-selected or merged.
+const comtecHelloDetail = {
+  url:'https://portbase.co.jp/schedule/20261219/',
+  html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p>'
+    +'<p>公演名 Hello! Project 研修生発表会 2026 12月 ～光星～</p>'
+    +'<p>OPEN 15:00 / START 15:45</p><p>ゲスト ロージークロニクル</p></body></html>'
+};
+const comtecRosyDetail = {
+  url:'https://portbase.co.jp/schedule/20261219-2/',
+  html:'<html><body><h1>ロージークロニクル</h1><p>12月19 2026</p>'
+    +'<p>公演名 ロージークロニクル ライブツアー2026 BOOKMARK－FROST & FLAME</p>'
+    +'<p>OPEN 17:45 / START 18:30</p><p>ゲスト ハロプロ研修生</p></body></html>'
+};
+const comtecSameDayDetails=[comtecHelloDetail,comtecRosyDetail];
+assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
+  title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecHelloDetail,'same-date COMTEC Hello! Project event must select its own detail URL');
+assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
+  title:'ロージークロニクル',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecRosyDetail,'same-date COMTEC Rosy Chronicle event must select its own detail URL');
+
+
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
 assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
   'officially stated undecided/unpublished time must be marked unpublished');
