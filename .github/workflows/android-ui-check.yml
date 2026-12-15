@@ -12,6 +12,7 @@ on:
       - 'scripts/validate_event_time_extraction.py'
       - 'scripts/validate_event_live_sources.py'
       - 'scripts/validate_event_diagnostics.js'
+      - 'scripts/validate_android_venue_diagnostics.py'
       - 'android/app/build.gradle'
       - 'android/build.gradle'
       - 'android/settings.gradle'
@@ -93,6 +94,8 @@ jobs:
         run: python3 scripts/validate_event_time_extraction.py
       - name: Validate event detail diagnostic contract
         run: node scripts/validate_event_diagnostics.js
+      - name: Validate Android official venue HTTP diagnostics contract
+        run: python3 scripts/validate_android_venue_diagnostics.py
       - name: Validate live-source diagnostic classifications and redirect trace
         run: python3 scripts/validate_event_live_sources.py --self-test
       - name: Live-check all nine official event sources
