@@ -233,6 +233,13 @@ const merryArtistFixture = new (require('jsdom').JSDOM)(
   +'<section id="day-1220"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
   +'<li><a href="https://www.aooo.jp/">Aooo</a></li><li><a href="https://www.clanqueen.jp/">CLAN QUEEN</a></li></ul></section>'
   +'</body></html>');
+const merryDateHeader = "MERRY ROCK PARADE 2026 2026年12月19日(土) & 12月20日(日)";
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-19',true),true,
+  'MERRY official multi-day header must match its first day');
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-20',true),true,
+  'MERRY official multi-day header must also match the second day when the year is written only once');
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-21',true),false,
+  'MERRY official multi-day header must reject dates outside its two-day run');
 const merryEvent = {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'};
 const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),merryEvent);
 assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團') &&
@@ -254,6 +261,12 @@ const merrySelected = venueFindEventDetailPage([
 ],merryEvent);
 assert.strictEqual(merrySelected&&merrySelected.url,'https://www.merryrockparade.jp/artist.html',
   'detail selection must prefer the official page with actual performer names over a navigation-only page');
+const merrySelectedDay2 = venueFindEventDetailPage([
+  {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
+  {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
+],merryEventDay2);
+assert.strictEqual(merrySelectedDay2&&merrySelectedDay2.url,'https://www.merryrockparade.jp/artist.html',
+  'MERRY 12/20 must also select the date-scoped official artist page');
 
 // External detail pages must match both the registered event title and date.
 const wrongDateDetail = {url:'https://organizer.example/merry-rock-parade',html:
