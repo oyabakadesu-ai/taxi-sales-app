@@ -25,7 +25,6 @@ on:
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
       - 'scripts/validate_priority_venue_aliases.py'
-      - 'scripts/validate_event_info.py'
       - 'scripts/validate_event_venue_scope.py'
       - 'scripts/validate_event_time_extraction.py'
       - 'scripts/validate_event_live_sources.py'
@@ -94,6 +93,8 @@ jobs:
         run: python3 scripts/validate_event_time_extraction.py
       - name: Validate event detail diagnostic contract
         run: node scripts/validate_event_diagnostics.js
+      - name: Validate live-source diagnostic classifications and redirect trace
+        run: python3 scripts/validate_event_live_sources.py --self-test
       - name: Live-check all nine official event sources
         run: python3 scripts/validate_event_live_sources.py
       - name: Validate official-release-only updater
