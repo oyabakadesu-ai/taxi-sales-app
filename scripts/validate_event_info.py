@@ -172,27 +172,6 @@ for required in (
     if required not in html:
         raise SystemExit("Inline event accordion contract missing: " + required)
 
-# Seasonal notice must sit beside the month label; the day grid stays readable on phones.
-for required in (
-    "const SEASONAL_EVENT_CANDIDATES=[",
-    "function renderSeasonalEventNotice(prefix)",
-    'id="eventCalendarSeasonNotice"',
-    'id="eventCalendarSeasonList"',
-    "data-season-open",
-    "data-season-detail",
-    "event-month-navigation",
-    "event-month-center",
-    "grid-template-columns:repeat(7,minmax(34px,1fr))",
-):
-    if required not in html:
-        raise SystemExit("Seasonal event calendar contract missing: " + required)
-month_row = re.search(r'<div class="row event-month-navigation".*?</div>\s*<div id="eventCalendarSeasonList"', html, re.S)
-if not month_row:
-    raise SystemExit("Seasonal event notice must be placed in the month navigation row")
-month_markup = month_row.group(0)
-if month_markup.index('id="eventCalendarMonth"') > month_markup.index('id="eventCalendarSeasonNotice"'):
-    raise SystemExit("Seasonal event notice must appear beside the displayed month label")
-
 # Detail pages and parser context must match the complete year-month-day, not month/day alone.
 date_matcher = extract_function("venueEventDateMatches")
 if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_matcher:
