@@ -4749,7 +4749,7 @@ function venueFindEventDetailPage(detailPages,event){
    // タイトル判定はページ見出し・公演名/催物名称欄だけで行う。
    // 出演者欄やゲスト欄にイベント名が含まれるだけでは別公演を選ばない。
    const titleEvidence=[];
-   doc.querySelectorAll('h1,h2,h3,title').forEach(node=>{
+   doc.querySelectorAll('h1,title').forEach(node=>{
     const value=(node.textContent||'').replace(/\s+/g,' ').trim();
     if(value)titleEvidence.push(value);
    });
