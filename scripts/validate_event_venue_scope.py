@@ -574,9 +574,18 @@ with urlopen(request, timeout=25) as response:
 if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in official_html:
     raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
 
+# The Croco-kun Hall official monthly table is reachable and is used as a real-DOM regression fixture.
+croco_url = "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"
+croco_request = Request(croco_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(croco_request, timeout=25) as response:
+    croco_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+if "桑田佳祐" not in croco_html or "16日(水)" not in croco_html:
+    raise SystemExit("Official Croco-kun Hall HTML did not contain the expected December 16 event fixture")
+
 live_dom_tests = r"""
 const fs = require('fs');
 const officialHtml = fs.readFileSync(process.env.OFFICIAL_EVENT_HTML_FIXTURE, 'utf8');
+const crocoHtml = fs.readFileSync(process.env.OFFICIAL_CROCO_HTML_FIXTURE, 'utf8');
 const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
@@ -592,16 +601,30 @@ const onePieceFixture = new (require('jsdom').JSDOM)(
 const onePieceEvents = venueParseMultiDayHtml(onePieceFixture.serialize(),[],'Aichi Sky Expo')
  .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
 assert.deepStrictEqual(onePieceEvents,['2026-12-27'],'one official Sky Expo listing day must remain one event date');
+const onePieceOfficialEvents = venueParseMultiDayHtml(officialHtml,[],'Aichi Sky Expo')
+ .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
+assert.deepStrictEqual(onePieceOfficialEvents,['2026-12-27'],
+ 'actual Aichi Sky Expo official DOM must preserve the published Dec 27 ONE PIECE event');
+const crocoOfficialEvents = venueParseRegisteredVenueHtml(crocoHtml,'クロコくんホール',"https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html")
+ .filter(event=>event.dateKey==='2026-12-16'&&event.title.includes('桑田佳祐'));
+assert.strictEqual(crocoOfficialEvents.length,1,
+ 'actual Croco-kun Hall official DOM must yield the Dec 16 Kuwata concert');
+assert.deepStrictEqual([crocoOfficialEvents[0].openTime,crocoOfficialEvents[0].startTime,crocoOfficialEvents[0].artists],
+ ['17:30','18:30','桑田佳祐'],
+ 'actual Croco-kun Hall DOM must preserve performer, OPEN and START separately');
 const skyFailurePage = {venue:'Aichi Sky Expo',detailPageFailures:[{url:'/detail/a'},{url:'/detail/b'}]};
 assert.strictEqual(skyFailurePage.detailPageFailures.length,2,'two detail failures must remain a separate count from one event date');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """
-with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
+with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as croco_fixture:
     fixture.write(official_html)
     fixture.flush()
+    croco_fixture.write(croco_html)
+    croco_fixture.flush()
     test_env = os.environ.copy()
     test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
-    subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
+    test_env["OFFICIAL_CROCO_HTML_FIXTURE"] = croco_fixture.name
+    subprocess.run(["node", "-e", helpers + "\\n" + tests + "\\n" + live_dom_tests], check=True, env=test_env)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
