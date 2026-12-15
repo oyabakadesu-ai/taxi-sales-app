@@ -106,6 +106,16 @@
       var result=originalRenderPages.apply(this,arguments);
       try{
         var events=typeof tsubameEventRecords!=='undefined'&&Array.isArray(tsubameEventRecords)?tsubameEventRecords:[];
+        var sourceCache=[];try{sourceCache=JSON.parse(root.localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');}catch(e){sourceCache=[];}
+        pages.forEach(function(page){
+          if(!page||!page.venue)return;
+          var freshPage=!!(page.html||page.text),cachedPage=Array.isArray(sourceCache)?sourceCache.find(function(item){return item&&item.venue===page.venue;}):null;
+          var cacheAge=cachedPage?Date.now()-Date.parse(cachedPage.savedAt||''):Infinity;
+          var sourceSaved=!!(freshPage&&cachedPage&&cacheAge>=0&&cacheAge<=5*60*1000&&cachedPage.html===(page.html||'')&&cachedPage.text===(page.text||'')&&Array.isArray(cachedPage.detailPages)&&cachedPage.detailPages.length===(Array.isArray(page.detailPages)?page.detailPages.length:0));
+          var eventSavedThisRun=events.some(function(event){var age=Date.now()-Date.parse(event.verifiedAt||'');return event.venue===page.venue&&!event.stale&&age>=0&&age<=5*60*1000;});
+          var sourceStatus=sourceSaved?'success':(freshPage&&eventSavedThisRun?'failed':'skipped');
+          record({stage:'CACHE_SAVE',status:sourceStatus,venue:page.venue,sourceKind:'official-source-cache',cacheResult:sourceSaved?'saved':(sourceStatus==='failed'?'not_confirmed':'not_expected'),decision:sourceSaved?'今回取得した公式本文・詳細ページを端末内キャッシュで確認':sourceStatus==='failed'?'今回のイベント抽出は更新されたが、公式本文キャッシュの更新を確認できず':'イベント抽出更新がないため、既存の公式本文キャッシュを保持'});
+        });
         events.forEach(function(event){
           var fields={title:event.title,date:event.dateKey,performers:event.artists||event.performers||'',open:event.open||eventTimeLabel(event,'open'),start:event.start||eventTimeLabel(event,'start'),end:event.end||eventTimeLabel(event,'end')};
           var state=[event.openStatus,event.startStatus,event.endStatus],hasConflict=state.indexOf('conflict')>=0,hasUnreadable=state.indexOf('unreadable')>=0;
