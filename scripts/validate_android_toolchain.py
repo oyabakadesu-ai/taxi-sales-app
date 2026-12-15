@@ -6,20 +6,20 @@ wrapper = (root / "android/gradle/wrapper/gradle-wrapper.properties").read_text(
 app = (root / "android/app/build.gradle").read_text()
 workflow = (root / ".github/workflows/android-wrapper-validation.yml").read_text()
 
-checks = {
-    "Gradle 8.9 distribution": r"distributionUrl=https\\://services\\.gradle\\.org/distributions/gradle-8\\.9-bin\\.zip",
-    "pinned Gradle distribution SHA-256": r"distributionSha256Sum=[0-9a-f]{64}",
-    "distribution URL validation": r"validateDistributionUrl=true",
-}
-for label, pattern in checks.items():
-    if not re.search(pattern, wrapper):
-        raise SystemExit(f"FAIL: {label}")
-    print(f"PASS: {label}")
+if "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-bin.zip" not in wrapper:
+    raise SystemExit("FAIL: Gradle 8.9 distribution")
+print("PASS: Gradle 8.9 distribution")
+if not re.search(r"distributionSha256Sum=[0-9a-f]{64}", wrapper):
+    raise SystemExit("FAIL: pinned Gradle distribution SHA-256")
+print("PASS: pinned Gradle distribution SHA-256")
+if "validateDistributionUrl=true" not in wrapper:
+    raise SystemExit("FAIL: distribution URL validation")
+print("PASS: distribution URL validation")
 
-if not re.search(r"compileSdk\\s+35\\b", app):
+if not re.search(r"compileSdk\s+35\b", app):
     raise SystemExit("FAIL: Android SDK Platform 35")
 print("PASS: Android SDK Platform 35")
-if not re.search(r"buildToolsVersion\\s+['\\\"]35\\.0\\.0['\\\"]", app):
+if not re.search(r"buildToolsVersion\s+['\"]35\.0\.0['\"]", app):
     raise SystemExit("FAIL: Android Build Tools 35.0.0")
 print("PASS: Android Build Tools 35.0.0")
 
