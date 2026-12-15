@@ -133,12 +133,22 @@ def check_source(venue, url, signatures):
         response, error = exc, exc
     except (URLError, TimeoutError, OSError) as exc:
         error = exc
-    elapsed = round((time.monotonic() - started) * 1000)
-    record = {"venue": venue, "requested_url": safe_url(url), "redirect_chain": trace.hops, "elapsed_ms": elapsed}
     if response is None:
-        message = str(error or "unknown network error")
-        record.update(state="FETCH_FAILED", error_type=type(error).__name__ if error else "Unknown", error_message=safe_excerpt(message, 180))
-        return record
+        reason = getattr(error, "reason", None) or error
+        if isinstance(reason, (TimeoutError, socket.timeout)):
+            state = "FETCH_TIMEOUT"
+        elif isinstance(reason, ssl.SSLError):
+            state = "TLS_FAILURE"
+        elif isinstance(reason, socket.gaierror):
+            state = "DNS_FAILURE"
+        else:
+            state = "NETWORK_FAILURE"
+        message = str(reason or "unknown network error") or type(error).__name__
+        elapsed = round((time.monotonic() - started) * 1000)
+        return {"venue": venue, "requested_url": safe_url(url), "redirect_chain": trace.hops,
+                "elapsed_ms": elapsed, "state": state,
+                "error_type": type(reason).__name__ if reason else type(error).__name__,
+                "error_message": safe_excerpt(message, 180)}
     try:
         status = int(getattr(response, "status", response.getcode()))
         final_url = response.geturl()
@@ -146,9 +156,11 @@ def check_source(venue, url, signatures):
         body = response.read(2_000_000)
     finally:
         response.close()
+    elapsed = round((time.monotonic() - started) * 1000)
+    record = {"venue": venue, "requested_url": safe_url(url), "redirect_chain": trace.hops, "elapsed_ms": elapsed}
     charset = "utf-8"
     content_type = headers.get("content-type", "")
-    match = re.search(r"charset\s*=\s*['\"]?([\w.-]+)", content_type, re.I)
+    match = re.search(r"charset\\s*=\\s*['\\"]?([\\w.-]+)", content_type, re.I)
     if match: charset = match.group(1)
     page = body.decode(charset, errors="replace")
     probe = PageProbe(); probe.feed(page)
@@ -161,7 +173,7 @@ def check_source(venue, url, signatures):
         combined = page + " " + visible
         missing = [pattern for pattern in signatures if not re.search(pattern, combined, re.I)]
         if missing: state = "PAGE_SIGNATURE_MISMATCH"
-        elif venue != "センチュリーホール" and not re.search(r"20\d{2}\s*(?:年|[./-])\s*\d{1,2}|20\d{2}\s+\d{1,2}[./]\d{1,2}|\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2}|\d{1,2}月\d{1,2}\s+20\d{2}", visible): state = "NO_DATED_SCHEDULE_TEXT"
+        elif venue != "センチュリーホール" and not re.search(r"20\\d{2}\\s*(?:年|[./-])\\s*\\d{1,2}|20\\d{2}\\s+\\d{1,2}[./]\\d{1,2}|\\d{1,2}月\\d{1,2}日|\\d{1,2}/\\d{1,2}|\\d{1,2}月\\d{1,2}\\s+20\\d{2}", visible): state = "NO_DATED_SCHEDULE_TEXT"
         elif venue == "センチュリーホール" and not re.search(r"改修中|休場期間|大規模改修", visible): state = "CLOSURE_STATE_NOT_FOUND"
         else: state = "PASS"
     record.update(state=state, http_status=status, final_url=safe_url(final_url), response_headers=headers,
