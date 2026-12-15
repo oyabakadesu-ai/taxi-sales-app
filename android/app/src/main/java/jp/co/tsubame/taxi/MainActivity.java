@@ -34,6 +34,9 @@ public class MainActivity extends Activity {
   private boolean webPageReady=false;
   private String pendingChatGPTResult;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
+  // Per-request trace is thread-local because venue and detail pages are fetched concurrently.
+  private final ThreadLocal<org.json.JSONObject> activeVenueFetchDiagnostic=new ThreadLocal<>();
+
   private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
   private PermissionRequest pendingCameraPermission;
@@ -782,6 +785,34 @@ public class MainActivity extends Activity {
       if(!sameHost)score-=10;
       return score;
     }
+    private interface VenueFetchOperation { String run() throws IOException; }
+    private String fetchVenueHtmlWithDiagnostics(String requestedUrl,String pageRole,org.json.JSONArray diagnostics,VenueFetchOperation operation) throws IOException {
+      org.json.JSONObject diagnostic=new org.json.JSONObject();
+      long started=android.os.SystemClock.elapsedRealtime();
+      try{
+        diagnostic.put("requestedUrl",safeVenueDiagnosticUrl(requestedUrl));
+        diagnostic.put("pageRole",pageRole);
+        diagnostic.put("sourceKind","official-venue");
+      }catch(Exception ignored){}
+      activeVenueFetchDiagnostic.set(diagnostic);
+      try{
+        String html=operation.run();
+        try{if(!diagnostic.has("fetchState"))diagnostic.put("fetchState","HTTP_200");}catch(Exception ignored){}
+        return html;
+      }catch(IOException error){
+        try{
+          if(!diagnostic.has("fetchState"))diagnostic.put("fetchState",venueNetworkErrorType(error));
+          diagnostic.put("networkErrorType",venueNetworkErrorType(error));
+          diagnostic.put("errorMessage",safeVenueDiagnosticText(error.getMessage(),180));
+        }catch(Exception ignored){}
+        throw error;
+      }finally{
+        try{diagnostic.put("elapsedMs",Math.max(0L,android.os.SystemClock.elapsedRealtime()-started));}catch(Exception ignored){}
+        activeVenueFetchDiagnostic.remove();
+        if(diagnostics!=null)synchronized(diagnostics){diagnostics.put(diagnostic);}
+      }
+    }
+
     private String classifyVenueDetailFailure(String message){
       String value=message==null?"":message;
       if(value.matches("(?is).*HTTP\\s+401.*"))return "認証が必要（401）";
@@ -835,27 +866,28 @@ public class MainActivity extends Activity {
           final int index=i;
           venueExecutor.submit(() -> {
             org.json.JSONObject item=new org.json.JSONObject();
+            org.json.JSONArray httpDiagnostics=new org.json.JSONArray();
             try{
               String html;
               if("愛知県芸術劇場".equals(pages[index][0])){
                 try{
-                  html=downloadVenueHtml(pages[index][1]);
+                  html=fetchVenueHtmlWithDiagnostics(pages[index][1],"会場一覧",httpDiagnostics,()->downloadVenueHtml(pages[index][1]));
                 }catch(IOException primaryError){
                   // イベント一覧が一時的に応答しない場合は、公式トップと一覧の index.html を順に試す。
                   try{
-                    html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/");
+                    html=fetchVenueHtmlWithDiagnostics("https://www-stage.aac.pref.aichi.jp/","会場トップ",httpDiagnostics,()->downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/"));
                   }catch(IOException homeError){
                     try{
-                      html=downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/event/index.html");
+                      html=fetchVenueHtmlWithDiagnostics("https://www-stage.aac.pref.aichi.jp/event/index.html","イベント一覧",httpDiagnostics,()->downloadVenueHtml("https://www-stage.aac.pref.aichi.jp/event/index.html"));
                     }catch(IOException indexError){
                       throw new IOException("イベント一覧: "+primaryError.getMessage()+" ／ トップページ: "+homeError.getMessage()+" ／ 一覧ページ: "+indexError.getMessage());
                     }
                   }
                 }
               }else{
-                html=downloadVenueHtml(pages[index][1]);
+                html=fetchVenueHtmlWithDiagnostics(pages[index][1],"会場一覧",httpDiagnostics,()->downloadVenueHtml(pages[index][1]));
               }
-              item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);
+              item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("html",html);item.put("httpDiagnostics",httpDiagnostics);
               org.json.JSONArray detailPages=new org.json.JSONArray();
               org.json.JSONArray detailFailures=new org.json.JSONArray();
               java.util.LinkedHashMap<String,Integer> detailUrlPriorities=new java.util.LinkedHashMap<>();
@@ -908,7 +940,7 @@ public class MainActivity extends Activity {
                   detail.put("url",requestedDetailUrl);
                   detail.put("requestedUrl",requestedDetailUrl);
                   detail.put("referer",sourceReferer);
-                  detail.put("html",downloadVenueDetailHtml(requestedDetailUrl,sourceReferer));
+                  detail.put("html",fetchVenueHtmlWithDiagnostics(requestedDetailUrl,"イベント詳細",httpDiagnostics,()->downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)));
                   return detail;
                 }));
               }
@@ -982,7 +1014,7 @@ public class MainActivity extends Activity {
                   nested.put("requestedUrl",requestedNestedUrl);
                   nested.put("referer",nestedReferer);
                   nested.put("pageRole","出演者・タイムテーブル関連ページ");
-                  nested.put("html",downloadVenueDetailHtml(requestedNestedUrl,nestedReferer));
+                  nested.put("html",fetchVenueHtmlWithDiagnostics(requestedNestedUrl,"出演者・タイムテーブル関連",httpDiagnostics,()->downloadVenueDetailHtml(requestedNestedUrl,nestedReferer)));
                   return nested;
                 }));
               }
@@ -1012,11 +1044,12 @@ public class MainActivity extends Activity {
                 }
               }
               item.put("detailPages",detailPages);
+              item.put("httpDiagnostics",httpDiagnostics);
               item.put("detailPageCandidates",detailUrlPriorities.size()+nestedDetailReferers.size());
               item.put("detailPageFetched",detailPages.length());
               item.put("detailPageFailures",detailFailures);
             }catch(Exception e){
-              try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());}catch(Exception ignored){}
+              try{item.put("venue",pages[index][0]);item.put("url",pages[index][1]);item.put("error",e.getMessage()==null?"取得できませんでした":e.getMessage());item.put("httpDiagnostics",httpDiagnostics);}catch(Exception ignored){}
             }
             results[index]=item;latch.countDown();
           });
@@ -1260,6 +1293,48 @@ public class MainActivity extends Activity {
       }finally{c.disconnect();}
     }
   }
+  private String safeVenueDiagnosticUrl(String value){
+    try{
+      java.net.URL url=new java.net.URL(value);
+      return url.getProtocol()+"://"+url.getHost()+url.getPath();
+    }catch(Exception ignored){return "";}
+  }
+  private String safeVenueDiagnosticText(String value,int limit){
+    if(value==null)return "";
+    String text=value.replaceAll("(?is)<script\\b.*?</script>|<style\\b.*?</style>"," ")
+      .replaceAll("(?s)<[^>]+>"," ").replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
+      .replaceAll("[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}","[email]")
+      .replaceAll("(?<!\\d)(?:\\+81[- ]?)?0\\d{1,4}[- ]?\\d{1,4}[- ]?\\d{3,4}(?!\\d)","[phone]")
+      .replaceAll("https?://\\S+","[url]").replaceAll("\\s+"," ").trim();
+    return text.length()>limit?text.substring(0,limit):text;
+  }
+  private void addVenueDiagnosticHeaders(org.json.JSONObject diagnostic,HttpURLConnection connection){
+    if(diagnostic==null||connection==null)return;
+    try{
+      org.json.JSONObject headers=new org.json.JSONObject();
+      String[] allowed={"Content-Type","Content-Length","Date","Server","Location","Retry-After","Via","CF-Ray","X-Cache","X-Request-Id","Cache-Control"};
+      for(String key:allowed){String value=connection.getHeaderField(key);if(value!=null)headers.put(key.toLowerCase(java.util.Locale.ROOT),safeVenueDiagnosticText(value,180));}
+      diagnostic.put("responseHeaders",headers);
+    }catch(Exception ignored){}
+  }
+  private String venueNetworkErrorType(Throwable error){
+    Throwable current=error;
+    while(current!=null){
+      if(current instanceof java.net.SocketTimeoutException)return "TIMEOUT";
+      if(current instanceof java.net.UnknownHostException)return "DNS";
+      if(current instanceof javax.net.ssl.SSLException)return "TLS";
+      if(current instanceof java.net.ConnectException)return "CONNECTION";
+      current=current.getCause();
+    }
+    return "NETWORK";
+  }
+  private String venueHttpState(int status){
+    if(status==403)return "HTTP_403";
+    if(status==429)return "HTTP_429";
+    if(status>=200&&status<300)return "HTTP_200";
+    return "HTTP_OTHER_STATUS";
+  }
+
   // 会場ごとのHTML構造を端末内WebViewで解析するため、テキスト化前のHTMLを返す。
   // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
   private String downloadVenueHtml(String address) throws IOException {
@@ -1285,13 +1360,26 @@ public class MainActivity extends Activity {
         if(referer!=null&&!referer.trim().isEmpty())c.setRequestProperty("Referer",referer);
         c.setRequestProperty("Cache-Control","no-cache");
         int code=c.getResponseCode();
+        org.json.JSONObject diagnostic=activeVenueFetchDiagnostic.get();
+        if(diagnostic!=null){
+          try{diagnostic.put("httpStatus",code);diagnostic.put("finalUrl",safeVenueDiagnosticUrl(parsed.toString()));addVenueDiagnosticHeaders(diagnostic,c);}catch(Exception ignored){}
+        }
         if(code==301||code==302||code==303||code==307||code==308){
-          String location=c.getHeaderField("Location");c.disconnect();c=null;
+          String location=c.getHeaderField("Location");
+          if(diagnostic!=null)try{
+            org.json.JSONArray chain=diagnostic.optJSONArray("redirectChain");if(chain==null)chain=new org.json.JSONArray();
+            org.json.JSONObject hop=new org.json.JSONObject();hop.put("status",code);hop.put("from",safeVenueDiagnosticUrl(parsed.toString()));
+            hop.put("to",location==null?"":safeVenueDiagnosticUrl(new java.net.URL(parsed,location).toString()));chain.put(hop);diagnostic.put("redirectChain",chain);
+          }catch(Exception ignored){}
+          c.disconnect();c=null;
           if(location==null||location.trim().isEmpty())throw new IOException("転送先URLがありません");
           if(redirect==5)throw new IOException("転送回数が上限を超えました");
           parsed=new java.net.URL(parsed,location);continue;
         }
-        if(code<200||code>=300)throw new IOException("HTTP "+code);
+        if(code<200||code>=300){
+          if(diagnostic!=null)try{diagnostic.put("fetchState",venueHttpState(code));}catch(Exception ignored){}
+          throw new IOException("HTTP "+code);
+        }
         break;
       }
       if(c==null)throw new IOException("公式ページの転送先を確認できませんでした");
@@ -1325,11 +1413,28 @@ public class MainActivity extends Activity {
       try{charset=charsetName==null?java.nio.charset.StandardCharsets.UTF_8:java.nio.charset.Charset.forName(charsetName);}
       catch(Exception ignored){charset=java.nio.charset.StandardCharsets.UTF_8;}
       String html=new String(bytes,offset,bytes.length-offset,charset);
-      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform|cloudflare ray id|checking your browser|verify you are human|人間であることを確認|アクセスを拒否)").matcher(html).find())
-        throw new IOException("公式サイトのアクセス制限ページ（ボット対策）を受信しました");
-      html=html.replaceAll("(?is)<!--.*?-->"," ")
+      String visibleHtml=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
-      return html.length()>650000?html.substring(0,650000):html;
+      String visibleText=android.text.Html.fromHtml(visibleHtml).toString();
+      java.util.ArrayList<String> challengeReasons=new java.util.ArrayList<>();
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|challenge-platform)").matcher(html).find()||
+         java.util.regex.Pattern.compile("(?is)(?:just a moment|checking your browser|verify you are human)").matcher(visibleText).find())challengeReasons.add("cloudflare_challenge");
+      if(java.util.regex.Pattern.compile("(?is)(?:captcha|recaptcha|hcaptcha)").matcher(visibleText).find())challengeReasons.add("captcha");
+      if(java.util.regex.Pattern.compile("(?is)(?:人間であることを確認|アクセスを拒否|access denied|forbidden)").matcher(visibleText).find())challengeReasons.add("access_denied_or_human_check");
+      org.json.JSONObject diagnostic=activeVenueFetchDiagnostic.get();
+      if(diagnostic!=null)try{
+        java.util.regex.Matcher titleMatcher=java.util.regex.Pattern.compile("(?is)<title[^>]*>(.*?)</title>").matcher(html);
+        diagnostic.put("htmlTitle",titleMatcher.find()?safeVenueDiagnosticText(android.text.Html.fromHtml(titleMatcher.group(1)).toString(),160):"");
+        diagnostic.put("bodyExcerpt",safeVenueDiagnosticText(visibleText,300));
+        org.json.JSONArray reasons=new org.json.JSONArray();for(String reason:challengeReasons)reasons.put(reason);
+        diagnostic.put("challengeReasons",reasons);
+      }catch(Exception ignored){}
+      if(!challengeReasons.isEmpty()){
+        if(diagnostic!=null)try{diagnostic.put("fetchState","HTTP_200_CHALLENGE");}catch(Exception ignored){}
+        throw new IOException("公式サイトのアクセス制限ページ（ボット対策）を受信しました");
+      }
+      if(diagnostic!=null)try{diagnostic.put("fetchState","HTTP_200");}catch(Exception ignored){}
+      return visibleHtml.length()>650000?visibleHtml.substring(0,650000):visibleHtml;
     }finally{if(c!=null)c.disconnect();}
   }
 
