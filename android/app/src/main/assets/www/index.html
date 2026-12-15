@@ -5015,7 +5015,7 @@ function venueEventArtistNames(source,event){
       const href=String(node.getAttribute('href')||'').trim();
       let host='';
       try{host=new URL(href,'https://www.merryrockparade.jp/').hostname;}catch(e){}
-      if(host&&!/(?:^|\\.)merryrockparade\\.jp$/i.test(host)&&label)add(label);
+      if(host&&!/(?:^|\.)merryrockparade\.jp$/i.test(host)&&label)add(label);
      });
      return found.join('、');
     }
