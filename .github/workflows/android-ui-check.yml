@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/app/src/main/assets/www/index.html'
       - 'android/app/src/main/assets/www/version.json'
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java'
       - 'scripts/VenueHttpDiagnosticTest.java'
@@ -26,7 +27,11 @@ on:
     paths:
       - 'android/app/src/main/assets/www/index.html'
       - 'android/app/src/main/assets/www/version.json'
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java'
+      - 'scripts/VenueHttpDiagnosticTest.java'
+      - 'scripts/validate_android_venue_diagnostics.py'
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
       - 'scripts/validate_priority_venue_aliases.py'
