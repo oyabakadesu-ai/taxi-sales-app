@@ -1,0 +1,39 @@
+name: Event diagnostics regression
+
+on:
+  push:
+    branches:
+      - feat/event-venue-diagnostics-20261216
+    paths:
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
+      - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
+      - 'scripts/validate_event_diagnostics.js'
+      - '.github/workflows/event-diagnostics-regression.yml'
+  pull_request:
+    branches:
+      - fix/event-candidate-context-priority-20261215
+    paths:
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
+      - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
+      - 'scripts/validate_event_diagnostics.js'
+      - '.github/workflows/event-diagnostics-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  event-diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check diagnostic script syntax
+        run: node --check android/app/src/main/assets/www/event-diagnostics.js
+      - name: Run nine-venue diagnostic regression tests
+        run: node scripts/validate_event_diagnostics.js
