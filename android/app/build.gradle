@@ -44,6 +44,7 @@ android {
     }
     namespace 'jp.co.tsubame.taxi'
     compileSdk 35
+    buildToolsVersion '35.0.0'
 
     // This is a sideloaded standalone APK, not a Google Play release.
     // Keep targetSdk 28 for legacy compatibility; suppress Play-only expiry lint.
