@@ -32,5 +32,7 @@ jobs:
         run: echo '498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
       - name: Verify Gradle wrapper version
         run: ./android/gradlew --version
+      - name: Validate pinned Android toolchain configuration
+        run: python3 scripts/validate_android_toolchain.py
       - name: Compile Android sources without packaging an APK
         run: ./android/gradlew -p android --no-daemon compileReleaseJavaWithJavac
