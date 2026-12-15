@@ -801,8 +801,14 @@ public class MainActivity extends Activity {
         return html;
       }catch(IOException error){
         try{
-          if(!diagnostic.has("fetchState"))diagnostic.put("fetchState",venueNetworkErrorType(error));
-          diagnostic.put("networkErrorType",venueNetworkErrorType(error));
+          if(!diagnostic.has("httpStatus")){
+            String networkType=venueNetworkErrorType(error);
+            if(!diagnostic.has("fetchState"))diagnostic.put("fetchState",networkType);
+            diagnostic.put("networkErrorType",networkType);
+          }else if(!diagnostic.has("fetchState")){
+            String message=error.getMessage()==null?"":error.getMessage();
+            diagnostic.put("fetchState",message.contains("HTTPS以外")||message.contains("許可されていません")||message.contains("転送")?"REDIRECT_BLOCKED":"HTTP_OTHER_STATUS");
+          }
           diagnostic.put("errorMessage",safeVenueDiagnosticText(error.getMessage(),180));
         }catch(Exception ignored){}
         throw error;
