@@ -1,9 +1,9 @@
 {
-  "version": "1.9.269",
+  "version": "1.9.270",
   "versionName": "1.9.268",
-  "versionCode": 355,
+  "versionCode": 356,
   "updatedAt": "2026-12-16",
-  "releaseNotes": "イベント詳細取得を改善。クロコくんホール公式詳細URL・日付形式・終演予定時刻に対応。Aichi Sky Expoの受付時間と実施時間を区別。ポートメッセなごやの複数日出演者を日付別に照合。取得元キャッシュとイベント記録の保存確認を分離し、詳細URLの安全な照合に対応。",
+  "releaseNotes": "イベント詳細取得を改善。クロコくんホール公式詳細URL・日付形式・終演予定時刻に対応。Aichi Sky Expoの受付時間と実施時間を区別。ポートメッセなごやの複数日出演者を日付別に照合。取得元キャッシュとイベント記録の全内容を照合し、詳細URLの必要なIDを保持しつつ認証情報を除外。",
   "htmlSha256": "2f826d95f7aede88b008d78e9a3c34a65644cbafaefc4e012d5c3818c51ffaa0",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
