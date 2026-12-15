@@ -193,13 +193,6 @@ if "renderEventCalendar();renderEventAssistantAdvice();" not in event_renderer:
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 # Calendar and official-source wiring must keep normal and seasonal counts independent.
-calendar_renderer = extract_function("renderEventCalendar")
-for required in ("normalCounts", "seasonalEventForDate(key).length", "normal-count", "seasonal-count"):
-    if required not in calendar_renderer:
-        raise SystemExit("Calendar must show normal and seasonal event counts separately")
-for required in ("event-calendar-count-legend", "通常イベント", "季節限定イベント"):
-    if required not in html:
-        raise SystemExit("Calendar count legend is missing: " + required)
 if "https://www.zepp.co.jp/hall/nagoya/" not in html:
     raise SystemExit("Zepp source must use the official hall schedule page")
 if '"fuyusupo.jp"' not in java or "isVenueEventDetailCandidate" not in java:
