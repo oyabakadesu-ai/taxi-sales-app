@@ -3911,7 +3911,7 @@ function isVenueEventTitleCandidate(value,venue){
  const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(title.length<4||title.length>160)return false;
  // 時刻だけの文字列（例：①12:00②17:00）は催物名として登録しない。
- const clockOnly=title.normalize('NFKC').replace(/(?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])\\s*[:：]\\s*[0-5]\\d/g,' ').replace(/(?:午前|午後)?\\s*(?:[01]?\\d|2[0-3])\\s*時\\s*[0-5]?\\d?\\s*分?/g,' ').replace(/[0-9\\s午前午後時分、,，／/|・()（）［］\\[\\]【】\\-‐‑–—]/g,'');
+ const clockOnly=title.normalize('NFKC').replace(/(?:午前|午後)?\s*(?:[01]?\d|2[0-3])\s*[:：]\s*[0-5]\d/g,' ').replace(/(?:午前|午後)?\s*(?:[01]?\d|2[0-3])\s*時\s*[0-5]?\d?\s*分?/g,' ').replace(/[0-9\s午前午後時分、,，／\/|・()（）［］\[\]【】\-‐‑–—]/g,'');
  if(!clockOnly&&/(?:[:：]|時)/.test(title))return false;
  // COMTECのSNS共有リンクがイベント名として残るのを防ぐ。
  if(/^share$/i.test(title))return false;
