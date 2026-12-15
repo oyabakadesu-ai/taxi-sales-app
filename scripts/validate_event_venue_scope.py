@@ -246,6 +246,8 @@ assert(merryArtistsDay2.includes('Aooo') && merryArtistsDay2.includes('CLAN QUEE
 const merryHomeFixture = new (require('jsdom').JSDOM)(
   '<html><body><nav><a>ARTIST</a><a>TICKET</a><a>ACCESS</a></nav>'
   +'<h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日(土) OPEN 9:00 START 11:00</p></body></html>');
+assert.strictEqual(venueEventArtistNames(merryHomeFixture.serialize(),merryEvent),'',
+  'Port Messe navigation-only ARTIST link must not be counted as performer evidence');
 const merrySelected = venueFindEventDetailPage([
   {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
   {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
