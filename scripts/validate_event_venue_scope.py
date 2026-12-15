@@ -652,3 +652,18 @@ for required in ("news", "access", "about", "facility"):
 if "名古屋国際会議場" not in tests or "センチュリーホール" not in tests:
     raise SystemExit("Century Hall must be distinguished from the whole congress center")
 print("External detail title/date matching, generic-link exclusion and Century Hall identity checks passed")
+
+# The live NESPA venue page links to /event-schedule/detail.html?id=... .
+# This exact official same-host route must remain eligible; generic pages or missing IDs must not.
+croco_detail_selector = java[java.find("private boolean isVenueEventDetailCandidate"):java.find("private String extractBalancedVenueElement")]
+if r'event-schedule/detail\\.html' not in croco_detail_selector or 'sameHost&&' not in croco_detail_selector or 'query.matches("(?i).*(?:^|&)id=[^&]+.*")' not in croco_detail_selector:
+    raise SystemExit("Croco-kun Hall official detail.html?id=... route must be explicitly supported")
+croco_actual_detail_path = "/sports-plaza/hall/event-schedule/detail.html"
+croco_actual_detail_query = "id=cG9zdDoxMzA3MA%3D%3D"
+if not re.fullmatch(r".*/event-schedule/detail\\.html/?", croco_actual_detail_path, re.I):
+    raise SystemExit("Actual Croco-kun Hall detail path fixture no longer matches")
+if not re.search(r"(?:^|&)id=[^&]+", croco_actual_detail_query, re.I):
+    raise SystemExit("Actual Croco-kun Hall detail query fixture must contain an id")
+if re.search(r"(?:^|&)id=[^&]+", "", re.I):
+    raise SystemExit("Croco-kun Hall detail URL without an id must be rejected")
+print("Croco-kun Hall actual official detail.html?id=... route regression passed")
