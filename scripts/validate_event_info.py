@@ -46,7 +46,7 @@ if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
 # Detail-page requests are bounded, less bursty, and retry only transient failures.
-if not re.search(r"newFixedThreadPool\\([1-8]\\)", java) or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
+if not re.search(r"newFixedThreadPool\([1-8]\)", java) or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
     raise SystemExit("Detail-page fetching must use bounded parallelism and the official venue page as referer")
 if 'detailBatchDeadline=System.currentTimeMillis()+125000L' not in java or 'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)' not in java:
     raise SystemExit("All detail requests for one venue must share a single bounded deadline")
