@@ -225,22 +225,66 @@ assert.strictEqual(venueParseMultiDayHtml(explicitPortMesseExternalFixture,[],'P
 // Port Messe organizer detail pages may link to a separate official artist page.
 const merryArtistFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
-  +'<p>2026年12月19日(土) ポートメッセなごや OPEN 9:00 START 11:00</p>'
-  +'<h2>ARTIST</h2><ul class="artist-list"><li><a href="https://www.aimyong.net/">あいみょん</a></li>'
-  +'<li><a href="https://www.kishidan.com/">氣志團</a></li></ul></body></html>');
+  +'<p>2026年12月19日(土) &amp; 12月20日(日) ポートメッセなごや OPEN 9:00 START 11:00</p>'
+  +'<nav><a href="#day-1219">12.19 SAT</a><a href="#day-1220">12.20 SUN</a></nav>'
+  +'<section id="day-1219"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
+  +'<li><a href="https://www.aimyong.net/">あいみょん</a></li><li><a href="https://www.kishidan.com/">氣志團</a></li>'
+  +'<li><a href="https://www.merryrockparade.jp/artist.html">公式ページ</a></li></ul></section>'
+  +'<section id="day-1220"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
+  +'<li><a href="https://www.aooo.jp/">Aooo</a></li><li><a href="https://www.clanqueen.jp/">CLAN QUEEN</a></li></ul></section>'
+  +'</body></html>');
+const merryDateHeader = "MERRY ROCK PARADE 2026 2026年12月19日(土) & 12月20日(日)";
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-19',true),true,
+  'MERRY official multi-day header must match its first day');
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-20',true),true,
+  'MERRY official multi-day header must also match the second day when the year is written only once');
+assert.strictEqual(venueEventDateMatches(merryDateHeader,'2026-12-21',true),false,
+  'MERRY official multi-day header must reject dates outside its two-day run');
 const merryEvent = {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'};
 const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),merryEvent);
-assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團'),
-  'Port Messe linked official artist page must expose performer names');
+assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團') &&
+  !merryArtists.includes('Aooo') && !merryArtists.includes('CLAN QUEEN'),
+  'Port Messe artist page must return only performers in the 12/19 date section');
+const merryEventDay2 = {...merryEvent,dateKey:'2026-12-20'};
+const merryArtistsDay2 = venueEventArtistNames(merryArtistFixture.serialize(),merryEventDay2);
+assert(merryArtistsDay2.includes('Aooo') && merryArtistsDay2.includes('CLAN QUEEN') &&
+  !merryArtistsDay2.includes('あいみょん') && !merryArtistsDay2.includes('氣志團'),
+  'Port Messe artist page must return only performers in the 12/20 date section');
 const merryHomeFixture = new (require('jsdom').JSDOM)(
   '<html><body><nav><a>ARTIST</a><a>TICKET</a><a>ACCESS</a></nav>'
   +'<h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日(土) OPEN 9:00 START 11:00</p></body></html>');
+assert.strictEqual(venueEventArtistNames(merryHomeFixture.serialize(),merryEvent),'',
+  'Port Messe navigation-only ARTIST link must not be counted as performer evidence');
 const merrySelected = venueFindEventDetailPage([
   {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
   {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
 ],merryEvent);
-assert(merrySelected && merrySelected.url.endsWith('/artist.html'),
+assert.strictEqual(merrySelected&&merrySelected.url,'https://www.merryrockparade.jp/artist.html',
   'detail selection must prefer the official page with actual performer names over a navigation-only page');
+const merrySelectedDay2 = venueFindEventDetailPage([
+  {url:'https://www.merryrockparade.jp/',html:merryHomeFixture.serialize()},
+  {url:'https://www.merryrockparade.jp/artist.html',html:merryArtistFixture.serialize()}
+],merryEventDay2);
+assert.strictEqual(merrySelectedDay2&&merrySelectedDay2.url,'https://www.merryrockparade.jp/artist.html',
+  'MERRY 12/20 must also select the date-scoped official artist page');
+
+// External detail pages must match both the registered event title and date.
+const wrongDateDetail = {url:'https://organizer.example/merry-rock-parade',html:
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1><p>2026年12月21日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongDateDetail],merryEvent),null,
+  'matching event title with a different explicit date must not be selected');
+const wrongTitleDetail = {url:'https://organizer.example/other-event',html:
+  '<html><body><h1>別の音楽イベント</h1><p>2026年12月19日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongTitleDetail],merryEvent),null,
+  'matching date without the registered event title must not be selected');
+const exactDetail = {url:'https://organizer.example/merry-rock-parade',html:
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongDateDetail,wrongTitleDetail,exactDetail],merryEvent),exactDetail,
+  'the detail page matching both event title and exact date must win');
+assert.strictEqual(isVenueNavigationHref('/access'),true,'access/navigation links must not be treated as event details');
+assert.strictEqual(isVenueNavigationHref('/news/2026/12/19'),true,'news links must not be treated as event details');
+assert.strictEqual(isVenueNavigationHref('/events/merry-rock-parade'),false,'event detail links must remain eligible');
+
 
 // 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
 
@@ -322,6 +366,56 @@ const comtecDetailFixture = {
 assert.strictEqual(venueFindEventDetailPage([comtecDetailFixture],{
   title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
 }),comtecDetailFixture,'COMTEC detail page must be matched despite year-after-day date format');
+
+// Real-world edge case: COMTEC lists two different performances on 12/19.
+// The Hello! Project trainees and Rosy Chronicle detail URLs share the same
+// date prefix, but must never be cross-selected or merged.
+const comtecHelloDetail = {
+  url:'https://portbase.co.jp/schedule/20261219/',
+  html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p>'
+    +'<p>公演名 Hello! Project 研修生発表会 2026 12月 ～光星～</p>'
+    +'<p>OPEN 15:00 / START 15:45</p><p>ゲスト ロージークロニクル</p>'
+    +'<aside class="coming-soon"><h3>ロージークロニクル</h3></aside></body></html>'
+};
+const comtecRosyDetail = {
+  url:'https://portbase.co.jp/schedule/20261219-2/',
+  html:'<html><body><h1>ロージークロニクル</h1><p>12月19 2026</p>'
+    +'<p>公演名 ロージークロニクル ライブツアー2026 BOOKMARK－FROST & FLAME</p>'
+    +'<p>OPEN 17:45 / START 18:30</p><p>ゲスト ハロプロ研修生</p>'
+    +'<aside class="coming-soon"><h3>ハロプロ研修生</h3></aside></body></html>'
+};
+const comtecSameDayDetails=[comtecHelloDetail,comtecRosyDetail];
+assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
+  title:'ハロプロ研修生',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecHelloDetail,'same-date COMTEC Hello! Project event must select its own detail URL');
+assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
+  title:'ロージークロニクル',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
+}),comtecRosyDetail,'same-date COMTEC Rosy Chronicle event must select its own detail URL');
+
+const aichiOfficialDetail = {
+  url:'https://www.onepiece-cardgame.com/events/flagshipex-202612.html',
+  html:'<html><body><h1>フラッグシップバトルEX in愛知</h1><p>日程：2026年12月27日(日)</p><p>会場：Aichi Sky Expo 展示ホールD</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([aichiOfficialDetail],{
+  title:'フラッグシップバトルEX in愛知',dateKey:'2026-12-27',venue:'Aichi Sky Expo'
+}),aichiOfficialDetail,'Aichi Sky Expo event must match its official organizer detail by title and exact date');
+
+const crocoOfficialDetail19 = {
+  url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/detail.html?id=cG9zdDoxMzA3MA%3D%3D',
+  html:'<html><body><h1>第54回マーチングバンド全国大会</h1><p>2026 12 19 (土)</p><p>開場時間 09:30 開演時間 09:50 終演予定時間 18:45</p></body></html>'
+};
+const crocoOfficialDetail20 = {
+  url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/detail.html?id=cG9zdDoxMzA3Mg%3D%3D',
+  html:'<html><body><h1>第54回マーチングバンド全国大会</h1><p>2026 12 20 (日)</p><p>開場時間 09:00 開演時間 09:20 終演予定時間 20:00</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([crocoOfficialDetail19,crocoOfficialDetail20],{
+  title:'第54回マーチングバンド全国大会',dateKey:'2026-12-19',venue:'クロコくんホール'
+}),crocoOfficialDetail19,'Croco-kun Hall 12/19 must select its own official detail.html?id page');
+assert.strictEqual(venueFindEventDetailPage([crocoOfficialDetail19,crocoOfficialDetail20],{
+  title:'第54回マーチングバンド全国大会',dateKey:'2026-12-20',venue:'クロコくんホール'
+}),crocoOfficialDetail20,'Croco-kun Hall 12/20 must select its own official detail.html?id page');
+
+
 
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
 assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
@@ -575,3 +669,51 @@ for required in (
     if required not in renderer and required not in html:
         raise SystemExit("Per-URL failure diagnostic display missing: " + required)
 print("Android venue-specific detail candidates and actionable diagnostics validated")
+
+# 2026-12-15: detail candidates must belong to their dated event card, and fetch limits apply after ranking.
+detail_context = java[java.find("private String extractVenueEventContext"):java.find("private boolean hasVenueEventDateEvidence")]
+if "candidateEnd<=anchorStart" not in detail_context or "candidate.length()<selectedLength" not in detail_context:
+    raise SystemExit("Detail links must be contained by the smallest dated event card; adjacent cards cannot lend context")
+if "row+rowContext.length()>anchorStart" not in detail_context:
+    raise SystemExit("Croco-kun Hall detail links must be contained by their own dated table row")
+if "private int venueDetailCandidatePriority" not in java or "hasVenueEventDateEvidence(context)" not in java:
+    raise SystemExit("Detail candidate ranking must prioritize dated event-card evidence")
+if "detailScanLimit=300" not in java or "scannedDetailLinks++<detailScanLimit" not in java:
+    raise SystemExit("Detail link scanning must have a hard upper bound")
+if "Collections.sort(rankedDetailUrls" not in java or "orderedDetailUrls.size()>=detailLimit" not in java:
+    raise SystemExit("Fetch cap must be applied after candidate priority sorting")
+if 'item.put("detailPageCandidates",detailUrlPriorities.size()' not in java:
+    raise SystemExit("Diagnostics must count all verified candidates separately from fetched pages")
+if "detailUrls.contains(nestedAddress)" in java:
+    raise SystemExit("Nested detail deduplication must use the ranked candidate registry")
+print("Dated card containment, adjacent-card isolation, bounded candidate scanning and priority-before-limit checks passed")
+
+# External detail selection and Century Hall venue identity are separate strict checks.
+detail_selector = extract_function("venueFindEventDetailPage")
+for required in ("venueEventTitleMatchScore(titleEvidence.join(' '),title)", "doc.querySelectorAll('h1,title')",
+                 "venueEventDateMatches(text,dateKey,true)", "venueTextHasExplicitDate(text)&&!dateMatch",
+                 "if(!dateMatch&&titleScore<1)return"):
+    if required not in detail_selector:
+        raise SystemExit("External detail pages must match event title and date: " + required)
+navigation_filter = extract_function("isVenueNavigationHref")
+for required in ("news", "access", "about", "facility"):
+    if required not in navigation_filter:
+        raise SystemExit("Generic navigation/news link exclusion missing: " + required)
+if "名古屋国際会議場" not in tests or "センチュリーホール" not in tests:
+    raise SystemExit("Century Hall must be distinguished from the whole congress center")
+print("External detail title/date matching, generic-link exclusion and Century Hall identity checks passed")
+
+# The live NESPA venue page links to /event-schedule/detail.html?id=... .
+# This exact official same-host route must remain eligible; generic pages or missing IDs must not.
+croco_detail_selector = java[java.find("private boolean isVenueEventDetailCandidate"):java.find("private String extractBalancedVenueElement")]
+if r'event-schedule/detail\\.html' not in croco_detail_selector or 'sameHost&&' not in croco_detail_selector or 'query.matches("(?i).*(?:^|&)id=[^&]+.*")' not in croco_detail_selector:
+    raise SystemExit("Croco-kun Hall official detail.html?id=... route must be explicitly supported")
+croco_actual_detail_path = "/sports-plaza/hall/event-schedule/detail.html"
+croco_actual_detail_query = "id=cG9zdDoxMzA3MA%3D%3D"
+if not re.fullmatch(r".*/event-schedule/detail\.html/?", croco_actual_detail_path, re.I):
+    raise SystemExit("Actual Croco-kun Hall detail path fixture no longer matches")
+if not re.search(r"(?:^|&)id=[^&]+", croco_actual_detail_query, re.I):
+    raise SystemExit("Actual Croco-kun Hall detail query fixture must contain an id")
+if re.search(r"(?:^|&)id=[^&]+", "", re.I):
+    raise SystemExit("Croco-kun Hall detail URL without an id must be rejected")
+print("Croco-kun Hall actual official detail.html?id=... route regression passed")

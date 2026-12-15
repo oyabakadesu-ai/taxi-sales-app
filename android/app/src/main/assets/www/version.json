@@ -1,9 +1,9 @@
 {
-  "version": "1.9.267",
-  "versionName": "1.9.267",
-  "versionCode": 353,
-  "updatedAt": "2026-12-15",
-  "releaseNotes": "イベント取得・読み取り診断を追加。取得段階・抽出・照合・端末内保存・画面表示の状況を端末内で確認可能に。",
-  "htmlSha256": "772be729645e9913d7f1a714f4492fde7cfe377dab7becf2f84bb2f41555305c",
+  "version": "1.9.271",
+  "versionName": "1.9.271",
+  "versionCode": 357,
+  "updatedAt": "2026-12-16",
+  "releaseNotes": "イベント詳細取得を改善。クロコくんホール公式詳細URL・日付形式・終演予定時刻に対応。Aichi Sky Expoの受付時間と実施時間を区別。ポートメッセなごやの複数日出演者を日付別に照合。取得元キャッシュとイベント記録の全内容を照合。詳細URLの必要なIDを保持し、認証情報を除外。古い保存イベントには再確認中と表示。",
+  "htmlSha256": "383a053640a8bf231def9c06a9617952f745efd0b06cd1c54c502e9bda06483d",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }

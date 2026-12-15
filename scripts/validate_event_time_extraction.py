@@ -45,6 +45,14 @@ assert.strictEqual(venueEventEvidenceHasDate("12月19 2026", "2026-12-19"), true
   "COMTEC year-after-day date format must pass event evidence verification");
 assert.strictEqual(venueEventEvidenceHasDate("12月19 2025", "2026-12-19"), false,
   "COMTEC year-after-day evidence must reject another year");
+
+assert.strictEqual(venueEventDateMatches("2026 12 19 (土)", "2026-12-19", true), true,
+  "Croco-kun Hall's official detail date split into year/month/day text nodes must match");
+assert.strictEqual(venueEventDateMatches("2026 12 20 (日)", "2026-12-19", true), false,
+  "Croco-kun Hall spaced date matching must still reject the adjacent day");
+assert.strictEqual(venueTextHasExplicitDate("2026 12 19"), true,
+  "a spaced full date must count as explicit date evidence");
+
 assert.strictEqual(venueEventDateMatches("12月19 2026", "2026-12-19", true), true,
   "COMTEC year-after-day date format must match the event date");
 
@@ -94,6 +102,23 @@ const comtecDetailTimes = venueEventStructuredTimes(
 );
 assert.deepStrictEqual([comtecDetailTimes.open,comtecDetailTimes.start],["17:30","18:00"],
   "COMTEC detail-page date format with year after month/day must retain its official time context");
+
+
+const aichiDetailTimes = venueEventStructuredTimes(
+  "フラッグシップバトルEX in愛知 日程：2026年12月27日(日) 会場：Aichi Sky Expo 展示ホールD 受付時間：(1部) 9:00～10:00 (2部) 10:30～14:30 実施時間：10:30～17:30",
+  {title:"フラッグシップバトルEX in愛知",dateKey:"2026-12-27",venue:"Aichi Sky Expo",detailPageVerified:true}
+);
+assert.deepStrictEqual([aichiDetailTimes.open,aichiDetailTimes.start,aichiDetailTimes.end],["","10:30","17:30"],
+  "Aichi Sky Expo registration windows must not become event opening/start/end; use the official implementation time range");
+
+
+const crocoDetailTimes = venueEventStructuredTimes(
+  "第54回マーチングバンド全国大会 (小学生の部/中学生の部) 2026 12 19 (土) 開場時間 09:30 開演時間 09:50 終演予定時間 18:45",
+  {title:"第54回マーチングバンド全国大会",dateKey:"2026-12-19",venue:"クロコくんホール",detailPageVerified:true}
+);
+assert.deepStrictEqual([crocoDetailTimes.open,crocoDetailTimes.start,crocoDetailTimes.end,crocoDetailTimes.endType],
+  ["09:30","09:50","18:45","scheduled-end"],
+  "Croco-kun Hall actual detail date and scheduled ending time must retain their official meanings");
 
 const winter = venueEventStructuredTimes(
   "バンテリンドーム ナゴヤ 冬スポ!! WINTER SPORTS FESTA 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。",

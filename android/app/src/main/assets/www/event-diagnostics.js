@@ -8,9 +8,8 @@
   function safeText(value,limit){var text=value==null?'':String(value);return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,limit||MAX_TEXT);}
   function safeUrl(value){
     var raw=safeText(value,1500);if(!raw)return '';
-    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';parsed.hash='';
-      var keys=[];parsed.searchParams.forEach(function(v,key){if(/(?:token|auth|session|secret|email|phone|tel|user|account|key)/i.test(key))keys.push(key);});
-      keys.forEach(function(key){parsed.searchParams.delete(key);});return parsed.toString().slice(0,1500);
+    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';var keys=[];parsed.searchParams.forEach(function(value,key){if(/(?:token|auth|session|secret|email|phone|tel|user|account|key)/i.test(key))keys.push(key);});keys.forEach(function(key){parsed.searchParams.delete(key);});parsed.hash='';
+      return parsed.toString().slice(0,1500);
     }catch(e){return '';}
   }
   function safeError(value){var text=safeText(value,MAX_TEXT);text=text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[email]');text=text.replace(/(?:\+?81[- ]?)?0\d{1,4}[- ]?\d{1,4}[- ]?\d{3,4}/g,'[phone]');text=text.replace(/https?:\/\/[^\s]+/gi,'[url]');return text.slice(0,MAX_TEXT);}
@@ -26,6 +25,12 @@
       httpStatus:Number.isFinite(Number(input.httpStatus))&&Number(input.httpStatus)>0?Number(input.httpStatus):null,
       elapsedMs:Number.isFinite(Number(input.elapsedMs))&&Number(input.elapsedMs)>=0?Math.round(Number(input.elapsedMs)):null,
       attempts:Number.isFinite(Number(input.attempts))&&Number(input.attempts)>=0?Math.min(10,Math.round(Number(input.attempts))):null,
+      fetchState:safeText(input.fetchState,48),networkErrorType:safeText(input.networkErrorType,32),
+      finalUrl:safeUrl(input.finalUrl),htmlTitle:safeText(input.htmlTitle,160),
+      challengeReasons:Array.isArray(input.challengeReasons)?input.challengeReasons.slice(0,8).map(function(value){return safeText(value,48);}):[],
+      bodyExcerpt:safeError(input.bodyExcerpt||'').slice(0,300),
+      redirectChain:Array.isArray(input.redirectChain)?input.redirectChain.slice(0,8).map(function(hop){return {status:Number(hop.status)||null,from:safeUrl(hop.from),to:safeUrl(hop.to)};}):[],
+      responseHeaders:(function(){var result={},headers=input.responseHeaders||{},allowed=['content-type','content-length','date','server','retry-after','via','cf-ray','x-cache','x-request-id','cache-control'];allowed.forEach(function(key){if(headers[key]!=null)result[key]=safeText(headers[key],180);});return result;}()),
       errorCode:safeText(input.errorCode,60),errorMessage:safeError(input.errorMessage||input.error),extractedFields:{},
       decision:safeText(input.decision,100),cacheResult:safeText(input.cacheResult,40),renderedValues:{},evidenceNote:safeText(input.evidenceNote,MAX_TEXT)};
     var fields=input.extractedFields||{},rendered=input.renderedValues||{};
@@ -52,9 +57,15 @@
     if(!rows.length)return heading+'<p class="muted">このイベントの診断記録はまだありません。次回の公式情報取得後に記録されます。</p></details>';
     var body=rows.map(function(row){
       var meta=[labelStage(row.stage),labelStatus(row.status),row.eventKey?'イベント単位':'会場共通'];if(row.failureStage)meta.push(row.failureStage);if(row.pageRole)meta.push(row.pageRole);if(row.httpStatus)meta.push('HTTP '+row.httpStatus);if(row.elapsedMs!=null)meta.push(row.elapsedMs+'ms');
-      var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a><div>URL：'+escapeHtml(row.requestedUrl)+'</div>'+(row.refererUrl?'<div>参照元：'+escapeHtml(row.refererUrl)+'</div>':'')+'</div>':'';
+      var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a><div>URL：'+escapeHtml(row.requestedUrl)+'</div>'+(row.finalUrl&&row.finalUrl!==row.requestedUrl?'<div>最終URL：'+escapeHtml(row.finalUrl)+'</div>':'')+(row.refererUrl?'<div>参照元：'+escapeHtml(row.refererUrl)+'</div>':'')+'</div>':'';
       var values=Object.keys(row.extractedFields||{}).map(function(key){return escapeHtml(key)+'：'+escapeHtml(row.extractedFields[key]);}).join(' ／ ');
-      return '<li style="margin:8px 0"><b>'+escapeHtml(meta.join(' ／ '))+'</b><div class="muted">'+escapeHtml(row.recordedAt)+(row.errorMessage?' ／ '+escapeHtml(row.errorMessage):'')+'</div>'+(row.decision?'<div class="muted">判定：'+escapeHtml(row.decision)+'</div>':'')+(values?'<div class="muted">抽出：'+values+'</div>':'')+link+'</li>';
+      var redirects=row.redirectChain.length?'<div class="muted">転送：'+row.redirectChain.map(function(hop){return escapeHtml(String(hop.status||''))+' '+escapeHtml(hop.from)+' → '+escapeHtml(hop.to);}).join(' ／ ')+'</div>':'';
+      var headers=Object.keys(row.responseHeaders||{}).map(function(key){return escapeHtml(key)+'：'+escapeHtml(row.responseHeaders[key]);}).join(' ／ ');
+      var challenge=row.challengeReasons.length?'<div class="muted">チャレンジ判定：'+escapeHtml(row.challengeReasons.join(' ／ '))+'</div>':'';
+      var excerpt=row.bodyExcerpt?'<div class="muted">本文抜粋：'+escapeHtml(row.bodyExcerpt)+'</div>':'';
+      var title=row.htmlTitle?'<div class="muted">HTMLタイトル：'+escapeHtml(row.htmlTitle)+'</div>':'';
+      var net=row.fetchState||row.networkErrorType?'<div class="muted">通信状態：'+escapeHtml(row.fetchState)+(row.networkErrorType?' ／ '+escapeHtml(row.networkErrorType):'')+'</div>':'';
+      return '<li style="margin:8px 0"><b>'+escapeHtml(meta.join(' ／ '))+'</b><div class="muted">'+escapeHtml(row.recordedAt)+(row.errorMessage?' ／ '+escapeHtml(row.errorMessage):'')+'</div>'+(row.decision?'<div class="muted">判定：'+escapeHtml(row.decision)+'</div>':'')+net+title+challenge+excerpt+redirects+(headers?'<div class="muted">応答ヘッダー：'+headers+'</div>':'')+(values?'<div class="muted">抽出：'+values+'</div>':'')+link+'</li>';
     }).join('');
     return heading+'<ol style="padding-left:20px;margin:8px 0">'+body+'</ol><p class="muted">診断記録はこの端末内だけに保存されます。</p></details>';
   }
@@ -72,7 +83,16 @@
     root.renderVenueEventPages=function(payload){
       var pages=[];try{pages=JSON.parse(payload||'[]');}catch(e){pages=[];}
       pages.forEach(function(page){
-        if(!page||!page.venue)return;var hasBody=!!(page.html||page.text);
+        if(!page||!page.venue)return;
+        (Array.isArray(page.httpDiagnostics)?page.httpDiagnostics:[]).forEach(function(http){
+          record({stage:'FETCH',status:http.fetchState==='HTTP_200'?'success':'failed',venue:page.venue,sourceKind:'official-http',
+            requestedUrl:http.requestedUrl,finalUrl:http.finalUrl,pageRole:http.pageRole,httpStatus:http.httpStatus,elapsedMs:http.elapsedMs,
+            fetchState:http.fetchState,networkErrorType:http.networkErrorType,errorMessage:http.errorMessage,
+            htmlTitle:http.htmlTitle,challengeReasons:http.challengeReasons,bodyExcerpt:http.bodyExcerpt,
+            redirectChain:http.redirectChain,responseHeaders:http.responseHeaders,
+            decision:http.fetchState==='HTTP_200'?'公式ページのHTTP取得成功':(http.fetchState||'取得状態未確認')});
+        });
+        var hasBody=!!(page.html||page.text);
         record({stage:'FETCH',status:hasBody?'success':'failed',venue:page.venue,sourceKind:'venue-list',requestedUrl:page.url,errorMessage:page.error||'',detailPageCandidates:page.detailPageCandidates,detailPageFetched:page.detailPageFetched,decision:hasBody?'会場一覧ページの本文を取得。詳細ページ候補 '+Number(page.detailPageCandidates||0)+'件／取得 '+Number(page.detailPageFetched||0)+'件／失敗 '+(Array.isArray(page.detailPageFailures)?page.detailPageFailures.length:0)+'件':'会場一覧ページの本文を取得できず。原因未特定'});
         (Array.isArray(page.detailPageFailures)?page.detailPageFailures:[]).forEach(function(failure){
           record({stage:failure.failureStage==='詳細取得の処理待ち'?'DETAIL_QUEUE':'FETCH',status:'failed',venue:page.venue,sourceKind:'detail',
@@ -86,6 +106,16 @@
       var result=originalRenderPages.apply(this,arguments);
       try{
         var events=typeof tsubameEventRecords!=='undefined'&&Array.isArray(tsubameEventRecords)?tsubameEventRecords:[];
+        var sourceCache=[];try{sourceCache=JSON.parse(root.localStorage.getItem('tsubame_nagoya_venue_events_v1')||'[]');}catch(e){sourceCache=[];}
+        pages.forEach(function(page){
+          if(!page||!page.venue)return;
+          var freshPage=!!(page.html||page.text),cachedPage=Array.isArray(sourceCache)?sourceCache.find(function(item){return item&&item.venue===page.venue;}):null;
+          var cacheAge=cachedPage?Date.now()-Date.parse(cachedPage.savedAt||''):Infinity;
+          var sourceSaved=!!(freshPage&&cachedPage&&cacheAge>=0&&cacheAge<=5*60*1000&&cachedPage.url===(page.url||'')&&cachedPage.html===(page.html||'')&&cachedPage.text===(page.text||'')&&JSON.stringify(cachedPage.detailPages||[])===JSON.stringify(page.detailPages||[]));
+          var eventSavedThisRun=events.some(function(event){var age=Date.now()-Date.parse(event.verifiedAt||'');return event.venue===page.venue&&!event.stale&&age>=0&&age<=5*60*1000;});
+          var sourceStatus=sourceSaved?'success':(freshPage&&eventSavedThisRun?'failed':'skipped');
+          record({stage:'CACHE_SAVE',status:sourceStatus,venue:page.venue,sourceKind:'official-source-cache',cacheResult:sourceSaved?'saved':(sourceStatus==='failed'?'not_confirmed':'not_expected'),decision:sourceSaved?'今回取得した公式本文・詳細ページを端末内キャッシュで確認':sourceStatus==='failed'?'今回のイベント抽出は更新されたが、公式本文キャッシュの更新を確認できず':'イベント抽出更新がないため、既存の公式本文キャッシュを保持'});
+        });
         events.forEach(function(event){
           var fields={title:event.title,date:event.dateKey,performers:event.artists||event.performers||'',open:event.open||eventTimeLabel(event,'open'),start:event.start||eventTimeLabel(event,'start'),end:event.end||eventTimeLabel(event,'end')};
           var state=[event.openStatus,event.startStatus,event.endStatus],hasConflict=state.indexOf('conflict')>=0,hasUnreadable=state.indexOf('unreadable')>=0;
@@ -95,8 +125,8 @@
           record({stage:'RECONCILE',status:hasConflict?'conflict':'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),extractedFields:fields,decision:hasConflict?'情報源間または候補間に競合':'保存対象の時刻候補に競合表示なし'});
           var cacheOk=false;
           try{var storageKey=typeof EVENT_CALENDAR_STORAGE_KEY!=='undefined'?EVENT_CALENDAR_STORAGE_KEY:'';var saved=storageKey?JSON.parse(root.localStorage.getItem(storageKey)||'[]'):[];
-            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event);});}catch(e){cacheOk=false;}
-          record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'端末内イベント記録を確認':'保存を確認できず。原因未特定'});
+            cacheOk=Array.isArray(saved)&&saved.some(function(item){return eventKey(item)===eventKey(event)&&JSON.stringify(item)===JSON.stringify(event);});}catch(e){cacheOk=false;}
+          record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),sourceKind:'event-record',cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'今回のイベント内容・確認日時まで端末内保存を確認':'今回のイベント内容の保存を確認できず。前回データだけ残っている可能性あり'});
         });
       }catch(e){}
       return result;

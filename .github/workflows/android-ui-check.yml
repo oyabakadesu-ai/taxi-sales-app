@@ -4,19 +4,45 @@ on:
   push:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java'
+      - 'scripts/VenueHttpDiagnosticTest.java'
       - 'scripts/validate_android_ui.py'
-      - 'scripts/validate_event_info.py'
       - 'scripts/validate_priority_venue_aliases.py'
+      - 'scripts/validate_event_info.py'
+      - 'scripts/validate_event_venue_scope.py'
+      - 'scripts/validate_event_time_extraction.py'
+      - 'scripts/validate_event_live_sources.py'
+      - 'scripts/validate_event_diagnostics.js'
+      - 'scripts/validate_android_venue_diagnostics.py'
+      - 'android/app/build.gradle'
+      - 'android/build.gradle'
+      - 'android/settings.gradle'
+      - 'android/gradle/**'
       - '.github/workflows/android-ui-check.yml'
       - '.github/workflows/android-apk.yml'
   pull_request:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
+      - 'android/app/src/main/assets/www/event-diagnostics.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java'
+      - 'scripts/VenueHttpDiagnosticTest.java'
+      - 'scripts/validate_android_venue_diagnostics.py'
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
       - 'scripts/validate_priority_venue_aliases.py'
+      - 'scripts/validate_event_venue_scope.py'
+      - 'scripts/validate_event_time_extraction.py'
+      - 'scripts/validate_event_live_sources.py'
+      - 'scripts/validate_event_diagnostics.js'
+      - 'android/app/build.gradle'
+      - 'android/build.gradle'
+      - 'android/settings.gradle'
+      - 'android/gradle/**'
       - '.github/workflows/android-ui-check.yml'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
@@ -30,9 +56,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile Android release Java without creating an APK
+        run: gradle -p android compileReleaseJavaWithJavac
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Install event parser regression dependency
+        run: npm install --prefix "$RUNNER_TEMP/jsdom" --no-save --no-package-lock jsdom@26.1.0
       - name: Validate automatic APK workflow configuration
         run: |
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"
@@ -58,5 +95,24 @@ jobs:
         run: python3 scripts/validate_android_ui.py
       - name: Validate priority venue aliases and cache normalization
         run: python3 scripts/validate_priority_venue_aliases.py
+      - name: Validate nine venue source parser regressions
+        env:
+          NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
+        run: python3 scripts/validate_event_venue_scope.py
+      - name: Validate official event time extraction regressions
+        run: python3 scripts/validate_event_time_extraction.py
+      - name: Validate event detail diagnostic contract
+        run: node scripts/validate_event_diagnostics.js
+      - name: Run pure Java venue HTTP diagnostic regression tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/venue-diagnostic-tests"
+          javac -d "$RUNNER_TEMP/venue-diagnostic-tests" android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java scripts/VenueHttpDiagnosticTest.java
+          java -cp "$RUNNER_TEMP/venue-diagnostic-tests" jp.co.tsubame.taxi.VenueHttpDiagnosticTest
+      - name: Validate Android official venue HTTP diagnostics contract
+        run: python3 scripts/validate_android_venue_diagnostics.py
+      - name: Validate live-source diagnostic classifications and redirect trace
+        run: python3 scripts/validate_event_live_sources.py --self-test
+      - name: Live-check all nine official event sources
+        run: python3 scripts/validate_event_live_sources.py
       - name: Validate official-release-only updater
         run: python3 scripts/validate_android_release.py
