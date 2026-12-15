@@ -903,6 +903,7 @@ public class MainActivity extends Activity {
                     long taskStartedAt=detailStartedAt.get(detailIndex).get();
                     boolean taskStarted=taskStartedAt>0L;
                     failure.put("failureStage",taskStarted?"詳細ページ取得":"詳細取得の処理待ち");
+                    failure.put("pageRole","イベント詳細ページ");
                     failure.put("errorType",taskStarted?classifyVenueDetailFailure(failureMessage):"処理待ちタイムアウト");
                     failure.put("error",taskStarted?failureMessage:"詳細ページ取得処理が混雑し、通信開始前に待ち時間上限へ達しました");
                     failure.put("attempts",!taskStarted?0:failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
@@ -973,6 +974,7 @@ public class MainActivity extends Activity {
                     failure.put("requestedUrl",failedUrl);
                     failure.put("referer",nestedDetailReferers.get(failedUrl));
                     failure.put("failureStage","出演者・タイムテーブル関連ページ取得");
+                    failure.put("pageRole","出演者・タイムテーブル関連ページ");
                     failure.put("errorType",classifyVenueDetailFailure(failureMessage));
                     failure.put("error",failureMessage);
                     failure.put("attempts",failureMessage.matches("(?is).*HTTP\\s+(?:400|401|403|404|410).*")?1:2);
