@@ -95,6 +95,14 @@ const comtecDetailTimes = venueEventStructuredTimes(
 assert.deepStrictEqual([comtecDetailTimes.open,comtecDetailTimes.start],["17:30","18:00"],
   "COMTEC detail-page date format with year after month/day must retain its official time context");
 
+
+const aichiDetailTimes = venueEventStructuredTimes(
+  "フラッグシップバトルEX in愛知 日程：2026年12月27日(日) 会場：Aichi Sky Expo 展示ホールD 受付時間：(1部) 9:00～10:00 (2部) 10:30～14:30 実施時間：10:30～17:30",
+  {title:"フラッグシップバトルEX in愛知",dateKey:"2026-12-27",venue:"Aichi Sky Expo",detailPageVerified:true}
+);
+assert.deepStrictEqual([aichiDetailTimes.open,aichiDetailTimes.start,aichiDetailTimes.end],["","10:30","17:30"],
+  "Aichi Sky Expo registration windows must not become event opening/start/end; use the official implementation time range");
+
 const winter = venueEventStructuredTimes(
   "バンテリンドーム ナゴヤ 冬スポ!! WINTER SPORTS FESTA 12.11 金 15:00-20:00 ※上記の終了時刻は最終入場時刻です。",
   {title:"冬スポ!! WINTER SPORTS FESTA",dateKey:"2026-12-11",venue:"バンテリンドーム ナゴヤ"}
