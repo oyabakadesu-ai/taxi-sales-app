@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
   // Per-request trace is thread-local because venue and detail pages are fetched concurrently.
   private final ThreadLocal<org.json.JSONObject> activeVenueFetchDiagnostic=new ThreadLocal<>();
+  private interface VenueFetchOperation { String run() throws IOException; }
 
   private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
@@ -785,7 +786,6 @@ public class MainActivity extends Activity {
       if(!sameHost)score-=10;
       return score;
     }
-    private interface VenueFetchOperation { String run() throws IOException; }
     private String fetchVenueHtmlWithDiagnostics(String requestedUrl,String pageRole,org.json.JSONArray diagnostics,VenueFetchOperation operation) throws IOException {
       org.json.JSONObject diagnostic=new org.json.JSONObject();
       long started=android.os.SystemClock.elapsedRealtime();
