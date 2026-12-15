@@ -1299,21 +1299,10 @@ public class MainActivity extends Activity {
       }finally{c.disconnect();}
     }
   }
-  private String safeVenueDiagnosticUrl(String value){
-    try{
-      java.net.URL url=new java.net.URL(value);
-      return url.getProtocol()+"://"+url.getHost()+url.getPath();
-    }catch(Exception ignored){return "";}
-  }
-  private String safeVenueDiagnosticText(String value,int limit){
-    if(value==null)return "";
-    String text=value.replaceAll("(?is)<script\\b.*?</script>|<style\\b.*?</style>"," ")
-      .replaceAll("(?s)<[^>]+>"," ").replaceAll("&nbsp;"," ").replaceAll("&amp;","&")
-      .replaceAll("[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}","[email]")
-      .replaceAll("(?<!\\d)(?:\\+81[- ]?)?0\\d{1,4}[- ]?\\d{1,4}[- ]?\\d{3,4}(?!\\d)","[phone]")
-      .replaceAll("https?://\\S+","[url]").replaceAll("\\s+"," ").trim();
-    return text.length()>limit?text.substring(0,limit):text;
-  }
+  private String safeVenueDiagnosticUrl(String value){return VenueHttpDiagnostic.safeUrl(value);}
+  private String safeVenueDiagnosticText(String value,int limit){return VenueHttpDiagnostic.safeText(value,limit);}
+  private String venueNetworkErrorType(Throwable error){return VenueHttpDiagnostic.networkErrorType(error);}
+  private String venueHttpState(int status){return VenueHttpDiagnostic.httpState(status);}
   private void captureVenueDiagnosticBody(org.json.JSONObject diagnostic,String html){
     if(diagnostic==null||html==null)return;
     try{
