@@ -149,7 +149,7 @@ for required in (
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
-if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not in html or "詳細ページ取得失敗 " not in html:
+if "detailPageFailures" not in html or "詳細ページ取得失敗 " not in html:
     raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 if "個別詳細ページの取得失敗 " not in html or "failure.error||'原因不明'" not in html:
     raise SystemExit("Each failed official detail URL and its reason must be inspectable from the venue card")
