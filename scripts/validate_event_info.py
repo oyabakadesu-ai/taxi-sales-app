@@ -54,11 +54,11 @@ if 'detailStartedAt.get(detailIndex).get()' not in java or '"処理待ちタイ�
     raise SystemExit("Queue wait failures must be distinguished from actual network fetch failures")
 if 'setRequestProperty("Referer",referer)' not in java:
     raise SystemExit("Official detail requests must include the parent venue page as Referer")
-if "private String downloadVenueDetailHtml(String address)" not in java:
-    raise SystemExit("Transient detail-page retry helper is missing")
-if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
-    raise SystemExit("Detail-page wait must allow the bounded retry window to finish")
-if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
+if "private String downloadVenueDetailHtml(String address,String referer) throws IOException" not in java:
+    raise SystemExit("Transient detail-page retry helper with parent-page referer is missing")
+if "future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)" not in java or "detailBatchDeadline=System.currentTimeMillis()+125000L" not in java:
+    raise SystemExit("Detail-page wait must use the shared bounded retry deadline")
+if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "for(int attempt=0;attempt<2;attempt++)" not in java or "Thread.sleep(message.matches" not in java:
     raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
 
 # Every external organizer host accepted by venue-specific trust rules must also be downloadable.
