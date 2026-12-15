@@ -5196,7 +5196,7 @@ function renderVenueEventPages(payload){
        });
       });
      }
-     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);}
+     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue,activePage.url||source.url);}
     }
    }
   }
