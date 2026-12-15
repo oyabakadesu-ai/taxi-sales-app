@@ -5,6 +5,8 @@ on:
     paths:
       - 'android/app/src/main/assets/www/index.html'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java'
+      - 'scripts/VenueHttpDiagnosticTest.java'
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_priority_venue_aliases.py'
       - 'scripts/validate_event_info.py'
@@ -94,6 +96,11 @@ jobs:
         run: python3 scripts/validate_event_time_extraction.py
       - name: Validate event detail diagnostic contract
         run: node scripts/validate_event_diagnostics.js
+      - name: Run pure Java venue HTTP diagnostic regression tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/venue-diagnostic-tests"
+          javac -d "$RUNNER_TEMP/venue-diagnostic-tests" android/app/src/main/java/jp/co/tsubame/taxi/VenueHttpDiagnostic.java scripts/VenueHttpDiagnosticTest.java
+          java -cp "$RUNNER_TEMP/venue-diagnostic-tests" jp.co.tsubame.taxi.VenueHttpDiagnosticTest
       - name: Validate Android official venue HTTP diagnostics contract
         run: python3 scripts/validate_android_venue_diagnostics.py
       - name: Validate live-source diagnostic classifications and redirect trace
