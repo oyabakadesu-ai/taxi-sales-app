@@ -1324,7 +1324,7 @@ public class MainActivity extends Activity {
       diagnostic.put("htmlTitle",titleMatcher.find()?safeVenueDiagnosticText(android.text.Html.fromHtml(titleMatcher.group(1)).toString(),160):"");
       diagnostic.put("bodyExcerpt",safeVenueDiagnosticText(visibleText,300));
       java.util.ArrayList<String> reasons=new java.util.ArrayList<>();
-      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(html).find()||
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(visibleHtml).find()||
          java.util.regex.Pattern.compile("(?is)(?:just a moment|checking your browser|verify you are human)").matcher(visibleText).find())reasons.add("cloudflare_challenge");
       if(java.util.regex.Pattern.compile("(?is)(?:captcha|recaptcha|hcaptcha)").matcher(visibleText).find())reasons.add("captcha");
       if(java.util.regex.Pattern.compile("(?is)(?:人間であることを確認|アクセスを拒否|access denied|forbidden)").matcher(visibleText).find())reasons.add("access_denied_or_human_check");
@@ -1457,7 +1457,7 @@ public class MainActivity extends Activity {
       org.json.JSONObject diagnostic=activeVenueFetchDiagnostic.get();
       if(diagnostic!=null)captureVenueDiagnosticBody(diagnostic,html);
       java.util.ArrayList<String> challengeReasons=new java.util.ArrayList<>();
-      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(html).find()||
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(visibleHtml).find()||
          java.util.regex.Pattern.compile("(?is)(?:just a moment|checking your browser|verify you are human)").matcher(visibleText).find())challengeReasons.add("cloudflare_challenge");
       if(java.util.regex.Pattern.compile("(?is)(?:captcha|recaptcha|hcaptcha)").matcher(visibleText).find())challengeReasons.add("captcha");
       if(java.util.regex.Pattern.compile("(?is)(?:人間であることを確認|アクセスを拒否|access denied|forbidden)").matcher(visibleText).find())challengeReasons.add("access_denied_or_human_check");
