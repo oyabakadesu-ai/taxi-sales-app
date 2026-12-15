@@ -4108,7 +4108,7 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const titleNodes=titleScope&&titleScope.querySelectorAll?Array.from(titleScope.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
  const titles=[...new Set(titleNodes.map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue)))];
  const hasOtherTitle=titles.some(value=>value!==title&&venueEventTitleMatchScore(value,title)<0.85);
- const dateInNode=venueEventEvidenceHasDate(text,dateKey,extra.dateContext),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey,extra.dateContext),dateInRange=extra.method==='official-multi-day-card'&&venueEventEvidenceHasDateRange(extra.dateText||text);
+ const dateInNode=venueEventEvidenceHasDate(text,dateKey,extra.dateContext),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey,extra.dateContext),dateInRange=extra.method==='official-multi-day-card'&&(extra.dateRangeVerified===true||venueEventEvidenceHasDateRange(extra.dateText||text,dateKey));
  const explicitHref=String(extra.href||'').trim();
  const explicitDateLink=extra.method==='official-date-detail-link'&&dateInExplicit&&!!explicitHref&&!isVenueNavigationHref(explicitHref);
  const cells=directCells.length;

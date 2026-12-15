@@ -4,6 +4,6 @@
   "versionCode": 353,
   "updatedAt": "2026-12-15",
   "releaseNotes": "イベント取得・読み取り診断を追加。取得段階・抽出・照合・端末内保存・画面表示の状況を端末内で確認可能に。",
-  "htmlSha256": "87d41755f2df761398f723590ac9870a00c2ce3021eeb75909daa332e49c412a",
+  "htmlSha256": "0ed5ac7091bcb38f5232d615a60f90b18aed2daa256e0b62f99b8cd5b251e562",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
