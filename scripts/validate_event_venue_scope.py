@@ -249,6 +249,8 @@ const niterraEvents = parseVenueFixture(niterraFixture.serialize(),'Niterra日�
 assert.strictEqual(niterraEvents.length,2,'Niterra monthly tables must yield both 12/19 events');
 assert.strictEqual(niterraEvents.find(event=>event.title.includes('クロエ')).startTime,'14:30');
 assert.strictEqual(niterraEvents.find(event=>event.title.includes('大地の舞')).startTime,'12:30');
+const niterraTimeOnlyFixture = new (require('jsdom').JSDOM)('<html><body><h2>2027年1月</h2><table><tr><th>開催日</th><th>催物名称</th><th>主催</th></tr><tr><td>9日(土)</td><td>①12:00②17:00</td><td>主催者</td></tr><tr><td>10日(日)</td><td>12:00</td><td>主催者</td></tr></table></body></html>');
+assert.strictEqual(parseVenueFixture(niterraTimeOnlyFixture.serialize(),'Niterra日本特殊陶業市民会館','https://nagoya-shimin.hall-info.jp/kaikan/event/2027-01.html').length,0,'Niterra time-only cells must not become event titles');
 
 // 9) Century Hall: generic event card must explicitly name the hall and preserve its times.
 const centuryFixture = new (require('jsdom').JSDOM)(
@@ -260,6 +262,12 @@ assert.strictEqual(centuryEvents.length,1,'Century Hall event card must yield it
 assert.strictEqual(centuryEvents[0].openTime,'13:00');
 assert.strictEqual(centuryEvents[0].startTime,'14:00');
 assert.strictEqual(isVenueEventTitleCandidate('Share','COMTEC PORTBASE'),false);
+for(const title of ['①12:00②17:00','12:00','午後5時']) assert.strictEqual(isVenueEventTitleCandidate(title,'Niterra日本特殊陶業市民会館'),false,'time-only title rejected: '+title);
+const comtecScopedFixture = new (require('jsdom').JSDOM)('<html><body>'
+ +'<article class="schedule-item"><h3>ハロプロ研修生</h3><ul class="artist-list"><li>ハロプロ研修生</li></ul></article>'
+ +'<article class="schedule-item"><h3>ロージークロニクル</h3><ul class="artist-list"><li>ロージークロニクル</li><li>ハロプロ研修生（ゲスト）</li></ul></article></body></html>');
+assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ハロプロ研修生',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ハロプロ研修生','COMTEC performers must be limited to the matching event card');
+assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ロージークロニクル',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ロージークロニクル、ハロプロ研修生（ゲスト）','official guest information inside the matching COMTEC card must remain');
 console.log('All nine venue-specific parser regression fixtures passed.');
 
 const comtecDetailFixture = {
