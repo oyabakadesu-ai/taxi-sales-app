@@ -4552,8 +4552,12 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
  if(heading){
   const tail=heading[1];
-  if(/(?:20\d{2}[年./-]|(?:^|[^0-9])\d{1,2}[./月-]\d{1,2})/.test(tail))return false;
-  if(new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tail))return true;
+  const targetMonthDay=new RegExp('(?:^|[^0-9])0?'+month+'\\s*月\\s*0?'+day+'\\s*日?(?=$|[^0-9])');
+  if(targetMonthDay.test(tail))return true;
+  const tailWithoutMonthDays=tail.replace(/(?:^|[^0-9])0?\\d{1,2}\\s*月\\s*0?\\d{1,2}\\s*日?/g,' ');
+  if(new RegExp('(?:^|[^0-9])0?'+day+'\\s*日(?=$|[^0-9])').test(tailWithoutMonthDays))return true;
+  if(/20\\d{2}\\s*(?:年|[./-])\\s*0?\\d{1,2}\\s*(?:月|[./-])\\s*0?\\d{1,2}/.test(tail)||
+     /(?:^|[^0-9])0?\\d{1,2}\\s*月\\s*0?\\d{1,2}\\s*日?/.test(tail))return false;
  }
  const firstYear=/(20\d{2})/.exec(text);
  if(!allowYearless||(firstYear&&Number(firstYear[1])!==Number(year))||/20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}/.test(text))return false;
