@@ -227,7 +227,8 @@ const merryArtistFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
   +'<nav><a href="#day-1219">12.19 SAT</a><a href="#day-1220">12.20 SUN</a></nav>'
   +'<section id="day-1219"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
-  +'<li><a href="https://www.aimyong.net/">あいみょん</a></li><li><a href="https://www.kishidan.com/">氣志團</a></li></ul></section>'
+  +'<li><a href="https://www.aimyong.net/">あいみょん</a></li><li><a href="https://www.kishidan.com/">氣志團</a></li>'
+  +'<li><a href="https://www.merryrockparade.jp/artist.html">公式ページ</a></li></ul></section>'
   +'<section id="day-1220"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
   +'<li><a href="https://www.aooo.jp/">Aooo</a></li><li><a href="https://www.clanqueen.jp/">CLAN QUEEN</a></li></ul></section>'
   +'</body></html>');
