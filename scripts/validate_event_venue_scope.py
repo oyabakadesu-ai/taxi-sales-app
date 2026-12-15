@@ -242,6 +242,24 @@ const merrySelected = venueFindEventDetailPage([
 assert(merrySelected && merrySelected.url.endsWith('/artist.html'),
   'detail selection must prefer the official page with actual performer names over a navigation-only page');
 
+// External detail pages must match both the registered event title and date.
+const wrongDateDetail = {url:'https://organizer.example/merry-rock-parade',html:
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1><p>2026年12月21日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongDateDetail],merryEvent),null,
+  'matching event title with a different explicit date must not be selected');
+const wrongTitleDetail = {url:'https://organizer.example/other-event',html:
+  '<html><body><h1>別の音楽イベント</h1><p>2026年12月19日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongTitleDetail],merryEvent),null,
+  'matching date without the registered event title must not be selected');
+const exactDetail = {url:'https://organizer.example/merry-rock-parade',html:
+  '<html><body><h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日</p><p>OPEN 9:00 START 11:00</p></body></html>'};
+assert.strictEqual(venueFindEventDetailPage([wrongDateDetail,wrongTitleDetail,exactDetail],merryEvent),exactDetail,
+  'the detail page matching both event title and exact date must win');
+assert.strictEqual(isVenueNavigationHref('/access'),true,'access/navigation links must not be treated as event details');
+assert.strictEqual(isVenueNavigationHref('/news/2026/12/19'),true,'news links must not be treated as event details');
+assert.strictEqual(isVenueNavigationHref('/events/merry-rock-parade'),false,'event detail links must remain eligible');
+
+
 // 4) Aichi Sky Expo: keep the actual-page DOM test below and the existing multi-day fixture.
 
 // 5) Croco-kun Hall: date/time and title are separate columns in the official monthly table.
@@ -593,3 +611,17 @@ if 'item.put("detailPageCandidates",detailUrlPriorities.size()' not in java:
 if "detailUrls.contains(nestedAddress)" in java:
     raise SystemExit("Nested detail deduplication must use the ranked candidate registry")
 print("Dated card containment, adjacent-card isolation, bounded candidate scanning and priority-before-limit checks passed")
+
+# External detail selection and Century Hall venue identity are separate strict checks.
+detail_selector = extract_function("venueFindEventDetailPage")
+for required in ("venueEventTitleMatchScore(raw,title)", "venueEventDateMatches(text,dateKey,true)",
+                 "venueTextHasExplicitDate(text)&&!dateMatch", "if(!dateMatch&&titleScore<1)return"):
+    if required not in detail_selector:
+        raise SystemExit("External detail pages must match event title and date: " + required)
+navigation_filter = extract_function("isVenueNavigationHref")
+for required in ("news", "access", "about", "facility"):
+    if required not in navigation_filter:
+        raise SystemExit("Generic navigation/news link exclusion missing: " + required)
+if "名古屋国際会議場" not in tests or "センチュリーホール" not in tests:
+    raise SystemExit("Century Hall must be distinguished from the whole congress center")
+print("External detail title/date matching, generic-link exclusion and Century Hall identity checks passed")
