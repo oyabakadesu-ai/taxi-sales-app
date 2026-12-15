@@ -13,6 +13,7 @@ required_java = {
     "thread-local request isolation": r"ThreadLocal<org\.json\.JSONObject>\s+activeVenueFetchDiagnostic",
     "pure Java HTTP state delegation": r"VenueHttpDiagnostic\.httpState\(status\)",
     "pure Java network error delegation": r"VenueHttpDiagnostic\.networkErrorType\(error\)",
+    "network failure after HTTP response remains distinct": r'if\(!"NETWORK"\.equals\(networkType\)\).*diagnostic\.put\("networkErrorType",networkType\).*diagnostic\.has\("httpStatus"\)',
     "redirect chain status and target": r"hop\.put\(\"status\",code\).*hop\.put\(\"to\"",
     "header allowlist": r"String\[\]\s+allowed=\{\"Content-Type\",\"Content-Length\",\"Date\",\"Server\",\"Location\",\"Retry-After\",\"Via\",\"CF-Ray\",\"X-Cache\",\"X-Request-Id\",\"Cache-Control\"\}",
     "response elapsed time": r"diagnostic\.put\(\"elapsedMs\"",
