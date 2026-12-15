@@ -160,6 +160,40 @@ assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false
 global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const parseVenueFixture = (markup,venue,url) => venueParseRegisteredVenueHtml(markup,venue,url);
 
+// Zepp Nagoya official detail page can contain two shows on the same date.
+const zeppMultiShowTimes = venueEventStructuredTimes(
+ '2026 12.17 THU 原因は自分にある。 GNJB FC Limited Tour Laboratory - New '
+ +'[OPEN] 14:15 [START] 15:00 [PRICE] 1階スタンディング '
+ +'[OPEN] 17:45 [START] 18:30 [PRICE] 1階スタンディング',
+ {title:'原因は自分にある。 GNJB FC Limited Tour Laboratory',dateKey:'2026-12-17',venue:'Zepp Nagoya',detailPageVerified:true}
+);
+assert.deepStrictEqual([zeppMultiShowTimes.open,zeppMultiShowTimes.start],['14:15、17:45','15:00、18:30'],
+ 'Zepp same-day performances must retain both official OPEN/START pairs');
+assert.strictEqual(normalizeVenueClock('14:15、17:45'),'14:15、17:45',
+ 'multiple official times must remain normalized as a single ordered value');
+
+// 0) Croco-kun Hall: official monthly table has date/open/start in cell 1 and title/performer in cell 2.
+const crocoLinkedFixture = new (require('jsdom').JSDOM)('<html><body><h2>2026年12月</h2><table><tbody><tr>'
+  +'<td>16日(水) 開場:17時30分 開演:18時30分</td>'
+  +'<td><a href="/event/kuwata">桑田佳祐 夏祭りツアー2026</a>（桑田佳祐）</td><td><a href="https://www.sundayfolk.com">サンデーフォークプロモーション</a></td>'
+  +'</tr></tbody></table></body></html>');
+const crocoLinkedEvents = parseVenueFixture(crocoLinkedFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
+assert.strictEqual(crocoLinkedEvents.length,1,'Croco-kun official linked table row must yield one event');
+assert.strictEqual(crocoLinkedEvents[0].dateKey,'2026-12-16');
+assert.strictEqual(crocoLinkedEvents[0].openTime,'17:30');
+assert.strictEqual(crocoLinkedEvents[0].startTime,'18:30');
+assert.strictEqual(crocoLinkedEvents[0].artists,'桑田佳祐','performer in the official title-cell suffix must be extracted, not mixed into the event title');
+const crocoPlainFixture = new (require('jsdom').JSDOM)('<html><body><h2>2026年12月</h2><table><tbody><tr>'
+  +'<td>17日(木) 開場:17時30分 開演:18時30分</td>'
+  +'<td>桑田佳祐 夏祭りツアー2026（桑田佳祐）</td><td>主催者</td>'
+  +'</tr></tbody></table></body></html>');
+const crocoPlainEvents = parseVenueFixture(crocoPlainFixture.serialize(),'クロコくんホール','https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html');
+assert.strictEqual(crocoPlainEvents.length,1,'Croco-kun unlinked table row must yield one event');
+assert.strictEqual(crocoPlainEvents[0].title,'桑田佳祐 夏祭りツアー2026','parenthesized performer must not remain in the event title');
+assert.strictEqual(crocoPlainEvents[0].artists,'桑田佳祐','unlinked table rows must also preserve performer separately');
+assert.strictEqual(crocoPlainEvents[0].openTime,'17:30');
+assert.strictEqual(crocoPlainEvents[0].startTime,'18:30');
+
 // 1) IG Arena: detail-page body contains date, OPEN/START, and artist.
 const igFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</h1>'
@@ -196,11 +230,15 @@ const portMesseFixture = new (require('jsdom').JSDOM)(
   +'<p>2026年12月19日～20日</p><p>会場：全館</p>'
   +'<a href="/events/merry-rock-parade">MERRY ROCK PARADE 2026</a></article></body></html>');
 const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya','https://portmesse.com/events');
+const portMesseDirectNode = new (require('jsdom').JSDOM)(portMesseFixture.serialize()).window.document.querySelector('article');
+const portMesseDirectEvidence = venueEventEvidenceFromNode('2026-12-19','MERRY ROCK PARADE 2026',portMesseDirectNode,'Port Messe Nagoya',
+ {method:'official-multi-day-card',dateText:portMesseDirectNode.textContent,dateRangeVerified:true,sourceUrl:'https://portmesse.com/events',officialVenueListing:true});
+assert.ok(portMesseDirectEvidence,'validated Port Messe range evidence must be accepted directly; range='+venueEventEvidenceHasDateRange(portMesseDirectNode.textContent,'2026-12-19'));
 
 const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
-  'Port Messe official multi-day event must expand to both dated records');
+  'Port Messe official multi-day event must expand to both dated records; raw='+JSON.stringify(portMesseRaw));
 const misiaTvFixture = '<html><body><article class="event-card"><h3>12月17日（木）NHK「SONGS」にMISIA出演決定！</h3>'
  +'<p>放送：2026年12月17日（木）午後10:00～10:45 総合</p><p>出演：MISIA、大泉洋</p></article></body></html>';
 assert.strictEqual(parseVenueFixture(misiaTvFixture,'Port Messe Nagoya','https://example.test/misia-tv-announcement').length,0,
@@ -331,6 +369,11 @@ const comtecScopedFixture = new (require('jsdom').JSDOM)('<html><body>'
  +'<article class="schedule-item"><h3>ロージークロニクル</h3><ul class="artist-list"><li>ロージークロニクル</li><li>ハロプロ研修生（ゲスト）</li></ul></article></body></html>');
 assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ハロプロ研修生',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ハロプロ研修生','COMTEC performers must be limited to the matching event card');
 assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ロージークロニクル',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ロージークロニクル、ハロプロ研修生（ゲスト）','official guest information inside the matching COMTEC card must remain');
+const niterraContactFixture = new (require('jsdom').JSDOM)('<table><tr><td>17日(木)</td><td><a href="/event/chiharu">松山千春コンサート・ツアー2026</a></td><td><a href="https://www.sundayfolk.com">サンデーフォークプロモーション</a></td></tr></table>');
+const niterraRow = niterraContactFixture.window.document.querySelector('tr');
+assert.ok(venueEventEvidenceFromNode('2026-12-17','松山千春コンサート・ツアー2026',niterraRow,'Niterra日本特殊陶業市民会館',{dateContext:{year:2026,month:12}}),
+ 'Niterra contact/promoter link must not be mistaken for a second event title');
+
 console.log('All nine venue-specific parser regression fixtures passed.');
 
 const comtecDetailFixture = {
@@ -540,9 +583,18 @@ with urlopen(request, timeout=25) as response:
 if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in official_html:
     raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
 
+# The Croco-kun Hall official monthly table is reachable and is used as a real-DOM regression fixture.
+croco_url = "https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html"
+croco_request = Request(croco_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
+with urlopen(croco_request, timeout=25) as response:
+    croco_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+if "桑田佳祐" not in croco_html or "16日(水)" not in croco_html:
+    raise SystemExit("Official Croco-kun Hall HTML did not contain the expected December 16 event fixture")
+
 live_dom_tests = r"""
 const fs = require('fs');
 const officialHtml = fs.readFileSync(process.env.OFFICIAL_EVENT_HTML_FIXTURE, 'utf8');
+const crocoHtml = fs.readFileSync(process.env.OFFICIAL_CROCO_HTML_FIXTURE, 'utf8');
 const officialDoc = new JSDOM(officialHtml).window.document;
 const officialCards = Array.from(officialDoc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'))
   .filter(node => node.textContent.includes('M!LK ARENA TOUR 2026-2027') && node.textContent.includes('2026.12.12'));
@@ -558,15 +610,29 @@ const onePieceFixture = new (require('jsdom').JSDOM)(
 const onePieceEvents = venueParseMultiDayHtml(onePieceFixture.serialize(),[],'Aichi Sky Expo')
  .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
 assert.deepStrictEqual(onePieceEvents,['2026-12-27'],'one official Sky Expo listing day must remain one event date');
+const onePieceOfficialEvents = venueParseMultiDayHtml(officialHtml,[],'Aichi Sky Expo')
+ .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
+assert.deepStrictEqual(onePieceOfficialEvents,['2026-12-27'],
+ 'actual Aichi Sky Expo official DOM must preserve the published Dec 27 ONE PIECE event');
+const crocoOfficialEvents = venueParseRegisteredVenueHtml(crocoHtml,'クロコくんホール',"https://www.nespa.or.jp/sports-plaza/hall/event-schedule/concert.html")
+ .filter(event=>event.dateKey==='2026-12-16'&&event.title.includes('桑田佳祐'));
+assert.strictEqual(crocoOfficialEvents.length,1,
+ 'actual Croco-kun Hall official DOM must yield the Dec 16 Kuwata concert');
+assert.deepStrictEqual([crocoOfficialEvents[0].openTime,crocoOfficialEvents[0].startTime,crocoOfficialEvents[0].artists],
+ ['17:30','18:30','桑田佳祐'],
+ 'actual Croco-kun Hall DOM must preserve performer, OPEN and START separately');
 const skyFailurePage = {venue:'Aichi Sky Expo',detailPageFailures:[{url:'/detail/a'},{url:'/detail/b'}]};
 assert.strictEqual(skyFailurePage.detailPageFailures.length,2,'two detail failures must remain a separate count from one event date');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """
-with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
+with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture, tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as croco_fixture:
     fixture.write(official_html)
     fixture.flush()
+    croco_fixture.write(croco_html)
+    croco_fixture.flush()
     test_env = os.environ.copy()
     test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
+    test_env["OFFICIAL_CROCO_HTML_FIXTURE"] = croco_fixture.name
     subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
