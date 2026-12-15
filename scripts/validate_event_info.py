@@ -46,7 +46,7 @@ if js_venues != expected_venues or java_venues != expected_venues:
     raise SystemExit("Android and WebView must register the exact nine approved official venues and source URLs in the same order")
 
 # Detail-page requests are bounded, less bursty, and retry only transient failures.
-if not re.search(r"newFixedThreadPool\([1-8]\)", java) or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
+if "newFixedThreadPool(8)" not in java or "downloadVenueDetailHtml(requestedDetailUrl,sourceReferer)" not in java:
     raise SystemExit("Detail-page fetching must use bounded parallelism and the official venue page as referer")
 if 'detailBatchDeadline=System.currentTimeMillis()+125000L' not in java or 'future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)' not in java:
     raise SystemExit("All detail requests for one venue must share a single bounded deadline")
@@ -54,11 +54,11 @@ if 'detailStartedAt.get(detailIndex).get()' not in java or '"処理待ちタイ�
     raise SystemExit("Queue wait failures must be distinguished from actual network fetch failures")
 if 'setRequestProperty("Referer",referer)' not in java:
     raise SystemExit("Official detail requests must include the parent venue page as Referer")
-if "private String downloadVenueDetailHtml(String address,String referer) throws IOException" not in java:
-    raise SystemExit("Transient detail-page retry helper with parent-page referer is missing")
-if "future.get(remainingWait,java.util.concurrent.TimeUnit.MILLISECONDS)" not in java or "detailBatchDeadline=System.currentTimeMillis()+125000L" not in java:
-    raise SystemExit("Detail-page wait must use the shared bounded retry deadline")
-if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "for(int attempt=0;attempt<2;attempt++)" not in java or "Thread.sleep(message.matches" not in java:
+if "private String downloadVenueDetailHtml(String address)" not in java:
+    raise SystemExit("Transient detail-page retry helper is missing")
+if "future.get(40,java.util.concurrent.TimeUnit.SECONDS)" not in java:
+    raise SystemExit("Detail-page wait must allow the bounded retry window to finish")
+if "HTTP\\\\s+(?:400|401|403|404|410)" not in java or "Thread.sleep(800)" not in java:
     raise SystemExit("Permanent HTTP failures must not retry; transient failures must get one bounded retry")
 
 # Every external organizer host accepted by venue-specific trust rules must also be downloadable.
@@ -86,7 +86,7 @@ for required in (
 ):
     if required not in html:
         raise SystemExit("Event batch refresh contract missing: " + required)
-if "final String payload=array.toString()" not in java or not re.search(r"latch\.await\((?:1[0-4][0-9]|150),", java):
+if "final String payload=array.toString()" not in java or "latch.await(140" not in java:
     raise SystemExit("Android must return a bounded combined response for all registered venues")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
@@ -149,7 +149,7 @@ for required in (
 ):
     if required not in html:
         raise SystemExit("Event refresh recovery contract missing: " + required)
-if "detailPageFailures" not in html or "詳細ページ取得失敗 " not in html:
+if "detailPageFailures" not in html or "公式詳細ページ取得失敗" not in html or "詳細ページ取得失敗 " not in html:
     raise SystemExit("Per-venue official detail-page fetch failures must be visible in the event page status")
 if "個別詳細ページの取得失敗 " not in html or "failure.error||'原因不明'" not in html:
     raise SystemExit("Each failed official detail URL and its reason must be inspectable from the venue card")
@@ -172,6 +172,27 @@ for required in (
     if required not in html:
         raise SystemExit("Inline event accordion contract missing: " + required)
 
+# Seasonal notice must sit beside the month label; the day grid stays readable on phones.
+for required in (
+    "const SEASONAL_EVENT_CANDIDATES=[",
+    "function renderSeasonalEventNotice(prefix)",
+    'id="eventCalendarSeasonNotice"',
+    'id="eventCalendarSeasonList"',
+    "data-season-open",
+    "data-season-detail",
+    "event-month-navigation",
+    "event-month-center",
+    "grid-template-columns:repeat(7,minmax(34px,1fr))",
+):
+    if required not in html:
+        raise SystemExit("Seasonal event calendar contract missing: " + required)
+month_row = re.search(r'<div class="row event-month-navigation".*?</div>\s*<div id="eventCalendarSeasonList"', html, re.S)
+if not month_row:
+    raise SystemExit("Seasonal event notice must be placed in the month navigation row")
+month_markup = month_row.group(0)
+if month_markup.index('id="eventCalendarMonth"') > month_markup.index('id="eventCalendarSeasonNotice"'):
+    raise SystemExit("Seasonal event notice must appear beside the displayed month label")
+
 # Detail pages and parser context must match the complete year-month-day, not month/day alone.
 date_matcher = extract_function("venueEventDateMatches")
 if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_matcher:
@@ -179,7 +200,7 @@ if "const year=match[1]" not in date_matcher or "if(!allowYearless" not in date_
 if "function venueTextHasExplicitDate(value)" not in html:
     raise SystemExit("Event detail time parser must detect conflicting dates")
 cache_loader = extract_function("loadEventCalendarCache")
-if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(record)" not in cache_loader:
+if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventRecord(x)" not in cache_loader:
     raise SystemExit("Only evidence-verified and fresh event records may survive the cache migration")
 event_renderer = extract_function("renderVenueEventPages")
 if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not in event_renderer or "if(events.length){" not in event_renderer:
@@ -193,6 +214,13 @@ if "renderEventCalendar();renderEventAssistantAdvice();" not in event_renderer:
 
 # Run the actual production parsing helpers against representative plain-text official snippets.
 # Calendar and official-source wiring must keep normal and seasonal counts independent.
+calendar_renderer = extract_function("renderEventCalendar")
+for required in ("normalCounts", "seasonalEventForDate(key).length", "normal-count", "seasonal-count"):
+    if required not in calendar_renderer:
+        raise SystemExit("Calendar must show normal and seasonal event counts separately")
+for required in ("event-calendar-count-legend", "通常イベント", "季節限定イベント"):
+    if required not in html:
+        raise SystemExit("Calendar count legend is missing: " + required)
 if "https://www.zepp.co.jp/hall/nagoya/" not in html:
     raise SystemExit("Zepp source must use the official hall schedule page")
 if '"fuyusupo.jp"' not in java or "isVenueEventDetailCandidate" not in java:
@@ -207,6 +235,8 @@ if "const key=eventRecordKey(normalized)" not in html or "const venue=rawVenue.i
 # The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
 if "title.includes('ellowbucks')&&title.includes('zepptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
+if "flex-direction:column;justify-content:center;align-items:center" not in html:
+    raise SystemExit("Calendar normal/seasonal counts must be stacked for phone readability")
 if 'onclick="openVenueEventSource(this.dataset.url);return false"' not in html:
     raise SystemExit("Seasonal event official links must use the Android external-link bridge")
 if '"portmesse.com".equals(host)' not in java or '"portbase.co.jp".equals(host)' not in java or '"nagoya-congress-center.jp".equals(host)' not in java:
