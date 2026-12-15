@@ -4924,7 +4924,7 @@ function venueEventArtistNames(source,event){
     });
     if(!scopes.length&&matching.length){
      const bodyNames=Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]'))
-      .map(item=>String(item.textContent||'').replace(/\\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue));
+      .map(item=>String(item.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue));
      const distinctBodyNames=[...new Set(bodyNames)];
      if(distinctBodyNames.length===1&&(distinctBodyNames[0]===title||venueEventTitleMatchScore(distinctBodyNames[0],title)>=0.95))scopes.push(doc.body);
     }
