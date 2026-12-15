@@ -70,6 +70,8 @@ jobs:
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
+          node --check android/app/src/main/assets/www/event-diagnostics.js
+          node scripts/validate_event_diagnostics.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))

@@ -1,9 +1,9 @@
 {
-  "version": "1.9.266",
-  "versionName": "1.9.266",
-  "versionCode": 352,
+  "version": "1.9.267",
+  "versionName": "1.9.267",
+  "versionCode": 353,
   "updatedAt": "2026-12-15",
-  "releaseNotes": "イベント取得の通信負荷・アクセス制限対策、端末内キャッシュ修復、公式出演者ページの取得・選択・ナビ項目除外を改善。",
-  "htmlSha256": "5963444762923cab7ba1a2505dba0f07618a670bcf3ee8f2ef67de326e69b190",
+  "releaseNotes": "イベント取得・読み取り診断を追加。取得段階・抽出・照合・端末内保存・画面表示の状況を端末内で確認可能に。",
+  "htmlSha256": "84120dce1979f80fe6a14c85be799fff76b4c7823debe17030d767bb06ecf6bd",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
