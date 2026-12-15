@@ -348,13 +348,15 @@ const comtecHelloDetail = {
   url:'https://portbase.co.jp/schedule/20261219/',
   html:'<html><body><h1>ハロプロ研修生</h1><p>12月19 2026</p>'
     +'<p>公演名 Hello! Project 研修生発表会 2026 12月 ～光星～</p>'
-    +'<p>OPEN 15:00 / START 15:45</p><p>ゲスト ロージークロニクル</p></body></html>'
+    +'<p>OPEN 15:00 / START 15:45</p><p>ゲスト ロージークロニクル</p>'
+    +'<aside class="coming-soon"><h3>ロージークロニクル</h3></aside></body></html>'
 };
 const comtecRosyDetail = {
   url:'https://portbase.co.jp/schedule/20261219-2/',
   html:'<html><body><h1>ロージークロニクル</h1><p>12月19 2026</p>'
     +'<p>公演名 ロージークロニクル ライブツアー2026 BOOKMARK－FROST & FLAME</p>'
-    +'<p>OPEN 17:45 / START 18:30</p><p>ゲスト ハロプロ研修生</p></body></html>'
+    +'<p>OPEN 17:45 / START 18:30</p><p>ゲスト ハロプロ研修生</p>'
+    +'<aside class="coming-soon"><h3>ハロプロ研修生</h3></aside></body></html>'
 };
 const comtecSameDayDetails=[comtecHelloDetail,comtecRosyDetail];
 assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
