@@ -1313,7 +1313,11 @@ public class MainActivity extends Activity {
     try{
       org.json.JSONObject headers=new org.json.JSONObject();
       String[] allowed={"Content-Type","Content-Length","Date","Server","Location","Retry-After","Via","CF-Ray","X-Cache","X-Request-Id","Cache-Control"};
-      for(String key:allowed){String value=connection.getHeaderField(key);if(value!=null)headers.put(key.toLowerCase(java.util.Locale.ROOT),safeVenueDiagnosticText(value,180));}
+      for(String key:allowed){String value=connection.getHeaderField(key);if(value!=null){
+        if("Location".equalsIgnoreCase(key)){try{value=safeVenueDiagnosticUrl(new java.net.URL(connection.getURL(),value).toString());}catch(Exception ignored){value="";}}
+        else value=safeVenueDiagnosticText(value,180);
+        if(!value.isEmpty())headers.put(key.toLowerCase(java.util.Locale.ROOT),value);
+      }}
       diagnostic.put("responseHeaders",headers);
     }catch(Exception ignored){}
   }
