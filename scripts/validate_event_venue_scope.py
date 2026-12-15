@@ -160,6 +160,18 @@ assert.strictEqual(venueEventDateMatches('12月20 2026','2026-12-19',true),false
 global.DOMParser = new (require('jsdom').JSDOM)('').window.DOMParser;
 const parseVenueFixture = (markup,venue,url) => venueParseRegisteredVenueHtml(markup,venue,url);
 
+// Zepp Nagoya official detail page can contain two shows on the same date.
+const zeppMultiShowTimes = venueEventStructuredTimes(
+ '2026 12.17 THU 原因は自分にある。 GNJB FC Limited Tour Laboratory - New '
+ +'[OPEN] 14:15 [START] 15:00 [PRICE] 1階スタンディング '
+ +'[OPEN] 17:45 [START] 18:30 [PRICE] 1階スタンディング',
+ {title:'原因は自分にある。 GNJB FC Limited Tour Laboratory',dateKey:'2026-12-17',venue:'Zepp Nagoya',detailPageVerified:true}
+);
+assert.deepStrictEqual([zeppMultiShowTimes.open,zeppMultiShowTimes.start],['14:15、17:45','15:00、18:30'],
+ 'Zepp same-day performances must retain both official OPEN/START pairs');
+assert.strictEqual(normalizeVenueClock('14:15、17:45'),'14:15、17:45',
+ 'multiple official times must remain normalized as a single ordered value');
+
 // 0) Croco-kun Hall: official monthly table has date/open/start in cell 1 and title/performer in cell 2.
 const crocoLinkedFixture = new (require('jsdom').JSDOM)('<html><body><h2>2026年12月</h2><table><tbody><tr>'
   +'<td>16日(水) 開場:17時30分 開演:18時30分</td>'

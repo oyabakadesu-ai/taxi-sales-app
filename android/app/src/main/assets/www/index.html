@@ -4453,7 +4453,10 @@ function venueMergeTimeValue(current,incoming){
  return newParts.length>oldParts.length?newValue:oldValue;
 }
 function normalizeVenueClock(value){
- const m=String(value||'').trim().match(/^(午前|午後)?\s*([01]?\d|2[0-3])(?:(?:[:：]([0-5]\d))|(?:時([0-5]?\d)?分?))$/);
+ const raw=String(value||'').trim();
+ const multiple=raw.split(/[、,，]/).map(part=>part.trim()).filter(Boolean);
+ if(multiple.length>1)return [...new Set(multiple.map(normalizeVenueClock).filter(Boolean))].join('、');
+ const m=raw.match(/^(午前|午後)?\s*([01]?\d|2[0-3])(?:(?:[:：]([0-5]\d))|(?:時([0-5]?\d)?分?))$/);
  if(!m)return '';
  let hour=Number(m[2]);
  if(m[1]){
@@ -4673,8 +4676,19 @@ function venueEventStructuredTimes(source,event){
   const text=String(ctx.text||'');
   const combined=combinedPattern.exec(text);
   const rangePattern=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-)\\s*'+clock,'i'),range=rangePattern.exec(text);
-  const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?');
-  const start=combined?normalizeVenueClock(combined[2]):(beforeLabel(text,'試合開始|TIP\s*OFF')||venueTimeCapture(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')||(range?normalizeVenueClock(range[1]):''));
+  const combinedMatches=Array.from(text.matchAll(new RegExp(combinedPattern.source,'gi')));
+  const combinedOpen=[...new Set(combinedMatches.map(item=>normalizeVenueClock(item[1])).filter(Boolean))].join('、');
+  const combinedStart=[...new Set(combinedMatches.map(item=>normalizeVenueClock(item[2])).filter(Boolean))].join('、');
+  const captureAll=labels=>{
+   const pattern=new RegExp('(?:\\[\\s*(?:'+labels+')\\s*\\]|(?:'+labels+'))\\s*[:：]?\\s*'+clock,'gi');
+   const values=[];let match;
+   while((match=pattern.exec(text))){const value=normalizeVenueClock(match[1]);if(value&&!values.includes(value))values.push(value);}
+   return values.join('、');
+  };
+  const open=combinedOpen||captureAll('一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?')||venueTimeCapture(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\\s*TIME)?');
+  const startBefore=beforeLabel(text,'試合開始|TIP\\s*OFF');
+  const startAfter=captureAll('開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?');
+  const start=combinedStart||[...new Set([startBefore,...startAfter.split('、')].filter(Boolean))].join('、')||venueTimeCapture(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\\s*OFF|START(?:\\s*TIME)?|STARTS?')||(range?normalizeVenueClock(range[1]):'');
   const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')||(range?normalizeVenueClock(range[2]):'');
   listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
   listed.start=listed.start||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?)/i.test(text);
