@@ -4924,10 +4924,10 @@ function venueEventArtistNames(source,event){
     });
     scopes.forEach(scope=>{
      const artistNodes=Array.from(scope.querySelectorAll('[itemprop="performer"],[data-artist],[class*="artist"] li,[class*="performer"] li,[class*="artist"] a,[class*="performer"] a'));
-     artistNodes.forEach(node=>{const value=node.getAttribute('data-artist')||node.textContent||'';if(value)add(String(value).split(/[、,，／/|｜\n]+/).map(x=>x.trim()).filter(Boolean));});
+     artistNodes.forEach(node=>{const value=node.getAttribute('data-artist')||node.textContent||'';if(value)add(String(value).split(/[、,，／\/|｜\n]+/).map(x=>x.trim()).filter(Boolean));});
      if(!found.length)scope.querySelectorAll('[class*="artist"],[class*="performer"]').forEach(node=>{
       if(node.querySelector('li,a,[itemprop="performer"],[data-artist]'))return;
-      const value=String(node.textContent||'').replace(/\s+/g,' ').trim();if(value)add(value.split(/[、,，／/|｜]+/).map(x=>x.trim()).filter(Boolean));
+      const value=String(node.textContent||'').replace(/\s+/g,' ').trim();if(value)add(value.split(/[、,，／\/|｜]+/).map(x=>x.trim()).filter(Boolean));
      });
      if(!found.length){
       const scopedText=String(scope.textContent||'').replace(/\s+/g,' ').trim();
