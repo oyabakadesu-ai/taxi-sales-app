@@ -801,13 +801,19 @@ public class MainActivity extends Activity {
         return html;
       }catch(IOException error){
         try{
-          if(!diagnostic.has("httpStatus")){
+          if(!diagnostic.has("fetchState")){
             String networkType=venueNetworkErrorType(error);
-            if(!diagnostic.has("fetchState"))diagnostic.put("fetchState",networkType);
-            diagnostic.put("networkErrorType",networkType);
-          }else if(!diagnostic.has("fetchState")){
-            String message=error.getMessage()==null?"":error.getMessage();
-            diagnostic.put("fetchState",message.contains("HTTPS以外")||message.contains("許可されていません")||message.contains("転送")?"REDIRECT_BLOCKED":"HTTP_OTHER_STATUS");
+            // HTTP応答後の本文読み込み中に切断・タイムアウトしても、HTTP状態と通信障害を混同しない。
+            if(!"NETWORK".equals(networkType)){
+              diagnostic.put("fetchState",networkType);
+              diagnostic.put("networkErrorType",networkType);
+            }else if(!diagnostic.has("httpStatus")){
+              diagnostic.put("fetchState",networkType);
+              diagnostic.put("networkErrorType",networkType);
+            }else{
+              String message=error.getMessage()==null?"":error.getMessage();
+              diagnostic.put("fetchState",message.contains("HTTPS以外")||message.contains("許可されていません")||message.contains("転送")?"REDIRECT_BLOCKED":"HTTP_OTHER_STATUS");
+            }
           }
           diagnostic.put("errorMessage",safeVenueDiagnosticText(error.getMessage(),180));
         }catch(Exception ignored){}
