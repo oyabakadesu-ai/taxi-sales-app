@@ -660,7 +660,7 @@ if r'event-schedule/detail\\.html' not in croco_detail_selector or 'sameHost&&' 
     raise SystemExit("Croco-kun Hall official detail.html?id=... route must be explicitly supported")
 croco_actual_detail_path = "/sports-plaza/hall/event-schedule/detail.html"
 croco_actual_detail_query = "id=cG9zdDoxMzA3MA%3D%3D"
-if not re.fullmatch(r".*/event-schedule/detail\\.html/?", croco_actual_detail_path, re.I):
+if not re.fullmatch(r".*/event-schedule/detail\.html/?", croco_actual_detail_path, re.I):
     raise SystemExit("Actual Croco-kun Hall detail path fixture no longer matches")
 if not re.search(r"(?:^|&)id=[^&]+", croco_actual_detail_query, re.I):
     raise SystemExit("Actual Croco-kun Hall detail query fixture must contain an id")
