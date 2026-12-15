@@ -1314,6 +1314,24 @@ public class MainActivity extends Activity {
       .replaceAll("https?://\\S+","[url]").replaceAll("\\s+"," ").trim();
     return text.length()>limit?text.substring(0,limit):text;
   }
+  private void captureVenueDiagnosticBody(org.json.JSONObject diagnostic,String html){
+    if(diagnostic==null||html==null)return;
+    try{
+      String visibleHtml=html.replaceAll("(?is)<!--.*?-->"," ")
+        .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
+      String visibleText=android.text.Html.fromHtml(visibleHtml).toString();
+      java.util.regex.Matcher titleMatcher=java.util.regex.Pattern.compile("(?is)<title[^>]*>(.*?)</title>").matcher(html);
+      diagnostic.put("htmlTitle",titleMatcher.find()?safeVenueDiagnosticText(android.text.Html.fromHtml(titleMatcher.group(1)).toString(),160):"");
+      diagnostic.put("bodyExcerpt",safeVenueDiagnosticText(visibleText,300));
+      java.util.ArrayList<String> reasons=new java.util.ArrayList<>();
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(html).find()||
+         java.util.regex.Pattern.compile("(?is)(?:just a moment|checking your browser|verify you are human)").matcher(visibleText).find())reasons.add("cloudflare_challenge");
+      if(java.util.regex.Pattern.compile("(?is)(?:captcha|recaptcha|hcaptcha)").matcher(visibleText).find())reasons.add("captcha");
+      if(java.util.regex.Pattern.compile("(?is)(?:人間であることを確認|アクセスを拒否|access denied|forbidden)").matcher(visibleText).find())reasons.add("access_denied_or_human_check");
+      org.json.JSONArray values=new org.json.JSONArray();for(String reason:reasons)values.put(reason);
+      diagnostic.put("challengeReasons",values);
+    }catch(Exception ignored){}
+  }
   private void addVenueDiagnosticHeaders(org.json.JSONObject diagnostic,HttpURLConnection connection){
     if(diagnostic==null||connection==null)return;
     try{
@@ -1387,7 +1405,17 @@ public class MainActivity extends Activity {
           parsed=new java.net.URL(parsed,location);continue;
         }
         if(code<200||code>=300){
-          if(diagnostic!=null)try{diagnostic.put("fetchState",venueHttpState(code));}catch(Exception ignored){}
+          if(diagnostic!=null){
+            try{
+              diagnostic.put("fetchState",venueHttpState(code));
+              InputStream errorStream=c.getErrorStream();
+              if(errorStream!=null)try(InputStream in=errorStream;ByteArrayOutputStream errorBody=new ByteArrayOutputStream()){
+                byte[] errorBuffer=new byte[2048];int errorRead,errorTotal=0;
+                while((errorRead=in.read(errorBuffer))!=-1&&errorTotal<32000){int take=Math.min(errorRead,32000-errorTotal);errorBody.write(errorBuffer,0,take);errorTotal+=take;}
+                captureVenueDiagnosticBody(diagnostic,new String(errorBody.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));
+              }
+            }catch(Exception ignored){}
+          }
           throw new IOException("HTTP "+code);
         }
         break;
@@ -1426,19 +1454,13 @@ public class MainActivity extends Activity {
       String visibleHtml=html.replaceAll("(?is)<!--.*?-->"," ")
         .replaceAll("(?is)<(script|style|noscript|svg|template)[^>]*>.*?</\\1>"," ");
       String visibleText=android.text.Html.fromHtml(visibleHtml).toString();
+      org.json.JSONObject diagnostic=activeVenueFetchDiagnostic.get();
+      if(diagnostic!=null)captureVenueDiagnosticBody(diagnostic,html);
       java.util.ArrayList<String> challengeReasons=new java.util.ArrayList<>();
-      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|challenge-platform)").matcher(html).find()||
+      if(java.util.regex.Pattern.compile("(?is)(?:cf-chl-|cf-turnstile|challenge-platform)").matcher(html).find()||
          java.util.regex.Pattern.compile("(?is)(?:just a moment|checking your browser|verify you are human)").matcher(visibleText).find())challengeReasons.add("cloudflare_challenge");
       if(java.util.regex.Pattern.compile("(?is)(?:captcha|recaptcha|hcaptcha)").matcher(visibleText).find())challengeReasons.add("captcha");
       if(java.util.regex.Pattern.compile("(?is)(?:人間であることを確認|アクセスを拒否|access denied|forbidden)").matcher(visibleText).find())challengeReasons.add("access_denied_or_human_check");
-      org.json.JSONObject diagnostic=activeVenueFetchDiagnostic.get();
-      if(diagnostic!=null)try{
-        java.util.regex.Matcher titleMatcher=java.util.regex.Pattern.compile("(?is)<title[^>]*>(.*?)</title>").matcher(html);
-        diagnostic.put("htmlTitle",titleMatcher.find()?safeVenueDiagnosticText(android.text.Html.fromHtml(titleMatcher.group(1)).toString(),160):"");
-        diagnostic.put("bodyExcerpt",safeVenueDiagnosticText(visibleText,300));
-        org.json.JSONArray reasons=new org.json.JSONArray();for(String reason:challengeReasons)reasons.put(reason);
-        diagnostic.put("challengeReasons",reasons);
-      }catch(Exception ignored){}
       if(!challengeReasons.isEmpty()){
         if(diagnostic!=null)try{diagnostic.put("fetchState","HTTP_200_CHALLENGE");}catch(Exception ignored){}
         throw new IOException("公式サイトのアクセス制限ページ（ボット対策）を受信しました");
