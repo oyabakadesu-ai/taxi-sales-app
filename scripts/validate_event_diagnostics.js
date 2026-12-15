@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('assert');
 const fs=require('fs');
+const crypto=require('crypto');
 const store={};
 global.window=global;
 global.localStorage={getItem:key=>Object.prototype.hasOwnProperty.call(store,key)?store[key]:null,setItem:(key,value)=>{store[key]=String(value);},removeItem:key=>{delete store[key];}};
@@ -52,6 +53,8 @@ assert(venuePanelsHost.innerHTML.indexOf('取得結果が届かず。原因未�
 assert(diag.renderVenuePanel('Port Messe Nagoya').indexOf('HTTP')<0,'venue panel does not fabricate HTTP details when no HTTP record exists');
 const eventHtml=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
 assert(eventHtml.indexOf('id="eventVenueDiagnosticsList"')>=0,'event page contains venue diagnostics container');
+const versionManifest=JSON.parse(fs.readFileSync('android/app/src/main/assets/www/version.json','utf8'));
+assert.strictEqual(crypto.createHash('sha256').update(eventHtml,'utf8').digest('hex'),versionManifest.htmlSha256,'event page HTML integrity hash matches version manifest');
 ['FETCH','BODY_PARSE','CLASSIFY','RECONCILE','CACHE_SAVE'].forEach(stage=>assert(rows.some(row=>row.stage===stage),stage+' diagnostics recorded'));
 global.toggleEventCalendarDetail({getAttribute:()=> 'event-detail'},event);
 assert(panel.indexOf('取得・読み取り診断')>=0,'collapsible diagnostic panel attached');
