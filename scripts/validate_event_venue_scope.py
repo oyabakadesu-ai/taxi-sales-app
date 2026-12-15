@@ -203,21 +203,21 @@ assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
   'Port Messe official multi-day event must expand to both dated records');
 const misiaTvFixture = '<html><body><article class="event-card"><h3>12月17日（木）NHK「SONGS」にMISIA出演決定！</h3>'
  +'<p>放送：2026年12月17日（木）午後10:00～10:45 総合</p><p>出演：MISIA、大泉洋</p></article></body></html>';
-assert.strictEqual(parseVenueFixture(misiaTvFixture,'Port Messe Nagoya','https://www.misia.jp/news/18052').length,0,
+assert.strictEqual(parseVenueFixture(misiaTvFixture,'Port Messe Nagoya','https://example.test/misia-tv-announcement').length,0,
   'MISIA television appearance announcement without Port Messe venue must be rejected');
 const chiharuExternalFixture = '<html><body><article class="event-card"><h3>デビュー50周年記念 松山千春コンサート・ツアー2026</h3>'
  +'<p>2026年12月17日 開場17:45 開演18:30</p><p>会場：Niterra日本特殊陶業市民会館 フォレストホール</p></article></body></html>';
-assert.strictEqual(parseVenueFixture(chiharuExternalFixture,'Port Messe Nagoya','https://columbia.jp/artist-info/chiharu/live/').length,0,
+assert.strictEqual(parseVenueFixture(chiharuExternalFixture,'Port Messe Nagoya','https://example.test/chiharu-at-niterra').length,0,
   'Matsuyama concert at Niterra must not be assigned to Port Messe');
 const satozakiExternalFixture = '<html><body><article class="event-card"><h3>里崎ライブ納会 2026-2027</h3>'
  +'<p>2026年12月20日 開場11:30 開演12:00</p><p>会場：東別院テラスホール 東別院会館3階</p><p>出演：里崎智也</p></article></body></html>';
-assert.strictEqual(parseVenueFixture(satozakiExternalFixture,'Port Messe Nagoya','https://www.ohigashi.net/annai/event/').length,0,
+assert.strictEqual(parseVenueFixture(satozakiExternalFixture,'Port Messe Nagoya','https://example.test/satozaki-at-higashibetsuin').length,0,
   'Satozaki event at Higashibetsuin must not be assigned to Port Messe');
 const explicitPortMesseExternalFixture = '<html><body><article class="event-card"><h3>名古屋展示イベント</h3>'
  +'<p>2026年12月21日</p><p>会場：ポートメッセなごや 第1展示館</p></article></body></html>';
 assert.strictEqual(parseVenueFixture(explicitPortMesseExternalFixture,'Port Messe Nagoya','https://organizer.example/events/123').length,1,
   'External event page with explicit Port Messe venue must remain eligible');
-assert.strictEqual(venueParseMultiDayHtml(misiaTvFixture,[],'Port Messe Nagoya','https://www.misia.jp/news/18052').length,0,
+assert.strictEqual(venueParseMultiDayHtml(misiaTvFixture,[],'Port Messe Nagoya','https://example.test/misia-tv-announcement').length,0,
   'Port Messe multi-day parser must reject venue-less external pages too');
 assert.strictEqual(venueParseMultiDayHtml(explicitPortMesseExternalFixture,[],'Port Messe Nagoya','https://organizer.example/events/123').length,0,
   'A single-date external event is not a multi-day record');
