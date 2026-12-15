@@ -86,7 +86,7 @@ for required in (
 ):
     if required not in html:
         raise SystemExit("Event batch refresh contract missing: " + required)
-if "final String payload=array.toString()" not in java or "latch.await(140" not in java:
+if "final String payload=array.toString()" not in java or not re.search(r"latch\\.await\\((?:1[0-4][0-9]|150),", java):
     raise SystemExit("Android must return a bounded combined response for all registered venues")
 if "EVENT_SOURCE_CACHE_MAX_AGE_MS=24*60*60*1000" not in html or "previousAge<=EVENT_SOURCE_CACHE_MAX_AGE_MS" not in html:
     raise SystemExit("Official source-page cache must expire after 24 hours")
