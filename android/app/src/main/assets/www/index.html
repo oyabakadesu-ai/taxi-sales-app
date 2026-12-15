@@ -4471,7 +4471,7 @@ function venueEventTimeInfo(source,event){
  const conflicts=event&&event.timeConflicts||{};
  const hasConflict=key=>!!(conflicts[key]||(times.timeConflicts&&times.timeConflicts[key]));
  const label=(value,unpublished,listed,invalid,conflict)=>conflict?'公式情報が不一致':(value||(invalid?'時刻情報に不整合':(unpublished||!listed?'公式未掲載':'取得失敗')));
- return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false,hasConflict('start'))+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid,hasConflict('end'))+(times.endType==='last-admission'?'（最終入場）':'')+(hasConflict('open')?'（開場：公式情報が不一致）':(times.open?'（開場 '+times.open+'）':''));
+ return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false,hasConflict('start'))+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid,hasConflict('end'))+(times.endType==='last-admission'?'（最終入場）':times.endType==='scheduled-end'?'（終演予定）':'')+(hasConflict('open')?'（開場：公式情報が不一致）':(times.open?'（開場 '+times.open+'）':''));
 }
 function venueParseMultiDayHtml(html,existing,venue,sourceUrl){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
@@ -4537,7 +4537,7 @@ function venueParseMultiDayHtml(html,existing,venue,sourceUrl){
 }
 function venueTextHasExplicitDate(value){
  const text=String(value||'');
- return /(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?)|(?:20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}(?=$|[^0-9]))|(?:^|[^0-9])0?\d{1,2}\s*[./月-]\s*0?\d{1,2}\s*日?(?=$|[^0-9])/m.test(text);
+ return /(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?)|(?:20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}(?=$|[^0-9]))|(?:20\d{2}\s+0?\d{1,2}\s+0?\d{1,2}(?=$|[^0-9]))|(?:^|[^0-9])0?\d{1,2}\s*[./月-]\s*0?\d{1,2}\s*日?(?=$|[^0-9])/m.test(text);
 }
 function venueEventDateMatches(value,dateKey,allowYearless){
  const text=String(value||''),key=String(dateKey||'');
@@ -4546,8 +4546,9 @@ function venueEventDateMatches(value,dateKey,allowYearless){
  const year=match[1],month=String(Number(match[2])),day=String(Number(match[3]));
  const full=new RegExp('(?:^|[^0-9])'+year+'\\s*(?:年|[./-])\\s*0?'+month+'\\s*(?:月|[./-])\\s*0?'+day+'\\s*(?:日)?(?=$|[^0-9])');
  const zeppFull=new RegExp('(?:^|[^0-9])'+year+'\\s+0?'+month+'[./-]0?'+day+'(?=$|[^0-9])');
+ const spacedFull=new RegExp('(?:^|[^0-9])'+year+'\\s+0?'+month+'\\s+0?'+day+'(?=$|[^0-9])');
  const monthDayYear=new RegExp('(?:^|[^0-9])0?'+month+'月0?'+day+'日?\\s+'+year+'(?:年)?(?=$|[^0-9])');
- if(full.test(text)||zeppFull.test(text)||monthDayYear.test(text))return true;
+ if(full.test(text)||zeppFull.test(text)||spacedFull.test(text)||monthDayYear.test(text))return true;
  const heading=new RegExp(year+'\\s*年\\s*0?'+month+'\\s*月([\\s\\S]{0,100})').exec(text);
  if(heading){
   const tail=heading[1];
@@ -4592,7 +4593,7 @@ function venueEventStructuredTimes(source,event){
    try{plain=(new DOMParser().parseFromString(raw,'text/html').body.textContent)||'';}catch(e){plain='';}
   }
   plain=plain.replace(/\s+/g,' ').trim();
-  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}|[01]?\d月[0-3]?\d日?\s+20\d{2})/g;
+  const datePattern=/(?:20\d{2}\s*(?:年|[./-])\s*0?\d{1,2}\s*(?:月|[./-])\s*0?\d{1,2}\s*日?|20\d{2}\s+0?\d{1,2}[./-]0?\d{1,2}|20\d{2}\s+0?\d{1,2}\s+0?\d{1,2}|[01]?\d月[0-3]?\d日?\s+20\d{2})/g;
   const dateTokens=Array.from(plain.matchAll(datePattern));
   const targetTokens=dateTokens.filter(token=>venueEventDateMatches(token[0],dateKey,false));
   targetTokens.forEach(token=>{
@@ -4688,14 +4689,14 @@ function venueEventStructuredTimes(source,event){
   const hasLabeledEventRange=!!eventRange;
   const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?');
   const start=combined?normalizeVenueClock(combined[2]):(beforeLabel(text,'試合開始|TIP\s*OFF')||venueTimeCapture(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?|実施時間|開催時間|公演時間|試合時間|イベント時間')||(range?normalizeVenueClock(range[1]):''));
-  const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')||(range?normalizeVenueClock(range[2]):'');
+  const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演予定(?:時刻|時間)?|終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')||(range?normalizeVenueClock(range[2]):'');
   listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
   listed.start=listed.start||hasLabeledEventRange||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?|実施時間|開催時間|公演時間|試合時間|イベント時間)/i.test(text);
-  listed.end=listed.end||hasLabeledEventRange||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?)/i.test(text);
+  listed.end=listed.end||hasLabeledEventRange||/(?:終演予定(?:時刻|時間)?|終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?)/i.test(text);
   add('open','OPEN / 開場',open,ctx);add('start','START / 開演',start,ctx);add('end','END / 終演',end,ctx);
   if(!open&&explicitUnpublished(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?')){unpublished.open=true;add('open','開場','未掲載',ctx);}
   if(!start&&explicitUnpublished(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')){unpublished.start=true;add('start','開演','未掲載',ctx);}
-  if(!end&&explicitUnpublished(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')){unpublished.end=true;add('end','終演','未掲載',ctx);}
+  if(!end&&explicitUnpublished(text,'終演予定(?:時刻|時間)?|終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')){unpublished.end=true;add('end','終演','未掲載',ctx);}
  };
  matchingContexts.forEach(inspect);
  if(schemaStart){const value=(String(schemaStart).match(/T([0-2]?\d):([0-5]\d)/)||[]);if(value.length)add('start','START',String(Number(value[1])).padStart(2,'0')+':'+value[2],{source:'公式構造化データ'});}
@@ -4715,7 +4716,7 @@ function venueEventStructuredTimes(source,event){
  }
  return {
   open:results.open.value,start:startValue,end:finish,matched,
-  endInvalid,endType:/最終入場/.test(context)?'last-admission':'',
+  endInvalid,endType:/最終入場/.test(context)?'last-admission':/終演予定/.test(context)?'scheduled-end':'',
   openListed:listed.open,startListed:listed.start,endListed:listed.end,
   openUnpublished:!results.open.value&&(results.open.status==='unpublished'||unpublished.open),
   startUnpublished:!results.start.value&&(results.start.status==='unpublished'||unpublished.start),
@@ -4958,7 +4959,7 @@ function eventTimeStatus(value,unpublished,matched,invalid,conflict){
 }
 function eventTimeLabel(event,key){
  const value=String(event&&event[key]||'').trim();
- if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':value;
+ if(value)return key==='end'&&event&&event.endType==='last-admission'?value+'（最終入場）':key==='end'&&event&&event.endType==='scheduled-end'?value+'（終演予定）':value;
  const status=event&&event[key+'Status'];
  if(status==='conflict')return '公式情報が不一致';
  if(status==='unreadable')return '取得失敗';
