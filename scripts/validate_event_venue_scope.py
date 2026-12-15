@@ -68,6 +68,8 @@ if "isVenueEventDetailCandidate" not in java_source or "detailPageFailures" not 
     raise SystemExit("Official detail-page selection and per-URL failure diagnostics are required")
 if "detailPageFetched" not in java_source or "detailPageCandidates" not in java_source:
     raise SystemExit("Official detail-page fetch counts must be returned to the WebView")
+if 'failure.put("pageRole","イベント詳細ページ")' not in java_source or 'failure.put("pageRole","出演者・タイムテーブル関連ページ")' not in java_source:
+    raise SystemExit("Detail failure records must distinguish event pages from nested artist/timetable pages")
 # Every host accepted by the venue-specific trust rules must also be reachable by the downloader.
 download_start = java_source.find("private boolean isAllowedVenueEventDownloadHost")
 download_end = java_source.find("\n  // 地下鉄全線", download_start)
