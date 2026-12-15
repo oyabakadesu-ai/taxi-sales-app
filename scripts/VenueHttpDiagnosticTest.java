@@ -33,7 +33,7 @@ public final class VenueHttpDiagnosticTest {
     check(!safeText.contains("secret@example.test") && !safeText.contains("test@example.com"), "email must be redacted");
     check(!safeText.contains("090-1234-5678"), "phone must be redacted");
     check(!safeText.contains("https://") && !safeText.contains("captcha"), "URL and script content must be excluded");
-    expect("abc", VenueHttpDiagnostic.safeText("abc", 2).substring(0, 2), "bounded text prefix");
+    expect("ab", VenueHttpDiagnostic.safeText("abc", 2), "bounded text prefix");
     check(VenueHttpDiagnostic.safeText("012345", 3).length() == 3, "excerpt length cap");
 
     System.out.println("VenueHttpDiagnostic Java regression tests passed");
