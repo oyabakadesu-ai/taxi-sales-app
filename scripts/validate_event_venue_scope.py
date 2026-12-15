@@ -365,6 +365,11 @@ const comtecScopedFixture = new (require('jsdom').JSDOM)('<html><body>'
  +'<article class="schedule-item"><h3>ロージークロニクル</h3><ul class="artist-list"><li>ロージークロニクル</li><li>ハロプロ研修生（ゲスト）</li></ul></article></body></html>');
 assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ハロプロ研修生',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ハロプロ研修生','COMTEC performers must be limited to the matching event card');
 assert.strictEqual(venueEventArtistNames(comtecScopedFixture.serialize(),{title:'ロージークロニクル',venue:'COMTEC PORTBASE',dateKey:'2026-12-19'}),'ロージークロニクル、ハロプロ研修生（ゲスト）','official guest information inside the matching COMTEC card must remain');
+const niterraContactFixture = new (require('jsdom').JSDOM)('<table><tr><td>17日(木)</td><td><a href="/event/chiharu">松山千春コンサート・ツアー2026</a></td><td><a href="https://www.sundayfolk.com">サンデーフォークプロモーション</a></td></tr></table>');
+const niterraRow = niterraContactFixture.window.document.querySelector('tr');
+assert.ok(venueEventEvidenceFromNode('2026-12-17','松山千春コンサート・ツアー2026',niterraRow,'Niterra日本特殊陶業市民会館',{dateContext:{year:2026,month:12}}),
+ 'Niterra contact/promoter link must not be mistaken for a second event title');
+
 console.log('All nine venue-specific parser regression fixtures passed.');
 
 const comtecDetailFixture = {

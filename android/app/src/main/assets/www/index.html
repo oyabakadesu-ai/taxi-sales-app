@@ -4102,7 +4102,7 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  if(!venueEventHasConflictingLocation(text,venue))return null;
  const directCells=node&&node.querySelectorAll?Array.from(node.querySelectorAll(':scope > th,:scope > td')):[];
  // Table rows often place the promoter/contact link in column 3. Only column 2 is the event-title column.
- const titleScope=tag==='tr'&&directCells.length>=2?directCells[1]:node;
+ const titleScope=tag==='tr'&&directCells.length>=2&&(venue==='クロコくんホール'||venue==='Niterra日本特殊陶業市民会館')?directCells[1]:node;
  const links=titleScope&&titleScope.querySelectorAll?Array.from(titleScope.querySelectorAll('a[href]')):[];
  const validLinks=links.filter(link=>!isVenueNavigationHref(link.getAttribute('href'))&&isVenueEventTitleCandidate(link.textContent,venue));
  const titleNodes=titleScope&&titleScope.querySelectorAll?Array.from(titleScope.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
