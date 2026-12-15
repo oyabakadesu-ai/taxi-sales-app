@@ -1334,24 +1334,6 @@ public class MainActivity extends Activity {
       diagnostic.put("responseHeaders",headers);
     }catch(Exception ignored){}
   }
-  private String venueNetworkErrorType(Throwable error){
-    Throwable current=error;
-    while(current!=null){
-      if(current instanceof java.net.SocketTimeoutException)return "TIMEOUT";
-      if(current instanceof java.net.UnknownHostException)return "DNS";
-      if(current instanceof javax.net.ssl.SSLException)return "TLS";
-      if(current instanceof java.net.ConnectException)return "CONNECTION";
-      current=current.getCause();
-    }
-    return "NETWORK";
-  }
-  private String venueHttpState(int status){
-    if(status==403)return "HTTP_403";
-    if(status==429)return "HTTP_429";
-    if(status>=200&&status<300)return "HTTP_200";
-    return "HTTP_OTHER_STATUS";
-  }
-
   // 会場ごとのHTML構造を端末内WebViewで解析するため、テキスト化前のHTMLを返す。
   // 許可した公式ドメインのみ取得し、外部AI/APIへは送信しない。
   private String downloadVenueHtml(String address) throws IOException {
