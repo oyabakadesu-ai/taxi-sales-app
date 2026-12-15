@@ -205,8 +205,9 @@ if "isTrustedVenueEventRecord(x)" not in cache_loader or "isRecentVenueEventReco
 event_renderer = extract_function("renderVenueEventPages")
 if "isTrustedVenueEventRecord(e)" not in event_renderer or "if(freshPage){" not in event_renderer or "if(events.length){" not in event_renderer:
     raise SystemExit("Fresh venue parsing must filter candidates and preserve cache fallback when extraction is empty")
-if "前回取得情報・再確認中" not in html:
-    raise SystemExit("Stale event records must be visibly marked in calendar details")
+calendar_detail = extract_function("toggleEventCalendarDetail")
+if "event.stale" not in calendar_detail or "前回取得情報・再確認中" not in calendar_detail:
+    raise SystemExit("Stale event records must be visibly marked in the actual calendar detail renderer")
 if "nagoyaVenueEventsList" in event_renderer or "renderNagoyaHomeEventTop3" in html or "selectNagoyaHomeEventTop3" in html:
     raise SystemExit("Event renderer must not depend on removed home TOP3 components")
 if "renderEventCalendar();renderEventAssistantAdvice();" not in event_renderer:
