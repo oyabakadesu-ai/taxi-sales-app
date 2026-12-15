@@ -18,13 +18,18 @@ require('../android/app/src/main/assets/www/event-diagnostics.js');
 const diag=global.TsubameEventDiagnostics;
 assert(diag && global.__TSUBAME_EVENT_DIAGNOSTICS_INSTALLED,'diagnostic hooks installed');
 assert(diag.record({stage:'FETCH',status:'success',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),url:'https://example.com/event?session=private&ym=202612#top',httpStatus:200,elapsedMs:1234,
-  fetchState:'HTTP_200',finalUrl:'https://example.com/event?token=secret',htmlTitle:'Official schedule',challengeReasons:[],bodyExcerpt:'Official event list',
+  fetchState:'HTTP_200',finalUrl:'https://example.com/event?token=secret',htmlTitle:'Official schedule',challengeReasons:[],bodyExcerpt:'Official event list test@example.com 090-1234-5678',
   redirectChain:[{status:302,from:'https://example.com/start?token=secret',to:'https://example.com/event'}],
   responseHeaders:{'content-type':'text/html','set-cookie':'private-cookie','x-request-id':'req-123'}}).ok,'record persisted');
 let rows=diag.getForEvent(event,100);
 let httpRow=rows.find(row=>row.fetchState==='HTTP_200');
 assert(httpRow&&httpRow.finalUrl.indexOf('token=')<0&&httpRow.redirectChain[0].from.indexOf('token=')<0,'diagnostic URLs are sanitized');
-assert(httpRow.htmlTitle==='Official schedule'&&httpRow.bodyExcerpt==='Official event list','HTML title and safe excerpt persisted');
+assert(httpRow.htmlTitle==='Official schedule'&&httpRow.bodyExcerpt.indexOf('Official event list')===0,'HTML title and safe excerpt persisted');
+assert(!/test@example.com|090-1234-5678/.test(httpRow.bodyExcerpt),'personal data redacted from body excerpt');
+diag.record({stage:'FETCH',status:'failed',venue:event.venue,fetchState:'HTTP_403',httpStatus:403});
+diag.record({stage:'FETCH',status:'failed',venue:event.venue,fetchState:'HTTP_429',httpStatus:429});
+rows=diag.getForEvent(event,100);
+assert(rows.some(row=>row.fetchState==='HTTP_403'&&row.httpStatus===403)&&rows.some(row=>row.fetchState==='HTTP_429'&&row.httpStatus===429),'HTTP 403 and HTTP 429 remain distinct');
 assert(httpRow.responseHeaders['content-type']==='text/html'&&!httpRow.responseHeaders['set-cookie'],'only allowlisted response headers persisted');
 assert(rows.some(row=>row.requestedUrl.indexOf('session=')<0),'sensitive URL query removed');
 diag.record({stage:'BODY_PARSE',status:'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),error:'test@example.com 090-1234-5678 https://example.com/?token=abc'});
