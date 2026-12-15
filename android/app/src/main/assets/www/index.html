@@ -3910,6 +3910,8 @@ function venueUpcomingSnippets(raw,venue){
 function isVenueEventTitleCandidate(value,venue){
  const title=String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();
  if(title.length<4||title.length>160)return false;
+ // Niterraの月間表にある施設管理用表示は催事名ではない。
+ if(venue==='Niterra日本特殊陶業市民会館'&&/^(?:利用あり|利用なし|施設利用状況|施設利用|施設点検日|ホール点検日|点検日|休館日|休館|保守点検|設備点検|利用状況)$/.test(title))return false;
  // 時刻だけの文字列（例：①12:00②17:00）は催物名として登録しない。
  const clockOnly=title.normalize('NFKC').replace(/(?:午前|午後)?\s*(?:[01]?\d|2[0-3])\s*[:：]\s*[0-5]\d/g,' ').replace(/(?:午前|午後)?\s*(?:[01]?\d|2[0-3])\s*時\s*[0-5]?\d?\s*分?/g,' ').replace(/[0-9\s午前午後時分、,，／\/|・()（）［］\[\]【】\-‐‑–—]/g,'');
  if(!clockOnly&&/(?:[:：]|時)/.test(title))return false;
@@ -3970,7 +3972,8 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
  let hasFullDate=false;
  for(let i=0;i<fullPatterns.length;i++){
   const pattern=fullPatterns[i];let item;
-  while((item=pattern.exec(text))){
+  // イベント名末尾が「2026-2027」など数字でも、続く日付を取りこぼさないよう空白を保った本文で照合する。
+  while((item=pattern.exec(spacedText))){
    hasFullDate=true;
    const y=Number(item[1]),m=Number(item[2]),d=Number(item[3]);
    if(valid(y,m,d)&&y===year&&m===month&&d===day)return true;
@@ -4006,6 +4009,18 @@ function venueEventEvidenceHasDate(value,dateKey,dateContext){
  if(Number(context.year)!==year||Number(context.month)!==month)return false;
  const dayOnly=new RegExp('(?:^|[^0-9])0?'+day+'日(?=$|[^0-9])');
  return dayOnly.test(text);
+}
+function isOfficialPortMesseListingUrl(value){
+ return /^https?:\/\/(?:www\.)?portmesse\.com\/events(?:[/?#]|$)/i.test(String(value||''));
+}
+function venueHasExplicitPortMesseLocationEvidence(value){
+ const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ');
+ const match=/(?:会場|開催場所|開催地|VENUE|LOCATION)\s*[:：]\s*([^|｜。;；\n]{2,100})/i.exec(text);
+ if(!match)return false;
+ const location=String(match[1]||'').trim();
+ if(/(?:ポートメッセなごや|port\s*messe\s*nagoya)/i.test(location))return true;
+ // 公式イベント一覧の会場名は展示館・全館・コンベンションセンター等の館内名称で掲載される。
+ return /^(?:全館|第[1-3]展示館|コンベンションセンター(?:ホール[A-Z])?|コンベンションセンターホール[A-Z]?|イベントホール)(?:\b|\s|$)/i.test(location);
 }
 function venueEventHasConflictingLocation(value,venue){
  const text=String(value||'').normalize('NFKC').replace(/\s+/g,' ').toLowerCase();
@@ -4066,6 +4081,10 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const extra=explicit&&typeof explicit==='object'?explicit:{};
  const tag=String(node&&node.tagName||'').toLowerCase(),className=String(node&&node.className||'');
  const text=String(node&&node.textContent||'').replace(/\s+/g,' ').trim();
+ const isPortMesse=venue==='Port Messe Nagoya'||venue==='ポートメッセなごや';
+ // Port Messe公式一覧の掲載情報は公式会場ページ自体が開催場所の根拠。
+ // 外部の主催者・出演者ページはイベント情報内に会場が明記されている場合だけ採用する。
+ if(isPortMesse&&!extra.officialVenueListing&&!venueHasExplicitPortMesseLocationEvidence(text))return null;
  if(!venueEventHasConflictingLocation(text,venue))return null;
  const links=node&&node.querySelectorAll?Array.from(node.querySelectorAll('a[href]')):[];
  const validLinks=links.filter(link=>!isVenueNavigationHref(link.getAttribute('href'))&&isVenueEventTitleCandidate(link.textContent,venue));
@@ -4175,7 +4194,8 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
   const add=(dateKey,title,node,explicitEvidence)=>{
    title=cleanTitle(title);
    if(!dateKey||!isVenueEventTitleCandidate(title,venue))return;
-   const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,{...(explicitEvidence&&typeof explicitEvidence==='object'?explicitEvidence:{}),dateContext:explicitEvidence&&explicitEvidence.dateContext||venueMonthContextForNode(node,yearMonth)});
+   const officialPortMesseListing=(venue==='Port Messe Nagoya'||venue==='ポートメッセなごや')&&isOfficialPortMesseListingUrl(sourceUrl);
+   const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue,{...(explicitEvidence&&typeof explicitEvidence==='object'?explicitEvidence:{}),sourceUrl:String(sourceUrl||''),officialVenueListing:officialPortMesseListing,dateContext:explicitEvidence&&explicitEvidence.dateContext||venueMonthContextForNode(node,yearMonth)});
    if(!evidence)return;
    const text=String(explicitEvidence&&explicitEvidence.timeText||textOf(node));
    const artistSource=String(explicitEvidence&&explicitEvidence.artistSource||(node&&node.outerHTML?node.outerHTML:text));
@@ -4373,9 +4393,9 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
       const key=dayMatch&&context.month?validDate(context.year,context.month,dayMatch[1]):(dates[0]||'');
       let title=textOf(cells[columns.title]||cells[1]);
       if(/^(?:\^|＾|〃)$/.test(title))title=lastTitle;
-      else if(title&&/^(?:利用あり|施設点検日|ホール点検日)$/.test(title))lastTitle='';
+      else if(title&&!isVenueEventTitleCandidate(title,venue))lastTitle='';
       else if(title.length>=4)lastTitle=title;
-      if(!key||title.length<4)return;
+      if(!key||!isVenueEventTitleCandidate(title,venue))return;
       add(key,title,row,{dateContext:context});
       const record=result.find(item=>item.dateKey===key&&venueEventTitleMatchScore(item.title,title)>=0.88);
       if(!record)return;
@@ -4444,7 +4464,7 @@ function venueEventTimeInfo(source,event){
  const label=(value,unpublished,listed,invalid,conflict)=>conflict?'公式情報が不一致':(value||(invalid?'時刻情報に不整合':(unpublished||!listed?'公式未掲載':'取得失敗')));
  return '開始時刻：'+label(start,times.startUnpublished,times.startListed,false,hasConflict('start'))+' ／ 終了時刻：'+label(times.end,times.endUnpublished,times.endListed,times.endInvalid,hasConflict('end'))+(times.endType==='last-admission'?'（最終入場）':'')+(hasConflict('open')?'（開場：公式情報が不一致）':(times.open?'（開場 '+times.open+'）':''));
 }
-function venueParseMultiDayHtml(html,existing,venue){
+function venueParseMultiDayHtml(html,existing,venue,sourceUrl){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
@@ -4467,6 +4487,9 @@ function venueParseMultiDayHtml(html,existing,venue){
  for(const node of nodes){
   const text=(node.textContent||'').replace(/\s+/g,' ').trim();
   if(text.length<12||text.length>1800||/アクセス|お問い合わせ|プライバシー|施設案内/i.test(text))continue;
+  const isPortMesse=venue==='Port Messe Nagoya'||venue==='ポートメッセなごや';
+  const officialPortMesseListing=isPortMesse&&isOfficialPortMesseListingUrl(sourceUrl);
+  if(isPortMesse&&!officialPortMesseListing&&!venueHasExplicitPortMesseLocationEvidence(text))continue;
   const titleNode=node.querySelector('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"]');
   const anchors=Array.from(node.querySelectorAll('a[href]')).filter(a=>!isVenueNavigationHref(a.getAttribute('href'))&&isVenueEventTitleCandidate(a.textContent,''));
   const title=String(titleNode&&titleNode.textContent||anchors.length===1&&anchors[0].textContent||'').replace(/\s+/g,' ').trim();
@@ -4494,7 +4517,7 @@ function venueParseMultiDayHtml(html,existing,venue){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
     if(existingIndex>=0){result[existingIndex].periodStart=localDateString(from);result[existingIndex].periodEnd=localDateString(to);continue;}
-    const evidence=venueEventEvidenceFromNode(key,title,node,venue||'',{method:'official-multi-day-card',dateText:text});
+    const evidence=venueEventEvidenceFromNode(key,title,node,venue||'',{method:'official-multi-day-card',dateText:text,sourceUrl:String(sourceUrl||''),officialVenueListing:officialPortMesseListing});
     if(!evidence)continue;
     seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to),evidence});
    }
@@ -5119,14 +5142,14 @@ function renderVenueEventPages(payload){
   }
   if(activePage&&activePage.html){
    try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-   events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
+   events=venueParseRegisteredVenueHtml(activePage.html,source.venue,activePage.url||source.url);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue,activePage.url||source.url);
    // 月別カレンダーや公演詳細が別ページに分かれている会場も、同じ公式会場サイトから取得した詳細ページを個別解析する。
    // 例：Niterra市民会館は入口ページに月別リンクだけがあり、開催日・催物表はリンク先に掲載される。
    (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
     if(!detail||!detail.html)return;
     let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url);
-    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
+    if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue,detail.url);
     detailEvents.forEach(candidate=>{
      const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
      if(sameIndex<0){events.push(candidate);return;}
@@ -5138,7 +5161,7 @@ function renderVenueEventPages(payload){
    });
   }else if(activePage&&activePage.text){
    pageText=activePage.text;events=[];
-   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);
+   if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue,activePage.url||source.url);
   }
   // 公式ページの取得成功とイベント抽出成功を分ける。抽出ゼロなら前回の解析可能な公式情報を残す。
   if(freshPage){
@@ -5157,12 +5180,12 @@ function renderVenueEventPages(payload){
      pageText='';
      if(activePage.html){
       try{const d=new DOMParser().parseFromString(activePage.html,'text/html');pageText=(d.body&&d.body.textContent)||'';}catch(e){}
-      events=venueParseRegisteredVenueHtml(activePage.html,source.venue);
-      if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue);
+      events=venueParseRegisteredVenueHtml(activePage.html,source.venue,activePage.url||source.url);
+      if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.html,events,source.venue,activePage.url||source.url);
       (Array.isArray(activePage.detailPages)?activePage.detailPages:[]).forEach(detail=>{
        if(!detail||!detail.html)return;
        let detailEvents=venueParseRegisteredVenueHtml(detail.html,source.venue,detail.url);
-       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue);
+       if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')detailEvents=venueParseMultiDayHtml(detail.html,detailEvents,source.venue,detail.url);
        detailEvents.forEach(candidate=>{
         const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
         if(sameIndex<0){events.push(candidate);return;}
@@ -5173,7 +5196,7 @@ function renderVenueEventPages(payload){
        });
       });
      }
-     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue);}
+     else if(activePage.text){pageText=activePage.text;events=[];if(source.venue==='Aichi Sky Expo'||source.venue==='Port Messe Nagoya')events=venueParseMultiDayHtml(activePage.text,events,source.venue,activePage.url||source.url);}
     }
    }
   }
