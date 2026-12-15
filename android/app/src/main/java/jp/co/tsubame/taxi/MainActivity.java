@@ -966,7 +966,7 @@ public class MainActivity extends Activity {
                     if(!"https".equalsIgnoreCase(nestedUrl.getProtocol()))continue;
                     if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),nestedUrl.getHost()))continue;
                     String nestedAddress=nestedUrl.toString();
-                    if(detailUrls.contains(nestedAddress)||nestedDetailReferers.containsKey(nestedAddress))continue;
+                    if(detailUrlPriorities.containsKey(nestedAddress)||nestedDetailReferers.containsKey(nestedAddress))continue;
                     nestedDetailReferers.put(nestedAddress,parentAddress);
                   }
                 }catch(Exception ignored){}
