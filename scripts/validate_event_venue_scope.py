@@ -242,7 +242,7 @@ console.log('PORTMESSE_DEBUG',JSON.stringify({
  dateInNode:venueEventEvidenceHasDate(portDebugNode.textContent,'2026-12-19',{year:2026,month:12}),
  titleScore:venueEventTitleMatchScore('MERRY ROCK PARADE 2026','MERRY ROCK PARADE 2026'),
  multiDay: 'article'==='article'&&venueEventEvidenceHasDateRange(portDebugNode.textContent,'2026-12-19'),
- evidence:venueEventEvidenceFromNode('2026-12-19','MERRY ROCK PARADE 2026',portDebugNode,'Port Messe Nagoya',{method:'official-multi-day-card',dateText:portDebugNode.textContent,officialVenueListing:true}),
+ evidence:(window.__evidenceReason=null,venueEventEvidenceFromNode('2026-12-19','MERRY ROCK PARADE 2026',portDebugNode,'Port Messe Nagoya',{method:'official-multi-day-card',dateText:portDebugNode.textContent,officialVenueListing:true})),reason:window.__evidenceReason,
  evidenceWithoutFlag:venueEventEvidenceFromNode('2026-12-19','MERRY ROCK PARADE 2026',portDebugNode,'Port Messe Nagoya',{method:'official-multi-day-card',dateText:portDebugNode.textContent}),
  allowed:venueEventDateAllowed({dateKey:'2026-12-19',title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',periodStart:'2026-12-19',periodEnd:'2026-12-20'},'Port Messe Nagoya'),
  parsed:portMesseRaw
