@@ -8,7 +8,7 @@ global.localStorage={getItem:key=>Object.prototype.hasOwnProperty.call(store,key
 const event={dateKey:'2026-12-27',venue:'Aichi Sky Expo',title:'ONE PIECEカードゲーム フラッグシップバトルEX in愛知'};
 global.EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 const eventHtml=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
-const venueMatches=[...eventHtml.matchAll(/\\{venue:'([^']+)',url:'([^']+)'\\}/g)];
+const venueMatches=[...eventHtml.matchAll(/\{venue:'([^']+)',url:'([^']+)'\}/g)];
 assert.strictEqual(venueMatches.length,9,'all nine registered venues are present in the source');
 global.NAGOYA_VENUE_SOURCES=venueMatches.map(match=>({venue:match[1],url:match[2]}));
 global.tsubameEventRecords=[Object.assign({},event,{artists:'',performers:'',open:'',start:'',end:'',openStatus:'unpublished',startStatus:'unpublished',endStatus:'unpublished'})];
