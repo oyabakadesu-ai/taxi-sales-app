@@ -4098,8 +4098,8 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const isPortMesse=venue==='Port Messe Nagoya'||venue==='ポートメッセなごや';
  // Port Messe公式一覧の掲載情報は公式会場ページ自体が開催場所の根拠。
  // 外部の主催者・出演者ページはイベント情報内に会場が明記されている場合だけ採用する。
- if(isPortMesse&&!extra.officialVenueListing&&!venueHasExplicitPortMesseLocationEvidence(text)){window.__evidenceReason='portmesse-source';return null;}
- if(!venueEventHasConflictingLocation(text,venue)){window.__evidenceReason='location-conflict';return null;}
+ if(isPortMesse&&!extra.officialVenueListing&&!venueHasExplicitPortMesseLocationEvidence(text))return null;
+ if(!venueEventHasConflictingLocation(text,venue))return null;
  const directCells=node&&node.querySelectorAll?Array.from(node.querySelectorAll(':scope > th,:scope > td')):[];
  // Table rows often place the promoter/contact link in column 3. Only column 2 is the event-title column.
  const titleScope=tag==='tr'&&directCells.length>=2&&(venue==='クロコくんホール'||venue==='Niterra日本特殊陶業市民会館')?directCells[1]:node;
@@ -4118,7 +4118,7 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  const headingCard=(tag==='li'||tag==='article')&&dateInNode&&titles.includes(title);
  const multiDayCard=extra.method==='official-multi-day-card'&&(dateInNode||dateInRange)&&(tag==='article'||tag==='tr'||semanticClass||validLinks.length===1||headingCard);
  const verified=!hasOtherTitle&&(explicitDateLink||tableRow||semanticCard||detailLinkCard||headingCard||multiDayCard);
- if(!verified){window.__evidenceReason={tag,method:extra.method,dateInNode,dateInExplicit,dateInRange,hasOtherTitle,explicitDateLink,tableRow,detailLinkCard,multiDayCard,officialVenueListing:extra.officialVenueListing,titles};return null;}
+ if(!verified)return null;
  const method=explicitDateLink?'official-date-detail-link':tableRow?'official-event-table-row':multiDayCard?'official-multi-day-card':headingCard?'official-event-card':semanticClass?'official-event-card':'official-detail-link';
  return {version:1,method,dateKey,title,verified:true,containerTag:tag,containerClass:className.slice(0,120),dateText:dateInExplicit||dateInRange?String(extra.dateText||text).slice(0,180):text.slice(0,180),href:(explicitHref||((validLinks[0]&&validLinks[0].getAttribute('href'))||'')).slice(0,300)};
 }
@@ -4537,7 +4537,7 @@ function venueParseMultiDayHtml(html,existing,venue,sourceUrl){
     const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const existingIndex=result.findIndex(x=>x.dateKey===key&&x.title===title);
     if(existingIndex>=0){result[existingIndex].periodStart=localDateString(from);result[existingIndex].periodEnd=localDateString(to);continue;}
-    const evidence=venueEventEvidenceFromNode(key,title,node,venue||'',{method:'official-multi-day-card',dateText:text,sourceUrl:String(sourceUrl||''),officialVenueListing:officialPortMesseListing});
+    const evidence=venueEventEvidenceFromNode(key,title,node,venue||'',{method:'official-multi-day-card',dateText:text,dateRangeVerified:true,sourceUrl:String(sourceUrl||''),officialVenueListing:officialPortMesseListing});
     if(!evidence)continue;
     seen.add(key+'|'+title);result.push({dateKey:key,title,label:(d.getMonth()+1)+'月'+d.getDate()+'日　'+title,periodStart:localDateString(from),periodEnd:localDateString(to),evidence});
    }
