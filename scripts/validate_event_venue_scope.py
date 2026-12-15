@@ -225,6 +225,7 @@ assert.strictEqual(venueParseMultiDayHtml(explicitPortMesseExternalFixture,[],'P
 // Port Messe organizer detail pages may link to a separate official artist page.
 const merryArtistFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
+  +'<p>2026年12月19日(土) &amp; 12月20日(日) ポートメッセなごや OPEN 9:00 START 11:00</p>'
   +'<nav><a href="#day-1219">12.19 SAT</a><a href="#day-1220">12.20 SUN</a></nav>'
   +'<section id="day-1219"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
   +'<li><a href="https://www.aimyong.net/">あいみょん</a></li><li><a href="https://www.kishidan.com/">氣志團</a></li>'
