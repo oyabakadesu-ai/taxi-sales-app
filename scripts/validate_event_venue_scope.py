@@ -375,6 +375,30 @@ assert.strictEqual(venueFindEventDetailPage(comtecSameDayDetails,{
   title:'ロージークロニクル',dateKey:'2026-12-19',venue:'COMTEC PORTBASE'
 }),comtecRosyDetail,'same-date COMTEC Rosy Chronicle event must select its own detail URL');
 
+const aichiOfficialDetail = {
+  url:'https://www.onepiece-cardgame.com/events/flagshipex-202612.html',
+  html:'<html><body><h1>フラッグシップバトルEX in愛知</h1><p>日程：2026年12月27日(日)</p><p>会場：Aichi Sky Expo 展示ホールD</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([aichiOfficialDetail],{
+  title:'フラッグシップバトルEX in愛知',dateKey:'2026-12-27',venue:'Aichi Sky Expo'
+}),aichiOfficialDetail,'Aichi Sky Expo event must match its official organizer detail by title and exact date');
+
+const crocoOfficialDetail19 = {
+  url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/detail.html?id=cG9zdDoxMzA3MA%3D%3D',
+  html:'<html><body><h1>第54回マーチングバンド全国大会</h1><p>2026 12 19 (土)</p><p>開場時間 09:30 開演時間 09:50 終演予定時間 18:45</p></body></html>'
+};
+const crocoOfficialDetail20 = {
+  url:'https://www.nespa.or.jp/sports-plaza/hall/event-schedule/detail.html?id=cG9zdDoxMzA3Mg%3D%3D',
+  html:'<html><body><h1>第54回マーチングバンド全国大会</h1><p>2026 12 20 (日)</p><p>開場時間 09:00 開演時間 09:20 終演予定時間 20:00</p></body></html>'
+};
+assert.strictEqual(venueFindEventDetailPage([crocoOfficialDetail19,crocoOfficialDetail20],{
+  title:'第54回マーチングバンド全国大会',dateKey:'2026-12-19',venue:'クロコくんホール'
+}),crocoOfficialDetail19,'Croco-kun Hall 12/19 must select its own official detail.html?id page');
+assert.strictEqual(venueFindEventDetailPage([crocoOfficialDetail19,crocoOfficialDetail20],{
+  title:'第54回マーチングバンド全国大会',dateKey:'2026-12-20',venue:'クロコくんホール'
+}),crocoOfficialDetail20,'Croco-kun Hall 12/20 must select its own official detail.html?id page');
+
+
 
 assert.strictEqual(eventTimeStatus('18:00',false,true,false),'available');
 assert.strictEqual(eventTimeStatus('',true,true,false),'unpublished',
