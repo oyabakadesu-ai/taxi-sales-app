@@ -225,13 +225,22 @@ assert.strictEqual(venueParseMultiDayHtml(explicitPortMesseExternalFixture,[],'P
 // Port Messe organizer detail pages may link to a separate official artist page.
 const merryArtistFixture = new (require('jsdom').JSDOM)(
   '<html><body><h1>MERRY ROCK PARADE 2026</h1>'
-  +'<p>2026年12月19日(土) ポートメッセなごや OPEN 9:00 START 11:00</p>'
-  +'<h2>ARTIST</h2><ul class="artist-list"><li><a href="https://www.aimyong.net/">あいみょん</a></li>'
-  +'<li><a href="https://www.kishidan.com/">氣志團</a></li></ul></body></html>');
+  +'<nav><a href="#day-1219">12.19 SAT</a><a href="#day-1220">12.20 SUN</a></nav>'
+  +'<section id="day-1219"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
+  +'<li><a href="https://www.aimyong.net/">あいみょん</a></li><li><a href="https://www.kishidan.com/">氣志團</a></li></ul></section>'
+  +'<section id="day-1220"><h2>BLESS &amp; NOEL STAGE</h2><ul class="artist-list">'
+  +'<li><a href="https://www.aooo.jp/">Aooo</a></li><li><a href="https://www.clanqueen.jp/">CLAN QUEEN</a></li></ul></section>'
+  +'</body></html>');
 const merryEvent = {title:'MERRY ROCK PARADE 2026',venue:'Port Messe Nagoya',dateKey:'2026-12-19'};
 const merryArtists = venueEventArtistNames(merryArtistFixture.serialize(),merryEvent);
-assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團'),
-  'Port Messe linked official artist page must expose performer names');
+assert(merryArtists.includes('あいみょん') && merryArtists.includes('氣志團') &&
+  !merryArtists.includes('Aooo') && !merryArtists.includes('CLAN QUEEN'),
+  'Port Messe artist page must return only performers in the 12/19 date section');
+const merryEventDay2 = {...merryEvent,dateKey:'2026-12-20'};
+const merryArtistsDay2 = venueEventArtistNames(merryArtistFixture.serialize(),merryEventDay2);
+assert(merryArtistsDay2.includes('Aooo') && merryArtistsDay2.includes('CLAN QUEEN') &&
+  !merryArtistsDay2.includes('あいみょん') && !merryArtistsDay2.includes('氣志團'),
+  'Port Messe artist page must return only performers in the 12/20 date section');
 const merryHomeFixture = new (require('jsdom').JSDOM)(
   '<html><body><nav><a>ARTIST</a><a>TICKET</a><a>ACCESS</a></nav>'
   +'<h1>MERRY ROCK PARADE 2026</h1><p>2026年12月19日(土) OPEN 9:00 START 11:00</p></body></html>');
