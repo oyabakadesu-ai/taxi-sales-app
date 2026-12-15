@@ -4989,6 +4989,38 @@ function venueEventArtistNames(source,event){
  };
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
   .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
+  // Port Messeの複数日フェスは、出演者ページ全体を読むと別日の出演者が混ざる。
+  // 日付タブが複数ある場合は、対象日タブのリンク先セクションだけを読む。
+  if(venue==='Port Messe Nagoya'&&raw.trim().startsWith('<')){
+   try{
+    const doc=new DOMParser().parseFromString(raw,'text/html');
+    const dateKey=String(event&&event.dateKey||'');
+    const dateMatch=dateKey.match(/^\d{4}-(\d{2})-(\d{2})$/);
+    const dayTabs=Array.from(doc.querySelectorAll('a[href],[data-target],[data-bs-target]')).filter(node=>
+     /^\s*\d{1,2}[./]\d{1,2}\s*(?:SAT|SUN|MON|TUE|WED|THU|FRI)?\s*$/i.test(String(node.textContent||'').replace(/\s+/g,' ').trim()));
+    if(dayTabs.length>1){
+     if(!dateMatch)return '';
+     const month=String(Number(dateMatch[1])).padStart(2,'0'),day=String(Number(dateMatch[2])).padStart(2,'0');
+     const dayTab=dayTabs.find(node=>new RegExp('^\\s*'+month+'[./]'+day+'\\b','i').test(String(node.textContent||'').replace(/\s+/g,' ').trim()));
+     if(!dayTab)return '';
+     const targetRef=dayTab.getAttribute('href')||dayTab.getAttribute('data-target')||dayTab.getAttribute('data-bs-target')||'';
+     const targetMatch=targetRef.match(/#([^?#]+)/);
+     if(!targetMatch)return '';
+     let targetId=targetMatch[1];
+     try{targetId=decodeURIComponent(targetId);}catch(e){}
+     const scope=doc.getElementById(targetId);
+     if(!scope)return '';
+     Array.from(scope.querySelectorAll('a[href]')).forEach(node=>{
+      const label=String(node.textContent||'').replace(/\s+/g,' ').trim();
+      const href=String(node.getAttribute('href')||'').trim();
+      let host='';
+      try{host=new URL(href,'https://www.merryrockparade.jp/').hostname;}catch(e){}
+      if(host&&!/(?:^|\\.)merryrockparade\\.jp$/i.test(host)&&label)add(label);
+     });
+     return found.join('、');
+    }
+   }catch(e){return '';}
+  }
    // COMTECは同じ日付の複数公演が同一ページに載ることがある。
   // ページ全体の出演者一覧を使わず、イベント名が1つだけ含まれる最小カード内に限定する。
   if(venue==='COMTEC PORTBASE'){
