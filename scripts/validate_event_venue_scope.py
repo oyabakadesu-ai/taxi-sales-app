@@ -624,7 +624,7 @@ with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixtu
     test_env = os.environ.copy()
     test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
     test_env["OFFICIAL_CROCO_HTML_FIXTURE"] = croco_fixture.name
-    subprocess.run(["node", "-e", helpers + "\\n" + tests + "\\n" + live_dom_tests], check=True, env=test_env)
+    subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
 print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
 
 # Keep this event-scope validation in the main-branch release build trigger.
