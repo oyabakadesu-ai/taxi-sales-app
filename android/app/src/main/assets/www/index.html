@@ -5019,6 +5019,14 @@ function venueEventArtistNames(source,event){
      });
      return found.join('、');
     }
+    // 日付タブがない単日ページでも、出演者リストの構造が確認できる場合だけ読む。
+    // ナビゲーションの「ARTIST」リンクだけでは出演者情報として扱わない。
+    const artistNodes=Array.from(doc.querySelectorAll('[itemprop="performer"],[data-artist],[class*="artist"] li,[class*="artist"] a,[class*="performer"] li,[class*="performer"] a'));
+    artistNodes.forEach(node=>{
+     const value=node.getAttribute('data-artist')||node.textContent||'';
+     if(value)add(String(value).split(/[、,，／\/|｜\n]+/).map(item=>item.trim()).filter(Boolean));
+    });
+    return found.join('、');
    }catch(e){return '';}
   }
    // COMTECは同じ日付の複数公演が同一ページに載ることがある。
