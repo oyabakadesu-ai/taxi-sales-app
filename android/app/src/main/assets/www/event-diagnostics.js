@@ -8,9 +8,8 @@
   function safeText(value,limit){var text=value==null?'':String(value);return text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,limit||MAX_TEXT);}
   function safeUrl(value){
     var raw=safeText(value,1500);if(!raw)return '';
-    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';parsed.hash='';
-      var keys=[];parsed.searchParams.forEach(function(v,key){if(/(?:token|auth|session|secret|email|phone|tel|user|account|key)/i.test(key))keys.push(key);});
-      keys.forEach(function(key){parsed.searchParams.delete(key);});return parsed.toString().slice(0,1500);
+    try{var parsed=new URL(raw);if(parsed.protocol!=='https:'&&parsed.protocol!=='http:')return '';if(parsed.username||parsed.password)return '';parsed.search='';parsed.hash='';
+      return parsed.toString().slice(0,1500);
     }catch(e){return '';}
   }
   function safeError(value){var text=safeText(value,MAX_TEXT);text=text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[email]');text=text.replace(/(?:\+?81[- ]?)?0\d{1,4}[- ]?\d{1,4}[- ]?\d{3,4}/g,'[phone]');text=text.replace(/https?:\/\/[^\s]+/gi,'[url]');return text.slice(0,MAX_TEXT);}
