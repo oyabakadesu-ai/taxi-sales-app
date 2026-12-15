@@ -238,7 +238,7 @@ assert.ok(portMesseDirectEvidence,'validated Port Messe range evidence must be a
 const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
-  'Port Messe official multi-day event must expand to both dated records');
+  'Port Messe official multi-day event must expand to both dated records; raw='+JSON.stringify(portMesseRaw));
 const misiaTvFixture = '<html><body><article class="event-card"><h3>12月17日（木）NHK「SONGS」にMISIA出演決定！</h3>'
  +'<p>放送：2026年12月17日（木）午後10:00～10:45 総合</p><p>出演：MISIA、大泉洋</p></article></body></html>';
 assert.strictEqual(parseVenueFixture(misiaTvFixture,'Port Messe Nagoya','https://example.test/misia-tv-announcement').length,0,
