@@ -90,7 +90,7 @@
       };
     }
     root.renderVenueEventPages=function(payload){
-      var pages=[];try{pages=JSON.parse(payload||'[]');}catch(e){pages=[];}
+      var pages=[];try{pages=JSON.parse(payload||'[]');}catch(e){pages=[];}if(!Array.isArray(pages))pages=[];
       pages.forEach(function(page){
         if(!page||!page.venue)return;
         (Array.isArray(page.httpDiagnostics)?page.httpDiagnostics:[]).forEach(function(http){
@@ -112,7 +112,11 @@
       try{var venueSources=typeof NAGOYA_VENUE_SOURCES!=='undefined'&&Array.isArray(NAGOYA_VENUE_SOURCES)?NAGOYA_VENUE_SOURCES:[];
         venueSources.forEach(function(source){var found=pages.some(function(page){return page&&page.venue===source.venue;});if(!found)record({stage:'FETCH',status:'failed',venue:source.venue,sourceKind:'venue-list',requestedUrl:source.url,decision:'取得結果が届かず。原因未特定'});});
       }catch(e){}
-      var result=originalRenderPages.apply(this,arguments);
+      var result;try{result=originalRenderPages.apply(this,arguments);}catch(renderError){
+        try{record({stage:'RENDER',status:'failed',venue:'会場一覧',sourceKind:'venue-list',errorMessage:renderError&&renderError.message,decision:'イベント一覧の画面処理で例外。会場別診断パネルを更新'});}catch(e){}
+        try{renderVenuePanels();}catch(panelError){}
+        throw renderError;
+      }
       try{
         var events=typeof tsubameEventRecords!=='undefined'&&Array.isArray(tsubameEventRecords)?tsubameEventRecords:[];
         events.forEach(function(event){
