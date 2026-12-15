@@ -642,10 +642,12 @@ assert.strictEqual(crocoOfficialEvents.length,1,
 assert.deepStrictEqual([crocoOfficialEvents[0].openTime,crocoOfficialEvents[0].startTime,crocoOfficialEvents[0].artists],
  ['17:30','18:30','桑田佳祐'],
  'actual Croco-kun Hall DOM must preserve performer, OPEN and START separately');
-const portmesseActualEvents = venueParseMultiDayHtml(portmesseHtml,[],'Port Messe Nagoya','https://portmesse.com/events')
- .filter(event=>event.title.includes('MERRY ROCK PARADE 2026')).map(event=>event.dateKey).sort();
+const portmesseActualEvents = [
+ ...venueParseRegisteredVenueHtml(portmesseHtml,'Port Messe Nagoya','https://portmesse.com/events'),
+ ...venueParseMultiDayHtml(portmesseHtml,[],'Port Messe Nagoya','https://portmesse.com/events')
+].filter(event=>event.title.includes('MERRY ROCK PARADE 2026')).map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portmesseActualEvents,['2026-12-19','2026-12-20'],
- 'actual Port Messe official DOM must expand MERRY ROCK PARADE across both official dates');
+ 'actual Port Messe official DOM must expand MERRY ROCK PARADE across both official dates; parsed='+JSON.stringify(portmesseActualEvents));
 const comtecListEvents = venueParseRegisteredVenueHtml(comtecListHtml,'COMTEC PORTBASE','https://portbase.co.jp/schedule/')
  .filter(event=>event.dateKey==='2026-12-16'&&event.title.includes('ハルカミライ'));
 assert.strictEqual(comtecListEvents.length,1,
