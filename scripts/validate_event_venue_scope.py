@@ -47,9 +47,11 @@ if "Array.isArray(activePage.detailPages)" not in renderer or "venueParseRegiste
     raise SystemExit("Official venue detail pages must also be parsed for event dates and titles")
 if "Array.isArray(activePage.detailPages)" not in renderer[renderer.find("parseFallback++"):]:
     raise SystemExit("Cached official detail pages must be reparsed when a fresh page has no usable events")
-if renderer.count("venueParseMultiDayHtml(activePage.html,events,source.venue)") < 2:
+if renderer.count("venueParseRegisteredVenueHtml(activePage.html,source.venue,activePage.url||source.url)") < 2:
+    raise SystemExit("Fresh and cached venue listing URL must reach the venue parser")
+if renderer.count("venueParseMultiDayHtml(activePage.html,events,source.venue,activePage.url||source.url)") < 2:
     raise SystemExit("Fresh and cached multi-day HTML parsing must receive its registered venue")
-if renderer.count("venueParseMultiDayHtml(activePage.text,events,source.venue)") < 2:
+if renderer.count("venueParseMultiDayHtml(activePage.text,events,source.venue,activePage.url||source.url)") < 2:
     raise SystemExit("Fresh and cached multi-day text parsing must receive its registered venue")
 if "isTrustedVenueEventRecord({...ev,evidenceVersion:3})" not in renderer:
     raise SystemExit("Event renderer must reject candidates without official evidence")
@@ -118,8 +120,16 @@ if not registry_match:
     raise SystemExit("Registered venue source array is missing from the app")
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
 cache_globals = "const EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1'; let tsubameEventRecords=[];"
+renderer_source = extract_function("renderVenueEventPages")
+if "detailFetchFailures+=detailErrors.length" not in renderer_source:
+    raise SystemExit("Sky Expo detail-page failures must be counted from failure records, not event dates")
+if "detailPageFailures" not in renderer_source or "events.length" not in renderer_source:
+    raise SystemExit("Sky Expo listed event dates and detail-page failures must remain separate")
+if "detailPageFailures" not in html or "詳細ページ取得失敗 '+detailFetchFailures+' 件" not in renderer_source:
+    raise SystemExit("Sky Expo failure count must remain separately visible in the event status")
+
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + cache_globals + "\n" + "\n".join(extract_function(name) for name in (
-    "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation",
+    "normalizeVenueEventName", "venueEventDateAllowed", "isVenueEventTitleCandidate", "isVenueNavigationHref", "venueEventHasConflictingLocation", "isOfficialPortMesseListingUrl", "venueHasExplicitPortMesseLocationEvidence",
     "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceHasDateRange",
     "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "venueMergeTimeValue",
     "localDateString", "venueParseMultiDayHtml", "isRecentVenueEventRecord",
@@ -185,12 +195,32 @@ const portMesseFixture = new (require('jsdom').JSDOM)(
   '<html><body><article class="event-card"><h3>MERRY ROCK PARADE 2026</h3>'
   +'<p>2026年12月19日～20日</p><p>会場：全館</p>'
   +'<a href="/events/merry-rock-parade">MERRY ROCK PARADE 2026</a></article></body></html>');
-const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya');
+const portMesseRaw = venueParseMultiDayHtml(portMesseFixture.serialize(),[],'Port Messe Nagoya','https://portmesse.com/events');
 
 const portMesseEvents = portMesseRaw
   .filter(event=>event.title==='MERRY ROCK PARADE 2026').map(event=>event.dateKey).sort();
 assert.deepStrictEqual(portMesseEvents,['2026-12-19','2026-12-20'],
   'Port Messe official multi-day event must expand to both dated records');
+const misiaTvFixture = '<html><body><article class="event-card"><h3>12月17日（木）NHK「SONGS」にMISIA出演決定！</h3>'
+ +'<p>放送：2026年12月17日（木）午後10:00～10:45 総合</p><p>出演：MISIA、大泉洋</p></article></body></html>';
+assert.strictEqual(parseVenueFixture(misiaTvFixture,'Port Messe Nagoya','https://www.misia.jp/news/18052').length,0,
+  'MISIA television appearance announcement without Port Messe venue must be rejected');
+const chiharuExternalFixture = '<html><body><article class="event-card"><h3>デビュー50周年記念 松山千春コンサート・ツアー2026</h3>'
+ +'<p>2026年12月17日 開場17:45 開演18:30</p><p>会場：Niterra日本特殊陶業市民会館 フォレストホール</p></article></body></html>';
+assert.strictEqual(parseVenueFixture(chiharuExternalFixture,'Port Messe Nagoya','https://columbia.jp/artist-info/chiharu/live/').length,0,
+  'Matsuyama concert at Niterra must not be assigned to Port Messe');
+const satozakiExternalFixture = '<html><body><article class="event-card"><h3>里崎ライブ納会 2026-2027</h3>'
+ +'<p>2026年12月20日 開場11:30 開演12:00</p><p>会場：東別院テラスホール 東別院会館3階</p><p>出演：里崎智也</p></article></body></html>';
+assert.strictEqual(parseVenueFixture(satozakiExternalFixture,'Port Messe Nagoya','https://www.ohigashi.net/annai/event/').length,0,
+  'Satozaki event at Higashibetsuin must not be assigned to Port Messe');
+const explicitPortMesseExternalFixture = '<html><body><article class="event-card"><h3>名古屋展示イベント</h3>'
+ +'<p>2026年12月21日</p><p>会場：ポートメッセなごや 第1展示館</p></article></body></html>';
+assert.strictEqual(parseVenueFixture(explicitPortMesseExternalFixture,'Port Messe Nagoya','https://organizer.example/events/123').length,1,
+  'External event page with explicit Port Messe venue must remain eligible');
+assert.strictEqual(venueParseMultiDayHtml(misiaTvFixture,[],'Port Messe Nagoya','https://www.misia.jp/news/18052').length,0,
+  'Port Messe multi-day parser must reject venue-less external pages too');
+assert.strictEqual(venueParseMultiDayHtml(explicitPortMesseExternalFixture,[],'Port Messe Nagoya','https://organizer.example/events/123').length,0,
+  'A single-date external event is not a multi-day record');
 
 // Port Messe organizer detail pages may link to a separate official artist page.
 const merryArtistFixture = new (require('jsdom').JSDOM)(
@@ -253,6 +283,19 @@ assert.strictEqual(niterraEvents.find(event=>event.title.includes('クロエ')).
 assert.strictEqual(niterraEvents.find(event=>event.title.includes('大地の舞')).startTime,'12:30');
 const niterraTimeOnlyFixture = new (require('jsdom').JSDOM)('<html><body><h2>2027年1月</h2><table><tr><th>開催日</th><th>催物名称</th><th>主催</th></tr><tr><td>9日(土)</td><td>①12:00②17:00</td><td>主催者</td></tr><tr><td>10日(日)</td><td>12:00</td><td>主催者</td></tr></table></body></html>');
 assert.strictEqual(parseVenueFixture(niterraTimeOnlyFixture.serialize(),'Niterra日本特殊陶業市民会館','https://nagoya-shimin.hall-info.jp/kaikan/event/2027-01.html').length,0,'Niterra time-only cells must not become event titles');
+const niterraManagementFixture = new (require('jsdom').JSDOM)(
+ '<html><body><h2>2026年12月</h2><table><tr><th>開催日</th><th>催物名称</th><th>主催</th><th>開演時間</th></tr>'
+ +'<tr><td>17日(木)</td><td>デビュー50周年記念 松山千春コンサート・ツアー2026</td><td>主催者</td><td>18:30</td></tr>'
+ +'<tr><td>18日(金)</td><td>利用あり</td><td></td><td></td></tr>'
+ +'<tr><td>19日(土)</td><td>施設利用状況</td><td></td><td></td></tr>'
+ +'<tr><td>20日(日)</td><td>施設点検日</td><td></td><td></td></tr>'
+ +'<tr><td>21日(月)</td><td>ホール点検日</td><td></td><td></td></tr>'
+ +'<tr><td>22日(火)</td><td>〃</td><td></td><td></td></tr></table></body></html>');
+const niterraManagementEvents = parseVenueFixture(niterraManagementFixture.serialize(),'Niterra日本特殊陶業市民会館','https://nagoya-shimin.hall-info.jp/kaikan/event/849.html');
+assert.strictEqual(niterraManagementEvents.length,1,'Niterra management/status rows and ditto after them must not become events');
+assert(niterraManagementEvents[0].title.includes('松山千春'),'Correct Niterra Chiharu Matsuyama concert must remain');
+assert.strictEqual(niterraManagementEvents[0].startTime,'18:30','Correct Niterra concert start time must remain');
+for(const title of ['利用あり','利用なし','施設利用状況','施設点検日','ホール点検日','点検日','休館日']) assert.strictEqual(isVenueEventTitleCandidate(title,'Niterra日本特殊陶業市民会館'),false,'Niterra management title rejected: '+title);
 
 // 9) Century Hall: generic event card must explicitly name the hall and preserve its times.
 const centuryFixture = new (require('jsdom').JSDOM)(
@@ -465,6 +508,14 @@ const officialEvents = venueParseMultiDayHtml(officialHtml, [], 'Aichi Sky Expo'
   .map(event => event.dateKey).sort();
 assert.deepStrictEqual(officialEvents, ['2026-12-12','2026-12-13'],
   'actual Aichi Sky Expo HTML DOM must yield both official M!LK dates');
+const onePieceFixture = new (require('jsdom').JSDOM)(
+ '<html><body><article class="event-card"><h3>ONE PIECEカードゲーム フラッグシップバトルEX in愛知</h3>'
+ +'<p>2026.12.27 (Sun) - 2026.12.27 (Sun)</p><p>会場 ホールD</p></article></body></html>');
+const onePieceEvents = venueParseMultiDayHtml(onePieceFixture.serialize(),[],'Aichi Sky Expo')
+ .filter(event=>event.title.includes('ONE PIECEカードゲーム')).map(event=>event.dateKey);
+assert.deepStrictEqual(onePieceEvents,['2026-12-27'],'one official Sky Expo listing day must remain one event date');
+const skyFailurePage = {venue:'Aichi Sky Expo',detailPageFailures:[{url:'/detail/a'},{url:'/detail/b'}]};
+assert.strictEqual(skyFailurePage.detailPageFailures.length,2,'two detail failures must remain a separate count from one event date');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """
 with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
