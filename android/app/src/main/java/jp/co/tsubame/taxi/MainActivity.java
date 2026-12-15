@@ -711,7 +711,9 @@ public class MainActivity extends Activity {
       if("Aichi Sky Expo".equals(venue))
         return p.matches(".*/(?:event|events|contents)/.*")||(!sameHost&&label.matches("イベント公式HPへ|イベント公式サイトへ|公式HPへ"));
       if("クロコくんホール".equals(venue))
-        return p.matches(".*/(?:event|events|concert)/.*")||(!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
+        return p.matches(".*/(?:event|events|concert)/.*")||
+          (sameHost&&p.matches(".*/event-schedule/detail\\.html/?")&&query!=null&&query.matches("(?i).*(?:^|&)id=[^&]+.*"))||
+          (!sameHost&&label.length()>=4&&!label.matches("(?i)(share|more|read more|詳細|こちら|公式サイト|お問い合わせ)"));
       return sameHost&&p.matches(".*/(?:event|events|detail|schedule|performance|concert|show)/.+");
     }
     private String extractBalancedVenueElement(String html,int start,String tag){
