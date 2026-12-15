@@ -52,7 +52,7 @@
     if(!rows.length)return heading+'<p class="muted">このイベントの診断記録はまだありません。次回の公式情報取得後に記録されます。</p></details>';
     var body=rows.map(function(row){
       var meta=[labelStage(row.stage),labelStatus(row.status),row.eventKey?'イベント単位':'会場共通'];if(row.failureStage)meta.push(row.failureStage);if(row.pageRole)meta.push(row.pageRole);if(row.httpStatus)meta.push('HTTP '+row.httpStatus);if(row.elapsedMs!=null)meta.push(row.elapsedMs+'ms');
-      var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a></div>':'';
+      var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a><div>URL：'+escapeHtml(row.requestedUrl)+'</div>'+(row.refererUrl?'<div>参照元：'+escapeHtml(row.refererUrl)+'</div>':'')+'</div>':'';
       var values=Object.keys(row.extractedFields||{}).map(function(key){return escapeHtml(key)+'：'+escapeHtml(row.extractedFields[key]);}).join(' ／ ');
       return '<li style="margin:8px 0"><b>'+escapeHtml(meta.join(' ／ '))+'</b><div class="muted">'+escapeHtml(row.recordedAt)+(row.errorMessage?' ／ '+escapeHtml(row.errorMessage):'')+'</div>'+(row.decision?'<div class="muted">判定：'+escapeHtml(row.decision)+'</div>':'')+(values?'<div class="muted">抽出：'+values+'</div>':'')+link+'</li>';
     }).join('');
