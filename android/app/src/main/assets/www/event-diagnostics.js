@@ -19,7 +19,7 @@
   function readAll(){try{var parsed=JSON.parse(root.localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(parsed)?parsed:[];}catch(e){return [];}}
   function normalizeRecord(input){
     input=input||{};var stage=String(input.stage||'unknown').toUpperCase(),status=String(input.status||'unknown').toLowerCase();
-    var record={schemaVersion:1,id:safeText(input.id||makeId(),64),runId:safeText(input.runId,64),recordedAt:safeText(input.recordedAt||nowIso(),40),
+    var record={schemaVersion:1,id:safeText(input.id||makeId(),64),runId:safeText(input.runId,64),recordedAt:safeText(input.recordedAt||nowIso(),40),failureStage:safeText(input.failureStage,80),pageRole:safeText(input.pageRole,80),detailPageCandidates:Number.isFinite(Number(input.detailPageCandidates))?Math.max(0,Math.round(Number(input.detailPageCandidates))):null,detailPageFetched:Number.isFinite(Number(input.detailPageFetched))?Math.max(0,Math.round(Number(input.detailPageFetched))):null,
       stage:ALLOWED_STAGES[stage]?stage:'CLASSIFY',status:ALLOWED_STATUSES[status]?status:'unknown',venue:safeText(input.venue,80),
       eventKey:safeText(input.eventKey,240),eventTitle:safeText(input.eventTitle,160),dateKey:safeText(input.dateKey,10),sourceKind:safeText(input.sourceKind,32),
       requestedUrl:safeUrl(input.requestedUrl||input.url),refererUrl:safeUrl(input.refererUrl||input.referer),
@@ -47,11 +47,11 @@
   function labelStage(stage){return({FETCH:'ページ取得',DETAIL_QUEUE:'詳細取得待ち',BODY_PARSE:'本文解析',CLASSIFY:'項目の分類',RECONCILE:'情報の照合',CACHE_SAVE:'端末内保存',RENDER:'画面表示'})[stage]||'診断';}
   function labelStatus(status){return({success:'成功',partial:'一部成功',failed:'失敗',unpublished:'公式未掲載',conflict:'情報の競合',unknown:'未確認',skipped:'対象外'})[status]||'未確認';}
   function renderPanel(event){
-    var rows=getForEvent(event,30),failed=rows.filter(function(row){return row.status==='failed'||row.status==='conflict';}).length;
+    var rows=getForEvent(event,30),failed=rows.filter(function(row){return row.status==='failed'||row.status==='conflict'||row.status==='partial'||row.status==='unknown';}).length;
     var heading='<details class="event-diagnostic-panel" style="margin-top:10px;border:1px solid #dce4e9;border-radius:9px;padding:9px;background:#f8fafb"><summary style="cursor:pointer;font-weight:700">取得・読み取り診断（'+rows.length+'件／要確認 '+failed+'件）</summary>';
     if(!rows.length)return heading+'<p class="muted">このイベントの診断記録はまだありません。次回の公式情報取得後に記録されます。</p></details>';
     var body=rows.map(function(row){
-      var meta=[labelStage(row.stage),labelStatus(row.status),row.eventKey?'イベント単位':'会場共通'];if(row.httpStatus)meta.push('HTTP '+row.httpStatus);if(row.elapsedMs!=null)meta.push(row.elapsedMs+'ms');
+      var meta=[labelStage(row.stage),labelStatus(row.status),row.eventKey?'イベント単位':'会場共通'];if(row.failureStage)meta.push(row.failureStage);if(row.pageRole)meta.push(row.pageRole);if(row.httpStatus)meta.push('HTTP '+row.httpStatus);if(row.elapsedMs!=null)meta.push(row.elapsedMs+'ms');
       var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a></div>':'';
       var values=Object.keys(row.extractedFields||{}).map(function(key){return escapeHtml(key)+'：'+escapeHtml(row.extractedFields[key]);}).join(' ／ ');
       return '<li style="margin:8px 0"><b>'+escapeHtml(meta.join(' ／ '))+'</b><div class="muted">'+escapeHtml(row.recordedAt)+(row.errorMessage?' ／ '+escapeHtml(row.errorMessage):'')+'</div>'+(row.decision?'<div class="muted">判定：'+escapeHtml(row.decision)+'</div>':'')+(values?'<div class="muted">抽出：'+values+'</div>':'')+link+'</li>';
@@ -73,11 +73,11 @@
       var pages=[];try{pages=JSON.parse(payload||'[]');}catch(e){pages=[];}
       pages.forEach(function(page){
         if(!page||!page.venue)return;var hasBody=!!(page.html||page.text);
-        record({stage:'FETCH',status:hasBody?'success':'failed',venue:page.venue,sourceKind:'venue-list',requestedUrl:page.url,errorMessage:page.error||'',decision:hasBody?'会場一覧ページの本文を取得':'会場一覧ページの本文を取得できず。原因未特定'});
+        record({stage:'FETCH',status:hasBody?'success':'failed',venue:page.venue,sourceKind:'venue-list',requestedUrl:page.url,errorMessage:page.error||'',detailPageCandidates:page.detailPageCandidates,detailPageFetched:page.detailPageFetched,decision:hasBody?'会場一覧ページの本文を取得。詳細ページ候補 '+Number(page.detailPageCandidates||0)+'件／取得 '+Number(page.detailPageFetched||0)+'件／失敗 '+(Array.isArray(page.detailPageFailures)?page.detailPageFailures.length:0)+'件':'会場一覧ページの本文を取得できず。原因未特定'});
         (Array.isArray(page.detailPageFailures)?page.detailPageFailures:[]).forEach(function(failure){
           record({stage:failure.failureStage==='詳細取得の処理待ち'?'DETAIL_QUEUE':'FETCH',status:'failed',venue:page.venue,sourceKind:'detail',
             requestedUrl:failure.requestedUrl||failure.url,refererUrl:failure.referer,httpStatus:failure.httpStatus,elapsedMs:failure.elapsedMs,
-            attempts:failure.attempts,errorCode:failure.errorType,errorMessage:failure.error,decision:failure.errorType||'原因未特定'});
+            attempts:failure.attempts,errorCode:failure.errorType,errorMessage:failure.error,failureStage:failure.failureStage,pageRole:failure.pageRole,decision:failure.errorType||'原因未特定'});
         });
       });
       try{var venueSources=typeof NAGOYA_VENUE_SOURCES!=='undefined'&&Array.isArray(NAGOYA_VENUE_SOURCES)?NAGOYA_VENUE_SOURCES:[];
