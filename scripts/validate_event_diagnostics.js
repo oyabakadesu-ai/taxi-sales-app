@@ -33,7 +33,7 @@ rows=diag.getForEvent(event,100);
 assert(rows.some(row=>row.fetchState==='HTTP_403'&&row.httpStatus===403)&&rows.some(row=>row.fetchState==='HTTP_429'&&row.httpStatus===429),'HTTP 403 and HTTP 429 remain distinct');
 assert(httpRow.responseHeaders['content-type']==='text/html'&&!httpRow.responseHeaders['set-cookie'],'only allowlisted response headers persisted');
 assert(rows.some(row=>row.requestedUrl==='https://example.com/event?id=detail-123&ym=202612'),'sensitive query values are removed while non-sensitive query context is retained');
-assert(httpRow.requestedUrl==='https://example.com/event?ym=202612'&&httpRow.finalUrl==='https://example.com/event','official event URLs retain required non-sensitive context and strip credentials');
+assert(httpRow.requestedUrl==='https://example.com/event?id=detail-123&ym=202612'&&httpRow.finalUrl==='https://example.com/event','official event URLs retain required non-sensitive context and strip credentials');
 diag.record({stage:'BODY_PARSE',status:'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:diag.eventKey(event),error:'test@example.com 090-1234-5678 https://example.com/?token=abc'});
 rows=diag.getForEvent(event,100);
 const error=rows.find(row=>row.stage==='BODY_PARSE');
