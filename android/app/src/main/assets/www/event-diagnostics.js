@@ -48,13 +48,14 @@
   function recordMany(items){try{var records=prune(readAll(),Date.now());(Array.isArray(items)?items:[]).forEach(function(item){records.push(normalizeRecord(item));});return saveAll(records);}catch(e){return {ok:false,reason:'diagnostic_record_error'};}}
   function eventKey(event){event=event||{};return [safeText(event.dateKey,10),safeText(event.venue,80),safeText(event.title,160)].join('|');}
   function getForEvent(event,limit){var key=eventKey(event);var rows=prune(readAll(),Date.now()).filter(function(item){return item.eventKey===key||(!item.eventKey&&item.venue===safeText(event.venue,80)&&(!item.dateKey||item.dateKey===safeText(event.dateKey,10)));});return rows.slice(-(limit||30)).reverse();}
+  function getForVenue(venue,limit){var name=safeText(venue,80);var rows=prune(readAll(),Date.now()).filter(function(item){return item.venue===name&&!item.eventKey;});return rows.slice(-(limit||30)).reverse();}
   function escapeHtml(value){return String(value==null?'':value).replace(/[&<>"']/g,function(ch){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch];});}
   function labelStage(stage){return({FETCH:'ページ取得',DETAIL_QUEUE:'詳細取得待ち',BODY_PARSE:'本文解析',CLASSIFY:'項目の分類',RECONCILE:'情報の照合',CACHE_SAVE:'端末内保存',RENDER:'画面表示'})[stage]||'診断';}
   function labelStatus(status){return({success:'成功',partial:'一部成功',failed:'失敗',unpublished:'公式未掲載',conflict:'情報の競合',unknown:'未確認',skipped:'対象外'})[status]||'未確認';}
-  function renderPanel(event){
-    var rows=getForEvent(event,30),failed=rows.filter(function(row){return row.status==='failed'||row.status==='conflict'||row.status==='partial'||row.status==='unknown';}).length;
-    var heading='<details class="event-diagnostic-panel" style="margin-top:10px;border:1px solid #dce4e9;border-radius:9px;padding:9px;background:#f8fafb"><summary style="cursor:pointer;font-weight:700">取得・読み取り診断（'+rows.length+'件／要確認 '+failed+'件）</summary>';
-    if(!rows.length)return heading+'<p class="muted">このイベントの診断記録はまだありません。次回の公式情報取得後に記録されます。</p></details>';
+  function renderRows(rows,summary,emptyMessage){
+    var failed=rows.filter(function(row){return row.status==='failed'||row.status==='conflict'||row.status==='partial'||row.status==='unknown';}).length;
+    var heading='<details class="event-diagnostic-panel" style="margin-top:10px;border:1px solid #dce4e9;border-radius:9px;padding:9px;background:#f8fafb"><summary style="cursor:pointer;font-weight:700">'+escapeHtml(summary)+'（'+rows.length+'件／要確認 '+failed+'件）</summary>';
+    if(!rows.length)return heading+'<p class="muted">'+escapeHtml(emptyMessage)+'</p></details>';
     var body=rows.map(function(row){
       var meta=[labelStage(row.stage),labelStatus(row.status),row.eventKey?'イベント単位':'会場共通'];if(row.failureStage)meta.push(row.failureStage);if(row.pageRole)meta.push(row.pageRole);if(row.httpStatus)meta.push('HTTP '+row.httpStatus);if(row.elapsedMs!=null)meta.push(row.elapsedMs+'ms');
       var link=row.requestedUrl?'<div class="muted" style="overflow-wrap:anywhere"><a href="#" data-url="'+escapeHtml(row.requestedUrl)+'" onclick="openVenueEventSource(this.dataset.url);return false">取得元を開く</a><div>URL：'+escapeHtml(row.requestedUrl)+'</div>'+(row.finalUrl&&row.finalUrl!==row.requestedUrl?'<div>最終URL：'+escapeHtml(row.finalUrl)+'</div>':'')+(row.refererUrl?'<div>参照元：'+escapeHtml(row.refererUrl)+'</div>':'')+'</div>':'';
@@ -68,6 +69,14 @@
       return '<li style="margin:8px 0"><b>'+escapeHtml(meta.join(' ／ '))+'</b><div class="muted">'+escapeHtml(row.recordedAt)+(row.errorMessage?' ／ '+escapeHtml(row.errorMessage):'')+'</div>'+(row.decision?'<div class="muted">判定：'+escapeHtml(row.decision)+'</div>':'')+net+title+challenge+excerpt+redirects+(headers?'<div class="muted">応答ヘッダー：'+headers+'</div>':'')+(values?'<div class="muted">抽出：'+values+'</div>':'')+link+'</li>';
     }).join('');
     return heading+'<ol style="padding-left:20px;margin:8px 0">'+body+'</ol><p class="muted">診断記録はこの端末内だけに保存されます。</p></details>';
+  }
+  function renderPanel(event){return renderRows(getForEvent(event,30),'取得・読み取り診断','このイベントの診断記録はまだありません。次回の公式情報取得後に記録されます。');}
+  function renderVenuePanel(venue){return renderRows(getForVenue(venue,30),'会場別取得診断：'+venue,'この会場の診断記録はまだありません。次回の公式情報取得後に記録されます。');}
+  function renderVenuePanels(){
+    var host=root.document&&root.document.getElementById('eventVenueDiagnosticsList');if(!host)return;
+    var sources=typeof NAGOYA_VENUE_SOURCES!=='undefined'&&Array.isArray(NAGOYA_VENUE_SOURCES)?NAGOYA_VENUE_SOURCES:[];
+    if(!sources.length){host.innerHTML='<p class="muted">会場一覧を確認できません。</p>';return;}
+    host.innerHTML=sources.map(function(source){return renderVenuePanel(source.venue);}).join('');
   }
   function install(){
     if(root.__TSUBAME_EVENT_DIAGNOSTICS_INSTALLED)return true;
@@ -119,6 +128,7 @@
           record({stage:'CACHE_SAVE',status:cacheOk?'success':'failed',venue:event.venue,dateKey:event.dateKey,eventTitle:event.title,eventKey:eventKey(event),cacheResult:cacheOk?'saved':'not_confirmed',decision:cacheOk?'端末内イベント記録を確認':'保存を確認できず。原因未特定'});
         });
       }catch(e){}
+      try{renderVenuePanels();}catch(e){}
       return result;
     };
     root.toggleEventCalendarDetail=function(button,event){
@@ -136,6 +146,6 @@
   }
   function clear(){try{root.localStorage.removeItem(STORAGE_KEY);return true;}catch(e){return false;}}
   root.TsubameEventDiagnostics={version:1,limits:{maxRecords:MAX_RECORDS,maxBytes:MAX_BYTES,maxAgeDays:30},record:record,recordMany:recordMany,
-    getForEvent:getForEvent,eventKey:eventKey,renderPanel:renderPanel,install:install,clear:clear,storageKey:STORAGE_KEY};
+    getForEvent:getForEvent,getForVenue:getForVenue,eventKey:eventKey,renderPanel:renderPanel,renderVenuePanel:renderVenuePanel,renderVenuePanels:renderVenuePanels,install:install,clear:clear,storageKey:STORAGE_KEY};
   install();
 }(window));
