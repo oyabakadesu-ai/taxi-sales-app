@@ -4,7 +4,7 @@ const store={};
 global.window=global;
 global.localStorage={getItem:key=>Object.prototype.hasOwnProperty.call(store,key)?store[key]:null,setItem:(key,value)=>{store[key]=String(value);},removeItem:key=>{delete store[key];}};
 const event={dateKey:'2026-12-27',venue:'Aichi Sky Expo',title:'ONE PIECEカードゲーム フラッグシップバトルEX in愛知'};
-global.EVENT_CALENDAR_STORAGE_KEY='tsubame_event_calendar_v1';
+global.EVENT_CALENDAR_STORAGE_KEY='tsubameEventRecordsV1';
 global.tsubameEventRecords=[Object.assign({},event,{artists:'',performers:'',open:'',start:'',end:'',openStatus:'unpublished',startStatus:'unpublished',endStatus:'unpublished'})];
 store[global.EVENT_CALENDAR_STORAGE_KEY]=JSON.stringify(global.tsubameEventRecords);
 global.eventTimeLabel=(item,key)=>item[key]||'公式未掲載';
