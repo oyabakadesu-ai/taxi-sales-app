@@ -4100,15 +4100,18 @@ function venueEventEvidenceFromNode(dateKey,title,node,venue,explicit){
  // 外部の主催者・出演者ページはイベント情報内に会場が明記されている場合だけ採用する。
  if(isPortMesse&&!extra.officialVenueListing&&!venueHasExplicitPortMesseLocationEvidence(text))return null;
  if(!venueEventHasConflictingLocation(text,venue))return null;
- const links=node&&node.querySelectorAll?Array.from(node.querySelectorAll('a[href]')):[];
+ const directCells=node&&node.querySelectorAll?Array.from(node.querySelectorAll(':scope > th,:scope > td')):[];
+ // Table rows often place the promoter/contact link in column 3. Only column 2 is the event-title column.
+ const titleScope=tag==='tr'&&directCells.length>=2?directCells[1]:node;
+ const links=titleScope&&titleScope.querySelectorAll?Array.from(titleScope.querySelectorAll('a[href]')):[];
  const validLinks=links.filter(link=>!isVenueNavigationHref(link.getAttribute('href'))&&isVenueEventTitleCandidate(link.textContent,venue));
- const titleNodes=node&&node.querySelectorAll?Array.from(node.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
+ const titleNodes=titleScope&&titleScope.querySelectorAll?Array.from(titleScope.querySelectorAll('h1,h2,h3,h4,h5,[itemprop="name"],[class*="title"],[class*="name"],a[href]')):[];
  const titles=[...new Set(titleNodes.map(el=>String(el.textContent||'').replace(/\s+/g,' ').trim()).filter(value=>isVenueEventTitleCandidate(value,venue)))];
  const hasOtherTitle=titles.some(value=>value!==title&&venueEventTitleMatchScore(value,title)<0.85);
- const dateInNode=venueEventEvidenceHasDate(text,dateKey,extra.dateContext),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey,extra.dateContext),dateInRange=extra.method==='official-multi-day-card'&&venueEventEvidenceHasDateRange(extra.dateText||text,dateKey);
+ const dateInNode=venueEventEvidenceHasDate(text,dateKey,extra.dateContext),dateInExplicit=venueEventEvidenceHasDate(extra.dateText,dateKey,extra.dateContext),dateInRange=extra.method==='official-multi-day-card'&&venueEventEvidenceHasDateRange(extra.dateText||text);
  const explicitHref=String(extra.href||'').trim();
  const explicitDateLink=extra.method==='official-date-detail-link'&&dateInExplicit&&!!explicitHref&&!isVenueNavigationHref(explicitHref);
- const cells=node&&node.querySelectorAll?node.querySelectorAll(':scope > th,:scope > td').length:0;
+ const cells=directCells.length;
  const semanticClass=/(?:event|schedule|performance|program|concert|live|公演|催事)/i.test(className+' '+String(node&&node.getAttribute&&node.getAttribute('data-type')||''));
  const tableRow=tag==='tr'&&cells>=2&&dateInNode,semanticCard=semanticClass&&dateInNode,detailLinkCard=dateInNode&&validLinks.length===1;
  // 公式一覧は日付・見出し・外部公式HPリンクを別々に配置する場合がある。
