@@ -49,8 +49,8 @@ assert(rows.some(row=>row.sourceKind==='official-http'&&row.httpStatus===200&&ro
 assert(rows.some(row=>row.stage==='CACHE_SAVE'&&row.status==='success'),'matching current event payload is confirmed in local cache');
 assert(rows.some(row=>row.stage==='CACHE_SAVE'&&row.sourceKind==='official-source-cache'&&row.status==='success'),'matching current official source page is confirmed in source cache');
 global.tsubameEventRecords=[Object.assign({},global.tsubameEventRecords[0],{start:'10:30',verifiedAt:new Date().toISOString()})];
-store['tsubame_nagoya_venue_events_v1']=JSON.stringify([{venue:event.venue,url:'https://example.com/list',html:'<html>old</html>',text:'',detailPages:[],savedAt:new Date(Date.now()-10*60*1000).toISOString()}]);
-global.renderVenueEventPages(JSON.stringify([{venue:event.venue,url:'https://example.com/list',html:'<html>new</html>',text:'',detailPages:[]}]));
+store['tsubame_nagoya_venue_events_v1']=JSON.stringify([{venue:event.venue,url:'https://example.com/list',html:'<html>ok</html>',text:'',detailPages:[{url:'https://example.com/detail',html:'<html>old detail</html>'}],savedAt:new Date().toISOString()}]);
+global.renderVenueEventPages(JSON.stringify([{venue:event.venue,url:'https://example.com/list',html:'<html>ok</html>',text:'',detailPages:[{url:'https://example.com/detail',html:'<html>new detail</html>'}]}]));
 rows=diag.getForEvent(event,100);
 const latestCacheCheck=rows.find(row=>row.stage==='CACHE_SAVE');
 assert(latestCacheCheck&&latestCacheCheck.status==='failed','old same-key cache record must not be reported as a successful save for changed event data');
