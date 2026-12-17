@@ -8,5 +8,7 @@
   "boundarySource": "ESRIジャパン 全国市区町村界データ（国土地理院資料を基に作成）",
   "historicalStationCount": 237,
   "historicalGuidewayBusCount": 9,
-  "comparisonStationCount": 228
+  "comparisonStationCount": 228,
+  "baselineCsvSha256": "8cb826874787a9d60cee6dfbbe0ff62fff4ed71188db69f63a6bf63031953db3",
+  "baselineGzipSha256": "a7fdc52c9817acd359c9ce4d871b86fddcaa14c5328e16c411dfbcd1238fad89"
 }
