@@ -12,6 +12,7 @@ on:
     paths:
       - 'android/**'
       - 'scripts/**'
+      - '.github/workflows/**'
   pull_request:
     branches:
       - main
@@ -53,6 +54,22 @@ jobs:
         run: python3 scripts/validate_android_release.py
       - name: Test Android release version auto-increment
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Generate and validate offline station data
+        run: |
+          python3 scripts/build_station_data.py
+          python3 scripts/build_area_railway_inventory.py
+          python3 scripts/build_area_subway_inventory.py
+          python3 scripts/validate_station_data.py
+          node --check android/app/src/main/assets/www/station-data.js
+          node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
+          node --check android/app/src/main/assets/www/area-subway-stations.generated.js
+      - name: Upload station comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-data-validation-report
+          path: build/station-comparison.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
@@ -406,6 +423,9 @@ jobs:
         timeout-minutes: 20
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
+      - name: Verify station assets in signed release APK
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: python3 scripts/validate_station_data.py android/app/build/outputs/apk/release/app-release.apk
       - name: Verify signed release APK package, version, and certificate
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
