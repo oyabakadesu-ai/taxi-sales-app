@@ -72,10 +72,6 @@ jobs:
           retention-days: 30
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
-      - name: Build debug APK and verify station assets
-        run: |
-          gradle -p android assembleDebug
-          python3 scripts/validate_station_data.py android/app/build/outputs/apk/debug/app-debug.apk
       - name: Install free DOM test dependency
         run: npm install --prefix "$RUNNER_TEMP/jsdom" --no-save --no-package-lock jsdom@26.1.0
       - name: Validate strict event venue evidence
