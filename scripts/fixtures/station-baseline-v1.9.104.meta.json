@@ -1,0 +1,12 @@
+{
+  "releaseTag": "v1.9.104",
+  "releaseCommit": "27436a4a237407d99d19f1e400c26e48726d547c",
+  "releaseAsset": "tsubame-taxi.apk",
+  "apkSha256": "be72da93a5a9e50203b15fa67fd4df5806d8850af2d576dcd98169d887ae43ff",
+  "stationDataSha256": "69af1f2ec399f3a7571735addb136545a2e4d771755ca52e16330d39dae7e987",
+  "source": "国土交通省 国土数値情報 鉄道データ（N02）2025年版 / ESRIジャパン駅位置データ",
+  "boundarySource": "ESRIジャパン 全国市区町村界データ2022（ArcGIS FeatureServer）",
+  "historicalStationCount": 237,
+  "historicalGuidewayBusCount": 9,
+  "comparisonStationCount": 228
+}
