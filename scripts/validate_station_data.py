@@ -58,21 +58,35 @@ def main():
     subway=load_assignment(WWW/"area-subway-stations.generated.js","TSUBAME_AREA_SUBWAY_STATIONS")
     operators=railway.get("operators")
     if not isinstance(operators,list) or not operators: raise RuntimeError("Railway inventory has no operators")
+    source_records={(x["operator"],x["network"],x["name"]) for x in stations}
+    railway_records=set()
     railway_names=set()
     for operator in operators:
-        name=str(operator.get("name") or "")
-        if GUIDEWAY in name: raise RuntimeError("Guideway Bus found in railway inventory")
-        for line in operator.get("lines") or []: railway_names.update(str(x) for x in line.get("stations") or [])
-    source_names={x["name"] for x in stations}
-    if railway_names!=source_names: raise RuntimeError("Railway inventory does not match station source names")
+        operator_name=str(operator.get("name") or "")
+        if GUIDEWAY in operator_name: raise RuntimeError("Guideway Bus found in railway inventory")
+        for line in operator.get("lines") or []:
+            line_name=str(line.get("name") or "")
+            for station_name in line.get("stations") or []:
+                station_name=str(station_name)
+                railway_names.add(station_name)
+                railway_records.add((operator_name,line_name,station_name))
+    if railway_records!=source_records:
+        missing=source_records-railway_records
+        extra=railway_records-source_records
+        raise RuntimeError("Railway inventory operator/line/station mismatch: missing="+repr(sorted(missing))+" extra="+repr(sorted(extra)))
     lines=subway.get("lines")
     if not isinstance(lines,dict) or not lines: raise RuntimeError("Subway inventory has no lines")
     if sum(len(x) for x in lines.values())!=subway.get("stationRecordCount"):
         raise RuntimeError("Subway stationRecordCount mismatch")
     for line,records in lines.items():
         for item in records:
-            if not str(item.get("name") or "").strip(): raise RuntimeError(f"Blank subway station in {line}")
-            if GUIDEWAY in str(item.get("operator") or ""): raise RuntimeError("Guideway Bus found in subway inventory")
+            name=str(item.get("name") or "").strip()
+            operator=str(item.get("operator") or "").strip()
+            network=str(item.get("network") or "").strip()
+            if not name: raise RuntimeError(f"Blank subway station in {line}")
+            if GUIDEWAY in operator: raise RuntimeError("Guideway Bus found in subway inventory")
+            if (operator,network,name) not in source_records or line not in network:
+                raise RuntimeError(f"Subway inventory station is not in source station data: {line}/{name}")
 
     report={"municipalityCount":len(area_names),"areaPolygonCount":len(areas),"stationRecordCount":len(stations),
         "railwayOperatorCount":len(operators),"railwayUniqueStationNames":len(railway_names),
