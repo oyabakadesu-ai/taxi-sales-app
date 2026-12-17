@@ -125,6 +125,14 @@ class HistoricalBaselineTests(unittest.TestCase):
         self.assertEqual(len(self.railway),228)
         self.assertEqual(self.meta["comparisonStationCount"],228)
 
+    def test_historical_station_names_and_line_fields(self):
+        names={x["name"] for x in self.historical}
+        self.assertIn("新清洲",names)
+        self.assertIn("愛・地球博記念公園",names)
+        for name in ("清洲","陶磁資料館南","八草"):
+            self.assertNotIn(name,names)
+        self.assertTrue(all(x["network"]==x["line"] for x in self.historical))
+
     def test_all_228_historical_railway_records_match(self):
         report=compare_with_baseline(self.railway)
         self.assertEqual(report["matched"],228)
