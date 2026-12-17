@@ -9,6 +9,6 @@
   "historicalStationCount": 237,
   "historicalGuidewayBusCount": 9,
   "comparisonStationCount": 228,
-  "baselineCsvSha256": "8cb826874787a9d60cee6dfbbe0ff62fff4ed71188db69f63a6bf63031953db3",
-  "baselineGzipSha256": "a7fdc52c9817acd359c9ce4d871b86fddcaa14c5328e16c411dfbcd1238fad89"
+  "baselineCsvSha256": "2a24b2a03c1e09bb43d28492699e03e89fef46b59a2e94e9779649470b13db96",
+  "baselineGzipSha256": "9ffed8bcc7e6ae4acd01a9910ba87134fb96a19e2fac67bcdd09f4cfdb5609ff"
 }
