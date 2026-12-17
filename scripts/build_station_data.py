@@ -187,17 +187,17 @@ def compare_with_baseline(stations,baseline_path=BASELINE):
     moved=[]
     matched=0
     for old in railway:
-        key=(old["name"],old["operator"],old["network"])
+        key=(old["name"],old["operator"],old["network"],old["line"])
         candidates=current.get(key,[])
         if not candidates:
-            missing.append({"name":old["name"],"operator":old["operator"],"network":old["network"]})
+            missing.append({"name":old["name"],"operator":old["operator"],"network":old["network"],"line":old["line"]})
             continue
         nearest=min(candidates,key=lambda x:station_distance_m(old,x))
         candidates.remove(nearest)
         distance=station_distance_m(old,nearest)
         matched+=1
-        if distance>MAX_DRIFT_M: moved.append({"name":old["name"],"operator":old["operator"],"network":old["network"],"distanceMeters":round(distance,2)})
-    added=[{"name":x["name"],"operator":x["operator"],"network":x["network"],"lat":x["lat"],"lon":x["lon"]} for values in current.values() for x in values]
+        if distance>MAX_DRIFT_M: moved.append({"name":old["name"],"operator":old["operator"],"network":old["network"],"line":old["line"],"distanceMeters":round(distance,2)})
+    added=[{"name":x["name"],"operator":x["operator"],"network":x["network"],"line":x["line"],"lat":x["lat"],"lon":x["lon"]} for values in current.values() for x in values]
     report={"baselineTag":meta["releaseTag"],"historicalRecords":len(historical),"historicalGuidewayBusExcluded":bus,
         "baselineRailwayRecords":len(railway),"matched":matched,"missing":missing,"coordinateDriftOver50m":moved,
         "added":added,"coordinateToleranceMeters":MAX_DRIFT_M}
