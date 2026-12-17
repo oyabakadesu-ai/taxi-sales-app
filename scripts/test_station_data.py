@@ -133,7 +133,7 @@ class HistoricalBaselineTests(unittest.TestCase):
         self.assertEqual(report["added"],[])
 
     def test_new_record_is_reported(self):
-        current=self.railway+[{"name":"追加駅","operator":"テスト鉄道","network":"テスト線","lat":35,"lon":137}]
+        current=self.railway+[{"name":"追加駅","operator":"テスト鉄道","network":"テスト線","line":"テスト線","lat":35,"lon":137}]
         self.assertEqual(len(compare_with_baseline(current)["added"]),1)
 
     def test_missing_historical_record_fails(self):
