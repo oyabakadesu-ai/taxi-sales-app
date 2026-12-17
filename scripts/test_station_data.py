@@ -90,6 +90,14 @@ class StationTests(unittest.TestCase):
         self.assertEqual([x["name"] for x in records],["鉄道駅"])
         self.assertEqual(stats["excludedGuidewayBusCount"],1)
 
+    def test_same_station_and_operator_on_different_lines_are_preserved(self):
+        records,_=build_station_records(
+            [station("金山","名古屋市","4号線名城線"),
+             station("金山","名古屋市","2号線名港線")],
+            [{"name":"test","rings":[RING]}])
+        self.assertEqual(len(records),2)
+        self.assertEqual({x["network"] for x in records},{"4号線名城線","2号線名港線"})
+
     def test_in_area_missing_fields_fails(self):
         bad={"attributes":{"N02_005":"駅名"},"geometry":{"x":137,"y":35}}
         with self.assertRaisesRegex(RuntimeError,"incomplete"):
