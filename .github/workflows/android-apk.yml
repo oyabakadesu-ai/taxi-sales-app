@@ -12,6 +12,7 @@ on:
     paths:
       - 'android/**'
       - 'scripts/**'
+      - '.github/workflows/**'
   pull_request:
     branches:
       - main
@@ -62,6 +63,13 @@ jobs:
           node --check android/app/src/main/assets/www/station-data.js
           node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
           node --check android/app/src/main/assets/www/area-subway-stations.generated.js
+      - name: Upload station comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-data-validation-report
+          path: build/station-comparison.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Build debug APK and verify station assets
