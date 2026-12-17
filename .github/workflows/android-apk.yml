@@ -53,8 +53,21 @@ jobs:
         run: python3 scripts/validate_android_release.py
       - name: Test Android release version auto-increment
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Generate and validate offline station data
+        run: |
+          python3 scripts/build_station_data.py
+          python3 scripts/build_area_railway_inventory.py
+          python3 scripts/build_area_subway_inventory.py
+          python3 scripts/validate_station_data.py
+          node --check android/app/src/main/assets/www/station-data.js
+          node --check android/app/src/main/assets/www/area-railway-inventory.generated.js
+          node --check android/app/src/main/assets/www/area-subway-stations.generated.js
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
+      - name: Build debug APK and verify station assets
+        run: |
+          gradle -p android assembleDebug
+          python3 scripts/validate_station_data.py android/app/build/outputs/apk/debug/app-debug.apk
       - name: Install free DOM test dependency
         run: npm install --prefix "$RUNNER_TEMP/jsdom" --no-save --no-package-lock jsdom@26.1.0
       - name: Validate strict event venue evidence
@@ -406,6 +419,9 @@ jobs:
         timeout-minutes: 20
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
+      - name: Verify station assets in signed release APK
+        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: python3 scripts/validate_station_data.py android/app/build/outputs/apk/release/app-release.apk
       - name: Verify signed release APK package, version, and certificate
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
