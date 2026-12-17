@@ -4,6 +4,7 @@ import base64
 import csv
 import datetime as dt
 import gzip
+import hashlib
 import io
 import json
 import math
@@ -169,7 +170,10 @@ def station_distance_m(a,b):
 def compare_with_baseline(stations,baseline_path=BASELINE):
     meta=json.loads(BASELINE_META.read_text(encoding="utf-8"))
     compressed=base64.b64decode(Path(baseline_path).read_text(encoding="ascii"))
-    csv_text=gzip.decompress(compressed).decode("utf-8")
+    csv_bytes=gzip.decompress(compressed)
+    if hashlib.sha256(csv_bytes).hexdigest()!=meta.get("baselineCsvSha256") or hashlib.sha256(compressed).hexdigest()!=meta.get("baselineGzipSha256"):
+        raise RuntimeError("Historical station baseline fixture hash mismatch")
+    csv_text=csv_bytes.decode("utf-8")
     historical=list(csv.DictReader(io.StringIO(csv_text)))
     for x in historical:
         x["lat"]=float(x["lat"]); x["lon"]=float(x["lon"])
