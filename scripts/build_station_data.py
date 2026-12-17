@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build validated offline railway-station and taxi-service-area assets from ArcGIS."""
+import base64
 import csv
 import datetime as dt
 import gzip
+import io
 import json
 import math
 import urllib.parse
@@ -14,7 +16,7 @@ STATIONS = BASE + "/wlVTGRSYTzAbjjiC/arcgis/rest/services/RailwayStationPoint/Fe
 MUNICIPALITIES = BASE + "/wlVTGRSYTzAbjjiC/ArcGIS/rest/services/" + urllib.parse.quote("全国市区町村界データ2022") + "/FeatureServer/0/query"
 ALLOWED = {"名古屋市","清須市","北名古屋市","津島市","愛西市","弥富市","あま市","蟹江町","瀬戸市","尾張旭市","豊明市","日進市","長久手市","東郷町","豊山町","大治町","飛島村"}
 OUT = Path("android/app/src/main/assets/www/station-data.js")
-BASELINE = Path("scripts/fixtures/station-baseline-v1.9.104.csv.gz")
+BASELINE = Path("scripts/fixtures/station-baseline-v1.9.104.csv.gz.b64")
 BASELINE_META = Path("scripts/fixtures/station-baseline-v1.9.104.meta.json")
 EXPECTED = {"新清洲","愛・地球博記念公園"}
 FORBIDDEN = {"清洲","清洲駅","陶磁資料館南","八草"}
@@ -166,8 +168,9 @@ def station_distance_m(a,b):
 
 def compare_with_baseline(stations,baseline_path=BASELINE):
     meta=json.loads(BASELINE_META.read_text(encoding="utf-8"))
-    with gzip.open(baseline_path,"rt",encoding="utf-8",newline="") as f:
-        historical=list(csv.DictReader(f))
+    compressed=base64.b64decode(Path(baseline_path).read_text(encoding="ascii"))
+    csv_text=gzip.decompress(compressed).decode("utf-8")
+    historical=list(csv.DictReader(io.StringIO(csv_text)))
     for x in historical:
         x["lat"]=float(x["lat"]); x["lon"]=float(x["lon"])
     bus=sum(GUIDEWAY in x["operator"] for x in historical)
