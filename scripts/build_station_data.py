@@ -182,7 +182,7 @@ def compare_with_baseline(stations,baseline_path=BASELINE):
     if (len(historical),bus,len(railway),meta.get("historicalStationCount"),meta.get("historicalGuidewayBusCount"),meta.get("comparisonStationCount"))!=(237,9,228,237,9,228):
         raise RuntimeError("Historical v1.9.104 baseline integrity check failed")
     current={}
-    for x in stations: current.setdefault((x["name"],x["operator"],x["network"]),[]).append(x)
+    for x in stations: current.setdefault((x["name"],x["operator"],x["network"],x["line"]),[]).append(x)
     missing=[]
     moved=[]
     matched=0
