@@ -383,22 +383,22 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
-      - name: Verify printed detail OCR segmentation mode
+      - name: Verify on-device ML Kit OCR path
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          # Require a real JavaScript declaration at the start of a code line.
-          # A plain substring check also matched declarations swallowed by comments.
-          declaration = re.compile(r"^\s*const modes=type==='detail'\?\['4'\]:type==='handwritten'\?\['11','6','4'\]:type==='sales'\?\['6','4'\]:\['6','4','11'\];\s*$", re.M)
+          declaration = re.compile(r"^\s*const attempts=type==='detail'\?1:type==='handwritten'\?3:type==='sales'\?2:3;\s*$", re.M)
           if not declaration.search(source):
-              raise SystemExit("Printed detail OCR modes must be an executable declaration, not comment text")
-          if r"\n  const modes=" in source:
-              raise SystemExit("Escaped newline before OCR modes declaration is not allowed")
+              raise SystemExit("OCR must use the expected bounded native ML Kit attempt counts")
+          if "worker=await createNativeMlKitWorker();" not in source:
+              raise SystemExit("Normal OCR must use the Android on-device ML Kit bridge")
           if "const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']" not in source:
               raise SystemExit("Printed detail OCR should keep one original image pass")
-          print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
+          if "Tesseract.createWorker" in source or "tessdata.projectnaptha.com" in source:
+              raise SystemExit("External Tesseract OCR loading must remain removed")
+          print("Native ML Kit OCR path, bounded attempts, and single detail image pass validated")
           PY
       - name: Check release signing credentials
         id: signing_status
