@@ -313,12 +313,6 @@ async function readFixedCoordinateField(worker, canvas, fieldName) {
   // 端末内ML Kitで各座標領域を1回だけ読み取る。重複した同一結果を多数決に使わない。
   const pageModes = ['native'];
   for (const psm of pageModes) {
-    await worker.setParameters({
-      tessedit_pageseg_mode: psm,
-      preserve_interword_spaces: '1',
-      user_defined_dpi: '400',
-      tessedit_char_whitelist: whitelist
-    });
     const result = await worker.recognize(crop);
     const raw = String(result?.data?.text || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
     if (field.format === 'index_integer') {

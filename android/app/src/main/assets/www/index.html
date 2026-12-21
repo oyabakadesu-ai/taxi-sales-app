@@ -1610,7 +1610,6 @@ async function readDetailHeaderDate(worker,imageUrl){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
   for(const psm of ['native']){
-   await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789/.-'});
    const result=await worker.recognize(crop);
    const raw=normalizeOcrDigits(result?.data?.text||'');
    // 右隣の社員番号が日付に連結されるOCR結果（26/11/296359）も許容する。
@@ -1774,8 +1773,8 @@ async function readReportPhoto(){
   ocrStage='端末内OCRエンジン起動';
   status.textContent='端末内AI（ML Kit）を起動しています…';
   worker=await createNativeMlKitWorker();
-  // 印字明細は表形式の列を維持しやすいPSM 4を優先。実写真でPSM 6より行・金額の抽出が良好だった。
-  const modes=type==='detail'?['4']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
+  // 書類種類ごとに、原画像と補正画像の読み取り回数を制限する。
+  const attempts=type==='detail'?1:type==='handwritten'?3:type==='sales'?2:3;
   const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']:['original','contrast','binary'];
   let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
   ocrCandidateResults=[];
@@ -1802,8 +1801,8 @@ async function readReportPhoto(){
    return hits>=3&&item.confidence>=72;
   }
   async function runOne(languageLabel,attempt){
-   await worker.setParameters({tessedit_pageseg_mode:modes[attempt],preserve_interword_spaces:'1',user_defined_dpi:'300'});
-   status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/'+modes.length;
+   
+   status.textContent='帳票を読み取り中… '+languageLabel+' '+(attempt+1)+'/'+attempts;
    const sourceCanvas=await getCanvas(attempt);
    const result=await worker.recognize(sourceCanvas);
    const candidate=(result?.data?.text||'').trim();
@@ -1835,7 +1834,7 @@ async function readReportPhoto(){
     try{
      status.textContent='明細の傾きを補正して再読み取りしています…';
      const correctedCanvas=createDeskewedOcrCanvas(await getCanvas(0),skew);
-     await worker.setParameters({tessedit_pageseg_mode:modes[0],preserve_interword_spaces:'1',user_defined_dpi:'300'});
+     
      const correctedResult=await worker.recognize(correctedCanvas);
      const correctedText=(correctedResult?.data?.text||'').trim();
      const correctedConfidence=Number(correctedResult?.data?.confidence||0);
@@ -1868,14 +1867,14 @@ async function readReportPhoto(){
    const hasCore=!!extractDocDate(recognized)&&!!findLabeledTime(recognized,[/始業/,/出庫/,/出発/,/勤務開始/])&&!!findLabeledTime(recognized,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
    if(hasCore)complete=true;
   }else if(!complete){
-   for(let attempt=1;attempt<modes.length;attempt++){
+   for(let attempt=1;attempt<attempts;attempt++){
     const item=await runOne('日本語＋英数字',attempt);
     if(isGoodEnough(item)){complete=true;break;}
    }
   }
   if(!complete && type!=='sales' && type!=='detail'){
    await worker.reinitialize('jpn');
-   for(let attempt=0;attempt<modes.length;attempt++){
+   for(let attempt=0;attempt<attempts;attempt++){
     const item=await runOne('日本語専用',attempt);
     if(type==='detail'){
      const best=ocrCandidateResults.slice().sort((a,b)=>b.score-a.score)[0];
