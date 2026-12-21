@@ -2,7 +2,7 @@
 <!-- Android 1.9.229 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.275 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.276 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -5968,10 +5968,13 @@ async function assistantRefreshCurrentAdvice(){
  if(!el||!document.getElementById('currentAdvice'))return;
  if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}
  if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';renderEventAssistantAdvice();return}
- window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,getSavedDocuments());
+ const documents=getSavedDocuments(),assyst=window.TSUBAME_ASSYST,snapshot=assyst&&typeof assyst.snapshot==='function'?assyst.snapshot():null;
+ const advice=assyst&&typeof assyst.buildAdvice==='function'?assyst.buildAdvice({dailyReports:snapshot&&snapshot.history||[],events:snapshot&&snapshot.events||[],stations:snapshot&&snapshot.stations||[]}):null;
+ const eligibleIds=snapshot&&Array.isArray(snapshot.eligibleDocumentIds)?snapshot.eligibleDocumentIds:[];
+ window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,documents,advice,eligibleIds);
  renderEventAssistantAdvice();
 }
-async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
+async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){const snapshot=window.TSUBAME_ASSYST&&window.TSUBAME_ASSYST.snapshot?window.TSUBAME_ASSYST.snapshot():null;window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null,snapshot&&snapshot.eligibleDocumentIds||[]);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}const snapshot=window.TSUBAME_ASSYST&&window.TSUBAME_ASSYST.snapshot?window.TSUBAME_ASSYST.snapshot():null;window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside,snapshot&&snapshot.eligibleDocumentIds||[]);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
