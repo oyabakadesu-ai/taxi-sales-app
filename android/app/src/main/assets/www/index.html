@@ -1458,7 +1458,7 @@ async function createNativeMlKitWorker(){
    try{const parsed=JSON.parse(response);if(typeof parsed.text==='string')text=parsed.text;if(Array.isArray(parsed.words))words=parsed.words}
    catch(error){console.warn('Native OCR geometry payload invalid',error)}
   }
-  return {data:{text:String(text||''),words,confidence:85}};
+  return {data:{text:String(text||''),words}};
  }
  return {recognize,terminate:async()=>{terminated=true}};
 }
@@ -1474,7 +1474,7 @@ function selectOcrVariant(){
  if(Number.isInteger(n)&&ocrCandidateResults[n]){
   document.getElementById('ocrText').value=ocrCandidateResults[n].text;
   currentOcrGeometryData=ocrCandidateResults[n].data||null;
-  document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'（参考精度 '+ocrCandidateResults[n].confidence+'%）。原本と照合してください。';
+  document.getElementById('ocrStatus').textContent='選択した読み取り方式：'+ocrCandidateResults[n].label+'。原本と照合してください。';
   currentDocumentData=null;saveOcrDraft();
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  }
@@ -1789,7 +1789,7 @@ async function readReportPhoto(){
     const end=findLabeledTime(item.text,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
     return hasEnoughSalesOcrCoverage(hasDate,start,end,item.confidence,hits);
    }
-   return hits>=3&&item.confidence>=72;
+   return hits>=3;
   }
   async function runOne(languageLabel,attempt){
    
@@ -2020,7 +2020,7 @@ async function readReportPhoto(){
   // 印字金額・回数の確定値は固定座標OCRのみを使い、本文は日付・時刻の補助と確認用に残す。
   ocrStage='読み取り結果の整理';
   const variant=document.getElementById('ocrVariant'),variantLabel=document.getElementById('ocrVariantLabel');
-  variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'（'+x.confidence+'%）</option>').join('');
+  variant.innerHTML='<option value="">自動選択した結果</option>'+ocrCandidateResults.map((x,i)=>'<option value="'+i+'">'+x.label+'</option>').join('');
   variant.style.display=ocrCandidateResults.length>1?'':'none';
   variantLabel.style.display=ocrCandidateResults.length>1?'':'none';
   document.getElementById('ocrText').value=recognized;
@@ -2029,11 +2029,11 @@ async function readReportPhoto(){
   currentOcrGeometryData=bestOcrData;
   confidence=Math.round(confidence||0);
   status.textContent=(type==='handwritten'
-   ?(recognized?'手書き裏面のOCR候補を取得しました（参考精度 '+confidence+'%）。丸数字・金額・配車記号は原本と照合してください。':'手書き裏面の文字を十分に認識できませんでした。写真原本は保存されます。')
+   ?(recognized?'手書き裏面のOCR候補を取得しました。丸数字・金額・配車記号は原本と照合してください。':'手書き裏面の文字を十分に認識できませんでした。写真原本は保存されます。')
    :type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length
     ?'印字欄の固定座標読み取り完了。'
     :recognized
-    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（参考精度 '+confidence+'%・'+ocrCandidateResults.length+'回）。原本と照合してください。')
+    ?(hasMojibake(recognized)?'文字化けを検出しました。'+ocrCandidateResults.length+'種類の結果を切り替えて確認できます。':'読み取り完了（'+ocrCandidateResults.length+'回）。原本と照合してください。')
     :'帳票を十分に読み取れませんでした。写真を確認してください。');
   const coordinateSummary=['date','start_time','end_time','operating_count','uncollected_revenue','cash_revenue','total_revenue','salary_revenue']
    .filter(k=>currentOcrCoordinateValues[k]!==undefined).map(k=>k+': '+currentOcrCoordinateValues[k]).join(' / ');
