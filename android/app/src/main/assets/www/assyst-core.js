@@ -16,6 +16,12 @@ function rowAmount(row){
  if(!row||typeof row!=='object')return null;
  const direct=amount(row.fare??row.amount??row.total);
  if(direct!==null)return direct;
+ const candidates=Array.isArray(row.amounts)?row.amounts:(Array.isArray(row.amountCandidates)?row.amountCandidates:[]);
+ const unique=[...new Set(candidates.map(amount).filter(v=>v!==null&&v>0))];
+ if(unique.length===1)return unique[0];
+ const textCandidates=String(row.amountText||'').match(/[0-9０-９][0-9０-９,，円¥￥\s]*/g)||[];
+ const textValues=[...new Set(textCandidates.map(amount).filter(v=>v!==null&&v>0))];
+ if(textValues.length===1)return textValues[0];
  const keys=['cash','ticket','card'];
  if(!keys.every(k=>amount(row[k])!==null))return null;
  const n=keys.reduce((sum,k)=>sum+amount(row[k]),0);
@@ -36,6 +42,14 @@ function reconcileDailyReport(documents){
  const chosen={};types.forEach(type=>{const matches=docs.filter(d=>d.type===type);chosen[type]=matches.length===1?matches[0]:null;});
  const issues=[],evidence=[],dates={};
  types.forEach(type=>{const d=chosen[type];if(!d){issues.push({code:'PHOTO_'+type.toUpperCase()+'_COUNT',status:docs.some(x=>x.type===type)?'conflict':'missing',message:docs.some(x=>x.type===type)?type+'写真が複数あります':type+'写真がありません'});return;}dates[type]=dateOf(d);evidence.push({type,id:d.id??null,date:dates[type],readStatus:d.readStatus||d.ocrStatus||'unknown',savedAt:d.savedAt||null,source:'taxiSalesDocumentsV1',root:'documents['+docs.indexOf(d)+']'});});
+ if(!dates.handwritten&&chosen.handwritten&&chosen.detail&&String(chosen.handwritten.pairedDetailId||'')===String(chosen.detail.id||'')){
+  const paired=compareAmounts(rowsOf(chosen.detail),rowsOf(chosen.handwritten));
+  if(paired.compared>=5&&paired.ratio>=0.8&&dates.detail){
+   dates.handwritten=dates.detail;
+   const item=evidence.find(x=>x.type==='handwritten');
+   if(item){item.date=dates.detail;item.dateDerivedFrom='paired printed detail';item.datePairing={matched:paired.matched,compared:paired.compared,ratio:paired.ratio};}
+  }
+ }
  const knownDates=Object.entries(dates).filter(([,v])=>v);
  if(knownDates.length>1&&new Set(knownDates.map(([,v])=>v)).size>1)issues.push({code:'WORK_DATE_MISMATCH',status:'conflict',message:'3枚の日付が一致しません。自動統合しません。',dates});
  if(knownDates.length<3)issues.push({code:'WORK_DATE_INCOMPLETE',status:'unknown',message:'3枚すべての日付を確認できません。'});
