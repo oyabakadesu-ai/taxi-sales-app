@@ -190,7 +190,7 @@ function create(options){
    const day=new Date(report.workDate+'T12:00:00');
    if(Number.isNaN(day.getTime())||day.getDay()!==weekday)return;
    const matching=(Array.isArray(report.trips)?report.trips:[]).filter(trip=>{
-    const m=String(trip.boardTime||'').match(/^(\\d{1,2})[:：](\\d{2})$/);
+    const m=String(trip.boardTime||'').match(/^(\d{1,2})[:：](\d{2})$/);
     return m&&Number(m[1])>=slotStart&&Number(m[1])<slotEnd&&trip.boardPlace;
    });
    if(matching.length)matchingDates.add(report.workDate);
