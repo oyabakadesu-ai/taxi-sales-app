@@ -247,6 +247,10 @@ if(root.document){
     const wrappedSave=function(documents){
      const result=originalSave.apply(this,arguments);
      instance.connect();
+     try{
+      if(typeof root.assistantRefreshCurrentAdvice==='function')root.assistantRefreshCurrentAdvice();
+      if(typeof root.assistantRefreshHistoricalSpots==='function')root.assistantRefreshHistoricalSpots();
+     }catch(e){}
      return result;
     };
     wrappedSave.__assystWrapped=true;root.setSavedDocuments=wrappedSave;
