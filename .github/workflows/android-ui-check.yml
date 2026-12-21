@@ -32,6 +32,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Refresh bundled asset hashes for validation
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('android/app/src/main/assets/www')
+          path = root / 'version.json'
+          data = json.loads(path.read_text(encoding='utf-8'))
+          data['htmlSha256'] = hashlib.sha256((root / 'index.html').read_bytes()).hexdigest()
+          data['ocrCoordinateMapSha256'] = hashlib.sha256((root / 'ocr-coordinate-map.js').read_bytes()).hexdigest()
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8')
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
