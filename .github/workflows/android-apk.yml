@@ -243,10 +243,10 @@ jobs:
             throw new Error("Missing date must not pass OCR coverage");
           if(hasEnoughSalesOcrCoverage(true,"","16:21",78,4))
             throw new Error("Missing start time must not pass OCR coverage");
-          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",40,4))
-            throw new Error("Low confidence must trigger fallback");
-          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",78,2))
+          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,2))
             throw new Error("Insufficient heading coverage must trigger fallback");
+          if(!hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,3))
+            throw new Error("Required printed fields must not depend on unavailable ML Kit confidence");
           console.log("Sales OCR coverage tests passed: handwritten dispatch is not a fallback prerequisite");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
