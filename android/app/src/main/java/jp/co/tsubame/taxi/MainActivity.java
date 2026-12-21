@@ -1752,14 +1752,21 @@ public class MainActivity extends Activity {
               payload.put("imageWidth",imageWidth);
               payload.put("imageHeight",imageHeight);
               org.json.JSONArray words=new org.json.JSONArray();
+              int blockNumber=0;
               for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks()) {
+                blockNumber++;
+                int lineNumber=0;
                 for(com.google.mlkit.vision.text.Text.Line line:block.getLines()) {
+                  lineNumber++;
                   for(com.google.mlkit.vision.text.Text.Element element:line.getElements()) {
                     android.graphics.Rect box=element.getBoundingBox();
                     if(box==null)continue;
                     org.json.JSONObject word=new org.json.JSONObject();
                     word.put("text",element.getText());
                     word.put("confidence",100);
+                    word.put("block_num",blockNumber);
+                    word.put("par_num",1);
+                    word.put("line_num",lineNumber);
                     word.put("bbox",new org.json.JSONObject()
                       .put("x0",box.left).put("y0",box.top)
                       .put("x1",box.right).put("y1",box.bottom));
