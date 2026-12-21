@@ -13,7 +13,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Environment;
 import android.content.pm.PackageInfo;
-import androidx.core.content.FileProvider;
 import android.webkit.*;
 import android.location.Location;
 import android.location.LocationListener;
@@ -73,7 +72,6 @@ public class MainActivity extends Activity {
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
-    web.addJavascriptInterface(new ShareBridge(), "AndroidShareBridge");
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
@@ -1905,38 +1903,6 @@ public class MainActivity extends Activity {
           startActivityForResult(create,CREATE_BACKUP_FILE);
         }catch(Exception e){pendingBackupJson=null;showUpdateStatus("保存先を開けませんでした: "+e.getMessage());}
       });
-    }
-  }
-
-  private class ShareBridge {
-    @JavascriptInterface public void shareImages(String payload) {
-      try {
-        org.json.JSONArray items=new org.json.JSONArray(payload);
-        if(items.length()<1 || items.length()>9) throw new IllegalArgumentException("共有できるファイルは1〜9件です");
-        File dir=new File(getCacheDir(),"shared");
-        if(!dir.exists() && !dir.mkdirs()) throw new IOException("共有用フォルダを作成できません");
-        File[] old=dir.listFiles(); if(old!=null) for(File f:old) try{f.delete();}catch(Exception ignored){}
-        java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
-        long total=0;
-        for(int i=0;i<items.length();i++){
-          org.json.JSONObject item=items.getJSONObject(i); String encoded=item.getString("data");
-          total+=encoded.length();
-          if(encoded.length()>28000000 || total>56000000) throw new IllegalArgumentException("ファイルの合計サイズが大きすぎます");
-          byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
-          if(bytes.length==0 || bytes.length>20*1024*1024) throw new IllegalArgumentException("ファイルサイズが上限を超えています");
-          String name=item.optString("name","report_"+(i+1)+".dat").replaceAll("[^a-zA-Z0-9._-]","_");
-          if(name.length()>100) name=name.substring(name.length()-100);
-          File out=new File(dir,String.format(java.util.Locale.US,"%02d_%s",i+1,name));
-          try(FileOutputStream stream=new FileOutputStream(out)){stream.write(bytes);stream.flush();}
-          uris.add(FileProvider.getUriForFile(MainActivity.this,getPackageName()+".fileprovider",out));
-        }
-        Intent send=new Intent(Intent.ACTION_SEND_MULTIPLE); send.setType("*/*");
-        send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris);
-        send.putExtra(Intent.EXTRA_TEXT,"添付したタクシー日報を日付・帳票種類ごとに読み取り、読めない値は推測せずnullにしてください。回答の最後にJSONコードブロックを1つ付けてください。同じ営業日の複数帳票はdocuments配列にまとめてください。営業日報はtype=sales、date、startTime、endTime、operatingCount、landingCount、dispatch、totalRevenue、salesを出力してください。営業明細はtype=detail、date、rows配列を出力してください。各行にはlineNo、boardTime、alightTime、duration、boardPlace、alightPlace、distance、dispatchLabel、cash、ticket、card、fare、isCancelledを含めてください。現収+チケット+カードまたはプリペイドを各行のfareにしてください。配車区分はつばめ、Uber、GO、DiDi、S.RIDE、迎を区別してください。");
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if(android.os.Build.VERSION.SDK_INT>=16){ android.content.ClipData clip=android.content.ClipData.newUri(getContentResolver(),"日報データ",uris.get(0)); for(int i=1;i<uris.size();i++) clip.addItem(new android.content.ClipData.Item(uris.get(i))); send.setClipData(clip); }
-        runOnUiThread(() -> { try{startActivity(Intent.createChooser(send,"日報データを共有"));}catch(Exception e){Toast.makeText(MainActivity.this,"共有画面を開けませんでした",Toast.LENGTH_LONG).show();} });
-      } catch(Exception e) { runOnUiThread(() -> Toast.makeText(MainActivity.this,"ファイルの共有に失敗しました："+e.getMessage(),Toast.LENGTH_LONG).show()); }
     }
   }
 

@@ -52,5 +52,30 @@
   if(words.length>1&&words[0]&&words[0]===words[1])words.splice(1,1);
   return words.join(' ').trim();
  }
- root.TSUBAME_INFORMATION_READER={classifyTemporalLabel,reconcileTemporalCandidates,decodeEventDisplayText,cleanEventDisplayTitle};
+ const legacy={classifyTemporalLabel,reconcileTemporalCandidates,decodeEventDisplayText,cleanEventDisplayTitle};
+
+ function normalizeText(value){return decodeEventDisplayText(value).normalize('NFKC').replace(/[\\s　]+/g,' ').trim();}
+ function normalizeClock(value){
+  const raw=normalizeText(value),match=raw.match(/^(\\d{1,2})\\s*[:：時]\\s*(\\d{1,2})\\s*(?:分)?$/);
+  if(!match)return raw;
+  const hour=Number(match[1]),minute=Number(match[2]);
+  if(hour>23||minute>59)return raw;
+  return String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
+ }
+ function read(input){
+  const records=Array.isArray(input)?input:(input&&Array.isArray(input.candidates)?input.candidates:[]);
+  const kinds=['date','open','start','end','lastAdmission'],fields={};
+  for(const kind of kinds)fields[kind]=reconcileTemporalCandidates(records,kind,value=>
+   ['open','start','end','lastAdmission'].includes(kind)?normalizeClock(value):normalizeText(value));
+  const statuses=kinds.map(kind=>fields[kind].status);
+  const status=statuses.includes('conflict')?'conflict':statuses.includes('confirmed')?'partial':statuses.includes('unpublished')?'unpublished':'missing';
+  const sources=[...new Set(records.filter(x=>x&&typeof x==='object'&&typeof x.source==='string'&&x.source.trim()).map(x=>x.source.trim()))];
+  const unclassified=records.filter(x=>!x||typeof x!=='object'||classifyTemporalLabel(x.label||x.type).type==='unknown');
+  return {version:2,status,fields,sources,unclassified};
+ }
+ const v2={version:2,normalizeText,normalizeClock,classifyLabel:classifyTemporalLabel,reconcile:reconcileTemporalCandidates,read,readEvent:read};
+
+ legacy.v2=v2;
+ root.TSUBAME_INFORMATION_READER=legacy;
+ root.TSUBAME_INFORMATION_READER_V2=v2;
 })(typeof window!=='undefined'?window:globalThis);
