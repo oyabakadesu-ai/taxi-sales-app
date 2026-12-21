@@ -20,6 +20,9 @@ for value in (
     if value not in html:
         raise SystemExit(f"Missing WebView/local OCR hardening: {value}")
 
+if "confidence:85" in html or "参考精度" in html:
+    raise SystemExit("ML Kit does not expose numeric confidence; do not display fabricated OCR accuracy")
+
 for value in (
     "Tesseract",
     "tessdata.projectnaptha.com",
