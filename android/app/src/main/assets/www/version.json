@@ -1,9 +1,9 @@
 {
-  "version": "1.9.276",
-  "versionName": "1.9.276",
-  "versionCode": 362,
+  "version": "1.9.277",
+  "versionName": "1.9.277",
+  "versionCode": 363,
   "updatedAt": "2026-12-21",
-  "releaseNotes": "アッシーの日報日別照合・履歴重複防止・分析適格性の接続を改善。",
-  "htmlSha256": "6b5bdbd81e58ab99c65b531502ecbce9524bf87a50a130340250b6a895c4c6e2",
+  "releaseNotes": "アッシーの日報日別照合・履歴重複防止・営業助言の画面更新を改善。",
+  "htmlSha256": "be3b682320f6c4c6878d50c65f7c56e4b355c4098204f83ddb4d22427c772f0f",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
