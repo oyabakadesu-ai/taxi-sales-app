@@ -126,7 +126,7 @@ function create(options){
  function connect(){
   let docs=[];
   try{if(typeof opts.getDocuments==='function')docs=opts.getDocuments();else if(typeof root.getSavedDocuments==='function')docs=root.getSavedDocuments();}catch(e){return {ok:false,error:'日報データ取得失敗：'+String(e&&e.message||e)};}
-  const daily=ingestDocuments(docs,{source:'taxiSalesDocumentsV1',evidenceLocation:'getSavedDocuments()'});
+  const daily=docs.length?ingestDocuments(docs,{source:'taxiSalesDocumentsV1',evidenceLocation:'getSavedDocuments()'}):{ok:true,skipped:true,reason:'保存済み日報はまだありません'};
   try{
    const events=JSON.parse(storage&&storage.getItem('tsubameEventRecordsV1')||'[]');
    if(Array.isArray(events))setEvents(events,{source:'tsubameEventRecordsV1',checkedAt:now()});
@@ -147,14 +147,23 @@ if(root.document){
    const instance=create({storage:root.localStorage||null,getDocuments:()=>typeof root.getSavedDocuments==='function'?root.getSavedDocuments():[]});
    root.TSUBAME_ASSYST=instance;
    instance.connect();
-   const original=root.renderVenueEventPages;
-   if(typeof original==='function'&&!original.__assystWrapped){
-    const wrapped=function(payload){
-     const result=original.apply(this,arguments);
+   const originalEvents=root.renderVenueEventPages;
+   if(typeof originalEvents==='function'&&!originalEvents.__assystWrapped){
+    const wrappedEvents=function(payload){
+     const result=originalEvents.apply(this,arguments);
      try{const events=JSON.parse(root.localStorage.getItem('tsubameEventRecordsV1')||'[]');if(Array.isArray(events))instance.setEvents(events,{source:'tsubameEventRecordsV1',checkedAt:now()});}catch(e){}
      return result;
     };
-    wrapped.__assystWrapped=true;root.renderVenueEventPages=wrapped;
+    wrappedEvents.__assystWrapped=true;root.renderVenueEventPages=wrappedEvents;
+   }
+   const originalSave=root.setSavedDocuments;
+   if(typeof originalSave==='function'&&!originalSave.__assystWrapped){
+    const wrappedSave=function(documents){
+     const result=originalSave.apply(this,arguments);
+     instance.connect();
+     return result;
+    };
+    wrappedSave.__assystWrapped=true;root.setSavedDocuments=wrappedSave;
    }
   }catch(e){root.TSUBAME_ASSYST_INIT_ERROR=String(e&&e.message||e);}
  };
