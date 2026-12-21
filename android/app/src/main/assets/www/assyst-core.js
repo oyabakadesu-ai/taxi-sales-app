@@ -117,8 +117,10 @@ function create(options){
  }
  function buildAdvice(input){
   const x=input||{},history=Array.isArray(x.dailyReports)?x.dailyReports:[],events=Array.isArray(x.events)?x.events:[],stations=Array.isArray(x.stations)?x.stations:[];
-  const verifiedEvents=events.filter(e=>e&&e.evidence&&e.evidence.verified===true&&Number(e.evidenceVersion)===3);
-  const verifiedStations=stations.filter(s=>s&&s.name&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&s.status!=='unknown');
+  const eventRows=events.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source}:item);
+  const stationRows=stations.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source}:item);
+  const verifiedEvents=eventRows.filter(e=>e&&((e._assystStatus==='confirmed')||(e.evidence&&e.evidence.verified===true&&Number(e.evidenceVersion)===3)));
+  const verifiedStations=stationRows.filter(s=>s&&s.name&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&s._assystStatus!=='unknown');
   const validReports=history.filter(d=>d&&d.analysisEligible===true&&d.workDate);
   if(validReports.length<2)return {status:'insufficient',confidence:'判断不可',place:'',time:'',reason:'照合済みの日報実績が不足しています。',cautions:['イベントや駅の存在だけで需要を予測しません。'],evidence:[]};
   return {status:'insufficient',confidence:'低',place:'',time:'',reason:'実績とイベント・駅情報を同じ曜日・時間帯・場所で比較する材料がまだ不足しています。',cautions:['現時点では営業場所・時間を断定しません。'],evidence:validReports.map(d=>({date:d.workDate,source:'daily-report-reconciliation'})).concat(verifiedEvents.slice(0,5).map(e=>({title:e.title,date:e.dateKey,source:e.sourceUrl||'official-event-evidence'})),verifiedStations.slice(0,5).map(s=>({name:s.name,source:'station-inventory'})))};
