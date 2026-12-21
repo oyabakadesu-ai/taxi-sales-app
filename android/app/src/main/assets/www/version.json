@@ -1,9 +1,9 @@
 {
-  "version": "1.9.267",
-  "versionName": "1.9.267",
-  "versionCode": 353,
-  "updatedAt": "2026-12-15",
-  "releaseNotes": "イベント取得・読み取り診断を追加。取得段階・抽出・照合・端末内保存・画面表示の状況を端末内で確認可能に。",
-  "htmlSha256": "772be729645e9913d7f1a714f4492fde7cfe377dab7becf2f84bb2f41555305c",
+  "version": "1.9.277",
+  "versionName": "1.9.277",
+  "versionCode": 363,
+  "updatedAt": "2026-12-21",
+  "releaseNotes": "アッシーの日報日別照合・履歴重複防止・営業助言の画面更新を改善。",
+  "htmlSha256": "be3b682320f6c4c6878d50c65f7c56e4b355c4098204f83ddb4d22427c772f0f",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }

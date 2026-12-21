@@ -71,6 +71,8 @@ jobs:
           node --check android/app/src/main/assets/www/dispatch-analysis.js
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/event-diagnostics.js
+          node --check android/app/src/main/assets/www/information-reading-core.js
+          node scripts/test_information_reader_v2.js
           node scripts/validate_event_diagnostics.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re

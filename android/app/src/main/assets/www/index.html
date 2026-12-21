@@ -2,7 +2,7 @@
 <!-- Android 1.9.229 build: ARM-only APK for legacy updater compatibility -->
 <html lang="ja">
 <head>
-<!-- TSUBAME_HTML_REVISION: 1.9.267 -->
+<!-- TSUBAME_HTML_REVISION: 1.9.277 -->
 <!-- Revenue amount OCR uses calibrated complete-cell crops for the 2026-11-28 reference sample. -->
 <!-- Revenue OCR crop calibration: isolate uncollected and cash amount cells from the 2026-11-28 reference form. -->
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
@@ -395,27 +395,6 @@ details.analysis-inline-detail:not([open]){display:none!important}
   </div>
   <p id="rawFileSaveStatus" class="muted" role="status"></p>
  </div>
- <div class="panel" id="todayPhotoSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
-  <b>📤 今日撮影・保存した日報をまとめて共有</b>
-  <p class="muted">今日アプリに保存した原本写真を自動で集めます。写真を選び直したり、保存済み一覧の下までスクロールする必要はありません。</p>
-  <button type="button" onclick="shareTodaySavedPhotos()">今日の写真を共有</button>
-  <p id="todayPhotoShareStatus" class="muted" role="status" style="margin:8px 0 0">保存後に押すと、今日撮影した写真を最大9枚まとめて共有できます。</p>
- </div>
- <div class="panel" id="assistantMultiSharePanel" style="margin:10px 0;border:2px solid #2878a8;background:#f2f8fc">
-  <b>🤖 チャッピーに送る（複数ファイル対応）</b>
-  <p class="muted">端末内の写真・PDF・CSV・Excel・テキストを複数選択して、ChatGPTへまとめて渡せます。送信前に選択内容を確認できます。</p>
-  <label for="assistantPhotoSharePicker">送る写真・ファイルを選択</label>
-  <input id="assistantPhotoSharePicker" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple aria-describedby="assistantSharePickerHint"><p id="assistantSharePickerHint" class="muted" style="margin:6px 0">選択が終わると、このすぐ下に写真のサムネイルとファイル名が表示されます。</p>
-  <div id="assistantShareSelectionPreview" style="margin-top:10px">
-   <b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。</p>
-  </div>
-  <div class="row" style="margin-top:10px">
-   <button type="button" onclick="shareSelectedReportPhotos()">選択したファイルをチャッピーに送る</button>
-   <button type="button" class="secondary" onclick="clearAssistantShareSelection()">選択をクリア</button>
-  </div>
-  <p class="muted">一度に最大9件・合計24MB以内（1件8MB以内）。共有先一覧からChatGPTを選んでください。</p>
-  <p id="savedPhotoSelectionStatus" class="muted" role="status"></p>
- </div>
  <div class="hidden" aria-hidden="true">
   <label for="documentType">帳票の種類</label>
   <select id="documentType"><option value="sales">営業日報・表面</option><option value="detail">営業日報・裏面（印字）</option><option value="handwritten">手書き日報・裏面</option></select>
@@ -473,6 +452,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 <script src="./linimo-last-arrivals.js"></script>
 <script src="./shinkansen-last-arrivals.js"></script>
 <script src="./information-reading-core.js"></script>
+<script src="./assyst-core.js"></script>
 <script>
 const KEY='taxiSalesRecordsV1';
 const GOAL_KEY='taxiSalesMonthlyGoalV1';
@@ -1031,65 +1011,7 @@ function finishPhotoPickerReturn(){
  photoPickerReturnTimer=setTimeout(checkSelection,250);
 }
 
-function assistantFileToBase64(file){
- return new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>{const value=String(reader.result||'');const comma=value.indexOf(',');resolve(comma>=0?value.slice(comma+1):'')};
-  reader.onerror=()=>reject(new Error('写真を読み込めませんでした'));
-  reader.readAsDataURL(file);
- });
-}
-async function assistantSharePhotoFiles(files){
- const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');
- const setStatus=message=>{if(status)status.textContent=message;};
- const list=Array.from(files||[]).filter(f=>f&&(
-  String(f.type||'').startsWith('image/') ||
-  ['application/pdf','text/csv','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain','application/json'].includes(String(f.type||'')) ||
-  /\.(pdf|csv|xls|xlsx|txt|json)$/i.test(String(f.name||''))
- ));
- if(!list.length){setStatus('画像・PDF・CSV・Excel・テキストファイルを選択してください。');return}
- if(list.length>9){setStatus('一度に共有できるのは9枚までです。分けて共有してください。');return}
- const total=list.reduce((n,f)=>n+(f.size||0),0);
- if(total>24*1024*1024||list.some(f=>f.size>8*1024*1024)){setStatus('一度に共有できるのは9枚・合計24MB以内（1枚8MB以内）です。');return}
- setStatus(list.length+'件のファイルを共有用に準備しています…');
- try{
-  const payload=[];
-  for(let i=0;i<list.length;i++){const f=list[i];payload.push({name:(f.name||('report_'+(i+1))).replace(/[^a-zA-Z0-9._-]/g,'_'),type:f.type||'application/octet-stream',data:await assistantFileToBase64(f)});}
-  if(window.AndroidShareBridge&&typeof AndroidShareBridge.shareImages==='function'){
-   AndroidShareBridge.shareImages(JSON.stringify(payload));
-   setStatus(list.length+'件をAndroidの共有画面に渡しました。共有先を選んでください。');return;
-  }
-  if(navigator.canShare&&navigator.share){
-   const filesToShare=list.map((f,i)=>new File([f],f.name||('report_'+(i+1)),{type:f.type||'application/octet-stream'}));
-   if(navigator.canShare({files:filesToShare})){await navigator.share({files:filesToShare,title:'日報データ',text:'添付したタクシー日報の写真・ファイルを読み取り、日付・帳票種類ごとに整理してください。複数枚は同じ日付のセットとして確認し、読めない箇所は推測せず不明としてください。'});setStatus('共有画面を開きました。共有先を選んでください。');return}
-  }
-  setStatus('この端末では共有機能を利用できません。ファイルアプリから共有してください。');
- }catch(e){setStatus('共有を開始できませんでした：'+(e.message||e))}
-}
-function assistantFormatFileSize(bytes){if(!bytes)return '0 B';return bytes<1024*1024?Math.round(bytes/1024)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
-let assistantSharePreviewUrls=[];
-function renderAssistantShareSelection(){
- assistantSharePreviewUrls.forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});assistantSharePreviewUrls=[];
- const input=document.getElementById('assistantPhotoSharePicker'),box=document.getElementById('assistantShareSelectionPreview');
- if(!input||!box)return;
- const files=Array.from(input.files||[]);
- if(!files.length){box.innerHTML='<b>選択した写真・ファイル</b><p class="muted">まだファイルは選択されていません。上の「送る写真・ファイルを選択」を押してください。</p>';return}
- const total=files.reduce((n,f)=>n+Number(f.size||0),0);
- const cards=files.map((f,i)=>{
-  const name=String(f.name||'名称なし'),type=String(f.type||'');
-  const isImage=type.startsWith('image/')||/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(name);
-  const icon=/pdf/i.test(type)||/\.pdf$/i.test(name)?'📕':'📄';
-  let preview='<div style="height:112px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:38px">'+(isImage?'🖼️':icon)+'</div>';
-  if(isImage){
-   try{
-    const url=URL.createObjectURL(f);assistantSharePreviewUrls.push(url);
-    preview='<div style="height:112px;background:#eef2f5;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center"><img src="'+url+'" alt="'+escapeHtml(name)+'" style="width:100%;height:100%;object-fit:contain" onerror="this.parentElement.textContent=\'画像プレビューを表示できません\'"></div>';
-   }catch(e){preview='<div style="height:112px;background:#eef2f5;border-radius:8px;display:flex;align-items:center;justify-content:center">画像プレビュー不可</div>'}
-  }
-  return '<div style="border:1px solid #b8cbd8;border-radius:9px;padding:8px;min-width:0;background:#fff">'+preview+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:6px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px;overflow-wrap:anywhere">'+escapeHtml(type||'種類不明')+' · '+assistantFormatFileSize(f.size)+'</div></div>';
- });
- box.innerHTML='<div style="padding:9px;border-radius:8px;background:#e7f2f8"><b>選択した写真・ファイル：'+files.length+'件</b><span class="muted" style="float:right">'+assistantFormatFileSize(total)+'</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:9px">'+cards.join('')+'</div><p class="muted" style="margin:8px 0 0">最大9件・合計24MB（1件8MB以内）。この一覧に表示されたファイルが送信対象です。</p>';
-}
+function formatReportFileSize(bytes){const n=Number(bytes)||0;return n<1024?n+' B':n<1024*1024?(n/1024).toFixed(1)+' KB':(n/1024/1024).toFixed(1)+' MB';}
 function clearReportPhotoSelection(){
  const status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
  if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
@@ -1124,7 +1046,7 @@ function renderReportFilesPreview(){
   const icon=/\\.pdf$/i.test(name)||/pdf/i.test(type)?'📕':isImage?'🖼️':'📄';
   let thumb='<div style="height:88px;display:flex;align-items:center;justify-content:center;background:#eef2f5;border-radius:7px;font-size:32px">'+icon+'</div>';
   if(isImage){try{const u=URL.createObjectURL(f);thumb='<div style="height:88px;overflow:hidden;background:#eef2f5;border-radius:7px"><img src="'+u+'" alt="" style="width:100%;height:100%;object-fit:contain" onload="setTimeout(()=>URL.revokeObjectURL(this.src),30000)"></div>'}catch(e){}}
-  return '<div style="min-width:0;border:1px solid #cbd6dd;border-radius:8px;padding:7px;background:#fff">'+thumb+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px">'+assistantFormatFileSize(f.size)+'</div></div>';
+  return '<div style="min-width:0;border:1px solid #cbd6dd;border-radius:8px;padding:7px;background:#fff">'+thumb+'<div style="font-size:12px;font-weight:700;overflow-wrap:anywhere;margin-top:5px">'+(i+1)+'. '+escapeHtml(name)+'</div><div class="muted" style="font-size:11px">'+formatReportFileSize(f.size)+'</div></div>';
  });
  box.innerHTML='<b>選択したファイル：'+files.length+'件</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-top:8px">'+cards.join('')+'</div>';
 }
@@ -1429,23 +1351,6 @@ function setupReportFilesPreview(){
  window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 }
-function setupAssistantSharePickerPreview(){
- const input=document.getElementById('assistantPhotoSharePicker');if(!input||input.dataset.previewBound==='1')return;
- input.dataset.previewBound='1';
- const refresh=()=>{setTimeout(renderAssistantShareSelection,250);setTimeout(renderAssistantShareSelection,800)};
- input.addEventListener('change',refresh);
- input.addEventListener('input',refresh);
- window.addEventListener('focus',refresh);
- window.addEventListener('pageshow',refresh);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-}
-function clearAssistantShareSelection(){
- const input=document.getElementById('assistantPhotoSharePicker');if(input)input.value='';
- renderAssistantShareSelection();
- const status=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));if(status)status.textContent='選択をクリアしました。';
-}
-function shareSelectedReportPhotos(){const picker=document.getElementById('assistantPhotoSharePicker');assistantSharePhotoFiles(picker&&picker.files)}
-function shareCurrentReportPhoto(){if(!currentPhotoFile){(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus')).textContent='先に帳票写真を撮影または選択してください。';return}assistantSharePhotoFiles([currentPhotoFile])}
 
 function handleReportPhotoFile(file){
  photoPickerPending=false;
@@ -3512,44 +3417,6 @@ async function saveDocument(){
   }
   return true;
  }catch(err){document.getElementById('documentSaveStatus').textContent='保存または反映に失敗しました。端末の空き容量を確認してください。';return false;}
-}
-async function shareSavedPhotoDocuments(selectedDocs){
- if(!selectedDocs.length){alert('共有できる原本写真がありません。');return}
- if(selectedDocs.length>9){const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');if(status)status.textContent='共有対象が'+selectedDocs.length+'枚あります。一度に共有できるのは9枚までです。保存済み一覧から9枚以内に選んでください。';return}
- const files=[];
- try{
-  for(const doc of selectedDocs){
-   if(!doc||!doc.hasOriginalPhoto)continue;
-   const blob=await getOriginalPhoto(doc.id);if(!blob)continue;
-   const originalName=doc.originalFileName||'';
-   const extMatch=originalName.match(/\.([a-z0-9]{1,8})$/i);
-   const mime=blob.type||'application/octet-stream';
-   const ext=extMatch?extMatch[1].toLowerCase():(mime.includes('png')?'png':mime.includes('webp')?'webp':mime.includes('pdf')?'pdf':mime.includes('csv')?'csv':mime.includes('spreadsheet')?'xlsx':mime.includes('excel')?'xls':mime.includes('json')?'json':mime.includes('text')?'txt':'jpg');
-   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[doc.type]||'日報')+'.'+ext);
-   files.push(new File([blob],label,{type:mime}));
-  }
-  if(!files.length)throw new Error('選択した原本写真を読み込めませんでした');
-  await assistantSharePhotoFiles(files);
- }catch(e){const status=document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus');if(status)status.textContent='保存写真の読み込みに失敗しました：'+(e.message||e)}
-}
-async function shareTodaySavedPhotos(){
- const today=localDateString(),docs=getSavedDocuments();
- const todayDocs=docs.filter(d=>{
-  if(!d.hasOriginalPhoto)return false;
-  if(d.savedAt){const saved=new Date(d.savedAt);return !Number.isNaN(saved.getTime())&&localDateString(saved)===today}
-  return d.date===today;
- }).sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')));
- const status=document.getElementById('todayPhotoShareStatus');
- if(!todayDocs.length){if(status)status.textContent='今日アプリに保存した原本写真はまだありません。先に写真を撮影・保存してください。';return}
- if(status)status.textContent='今日保存した写真 '+todayDocs.length+'枚を共有用に準備しています…';
- await shareSavedPhotoDocuments(todayDocs);
-}
-async function shareCheckedSavedPhotos(){
- const checks=Array.from(document.querySelectorAll('.saved-photo-share-check:checked'));
- if(!checks.length){alert('共有する原本写真にチェックを入れてください。');return}
- if(checks.length>9){alert('一度に共有できるのは9枚までです。9枚以内に分けてください。');return}
- const docs=getSavedDocuments(),selected=checks.map(check=>docs.find(d=>String(d.id)===String(check.value))).filter(Boolean);
- await shareSavedPhotoDocuments(selected);
 }
 function renderSavedPhotoBatchControls(){
  let el=document.getElementById('savedPhotoBatchControls');
@@ -6101,10 +5968,13 @@ async function assistantRefreshCurrentAdvice(){
  if(!el||!document.getElementById('currentAdvice'))return;
  if(nagoyaLastLocation!==location){assistantRefreshCurrentAdvice();return}
  if(inside===null){el.innerHTML='<b>営業圏を確認できませんでした。</b><p>通信状況を確認して「アドバイスを更新」を押してください。</p>';renderEventAssistantAdvice();return}
- window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,getSavedDocuments());
+ const documents=getSavedDocuments(),assyst=window.TSUBAME_ASSYST,snapshot=assyst&&typeof assyst.snapshot==='function'?assyst.snapshot():null;
+ const advice=assyst&&typeof assyst.buildAdvice==='function'?assyst.buildAdvice({dailyReports:snapshot&&snapshot.history||[],events:snapshot&&snapshot.events||[],stations:snapshot&&snapshot.stations||[]}):null;
+ const eligibleIds=snapshot&&Array.isArray(snapshot.eligibleDocumentIds)?snapshot.eligibleDocumentIds:[];
+ window.TSUBAME_TIME_LOCATION_ADVISOR.renderLive(el,new Date(),location,inside,documents,advice,eligibleIds);
  renderEventAssistantAdvice();
 }
-async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside);}
+async function assistantRefreshHistoricalSpots(){const el=document.getElementById('historicalSpotAdvice');if(!window.TSUBAME_TIME_LOCATION_ADVISOR){if(el)el.textContent='過去データ集計機能を読み込めませんでした。';return}const location=nagoyaLastLocation;if(!location){const snapshot=window.TSUBAME_ASSYST&&window.TSUBAME_ASSYST.snapshot?window.TSUBAME_ASSYST.snapshot():null;window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),null,null,snapshot&&snapshot.eligibleDocumentIds||[]);return}const inside=await checkTsubameTaxiArea(location);if(!el)return;if(nagoyaLastLocation!==location){assistantRefreshHistoricalSpots();return}const snapshot=window.TSUBAME_ASSYST&&window.TSUBAME_ASSYST.snapshot?window.TSUBAME_ASSYST.snapshot():null;window.TSUBAME_TIME_LOCATION_ADVISOR.render(el,getSavedDocuments(),new Date(),location,inside,snapshot&&snapshot.eligibleDocumentIds||[]);}
 function assistantDateRange(){
  const from=document.getElementById('assistantFrom').value,to=document.getElementById('assistantTo').value;
  return {from,to,ok:!from||!to||from<=to};
@@ -6409,16 +6279,15 @@ function renderSavedDocuments(){
  const ordered=docs.slice().reverse();
  document.getElementById('savedDocuments').innerHTML=
  '<div class="row" style="justify-content:space-between;align-items:center"><b>保存済み帳票：'+ordered.length+'件</b><button class="secondary" onclick="startSavedPhotoBatch()">端末内で順番に再読み取り</button></div>'+
- '<p class="muted">アプリ内に保存した原本写真を選んで共有できます。共有の選択と、編集・削除の選択は別々です。写真は最大9枚ずつ共有します（1枚8MB・合計24MB以内）。</p>'+
+ '<p class="muted">原本写真と読み取りデータは端末内に保存されます。ここから原本の確認、再読み取り、編集・削除ができます。</p>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectSavedPhotosAll()">写真全件選択</button><button class="secondary" onclick="selectSavedPhotosInRange()">指定期間を選択</button><button class="secondary" onclick="clearSavedPhotoSelection()">選択解除</button></div>'+
  '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button class="secondary" onclick="selectAllSavedDocuments()">保存データ全件選択</button><button class="secondary" onclick="clearSavedDocumentSelection()">編集選択解除</button><button class="danger" onclick="deleteSelectedSavedDocuments()">選択したデータを削除</button></div>'+
  '<p class="muted">各データの「編集」から表示名・営業日を修正できます。削除対象はアプリ内に取り込んだコピーだけです。スマホ本体の写真・ファイルやGoogleフォト等の原本は削除しません。登録済みの日報・売上集計データも消えません。</p>'+
- '<div class="row" style="margin:8px 0;flex-wrap:wrap"><button onclick="prepareSavedPhotoShareQueue()">選択写真を一括準備</button><button class="secondary" onclick="shareNextSavedPhotoBatch()">次の9枚を共有</button><button class="secondary" onclick="shareCheckedSavedPhotos()">選択写真を直接共有（9枚以内）</button></div>'+
- '<p id="savedPhotoSelectionStatus" class="muted" role="status">写真を選択してください。</p>'+
- (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>共有</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
- ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td>'+(d.hasOriginalPhoto?'<input type="checkbox" class="saved-photo-share-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の原本を共有対象に選択" onchange="updateSavedPhotoSelectionStatus()">':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
+ 
+ 
+ (ordered.length?'<div style="overflow-x:auto"><table><thead><tr><th>写真</th><th>編集・削除</th><th>営業日</th><th>帳票</th><th>内容</th><th>再確認</th><th>手書き照合</th><th>原本・操作</th></tr></thead><tbody>'+
+ ordered.map(d=>'<tr><td>'+(d.hasOriginalPhoto?'<div class="saved-thumb" id="saved-thumb-'+Number(d.id)+'">読み込み中</div>':'—')+'</td><td><input type="checkbox" class="saved-document-edit-check" value="'+Number(d.id)+'" aria-label="'+escapeHtml(d.date||'未確定')+'の保存データを編集・削除に選択"></td><td>'+escapeHtml(d.date||'未確定')+'</td><td>'+escapeHtml((d.sourceOnly?'取り込みファイル':({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]||d.type))+'</td><td>'+escapeHtml(d.displayName||(d.sourceOnly?(d.originalFileName||'原本ファイル')+'／未読み取り':d.type==='sales'?(d.sales??'売上未検出')+'円':d.type==='detail'?(d.rows||[]).length+'明細候補':d.type==='driver'?(d.distance??'距離未検出')+'km':(d.rows||[]).length+'金額候補'))+'</td><td>'+escapeHtml(d.verificationStatus==='needs_review'?'確認待ち':d.verificationStatus==='rule_checked'?'基本確認済み':'未確認')+'</td><td>'+escapeHtml(d.type==='handwritten'?(d.pairingMessage||'未照合'):(d.type==='detail'?'照合元':'—'))+'</td><td>'+(d.hasOriginalPhoto?'<button class="secondary" style="padding:7px" onclick="viewSavedPhoto('+Number(d.id)+')">原本</button> ':'— ')+ (d.type==='detail'&&Array.isArray(d.rows)&&d.rows.length?'<button class="secondary" style="padding:7px" onclick="editSavedDetailRows('+Number(d.id)+')">明細を修正</button> ':'')+'<button class="secondary" style="padding:7px" onclick="editSavedDocument('+Number(d.id)+')">編集</button> <button class="danger" style="padding:7px" onclick="deleteOneSavedDocument('+Number(d.id)+')">削除</button>'+(d.hasOriginalPhoto&&!d.sourceOnly?' <button class="secondary" style="padding:7px" onclick="reanalyzeSavedPhoto('+Number(d.id)+')">再読み取り</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>':'<p class="muted">まだ保存された帳票はありません。</p>');
- updateSavedPhotoSelectionStatus();
  loadSavedPhotoThumbnails(ordered);
 }
 function selectedSavedDocumentIds(){return Array.from(document.querySelectorAll('.saved-document-edit-check:checked')).map(x=>String(x.value))}
@@ -6487,75 +6356,12 @@ async function deleteSavedDocumentsByIds(ids){
  try{
   for(const id of unique)await removeOriginalPhoto(Number(id));
   const remove=new Set(unique),remaining=getSavedDocuments().filter(d=>!remove.has(String(d.id)));
-  setSavedDocuments(remaining);savedPhotoShareQueue=savedPhotoShareQueue.filter(id=>!remove.has(String(id)));
+  setSavedDocuments(remaining);
   renderSavedDocuments();alert(unique.length+'件を削除しました。');
  }catch(e){alert('削除中にエラーが発生しました：'+(e.message||e)+'\\n一覧を更新して状態を確認してください。');renderSavedDocuments()}
 }
 function deleteOneSavedDocument(id){deleteSavedDocumentsByIds([id])}
 function deleteSelectedSavedDocuments(){deleteSavedDocumentsByIds(selectedSavedDocumentIds())}
-let savedPhotoShareQueue=[];
-let savedPhotoShareBatchNumber=0;
-function selectedSavedPhotoIds(){return Array.from(document.querySelectorAll('.saved-photo-share-check:checked')).map(x=>String(x.value))}
-function updateSavedPhotoSelectionStatus(){
- const el=document.getElementById('savedPhotoSelectionStatus');
- if(!el)return;
- const selected=selectedSavedPhotoIds().length;
- el.textContent='現在の選択：'+selected+'枚'+(savedPhotoShareQueue.length?'／共有待ち：'+savedPhotoShareQueue.length+'枚／共有済み扱い：'+savedPhotoShareBatchNumber+'枚':'');
-}
-function selectSavedPhotosAll(){
- document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=true);
- savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
-}
-function selectSavedPhotosInRange(){
- const range=assistantDateRange();
- if(!range.ok){alert('開始日は終了日以前にしてください。');return}
- const docs=getSavedDocuments(),ids=new Set(docs.filter(d=>d.hasOriginalPhoto&&assistantInRange(d.date,range)).map(d=>String(d.id)));
- document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=ids.has(String(x.value)));
- savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
-}
-function clearSavedPhotoSelection(){
- document.querySelectorAll('.saved-photo-share-check').forEach(x=>x.checked=false);
- savedPhotoShareQueue=[];savedPhotoShareBatchNumber=0;updateSavedPhotoSelectionStatus();
-}
-function prepareSavedPhotoShareQueue(){
- const ids=selectedSavedPhotoIds();
- if(!ids.length){alert('先に全件選択または期間選択をしてください。');return}
- savedPhotoShareQueue=ids.slice();savedPhotoShareBatchNumber=0;
- const el=document.getElementById('savedPhotoSelectionStatus');
- if(el)el.textContent='一括共有の準備ができました：'+ids.length+'枚。「次の9枚を共有」を押してください。';
-}
-async function shareNextSavedPhotoBatch(){
- if(!savedPhotoShareQueue.length){alert('共有待ちの写真はありません。全件選択または期間選択から始めてください。');return}
- const ids=savedPhotoShareQueue.splice(0,9),docs=getSavedDocuments(),files=[];
- try{
-  for(const id of ids){
-   const doc=docs.find(d=>String(d.id)===id);if(!doc||!doc.hasOriginalPhoto)continue;
-   const blob=await getOriginalPhoto(doc.id);if(!blob)continue;
-   const originalName=doc.originalFileName||'';
-   const extMatch=originalName.match(/\\.([a-z0-9]{1,8})$/i);
-   const mime=blob.type||'application/octet-stream';
-   const ext=extMatch?extMatch[1].toLowerCase():(mime.includes('png')?'png':mime.includes('webp')?'webp':mime.includes('pdf')?'pdf':mime.includes('csv')?'csv':mime.includes('spreadsheet')?'xlsx':mime.includes('excel')?'xls':mime.includes('json')?'json':mime.includes('text')?'txt':'jpg');
-   const label=doc.sourceOnly?(originalName||'日報ファイル'):((doc.date||'日付不明')+'_'+({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'}[doc.type]||'日報')+'.'+ext);
-   files.push(new File([blob],label,{type:mime}));
-  }
-  if(!files.length)throw new Error('共有できる原本写真がありません。');
-  const totalBytes=files.reduce((n,file)=>n+(file.size||0),0);
-  if(files.some(file=>file.size>8*1024*1024)||totalBytes>24*1024*1024){
-   savedPhotoShareQueue=ids.concat(savedPhotoShareQueue);
-   const status=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
-   if(status)status.textContent='この9枚は容量上限（1枚8MB・合計24MB）を超えています。写真を小分けにして共有してください。';
-   updateSavedPhotoSelectionStatus();return;
-  }
-  await assistantSharePhotoFiles(files);savedPhotoShareBatchNumber+=files.length;
-  updateSavedPhotoSelectionStatus();
-  const el=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
-  if(el)el.textContent='今回 '+files.length+'枚を共有画面に渡しました。残り '+savedPhotoShareQueue.length+'枚です。共有先で読み取りを終えたらアプリに戻り、次の9枚を共有してください。';
- }catch(e){
-  savedPhotoShareQueue=ids.concat(savedPhotoShareQueue);
-  const el=(document.getElementById('todayPhotoShareStatus')||document.getElementById('savedPhotoSelectionStatus'));
-  if(el)el.textContent='共有準備に失敗しました。対象を共有待ちに戻しました：'+(e.message||e);
- }
-}
 const OCR_DRAFT_KEY='taxiSalesOcrDraftV1';
 function saveOcrDraft(){
  try{
@@ -6921,7 +6727,7 @@ updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
 updateTsubameStationColor();
 setInterval(updateTsubameStationColor,60000);
-setupAssistantSharePickerPreview();
+
 setupReportFilesPreview();
 restoreReportBatchSelection();
 setupAppNavigation();

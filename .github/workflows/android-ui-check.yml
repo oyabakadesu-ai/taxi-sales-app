@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/assyst-core.js'
+      - 'scripts/test_assyst_core.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/validate_android_ui.py'
       - 'scripts/validate_event_info.py'
@@ -33,6 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Run Assyst core Node.js regression tests
+        run: |
+          node --check android/app/src/main/assets/www/assyst-core.js
+          node scripts/test_assyst_core.js
       - name: Validate automatic APK workflow configuration
         run: |
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"

@@ -15,9 +15,9 @@
   {name:'瑞穂・桜山',lat:35.1318,lon:136.9340,words:['瑞穂','桜山','新瑞橋','八事','御器所','川名']},
   {name:'守山・大曽根',lat:35.1915,lon:136.9360,words:['大曽根','ナゴヤドーム','バンテリンドーム','矢田','守山','砂田橋']}
  ];
- function parseTime(value){const m=String(value||'').match(/^(\\d{1,2})[:：](\\d{2})$/);if(!m)return null;const h=Number(m[1]),min=Number(m[2]);return h>=0&&h<=23&&min>=0&&min<=59?h*60+min:null;}
+ function parseTime(value){const m=String(value||'').match(/^(\d{1,2})[:：](\d{2})$/);if(!m)return null;const h=Number(m[1]),min=Number(m[2]);return h>=0&&h<=23&&min>=0&&min<=59?h*60+min:null;}
  function distanceKm(a,b){const r=Math.PI/180,dx=(b.lat-a.lat)*r,dy=(b.lon-a.lon)*r;return 6371*2*Math.asin(Math.sqrt(Math.sin(dx/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dy/2)**2));}
- function matchArea(place){const s=String(place||'').replace(/[\\s　]+/g,'');return AREAS.find(a=>a.words.some(w=>s.includes(w)))||null;}
+ function matchArea(place){const s=String(place||'').replace(/[\s　]+/g,'');return AREAS.find(a=>a.words.some(w=>s.includes(w)))||null;}
  function areaFromLocation(location){
   if(!location||!Number.isFinite(location.lat)||!Number.isFinite(location.lon))return null;
   return AREAS.map(a=>({...a,distance:distanceKm(location,a)})).sort((a,b)=>a.distance-b.distance)[0];
@@ -27,11 +27,13 @@
   if(vals.every(v=>v!==null&&v!==undefined&&v!=='')){const n=vals.reduce((sum,v)=>sum+Number(v),0);return Number.isFinite(n)?n:null;}
   const n=Number(row.fare);return row.fare!==null&&row.fare!==undefined&&row.fare!==''&&Number.isFinite(n)?n:null;
  }
- function analyze(documents,now,location){
+ function analyze(documents,now,location,eligibleDocumentIds){
   const current=now instanceof Date?now:new Date(),weekday=current.getDay(),slotStart=Math.floor(current.getHours()/2)*2,slotEnd=slotStart+2;
   const rows=[],byPlace=new Map(),byArea=new Map(),dates=new Set();
   (Array.isArray(documents)?documents:[]).forEach(doc=>{
    if(doc.type!=='detail'||!doc.date||!Array.isArray(doc.rows))return;
+   const eligible=doc.analysisEligible===true||(Array.isArray(eligibleDocumentIds)&&eligibleDocumentIds.map(String).includes(String(doc.id)));
+   if(!eligible)return;
    const date=new Date(doc.date+'T12:00:00');if(Number.isNaN(date.getTime())||date.getDay()!==weekday)return;
    doc.rows.forEach(row=>{
     if(row.isCancelled)return;
@@ -55,10 +57,10 @@
   return {weekday,slotStart,slotEnd,rows,ranked,areaRanked,recommendations,currentArea,dateCount:dates.size,enough:rows.length>0&&dates.size>=2};
  }
  function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- function render(container,documents,now,location,insideTaxiArea){
+ function render(container,documents,now,location,insideTaxiArea,eligibleDocumentIds){
   if(!container)return;
   const locationIsInArea=insideTaxiArea===true;
-  const a=analyze(documents,now,locationIsInArea?location:null),pad=n=>String(n).padStart(2,'0');
+  const a=analyze(documents,now,locationIsInArea?location:null,eligibleDocumentIds),pad=n=>String(n).padStart(2,'0');
   const heading=WEEKDAYS[a.weekday]+'曜日 '+pad(a.slotStart)+':00〜'+pad(a.slotEnd)+':00';
   let html='<b>現在の時間帯：'+heading+'</b>';
   if(locationIsInArea&&a.currentArea)html+='<p class="muted">現在地の近いエリア：'+escapeHtml(a.currentArea.name)+'（中心から約'+a.currentArea.distance.toFixed(1)+'km）</p>';
@@ -78,13 +80,13 @@
   html+='<p class="muted">対象：'+a.dateCount+'日分・'+a.rows.length+'乗車。効率の目安は実際の乗車回数・平均売上・実績日数です。待機時間・空車走行距離は使っていません。料金未確認の行は平均売上から除外しています。</p>';
   container.innerHTML=html;
  }
- function renderLive(container,now,location,insideTaxiArea,documents){
+ function renderLive(container,now,location,insideTaxiArea,documents,assystAdvice,eligibleDocumentIds){
   if(!container)return;
   if(insideTaxiArea!==true){container.innerHTML=insideTaxiArea===false?'<b>現在地は営業圏外です。</b><p>つばめタクシーの営業圏内に戻ると、周辺の営業アドバイスを再開します。</p>':'<b>営業圏を確認しています。</b><p>営業圏の確認が完了するまで地域別の提案は表示しません。</p>';return;}
   const d=now instanceof Date?now:new Date(),hour=d.getHours(),minute=String(d.getMinutes()).padStart(2,'0'),weekday=WEEKDAYS[d.getDay()],area=areaFromLocation(location);
   const periods=[{from:5,to:9,spots:['名古屋駅・名駅','金山・熱田','千種・今池'],reason:'通勤・通学、出張、朝の通院などの移動が重なる時間帯'},{from:9,to:12,spots:['名古屋市美術館・白川公園','トヨタ産業技術記念館・ノリタケの森','名古屋城・本丸御殿'],reason:'美術館・記念館・観光施設の開館後。来館者や観光客の移動が考えられる午前の時間帯'},{from:12,to:16,spots:['徳川美術館・徳川園','名古屋市美術館・白川公園','トヨタ産業技術記念館・ノリタケの森'],reason:'昼食後の観光・文化施設への移動や、鑑賞後の駅・飲食店方面への移動が考えられる時間帯'},{from:16,to:19,spots:['名古屋駅・名駅','栄・伏見','金山・熱田'],reason:'文化施設の閉館前後から夕方の買い物・退勤・帰宅へ移る時間帯'},{from:19,to:23,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店・繁華街から駅や住宅地方面への移動が考えられる時間帯'},{from:23,to:5,spots:['栄・伏見','名古屋駅・名駅','金山・熱田'],reason:'飲食店の閉店・終電前後の移動が考えられる時間帯'}];
   const p=periods.find(x=>x.from<x.to?hour>=x.from&&hour<x.to:hour>=x.from||hour<x.to)||periods[1],spots=p.spots.slice();
-  const history=analyze(documents,d,location);
+  const history=analyze(documents,d,location,eligibleDocumentIds);
   let historyHtml='';
   if(history.enough){
    const localRows=history.currentArea?history.rows.filter(x=>x.area===history.currentArea.name):history.rows;
@@ -107,7 +109,9 @@
    }
   }
   if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
-  let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p><p>'+escapeHtml(p.reason)+'。次の候補を確認してみてください。</p><ol>';
+  let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p>';
+  if(assystAdvice&&(assystAdvice.status==='insufficient'||assystAdvice.status==='limited'||assystAdvice.status==='recommended'))html+='<section style="margin:9px 0;padding:10px;border:1px solid #d8dee3;border-radius:9px"><b>'+(assystAdvice.status==='insufficient'?'アッシーの判断：まだ判断できません':'アッシーの参考候補')+'</b>'+(assystAdvice.place?'<p><b>'+escapeHtml(assystAdvice.place)+'</b> ／ '+escapeHtml(assystAdvice.time||'時間未確定')+'</p>':'')+'<p>'+escapeHtml(assystAdvice.reason||'営業実績を確認しています。')+'</p>'+(Array.isArray(assystAdvice.cautions)?'<ul>'+assystAdvice.cautions.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'')+'</section>';
+  html+='<p>'+escapeHtml(p.reason)+'。以下は一般的な参考候補です。実績に基づく推薦ではありません。</p><ol>';
   spots.forEach(n=>{html+='<li><b>'+escapeHtml(n)+'</b>'+(area&&n===area.name?'（現在地に近い候補）':'')+'</li>';});
   html+='</ol>'+historyHtml+'<p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
  }
