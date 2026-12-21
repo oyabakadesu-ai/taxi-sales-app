@@ -34,6 +34,7 @@ for value in (
     "https://appassets.androidplatform.net/assets/www/index.html",
     "shouldInterceptRequest",
     "shouldOverrideUrlLoading",
+    "new LocationBridge().openExternalUrl",
     "isTrustedAppAssetUrl",
     "s.setAllowFileAccess(false);",
     "MIXED_CONTENT_NEVER_ALLOW",

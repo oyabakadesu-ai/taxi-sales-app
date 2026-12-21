@@ -103,10 +103,16 @@ public class MainActivity extends Activity {
         return assetLoader.shouldInterceptRequest(Uri.parse(url));
       }
       @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
-        return !isTrustedAppAssetUrl(request.getUrl());
+        Uri uri=request.getUrl();
+        if(isTrustedAppAssetUrl(uri))return false;
+        new LocationBridge().openExternalUrl(uri.toString());
+        return true;
       }
       @Override public boolean shouldOverrideUrlLoading(WebView view,String url){
-        return !isTrustedAppAssetUrl(Uri.parse(url));
+        Uri uri=Uri.parse(url);
+        if(isTrustedAppAssetUrl(uri))return false;
+        new LocationBridge().openExternalUrl(uri.toString());
+        return true;
       }
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
