@@ -15,8 +15,6 @@ for value in (
     "form-action 'self'",
     "createNativeMlKitWorker",
     "AndroidJapaneseOcrBridge.recognizeWithGeometry",
-    'word.put("block_num",blockNumber);',
-    'word.put("line_num",lineNumber);',
 ):
     if value not in html:
         raise SystemExit(f"Missing WebView/local OCR hardening: {value}")
@@ -39,6 +37,8 @@ for value in (
     "shouldOverrideUrlLoading",
     "new LocationBridge().openExternalUrl",
     "isTrustedAppAssetUrl",
+    'word.put("block_num",blockNumber);',
+    'word.put("line_num",lineNumber);',
     "s.setAllowFileAccess(false);",
     "MIXED_CONTENT_NEVER_ALLOW",
     "setJavaScriptCanOpenWindowsAutomatically(false)",
