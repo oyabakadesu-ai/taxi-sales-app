@@ -110,7 +110,7 @@
   }
   if(area&&spots.includes(area.name))spots.sort((x,y)=>(x===area.name?-1:0)-(y===area.name?-1:0));
   let html='<b>現在：'+weekday+'曜日 '+String(hour).padStart(2,'0')+':'+minute+'</b><p class="muted">営業圏内でのアドバイス'+(area?' ／ 現在地の近いエリア：'+escapeHtml(area.name):'')+'</p>';
-  if(assystAdvice&&assystAdvice.status==='insufficient')html+='<section style="margin:9px 0;padding:10px;border:1px solid #d8dee3;border-radius:9px"><b>アッシーの判断：まだ判断できません</b><p>'+escapeHtml(assystAdvice.reason||'営業実績の照合・比較材料が不足しています。')+'</p>'+(Array.isArray(assystAdvice.cautions)?'<ul>'+assystAdvice.cautions.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'')+'</section>';
+  if(assystAdvice&&(assystAdvice.status==='insufficient'||assystAdvice.status==='limited'||assystAdvice.status==='recommended'))html+='<section style="margin:9px 0;padding:10px;border:1px solid #d8dee3;border-radius:9px"><b>'+(assystAdvice.status==='insufficient'?'アッシーの判断：まだ判断できません':'アッシーの参考候補')+'</b>'+(assystAdvice.place?'<p><b>'+escapeHtml(assystAdvice.place)+'</b> ／ '+escapeHtml(assystAdvice.time||'時間未確定')+'</p>':'')+'<p>'+escapeHtml(assystAdvice.reason||'営業実績を確認しています。')+'</p>'+(Array.isArray(assystAdvice.cautions)?'<ul>'+assystAdvice.cautions.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'')+'</section>';
   html+='<p>'+escapeHtml(p.reason)+'。以下は一般的な参考候補です。実績に基づく推薦ではありません。</p><ol>';
   spots.forEach(n=>{html+='<li><b>'+escapeHtml(n)+'</b>'+(area&&n===area.name?'（現在地に近い候補）':'')+'</li>';});
   html+='</ol>'+historyHtml+'<p class="muted">文化施設は休館日・開館時間・催事により人の動きが変わります。訪問前に営業状況を確認してください。曜日・時刻・営業圏内の一般的な需要傾向に基づく目安で、実際の乗車を保証するものではありません。</p>';container.innerHTML=html;
