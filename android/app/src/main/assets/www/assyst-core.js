@@ -36,7 +36,7 @@ function compareAmounts(a,b){
  keys.forEach(k=>{const x=A.get(k),y=B.get(k);if(x===null||x===undefined||y===null||y===undefined)return;compared++;if(x===y)matched++;else conflicts.push({rowNo:k,printed:x,handwritten:y});});
  return {matched,compared,ratio:compared?matched/compared:0,conflicts};
 }
-function reconcileDailyReport(documents){
+function reconcileSingleDailyReport(documents){
  const docs=Array.isArray(documents)?documents.filter(x=>x&&typeof x==='object'):[];
  const types=['sales','detail','handwritten'];
  const chosen={};types.forEach(type=>{const matches=docs.filter(d=>d.type===type);chosen[type]=matches.length===1?matches[0]:null;});
@@ -76,6 +76,48 @@ function reconcileDailyReport(documents){
  const ready=allDatesMatch&&!severe&&!!chosen.sales&&!!chosen.detail&&!!chosen.handwritten;
  return {status:severe?'conflict':ready?'confirmed':'partial',workDate:allDatesMatch?knownDates[0][1]:'',analysisEligible:ready,evidence,issues,fareComparison,documents:{sales:!!chosen.sales,detail:!!chosen.detail,handwritten:!!chosen.handwritten}};
 }
+
+function stableValue(value){
+ if(value===null||typeof value!=='object')return JSON.stringify(value);
+ if(Array.isArray(value))return '['+value.map(stableValue).join(',')+']';
+ return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stableValue(value[k])).join(',')+'}';
+}
+function fingerprint(value){
+ const s=stableValue(value);let h1=0x811c9dc5,h2=0x9e3779b9;
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^c,0x85ebca6b);}
+ return (h1>>>0).toString(16).padStart(8,'0')+(h2>>>0).toString(16).padStart(8,'0');
+}
+function groupDailyDocuments(documents){
+ const docs=Array.isArray(documents)?documents.filter(x=>x&&typeof x==='object'):[];
+ const detailById=new Map(docs.filter(d=>d.type==='detail'&&d.id!=null).map(d=>[String(d.id),d]));
+ const groups=new Map();
+ docs.forEach(doc=>{
+  let date=dateOf(doc);
+  if(!date&&doc.type==='handwritten'&&doc.pairedDetailId!=null){
+   const paired=detailById.get(String(doc.pairedDetailId));
+   if(paired&&dateOf(paired)){const comparison=compareAmounts(rowsOf(paired),rowsOf(doc));if(comparison.compared>0&&comparison.ratio>=0.8)date=dateOf(paired);}
+  }
+  const key=date||'__unknown__';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(doc);
+ });
+ return [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,items])=>{
+  const result=reconcileSingleDailyReport(items),ids=items.map(d=>d.id).filter(v=>v!==undefined&&v!==null).map(String);
+  const detail=items.find(d=>d.type==='detail'),tripCount=rowsOf(detail).filter(r=>r&&!r.isCancelled).length;
+  const matchedCount=result.fareComparison?result.fareComparison.compared:0,matchRate=result.fareComparison?result.fareComparison.ratio:null;
+  const hasThree=items.length===3&&['sales','detail','handwritten'].every(type=>items.filter(d=>d.type===type).length===1);
+  const noConflict=!result.issues.some(issue=>issue.status==='conflict');
+  result.analysisEligible=!!(key!=='__unknown__'&&hasThree&&result.workDate===key&&noConflict&&matchedCount>0&&matchRate!==null);
+  result.workDate=key==='__unknown__'?'':key;result.documentIds=ids;result.documentTypes=items.map(d=>d.type);
+  result.tripCount=tripCount;result.matchedCount=matchedCount;result.matchRate=matchRate;result.fingerprint=fingerprint(items);result.revision=0;
+  if(key==='__unknown__')result.issues.push({code:'WORK_DATE_UNKNOWN',status:'unknown',message:'営業日を確認できない帳票は別枠で保持しています。'});
+  return result;
+ });
+}
+function reconcileDailyReports(documents){
+ const groups=groupDailyDocuments(documents);
+ if(groups.length===1)return groups[0];
+ return {status:groups.some(g=>g.status==='conflict')?'conflict':'partial',analysisEligible:false,workDate:'',groups,groupCount:groups.length,issues:[{code:'MULTI_WORK_DATE_GROUPS',status:'unknown',message:'営業日ごとに分けて照合しました。'}]};
+}
+function reconcileDailyReport(documents){return reconcileDailyReports(documents);}
 function makeRecord(kind,data,meta){
  const m=meta&&typeof meta==='object'?meta:{};
  return {id:String(m.id||kind+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),kind,data:clone(data),status:m.status||'unknown',source:m.source||'',evidenceLocation:m.evidenceLocation||'',checkedAt:m.checkedAt||now(),targetDate:m.targetDate||'',notes:m.notes||''};
@@ -90,16 +132,25 @@ function create(options){
   catch(e){return {ok:false,revision:state.revision,error:String(e&&e.message||e)};}
  }
  function append(record){
-  const state=load();state.history.push(record);
-  const result=save(state);
-  return {...result,record};
+  const state=load(),data=record&&record.data||{};
+  if(record.kind==='daily-report-reconciliation'){
+   const prior=state.history.filter(x=>x&&x.kind==='daily-report-reconciliation'&&String(x.data&&x.data.workDate||'')===String(data.workDate||''));
+   const same=prior.find(x=>x.data&&x.data.fingerprint===data.fingerprint);
+   if(same)return {ok:true,duplicate:true,revision:same.revision||1,record:same};
+   record.revision=prior.reduce((n,x)=>Math.max(n,Number(x.revision)||1),0)+1;data.revision=record.revision;
+  }
+  state.history.push(record);const result=save(state);return {...result,record};
  }
  function ingestDocuments(docs,meta){
-  const list=Array.isArray(docs)?docs:[];
-  const reconciliation=reconcileDailyReport(list);
-  const record=makeRecord('daily-report-reconciliation',reconciliation,{...(meta||{}),status:reconciliation.status,source:'taxiSalesDocumentsV1',evidenceLocation:'documents[]'});
-  const saved=append(record);
-  return {...reconciliation,saveStatus:saved.ok?'保存成功':'保存失敗',saveError:saved.error||'',historyId:record.id};
+  const list=Array.isArray(docs)?docs:[],groups=groupDailyDocuments(list);
+  const results=groups.map(reconciliation=>{
+   const record=makeRecord('daily-report-reconciliation',reconciliation,{...(meta||{}),status:reconciliation.status,source:'taxiSalesDocumentsV1',targetDate:reconciliation.workDate,evidenceLocation:'documents[]'});
+   const saved=append(record);
+   return {...reconciliation,saveStatus:saved.ok?'保存成功':'保存失敗',saveError:saved.error||'',historyId:saved.record&&saved.record.id||record.id,duplicate:!!saved.duplicate,revision:saved.revision||record.revision||1};
+  });
+  if(results.length===1)return results[0];
+  const failed=results.some(x=>x.saveStatus!=='保存成功');
+  return {status:failed?'partial':'confirmed',analysisEligible:false,workDate:'',groups:results,groupCount:results.length,saveStatus:failed?'一部保存':'保存成功',saveError:results.filter(x=>x.saveError).map(x=>x.saveError).join(' / '),duplicate:results.every(x=>x.duplicate)};
  }
  function setEvents(events,meta){
   const rows=Array.isArray(events)?events:[],state=load();
@@ -112,18 +163,28 @@ function create(options){
   const result=save(state);return {...result,count:rows.length};
  }
  function snapshot(){
-  const state=load();
-  return {version:1,revision:state.revision,historyCount:state.history.length,eventCount:state.events.length,verifiedEventCount:state.events.filter(x=>x.status==='confirmed').length,stationCount:state.stations.length,events:clone(state.events),stations:clone(state.stations),latest:state.history.length?clone(state.history[state.history.length-1]):null};
+  const state=load(),eligible=state.history.filter(x=>x&&x.kind==='daily-report-reconciliation'&&x.data&&x.data.analysisEligible===true);
+  const eligibleDocumentIds=[...new Set(eligible.flatMap(x=>Array.isArray(x.data.documentIds)?x.data.documentIds:[]).map(String))];
+  return {version:1,revision:state.revision,historyCount:state.history.length,history:clone(state.history),eligibleDocumentIds,eventCount:state.events.length,verifiedEventCount:state.events.filter(x=>x.status==='confirmed').length,stationCount:state.stations.length,events:clone(state.events),stations:clone(state.stations),latest:state.history.length?clone(state.history[state.history.length-1]):null};
  }
  function buildAdvice(input){
-  const x=input||{},history=Array.isArray(x.dailyReports)?x.dailyReports:[],events=Array.isArray(x.events)?x.events:[],stations=Array.isArray(x.stations)?x.stations:[];
-  const eventRows=events.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source}:item);
-  const stationRows=stations.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source}:item);
-  const verifiedEvents=eventRows.filter(e=>e&&((e._assystStatus==='confirmed')||(e.evidence&&e.evidence.verified===true&&Number(e.evidenceVersion)===3)));
-  const verifiedStations=stationRows.filter(s=>s&&s.name&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&s._assystStatus!=='unknown');
-  const validReports=history.filter(d=>d&&d.analysisEligible===true&&d.workDate);
-  if(validReports.length<2)return {status:'insufficient',confidence:'判断不可',place:'',time:'',reason:'照合済みの日報実績が不足しています。',cautions:['イベントや駅の存在だけで需要を予測しません。'],evidence:[]};
-  return {status:'insufficient',confidence:'低',place:'',time:'',reason:'実績とイベント・駅情報を同じ曜日・時間帯・場所で比較する材料がまだ不足しています。',cautions:['現時点では営業場所・時間を断定しません。'],evidence:validReports.map(d=>({date:d.workDate,source:'daily-report-reconciliation'})).concat(verifiedEvents.slice(0,5).map(e=>({title:e.title,date:e.dateKey,source:e.sourceUrl||'official-event-evidence'})),verifiedStations.slice(0,5).map(s=>({name:s.name,source:'station-inventory'})))};
+  const x=input||{},history=Array.isArray(x.dailyReports)?x.dailyReports:[],events=Array.isArray(x.events)?x.events:[],stations=Array.isArray(x.stations)?x.stations:[],operations=Array.isArray(x.operations)?x.operations:[];
+  const reports=history.map(item=>item&&item.data&&typeof item.data==='object'?item.data:item);
+  const eventRows=events.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source,_assystCheckedAt:item.checkedAt}:item);
+  const stationRows=stations.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source,_assystPermission:item.permissionStatus}:item);
+  const validReports=reports.filter(d=>d&&d.analysisEligible===true&&d.workDate&&Array.isArray(d.documentIds)&&d.documentIds.length===3);
+  const verifiedEvents=eventRows.filter(e=>{
+   if(!e||e._assystStatus!=='confirmed'||!e.sourceUrl||!e.dateKey)return false;
+   const state=text(e.status||e.eventStatus||'').toLowerCase();
+   if(e.cancelled===true||e.postponed===true||/cancel|postpon|延期|中止|終了|開催済/.test(state))return false;
+   return !!(e._assystCheckedAt||e.checkedAt||e.fetchedAt||e.updatedAt);
+  });
+  const verifiedStations=stationRows.filter(s=>s&&s.name&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lon))&&s._assystStatus==='confirmed'&&s._assystPermission==='confirmed'&&s._assystSource);
+  const verifiedOperations=operations.filter(o=>o&&o.status==='confirmed'&&o.source&&o.checkedAt&&o.operator&&o.line&&o.state);
+  const evidence=[...validReports.map(d=>({date:d.workDate,source:'daily-report-reconciliation',tripCount:d.tripCount,matchedCount:d.matchedCount,matchRate:d.matchRate})),...verifiedEvents.slice(0,5).map(e=>({title:e.title,date:e.dateKey,source:e.sourceUrl||e._assystSource})),...verifiedStations.slice(0,5).map(s=>({name:s.name,source:s._assystSource})),...verifiedOperations.slice(0,5).map(o=>({operator:o.operator,line:o.line,state:o.state,source:o.source}))];
+  if(validReports.length<2)return {status:'insufficient',confidence:'判断不可',place:'',time:'',reason:'営業日ごとの照合済み日報実績がまだ不足しています。',cautions:['日報3枚の照合が完了していないデータは集計しません。','イベント・駅・運行情報だけで需要を断定しません。'],evidence,blockedReasons:['適格日報が2営業日未満']};
+  const dates=new Set(validReports.map(d=>d.workDate));
+  return {status:'insufficient',confidence:'低',place:'',time:'',reason:'照合済み日報はありますが、曜日・時間帯・場所ごとの実績量と偏りを確認していないため、現時点ではおすすめを確定できません。',cautions:['3日・5乗車は未確定の候補値なので固定条件にしていません。','イベント・駅・運行情報は補助根拠であり、需要増加を保証しません。'],evidence,blockedReasons:['比較基準の正式確定が未完了','場所・時間帯別の十分な実績量を未検証'],comparableWorkDates:dates.size};
  }
  function connect(){
   let docs=[];
@@ -139,9 +200,9 @@ function create(options){
   }catch(e){}
   return daily;
  }
- return Object.freeze({version:1,reconcileDailyReport,ingestDocuments,setEvents,setStations,snapshot,buildAdvice,connect,storageKey:STORE_KEY});
+ return Object.freeze({version:1,reconcileDailyReport,reconcileDailyReports,ingestDocuments,setEvents,setStations,snapshot,buildAdvice,connect,storageKey:STORE_KEY});
 }
-const api=Object.freeze({version:1,STATUS,create,reconcileDailyReport,normalizeDate:validDate,normalizeAmount:amount});
+const api=Object.freeze({version:1,STATUS,create,reconcileDailyReport,reconcileDailyReports,normalizeDate:validDate,normalizeAmount:amount});
 root.TSUBAME_ASSYST_CORE=api;
 if(root.document){
  const start=()=>{
