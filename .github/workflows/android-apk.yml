@@ -125,7 +125,7 @@ jobs:
           if keys not in source:
               raise SystemExit("Sales OCR still includes handwritten dispatch heading")
           start = source.find("// まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。")
-          end = source.find("  // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため", start)
+          end = source.find("  // 外部エンジンを読み込まず、候補の再認識も端末内ML Kitだけで行う。", start)
           if start < 0 or end < 0 or "let first=await runOne('日本語＋英数字',0);" not in source[start:end]:
               raise SystemExit("Sales report full-page OCR fallback was not restored")
           if "worker=await createNativeMlKitWorker();" not in source:

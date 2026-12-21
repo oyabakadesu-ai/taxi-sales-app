@@ -1875,9 +1875,9 @@ async function readReportPhoto(){
   }
 
   // 全てのOCR候補は端末内ML Kitで生成する。外部OCRエンジンとの照合は行わない。
-  // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため、追加エンジン照合を一時停止。
+  // 外部エンジンを読み込まず、候補の再認識も端末内ML Kitだけで行う。
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
-  // ML Kit.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
+  // ML Kitで座標領域を読み取り、複数の数字が混在する領域は採用しない。
   let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
   if(type==='detail'){
    try{
