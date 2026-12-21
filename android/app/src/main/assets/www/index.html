@@ -1282,6 +1282,30 @@ async function classifyReportBatchFiles(){
     if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
     else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
+   if(!text){
+    if(status)status.textContent='端末内AIの再読み取りをしています… '+(i+1)+'/3';
+    const retryUrl=URL.createObjectURL(file);
+    let retryWorker=null;
+    try{
+     retryWorker=await createNativeMlKitWorker();
+     for(const mode of ['contrast','binary']){
+      const retryCanvas=await makeOcrCanvas(retryUrl,mode);
+      const retryResult=await retryWorker.recognize(retryCanvas);
+      const retryText=String(retryResult?.data?.text||'').trim();
+      if(!retryText)continue;
+      const currentScore=classifyReportOcrText(text).confidence;
+      const retryScore=classifyReportOcrText(retryText).confidence;
+      if(!text||retryScore>currentScore){
+       text=retryText;
+       nativeGeometry={data:retryResult.data,imageWidth:retryCanvas.width,imageHeight:retryCanvas.height};
+      }
+     }
+    }catch(retryError){console.warn('Local ML Kit OCR retry failed:',retryError)}
+    finally{
+     if(retryWorker)try{await retryWorker.terminate()}catch(e){}
+     URL.revokeObjectURL(retryUrl);
+    }
+   }
    if(!text)engine='端末内AI・ML Kit（認識結果なし）';
    const detected=classifyReportOcrText(text);
    let detectedDate=extractDocDate(text);

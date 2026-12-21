@@ -14,6 +14,7 @@ for value in (
     "object-src 'none'",
     "form-action 'self'",
     "createNativeMlKitWorker",
+    "for(const mode of ['contrast','binary'])",
     "AndroidJapaneseOcrBridge.recognizeWithGeometry",
 ):
     if value not in html:
