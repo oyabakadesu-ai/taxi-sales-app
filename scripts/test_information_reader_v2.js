@@ -46,7 +46,7 @@ assert(/id=["']reportFiles["']/.test(htmlSource),'local report file picker must 
 assert(htmlSource.includes('onclick="classifyReportBatchFiles()"')||htmlSource.includes("onclick='classifyReportBatchFiles()'"),'local three-photo classification control must remain');
 assert.doesNotMatch(htmlSource,new RegExp('AndroidShareBridge|assistantSharePhotoFiles|navigator\\.share'),'outbound ChatGPT sharing path must remain removed');
 const classifierStart=htmlSource.indexOf('function classifyReportOcrText(text){');
-const classifierEnd=htmlSource.indexOf('\\n}',classifierStart)+2;
+const classifierEnd=htmlSource.indexOf('async function analyzeDocumentImageWithOpenCV',classifierStart);
 assert(classifierStart>=0&&classifierEnd>classifierStart,'local report OCR classifier source must exist');
 const classifierScope={normalizeOcrDigits:value=>String(value||'')};
 vm.runInNewContext(htmlSource.slice(classifierStart,classifierEnd),classifierScope);
