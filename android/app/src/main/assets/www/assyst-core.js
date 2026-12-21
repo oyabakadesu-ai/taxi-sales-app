@@ -108,6 +108,7 @@ function groupDailyDocuments(documents){
   result.analysisEligible=!!(key!=='__unknown__'&&hasThree&&result.workDate===key&&noConflict&&matchedCount>0&&matchRate!==null);
   result.workDate=key==='__unknown__'?'':key;result.documentIds=ids;result.documentTypes=items.map(d=>d.type);
   result.tripCount=tripCount;result.matchedCount=matchedCount;result.matchRate=matchRate;result.fingerprint=fingerprint(items);result.revision=0;
+  result.trips=rowsOf(detail).filter(r=>r&&!r.isCancelled).map((r,i)=>({rowNo:Number(r.rowNo??r.lineNo??i+1),boardTime:text(r.boardTime||''),boardPlace:text(r.boardPlace||r.pickupLocation||''),alightPlace:text(r.alightPlace||r.dropoffLocation||''),fare:rowAmount(r)}));
   if(key==='__unknown__')result.issues.push({code:'WORK_DATE_UNKNOWN',status:'unknown',message:'営業日を確認できない帳票は別枠で保持しています。'});
   return result;
  });
@@ -150,16 +151,16 @@ function create(options){
   });
   if(results.length===1)return results[0];
   const failed=results.some(x=>x.saveStatus!=='保存成功');
-  return {status:failed?'partial':'confirmed',analysisEligible:false,workDate:'',groups:results,groupCount:results.length,saveStatus:failed?'一部保存':'保存成功',saveError:results.filter(x=>x.saveError).map(x=>x.saveError).join(' / '),duplicate:results.every(x=>x.duplicate)};
+  return {status:results.some(x=>x.status==='conflict')?'conflict':'partial',analysisEligible:false,workDate:'',groups:results,groupCount:results.length,saveStatus:failed?'一部保存':'保存成功',saveError:results.filter(x=>x.saveError).map(x=>x.saveError).join(' / '),duplicate:results.every(x=>x.duplicate)};
  }
  function setEvents(events,meta){
   const rows=Array.isArray(events)?events:[],state=load();
-  state.events=rows.map(e=>({data:clone(e),status:e&&e.evidence&&e.evidence.verified===true&&Number(e.evidenceVersion)===3?'confirmed':'unknown',source:(meta&&meta.source)||e&&e.sourceUrl||'',checkedAt:(meta&&meta.checkedAt)||now()}));
+  state.events=rows.map(e=>({data:clone(e),status:e&&e.evidence&&e.evidence.verified===true&&Number(e.evidenceVersion)===3?'confirmed':'unknown',source:(meta&&meta.source)||e&&e.sourceUrl||'',sourceCheckedAt:e&&(e.checkedAt||e.fetchedAt||e.updatedAt)||'',checkedAt:(meta&&meta.checkedAt)||now()}));
   const result=save(state);return {...result,count:rows.length,confirmed:state.events.filter(x=>x.status==='confirmed').length};
  }
  function setStations(dataset,meta){
   const rows=Array.isArray(dataset)?dataset:(dataset&&Array.isArray(dataset.stations)?dataset.stations:[]);
-  const state=load();state.stations=rows.map(s=>({data:clone(s),status:(meta&&meta.status)||'unknown',source:(meta&&meta.source)||'',checkedAt:(meta&&meta.checkedAt)||now()}));
+  const state=load();state.stations=rows.map(s=>({data:clone(s),status:s&&(s.verificationStatus||s.status)||((meta&&meta.status)||'unknown'),permissionStatus:s&&(s.permissionStatus||s.licenseStatus)||'unknown',source:(meta&&meta.source)||s&&s.sourceUrl||'',checkedAt:(meta&&meta.checkedAt)||now()}));
   const result=save(state);return {...result,count:rows.length};
  }
  function snapshot(){
@@ -170,7 +171,7 @@ function create(options){
  function buildAdvice(input){
   const x=input||{},history=Array.isArray(x.dailyReports)?x.dailyReports:[],events=Array.isArray(x.events)?x.events:[],stations=Array.isArray(x.stations)?x.stations:[],operations=Array.isArray(x.operations)?x.operations:[];
   const reports=history.map(item=>item&&item.data&&typeof item.data==='object'?item.data:item);
-  const eventRows=events.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source,_assystCheckedAt:item.checkedAt}:item);
+  const eventRows=events.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source,_assystCheckedAt:item.sourceCheckedAt}:item);
   const stationRows=stations.map(item=>item&&item.data&&typeof item.data==='object'?{...item.data,_assystStatus:item.status,_assystSource:item.source,_assystPermission:item.permissionStatus}:item);
   const validReports=reports.filter(d=>d&&d.analysisEligible===true&&d.workDate&&Array.isArray(d.documentIds)&&d.documentIds.length===3);
   const verifiedEvents=eventRows.filter(e=>{
@@ -183,8 +184,30 @@ function create(options){
   const verifiedOperations=operations.filter(o=>o&&o.status==='confirmed'&&o.source&&o.checkedAt&&o.operator&&o.line&&o.state);
   const evidence=[...validReports.map(d=>({date:d.workDate,source:'daily-report-reconciliation',tripCount:d.tripCount,matchedCount:d.matchedCount,matchRate:d.matchRate})),...verifiedEvents.slice(0,5).map(e=>({title:e.title,date:e.dateKey,source:e.sourceUrl||e._assystSource})),...verifiedStations.slice(0,5).map(s=>({name:s.name,source:s._assystSource})),...verifiedOperations.slice(0,5).map(o=>({operator:o.operator,line:o.line,state:o.state,source:o.source}))];
   if(validReports.length<2)return {status:'insufficient',confidence:'判断不可',place:'',time:'',reason:'営業日ごとの照合済み日報実績がまだ不足しています。',cautions:['日報3枚の照合が完了していないデータは集計しません。','イベント・駅・運行情報だけで需要を断定しません。'],evidence,blockedReasons:['適格日報が2営業日未満']};
+  const current=new Date(),weekday=current.getDay(),slotStart=Math.floor(current.getHours()/2)*2,pad=n=>String(n).padStart(2,'0'),slotEnd=slotStart+2;
+  const places=new Map(),matchingDates=new Set();
+  validReports.forEach(report=>{
+   const day=new Date(report.workDate+'T12:00:00');
+   if(Number.isNaN(day.getTime())||day.getDay()!==weekday)return;
+   const matching=(Array.isArray(report.trips)?report.trips:[]).filter(trip=>{
+    const m=String(trip.boardTime||'').match(/^(\\d{1,2})[:：](\\d{2})$/);
+    return m&&Number(m[1])>=slotStart&&Number(m[1])<slotEnd&&trip.boardPlace;
+   });
+   if(matching.length)matchingDates.add(report.workDate);
+   matching.forEach(trip=>{
+    const key=text(trip.boardPlace);if(!key)return;
+    if(!places.has(key))places.set(key,{place:key,count:0,dates:new Set(),fares:[]});
+    const item=places.get(key);item.count++;item.dates.add(report.workDate);
+    const fare=amount(trip.fare);if(fare!==null)item.fares.push(fare);
+   });
+  });
+  const ranked=[...places.values()].filter(x=>x.dates.size>=2).map(x=>({...x,days:x.dates.size,avgFare:x.fares.length?Math.round(x.fares.reduce((a,b)=>a+b,0)/x.fares.length):null})).sort((a,b)=>b.days-a.days||b.count-a.count);
+  if(ranked.length){
+   const best=ranked[0],time=pad(slotStart)+':00〜'+pad(slotEnd)+':00';
+   return {status:'limited',confidence:'低',place:best.place,time,reason:'同じ曜日・時間帯の適格日報で、複数日にわたり乗車実績が確認できた場所です。',cautions:['過去の乗車実績に基づく参考候補です。今後の需要や売上を保証しません。','比較対象は現在と同じ曜日・2時間帯です。'],evidence:evidence.concat([{place:best.place,days:best.days,rides:best.count,averageFare:best.avgFare}]),comparableWorkDates:matchingDates.size};
+  }
   const dates=new Set(validReports.map(d=>d.workDate));
-  return {status:'insufficient',confidence:'低',place:'',time:'',reason:'照合済み日報はありますが、曜日・時間帯・場所ごとの実績量と偏りを確認していないため、現時点ではおすすめを確定できません。',cautions:['3日・5乗車は未確定の候補値なので固定条件にしていません。','イベント・駅・運行情報は補助根拠であり、需要増加を保証しません。'],evidence,blockedReasons:['比較基準の正式確定が未完了','場所・時間帯別の十分な実績量を未検証'],comparableWorkDates:dates.size};
+  return {status:'insufficient',confidence:'低',place:'',time:'',reason:'照合済み日報はありますが、現在と同じ曜日・時間帯で複数日に共通する乗車場所がまだ確認できません。',cautions:['3日・5乗車は未確定の候補値なので固定条件にしていません。','イベント・駅・運行情報は補助根拠であり、需要増加を保証しません。'],evidence,blockedReasons:['同じ曜日・時間帯・場所の複数日実績が不足'],comparableWorkDates:dates.size};
  }
  function connect(){
   let docs=[];
