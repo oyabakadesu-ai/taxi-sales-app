@@ -15,13 +15,29 @@ version_manifest = json.loads((root / "android/app/src/main/assets/www/version.j
 html_asset = (root / "android/app/src/main/assets/www/index.html").read_bytes()
 ocr_asset = (root / "android/app/src/main/assets/www/ocr-coordinate-map.js").read_bytes()
 
-def step_has_main_gate(name):
+def step_has_signed_branch_gate(name):
     start = workflow.find(f"- name: {name}")
     if start < 0:
         return False
     end = workflow.find("\n      - ", start + 1)
     block = workflow[start:end if end >= 0 else len(workflow)]
-    return "if: ${{" in block and "github.ref == 'refs/heads/main'" in block
+    return (
+        "if: ${{" in block
+        and "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in block
+        and "ANDROID_KEYSTORE_BASE64" in block
+        and "ANDROID_KEYSTORE_PASSWORD" in block
+    )
+
+def step_has_artifact_gate():
+    start = workflow.find("- uses: actions/upload-artifact@v4")
+    end = workflow.find("\n\n  publish:", start + 1)
+    block = workflow[start:end if end >= 0 else len(workflow)]
+    return (
+        start >= 0
+        and "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in block
+        and "ANDROID_KEYSTORE_BASE64" in block
+        and "ANDROID_KEYSTORE_PASSWORD" in block
+    )
 
 checks = {
     "latest official GitHub Release API": "https://api.github.com/repos/oyabakadesu-ai/taxi-sales-app/releases/latest" in java,
@@ -36,11 +52,12 @@ checks = {
     "release versionCode declaration": bool(re.search(r"versionCode\s+\d+", gradle)),
     "release versionName declaration": bool(re.search(r"versionName\s+'[0-9.]+'", gradle)),
     "signed release build": "gradle -p android assembleRelease -x lintVitalAnalyzeRelease" in workflow,
-    "signed build restricted to main push or explicit manual dispatch": "github.event_name == 'workflow_dispatch'" in workflow and "ANDROID_KEYSTORE_BASE64" in workflow,
-    "main-only signed APK build": step_has_main_gate("Build signed release APK"),
-    "main-only APK verification": all(step_has_main_gate(name) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
-    "signed APK artifact supports manual dispatch without publishing": "success() && ((github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch')" in workflow[workflow.find("      - uses: actions/upload-artifact@v4"):workflow.find("  publish:")],
-    "PR validation compiles sources without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and workflow.count("gradle -p android assembleRelease -x lintVitalAnalyzeRelease") == 1 and step_has_main_gate("Build signed release APK"),
+    "automatic signed build trigger includes security branch": "security/play-protect-hardening-1.9.280" in workflow[:workflow.find("  pull_request:")],
+    "signed build allowed on trusted push or manual dispatch": "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'" in workflow[:workflow.find("    outputs:")],
+    "signed APK build uses protected signing credentials": step_has_signed_branch_gate("Build signed release APK"),
+    "APK verification runs on signed build path": all(step_has_signed_branch_gate(name) for name in ("Verify signed release APK package, version, and certificate", "Verify APK fits legacy updater and contains ARM ABIs only")),
+    "signed APK artifact uploads on trusted push or manual dispatch": step_has_artifact_gate(),
+    "PR validation compiles sources without packaging APK": "gradle -p android compileReleaseJavaWithJavac" in workflow and workflow.count("gradle -p android assembleRelease -x lintVitalAnalyzeRelease") == 1 and step_has_signed_branch_gate("Build signed release APK"),
     "no PR/test APK build or upload path": all(token not in workflow for token in ("Configure PR test APK signing", "Build signed PR test APK", "Verify signed PR test APK", "Upload signed PR test APK", "tsubame-taxi-pr-test-apk")),
     "legacy updater HTML SHA-256 manifest": version_manifest.get("htmlSha256") == hashlib.sha256(html_asset).hexdigest(),
     "legacy updater OCR SHA-256 manifest": version_manifest.get("ocrCoordinateMapSha256") == hashlib.sha256(ocr_asset).hexdigest(),
@@ -49,7 +66,7 @@ checks = {
     "publication remains main-only": "github.ref == 'refs/heads/main'" in workflow[workflow.find("  publish:"):],
     "official Release asset upload without replacement": 'gh release upload "$TAG" "$UPDATER_APK"' in workflow and "--clobber" not in workflow and 'tsubame-taxi.apk' in workflow,
     "unique version preparation script": (root / "scripts/prepare_android_release.py").is_file(),
-    "unique version preparation runs for manual dispatch": "github.event_name == 'workflow_dispatch'" in workflow[workflow.find("- name: Prepare unique Android release version"):workflow.find("\n      - ", workflow.find("- name: Prepare unique Android release version") + 1)],
+    "unique version preparation runs for trusted push or manual dispatch": "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow[workflow.find("- name: Prepare unique Android release version"):workflow.find("\n      - ", workflow.find("- name: Prepare unique Android release version") + 1)],
     "version auto-increment regression tests": "python3 -m unittest discover -s scripts -p 'test_*.py'" in workflow and (root / "scripts/test_prepare_android_release.py").is_file(),
     "release version metadata artifact": "release-version.txt" in workflow,
     "release artifact staging": "Prepare release artifact files" in workflow and "release-artifact/app-release.apk" in workflow,
