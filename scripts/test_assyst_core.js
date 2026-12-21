@@ -96,5 +96,9 @@ assert(advisorSource.includes("assystAdvice.status==='insufficient'"),'live view
 const integratedHtml=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
 assert(integratedHtml.includes('assyst.buildAdvice'),'home refresh must call Assyst buildAdvice');
 assert(integratedHtml.includes('eligibleIds'),'home/history view must pass eligible document IDs');
+const coreSource=fs.readFileSync('android/app/src/main/assets/www/assyst-core.js','utf8');
+assert(coreSource.includes('instance.connect();\n     try{'),'save wrapper must refresh evidence before refreshing advice');
+assert(coreSource.includes("root.assistantRefreshCurrentAdvice==='function'"),'saved reports must refresh current advice');
+assert(coreSource.includes("root.assistantRefreshHistoricalSpots==='function'"),'saved reports must refresh historical spots');
 
 console.log('Assyst core reconciliation, evidence history, event/station adapters and storage-failure tests passed');
