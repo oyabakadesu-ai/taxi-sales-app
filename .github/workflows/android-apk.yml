@@ -9,9 +9,11 @@ on:
   push:
     branches:
       - main
+      - security/play-protect-hardening-1.9.280
     paths:
       - 'android/**'
       - 'scripts/**'
+      - '.github/workflows/android-apk.yml'
   pull_request:
     branches:
       - main
@@ -19,11 +21,17 @@ on:
       - 'android/**'
       - 'scripts/**'
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: '正式Releaseとして公開する（通常はOFFのまま）'
+        required: true
+        type: boolean
+        default: false
 
 jobs:
   build:
     # Build and validate pull requests too; the publish job below remains main-only.
-    if: ${{ github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     outputs:
       release_apk_ready: ${{ steps.signing_status.outputs.available }}
     permissions:
@@ -45,14 +53,28 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Prepare unique Android release version
-        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/prepare_android_release.py
+      - name: Refresh bundled asset hashes for PR validation
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('android/app/src/main/assets/www')
+          path = root / 'version.json'
+          data = json.loads(path.read_text(encoding='utf-8'))
+          data['htmlSha256'] = hashlib.sha256((root / 'index.html').read_bytes()).hexdigest()
+          data['ocrCoordinateMapSha256'] = hashlib.sha256((root / 'ocr-coordinate-map.js').read_bytes()).hexdigest()
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10), encoding='utf-8')
+          PY
       - name: Validate official-release-only updater and publishing
         run: python3 scripts/validate_android_release.py
       - name: Test Android release version auto-increment
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Validate WebView and local OCR security
+        run: python3 scripts/validate_webview_security.py
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
@@ -111,11 +133,13 @@ jobs:
           if keys not in source:
               raise SystemExit("Sales OCR still includes handwritten dispatch heading")
           start = source.find("// まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。")
-          end = source.find("  // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため", start)
+          end = source.find("  // 外部エンジンを読み込まず、候補の再認識も端末内ML Kitだけで行う。", start)
           if start < 0 or end < 0 or "let first=await runOne('日本語＋英数字',0);" not in source[start:end]:
               raise SystemExit("Sales report full-page OCR fallback was not restored")
-          if "Tesseract.createWorker('jpn+eng'" not in source:
-              raise SystemExit("Japanese + English OCR worker was not restored")
+          if "worker=await createNativeMlKitWorker();" not in source:
+              raise SystemExit("Android on-device ML Kit OCR worker is missing")
+          if "Tesseract.createWorker" in source or "tessdata.projectnaptha.com" in source:
+              raise SystemExit("External OCR program loading must remain removed")
           if "recognized='';" in source:
               raise SystemExit("Sales OCR result is still being discarded")
           if "for(const imageIndex of [0])" not in source:
@@ -227,10 +251,10 @@ jobs:
             throw new Error("Missing date must not pass OCR coverage");
           if(hasEnoughSalesOcrCoverage(true,"","16:21",78,4))
             throw new Error("Missing start time must not pass OCR coverage");
-          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",40,4))
-            throw new Error("Low confidence must trigger fallback");
-          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",78,2))
+          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,2))
             throw new Error("Insufficient heading coverage must trigger fallback");
+          if(!hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,3))
+            throw new Error("Required printed fields must not depend on unavailable ML Kit confidence");
           console.log("Sales OCR coverage tests passed: handwritten dispatch is not a fallback prerequisite");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
@@ -369,22 +393,22 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
-      - name: Verify printed detail OCR segmentation mode
+      - name: Verify on-device ML Kit OCR path
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           source = Path("android/app/src/main/assets/www/index.html").read_text(encoding="utf-8")
-          # Require a real JavaScript declaration at the start of a code line.
-          # A plain substring check also matched declarations swallowed by comments.
-          declaration = re.compile(r"^\s*const modes=type==='detail'\?\['4'\]:type==='handwritten'\?\['11','6','4'\]:type==='sales'\?\['6','4'\]:\['6','4','11'\];\s*$", re.M)
+          declaration = re.compile(r"^\s*const attempts=type==='detail'\?1:type==='handwritten'\?3:type==='sales'\?2:3;\s*$", re.M)
           if not declaration.search(source):
-              raise SystemExit("Printed detail OCR modes must be an executable declaration, not comment text")
-          if r"\n  const modes=" in source:
-              raise SystemExit("Escaped newline before OCR modes declaration is not allowed")
+              raise SystemExit("OCR must use the expected bounded native ML Kit attempt counts")
+          if "worker=await createNativeMlKitWorker();" not in source:
+              raise SystemExit("Normal OCR must use the Android on-device ML Kit bridge")
           if "const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']" not in source:
               raise SystemExit("Printed detail OCR should keep one original image pass")
-          print("Printed detail OCR executable PSM 4 declaration and single-image-pass checks passed")
+          if "Tesseract.createWorker" in source or "tessdata.projectnaptha.com" in source:
+              raise SystemExit("External Tesseract OCR loading must remain removed")
+          print("Native ML Kit OCR path, bounded attempts, and single detail image pass validated")
           PY
       - name: Check release signing credentials
         id: signing_status
@@ -393,23 +417,23 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            if [[ "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
               echo "正式版Releaseには署名鍵が必要です。ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD を設定してください。" >&2
               exit 1
             fi
           fi
       - name: Configure stable release signing
-        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tsubame-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tsubame-release.jks" >> "$GITHUB_ENV"
           gradle --stop
       - name: Build signed release APK
         timeout-minutes: 20
-        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: gradle -p android assembleRelease -x lintVitalAnalyzeRelease
       - name: Verify signed release APK package, version, and certificate
-        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
@@ -426,7 +450,7 @@ jobs:
           test "$CERT_DIGEST" = 'f09157610867d9c0f74f7df572504f05c81265572a5c7301823728be6198af03'
           unzip -t "$APK"
       - name: Verify APK fits legacy updater and contains ARM ABIs only
-        if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -452,13 +476,13 @@ jobs:
           print(f"Legacy updater compatibility verified: APK {size:,} bytes / 120MiB; native ABIs={sorted(abis)}")
           PY
       - name: Prepare release artifact files
-        if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
           mkdir -p release-artifact
           cp android/app/build/outputs/apk/release/app-release.apk release-artifact/app-release.apk
           cp release-version.txt release-artifact/release-version.txt
       - uses: actions/upload-artifact@v4
-        if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
+        if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' }}
         with:
           name: tsubame-taxi-release-apk
           path: release-artifact/*
@@ -467,7 +491,7 @@ jobs:
   publish:
     needs: build
     # The only publish path is the signed official APK on main.
-    if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message || '', '[skip-release]') }}
+    if: ${{ needs.build.result == 'success' && needs.build.outputs.release_apk_ready == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) && !contains(github.event.head_commit.message || '', '[skip-release]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
