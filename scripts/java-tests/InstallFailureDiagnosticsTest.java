@@ -18,7 +18,7 @@ public final class InstallFailureDiagnosticsTest {
     check(blocked.contains("開発者検証理由: 2"),"developer verification reason must be retained");
     check(blocked.contains("開発者を確認できない"),"developer verification reason must be decoded");
     check(blocked.contains("簡易検証実施: はい"),"lite verification flag must be retained");
-    check(blocked.contains("INSTALL_FAILED"),"raw Android detail must be retained");
+    check(blocked.contains("blocked by verifier"),"raw Android detail must be retained");
 
     check(InstallFailureDiagnostics.developerVerificationLabel(1).contains("ネットワーク"),"network reason mapping");
     check(InstallFailureDiagnostics.developerVerificationLabel(99).contains("未定義"),"unknown future reason must remain visible");
