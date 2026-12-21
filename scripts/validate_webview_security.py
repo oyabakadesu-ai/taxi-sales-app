@@ -8,10 +8,17 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encodin
 
 for value in (
     "Content-Security-Policy",
+    "default-src 'self' data: blob:",
     "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
     "connect-src 'self'",
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
     "frame-src 'none'",
     "object-src 'none'",
+    "base-uri 'self'",
     "form-action 'self'",
     "createNativeMlKitWorker",
     "for(const mode of ['contrast','binary'])",
