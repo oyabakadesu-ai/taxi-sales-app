@@ -1011,6 +1011,23 @@ function finishPhotoPickerReturn(){
 }
 
 function formatReportFileSize(bytes){const n=Number(bytes)||0;return n<1024?n+' B':n<1024*1024?(n/1024).toFixed(1)+' KB':(n/1024/1024).toFixed(1)+' MB';}
+function clearReportPhotoSelection(){
+ const status=document.getElementById('ocrStatus'),wrap=document.getElementById('photoPreviewWrap'),img=document.getElementById('photoPreview');
+ if(reportPhotoUrl){URL.revokeObjectURL(reportPhotoUrl);reportPhotoUrl=null}
+ currentPhotoFile=null;
+ if(reportPhotoInput)reportPhotoInput.value='';
+ if(img){img.onload=null;img.onerror=null;img.removeAttribute('src')}
+ if(wrap)wrap.classList.add('hidden');
+ const ocrButton=document.getElementById('ocrButton');if(ocrButton)ocrButton.disabled=true;
+ const rawSave=document.getElementById('savePhotoOnlyButton');if(rawSave)rawSave.disabled=true;
+ currentDocumentData=null;reanalysisDocumentId=null;currentOcrDetailTimes=[];currentOcrGeometryData=null;ocrCandidateResults=[];currentOcrSalesConsensus=undefined;currentOcrCoordinateValues={};currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ const text=document.getElementById('ocrText');if(text)text.value='';
+ const preview=document.getElementById('documentPreview');if(preview)preview.innerHTML='';
+ const date=document.getElementById('documentDate');if(date)date.value='';
+ clearOcrDraft();
+ if(status)status.textContent='写真をクリアしました。保存済みの日報データは削除されません。';
+ pendingDraftPhotoSave.then(()=>clearDraftPhoto()).catch(e=>console.warn('写真の一時保存を消去できませんでした',e));
+}
 function clearReportFilesSelection(){
  const input=document.getElementById('reportFiles');if(input)input.value='';
  clearStoredReportBatchSelection();
