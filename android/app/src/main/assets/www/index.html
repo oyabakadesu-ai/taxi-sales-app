@@ -8,6 +8,7 @@
 <!-- handwritten OCR: align cash/uncollected columns to 2026-11-27 sample geometry -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#173b57">
 <link rel="manifest" href="data:text/plain,">
 <link rel="icon" href="./icon-192.webp" type="image/webp">
@@ -1266,7 +1267,6 @@ async function classifyReportBatchFiles(){
  const btn=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('onclick')==='classifyReportBatchFiles()');if(btn)btn.disabled=true;
  if(status)status.textContent='端末内AI（ML Kit）を準備しています…';
  if(resultBox)resultBox.innerHTML='';
- let worker=null;
  const results=[];
  try{
   for(let i=0;i<imageFiles.length;i++){
@@ -1282,22 +1282,7 @@ async function classifyReportBatchFiles(){
     if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
     else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
-   // Androidブリッジがない端末、または認識結果が空の場合のみTesseract.jsへフォールバック。
-   if(!text){
-    engine='端末内Tesseract OCR';
-    if(status)status.textContent='端末内AIの結果が不足したため、予備OCRで判定しています… '+(i+1)+'/3';
-    if(!worker){
-     await loadOcrEngine();
-     worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{if(status&&m.status==='recognizing text')status.textContent='予備OCRで判定中… '+Math.round((m.progress||0)*100)+'%'}});
-     await worker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1',user_defined_dpi:'300'});
-    }
-    const url=URL.createObjectURL(file);
-    try{
-     const canvas=await makeOcrCanvas(url,'original');
-     const ocr=await worker.recognize(canvas);
-     text=String(ocr?.data?.text||'').trim();
-    }finally{URL.revokeObjectURL(url)}
-   }
+   if(!text)engine='端末内AI・ML Kit（認識結果なし）';
    const detected=classifyReportOcrText(text);
    let detectedDate=extractDocDate(text);
    if(detected.type==='detail'&&window.AndroidJapaneseOcrBridge){
@@ -1333,7 +1318,7 @@ async function classifyReportBatchFiles(){
     ?classified+'枚を判定しましたが、3種類が各1枚ずつそろっていません。重複・判定保留を確認してください。データ保存はしていません。'
     :classified+'枚を判定しましたが、表面と印字明細の日付を同じ日付として確認できません。日付を確認するまで手書き裏面も含めて保留します。データ保存はしていません。';
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
- finally{if(worker)try{await worker.terminate()}catch(e){}reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
+ finally{reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
@@ -1415,36 +1400,44 @@ window.addEventListener('pageshow',finishPhotoPickerReturn);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible')finishPhotoPickerReturn();
 });
- let ocrScriptPromise=null;
-let paddleOcrEnginePromise=null;
 let ocrCandidateResults=[];
-async function loadPaddleOcrEngine(){
- if(!paddleOcrEnginePromise){
-  paddleOcrEnginePromise=(async()=>{
-   const mod=await import('https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm');
-   if(!mod||!mod.PaddleOCR)throw new Error('PaddleOCR.jsを読み込めません');
-   // CDN +esm版では公式にChromiumで動作確認されているメインスレッド方式を使う。
-   // Worker版はCDN +esm経由で未検証のため使用しない。WASMはSDK既定と同じ1.24.3に固定。
-   return await mod.PaddleOCR.create({lang:'japan',ocrVersion:'PP-OCRv5',ortOptions:{backend:'wasm',wasmPaths:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/',numThreads:1,simd:true}});
-  })();
+// OCRはAndroid内蔵ML Kitだけで実行する。外部CDNから実行コード・WASM・言語モデルを取得しない。
+async function createNativeMlKitWorker(){
+ if(!window.AndroidJapaneseOcrBridge)throw new Error('端末内OCR機能を利用できません。アプリを最新版に更新してください');
+ let terminated=false;
+ async function recognize(canvas){
+  if(terminated)throw new Error('OCR処理は終了しています');
+  if(!canvas||typeof canvas.toDataURL!=='function')throw new Error('OCR画像を準備できません');
+  const base64=canvas.toDataURL('image/jpeg',0.88).split(',')[1]||'';
+  if(!base64)throw new Error('OCR画像を作成できません');
+  if(base64.length>12000000)throw new Error('OCR画像が大きすぎます。写真を小さくして再試行してください');
+  const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+  const response=await new Promise((resolve,reject)=>{
+   let settled=false,timer=null;
+   window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
+   const finish=(text,error)=>{
+    if(settled)return;settled=true;
+    if(timer)window.clearTimeout(timer);
+    delete window.__nativeOcrCallbacks[callbackId];
+    if(error){reject(new Error(String(error)));return}
+    resolve(String(text||''));
+   };
+   window.__nativeOcrCallbacks[callbackId]=finish;
+   timer=window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
+   try{
+    if(typeof window.AndroidJapaneseOcrBridge.recognizeWithGeometry==='function')window.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,callbackId);
+    else window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);
+   }catch(error){finish('',error&&error.message||error)}
+  });
+  let text=response,words=[];
+  if(response.trim().startsWith('{')){
+   try{const parsed=JSON.parse(response);if(typeof parsed.text==='string')text=parsed.text;if(Array.isArray(parsed.words))words=parsed.words}
+   catch(error){console.warn('Native OCR geometry payload invalid',error)}
+  }
+  return {data:{text:String(text||''),words,confidence:85}};
  }
- return paddleOcrEnginePromise;
+ return {setParameters:async()=>{},reinitialize:async()=>{},recognize,terminate:async()=>{terminated=true}};
 }
-function paddleResultToCandidate(result,label){
- const items=(result?.items||[]).filter(x=>x&&typeof x.text==='string'&&x.text.trim());
- const normalized=items.map(x=>{
-  const poly=Array.isArray(x.poly)?x.poly:[];
-  const points=poly.map(p=>Array.isArray(p)?p:(p&&Number.isFinite(p.x)?[p.x,p.y]:null)).filter(p=>p&&Number.isFinite(p[0])&&Number.isFinite(p[1]));
-  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-  const bbox=points.length?{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}:null;
-  return {text:x.text.trim(),score:Number(x.score)||0,bbox};
- }).sort((a,b)=>(a.bbox?.y0??0)-(b.bbox?.y0??0)||(a.bbox?.x0??0)-(b.bbox?.x0??0));
- const text=normalized.map(x=>x.text).join('\n');
- const words=normalized.filter(x=>x.bbox).map(x=>({text:x.text,bbox:x.bbox}));
- const confidence=normalized.length?normalized.reduce((n,x)=>n+x.score,0)/normalized.length*100:0;
- return {text,confidence:Math.round(confidence),label,data:{words},score:0};
-}
-
 let currentOcrGeometryData=null;
 let currentOcrCoordinateValues={};
 let currentOcrSalesConsensus=undefined;
@@ -1546,14 +1539,6 @@ function parseFocusedSalaryAmount(text){
  const unique=[...new Set(matches)];
  return unique.length===1?unique[0]:null;
 }
-function loadOcrEngine(){
- if(window.Tesseract)return Promise.resolve();
- if(!ocrScriptPromise)ocrScriptPromise=new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js';
-  s.onload=resolve;s.onerror=()=>reject(new Error('文字認識エンジンを読み込めませんでした。通信状態を確認してください。'));document.head.appendChild(s);
- });
- return ocrScriptPromise;
-}
 // Fixed-coordinate OCR only: center-crop gallery photos to the camera-frame aspect ratio.
 // The original photo and its preview remain unchanged.
 function makeCoordinateCanvas(imageUrl,mode='contrast',targetRatio=1053/1536){
@@ -1624,7 +1609,7 @@ async function readDetailHeaderDate(worker,imageUrl){
   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
-  for(const psm of ['6','11']){
+  for(const psm of ['native']){
    await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789/.-'});
    const result=await worker.recognize(crop);
    const raw=normalizeOcrDigits(result?.data?.text||'');
@@ -1786,15 +1771,9 @@ async function readReportPhoto(){
  const type=document.getElementById('documentType').value;
  let ocrStage='準備';
  try{
-  ocrStage='OCRエンジン読込';
-  await loadOcrEngine();
-  // 営業日報は固定座標の数字欄だけを読むため、日本語モデルを読み込まず英数字モデルに限定する。
-  // Android WebViewでの初期メモリ・ダウンロード量を抑える。
-  ocrStage=type==='sales'?'数字OCRエンジン起動':'日本語OCRエンジン起動';
-  worker=await Tesseract.createWorker('jpn+eng',1,{langPath:'https://tessdata.projectnaptha.com/4.0.0',logger:m=>{
-   if(m.status==='recognizing text')status.textContent='帳票を読み取り中… '+Math.round((m.progress||0)*100)+'%';
-   else if(m.status)status.textContent='準備中：'+m.status;
-  }});
+  ocrStage='端末内OCRエンジン起動';
+  status.textContent='端末内AI（ML Kit）を起動しています…';
+  worker=await createNativeMlKitWorker();
   // 印字明細は表形式の列を維持しやすいPSM 4を優先。実写真でPSM 6より行・金額の抽出が良好だった。
   const modes=type==='detail'?['4']:type==='handwritten'?['11','6','4']:type==='sales'?['6','4']:['6','4','11'];
   const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']:['original','contrast','binary'];
@@ -1841,7 +1820,7 @@ async function readReportPhoto(){
    const detailRows=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d/.test(line)&&/(?:\d{2,}|現金|カード|クレジット|PayPay|未収)/.test(line)).length:0;
    const detailSignals=type==='detail'?detailLines.filter(line=>/(?:[01]?\d|2[0-3])[:：][0-5]\d|現金|クレジット|カード|PayPay|未収|乗車|降車|料金/.test(line)).length:0;
    const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2+salesFieldScore-salesPlausibilityPenalty-qualityPenalty;
-   const item={text:candidate,confidence:Math.round(conf),label:languageLabel+'・'+labels[attempt],score,data:result?.data||null,imageWidth:sourceCanvas.width,imageHeight:sourceCanvas.height};
+   const item={text:candidate,confidence:Math.round(conf),label:'端末内ML Kit・'+languageLabel+'・'+labels[attempt],score,data:result?.data||null,imageWidth:sourceCanvas.width,imageHeight:sourceCanvas.height};
    ocrCandidateResults.push(item);
    if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
    return item;
@@ -1906,127 +1885,11 @@ async function readReportPhoto(){
    }
   }
 
-  // Android端末では、同じ写真をML Kit日本語OCRでも読み、Tesseractの候補と比較する。
-  // アプリ内カメラ撮影・ギャラリー選択のどちらも reportPhotoUrl に統一されるため同じ経路で処理される。
-  if(window.AndroidJapaneseOcrBridge && type!=='sales' || window.AndroidJapaneseOcrBridge && type==='sales'){
-   try{
-    status.textContent='端末内AIで日本語を追加確認しています…';
-    const source=await getCanvas(0);
-    const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
-    const nativeCanvas=document.createElement('canvas');
-    nativeCanvas.width=Math.max(1,Math.round(source.width*scale));
-    nativeCanvas.height=Math.max(1,Math.round(source.height*scale));
-    nativeCanvas.getContext('2d').drawImage(source,0,0,nativeCanvas.width,nativeCanvas.height);
-    const base64=nativeCanvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
-    const nativeText=await new Promise(resolve=>{
-     const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
-     window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
-     let settled=false;
-     const finish=(text,error)=>{if(settled)return;settled=true;resolve({text:text||'',error:error||''});};
-     window.__nativeOcrCallbacks[callbackId]=finish;
-     window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
-     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);}
-     catch(e){finish('',String(e&&e.message||e));}
-    });
-    if(nativeText.text.trim()){
-     const candidate=nativeText.text.trim(),conf=85;
-     const hits=keys.reduce((n,k)=>n+(candidate.includes(k)?1:0),0);
-     const digits=(candidate.match(/[0-9０-９]/g)||[]).length;
-     const summary=type==='sales'?extractSalesSummary(candidate.split(/\r?\n/),null):null;
-     const fieldScore=type==='sales'?(summary.totalRevenue!==null?55:0)+(summary.sales!==null?65:0)+(summary.operatingCount!==null?35:0)+(summary.dispatch!==null?35:0):0;
-     const item={text:candidate,confidence:conf,label:'端末内AI・ML Kit日本語OCR',score:hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+fieldScore,data:null};
-     ocrCandidateResults.push(item);
-     if(item.score>bestScore){recognized=candidate;confidence=conf;bestScore=item.score;/* ML Kit returns text without Tesseract word boxes; keep the best geometry-bearing result for row/column extraction. */if(item.data?.words?.length)bestOcrData=item.data;}
-     if(isGoodEnough(item))complete=true;
-    }else if(nativeText.error){console.warn('ML Kit Japanese OCR:',nativeText.error);}
-   }catch(nativeOcrError){console.warn('ML Kit Japanese OCR failed',nativeOcrError);}
-  }
-
+  // 全てのOCR候補は端末内ML Kitで生成する。外部OCRエンジンとの照合は行わない。
   // 低速化とAndroid WebViewでのCDN/WASM起動失敗を避けるため、追加エンジン照合を一時停止。
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
-  // Tesseract.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
+  // ML Kit.jsのrectangle指定と数字whitelistを使用。複数の数字が混在する領域は採用しない。
   let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
-  if(false && type==='sales'){
-   const focusedValues=[],focusedTotalValues=[];
-  for(let i=0;i<imageModes.length;i++){
-   const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
-   if(!base)continue;
-   const sourceCanvas=await getCanvas(i),rect=findSalaryLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
-   if(!rect)continue;
-   try{
-    // 金額欄だけを切り出して大きく拡大し、異なるページ分割方式で再認識する。
-    const crop=document.createElement('canvas'),scale=3;
-    crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
-    const ctx=crop.getContext('2d',{willReadFrequently:true});
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
-    ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
-    for(const psm of ['7','8','11']){
-     await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
-     const regional=await worker.recognize(crop);
-     const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
-     if(amount!==null)focusedValues.push(amount);
-    }
-   }catch(regionError){console.warn('Focused salary OCR failed',regionError)}
-  }
-  if(focusedValues.length){
-   const counts=new Map();focusedValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-   const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-   focusedSalaryConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedValues.length/2?ranked[0][0]:null;
-  }
-   // 総営収の見出し位置を使って金額欄だけを切り出し、数字OCRで独立確認する。
-   // 原画像・白黒画像の2方式に絞り、端末負荷を抑える。
-   for(const i of [0,2]){
-    const base=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[i]));
-    if(!base)continue;
-    const sourceCanvas=await getCanvas(i),rect=findTotalRevenueLabelRect(base.data,sourceCanvas.width,sourceCanvas.height);
-    if(!rect)continue;
-    try{
-     const crop=document.createElement('canvas'),scale=3;
-     crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
-     const ctx=crop.getContext('2d',{willReadFrequently:true});
-     ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
-     ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
-     for(const psm of ['7','8','11']){
-      await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
-      const regional=await worker.recognize(crop);
-      const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
-      if(amount!==null)focusedTotalValues.push(amount);
-     }
-    }catch(regionError){console.warn('Focused total revenue OCR failed',regionError)}
-   }
-   if(focusedTotalValues.length){
-    const counts=new Map();focusedTotalValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-    const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-    focusedTotalRevenueConsensus=ranked[0][1]>=2&&ranked[0][1]>focusedTotalValues.length/2?ranked[0][0]:null;
-   }
-   // 原画像の総営収欄に横線が数字を横切っている場合に備え、
-   // 先頭の拡大切り出しだけ横線抑制版も追加で数字専用OCRする。
-   const cleanBase=ocrCandidateResults.find(x=>x.data?.words?.length&&x.label?.includes(labels[0]));
-   if(cleanBase){
-    const sourceCanvas=await getCanvas(0),rect=findTotalRevenueLabelRect(cleanBase.data,sourceCanvas.width,sourceCanvas.height);
-    if(rect){
-     try{
-      const crop=document.createElement('canvas'),scale=3;
-      crop.width=Math.max(1,rect.width*scale);crop.height=Math.max(1,rect.height*scale);
-      const ctx=crop.getContext('2d',{willReadFrequently:true});
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
-      ctx.drawImage(sourceCanvas,rect.left,rect.top,rect.width,rect.height,0,0,crop.width,crop.height);
-      const cleaned=suppressLongHorizontalPenLine(crop),cleanValues=[];
-      for(const psm of ['7','8','11']){
-       await worker.setParameters({tessedit_pageseg_mode:psm,preserve_interword_spaces:'1',user_defined_dpi:'400',tessedit_char_whitelist:'0123456789,.'});
-       const regional=await worker.recognize(cleaned);
-       const amount=parseFocusedSalaryAmount(regional?.data?.text||'');
-       if(amount!==null)cleanValues.push(amount);
-      }
-      if(cleanValues.length){
-       const counts=new Map();cleanValues.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
-       const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
-       if(ranked[0][1]>=2&&ranked[0][1]>cleanValues.length/2)focusedTotalRevenueConsensus=ranked[0][0];
-      }
-     }catch(lineCleanError){console.warn('Horizontal-line cleaned total revenue OCR failed',lineCleanError)}
-    }
-   }
-  }
   if(type==='detail'){
    try{
     status.textContent='明細右上の日付を確認しています…';
@@ -2312,7 +2175,7 @@ function extractAmountNearLabel(text,label){
 function extractIndexCountsByGeometry(data){
  const words=(data?.words||[]).filter(w=>w&&w.text&&w.bbox&&Number.isFinite(w.bbox.x0)&&Number.isFinite(w.bbox.x1)&&Number.isFinite(w.bbox.y0)&&Number.isFinite(w.bbox.y1));
  if(!words.length)return {operatingCount:null,dispatch:null,reason:'OCRの文字位置情報がありません'};
- // Tesseractが見出し1行全体を1つのwordとして返す場合があるため、
+ // ML Kitが見出し1行全体を1つのwordとして返す場合があるため、
  // 単語の中央ではなく、word内の文字位置から各見出しの列中心を推定する。
  const items=words.map(w=>({text:normalizeOcrDigits(w.text),compact:normalizeOcrDigits(w.text).replace(/[\s　]/g,''),x0:w.bbox.x0,x1:w.bbox.x1,x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:Math.max(1,w.bbox.y1-w.bbox.y0)})).filter(w=>w.compact);
  const heights=items.map(w=>w.h).sort((a,b)=>a-b);
@@ -2575,7 +2438,7 @@ function extractSalesSummary(lines,geometryData){
  };
 }
 // OCRの複数候補をアシスタントが独立点検する。値の推測入力はせず、欠落・不一致を見える化する。
-// Tesseractの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
+// ML Kitの文字位置（bbox）を使い、営業明細を横一行の文章ではなく列ごとに組み立てる。
 function buildDetailRowsFromGeometry(candidates){
  // v1.9.0: adaptive time-anchor row alignment; CI 24-row fixture keeps dispatch glyph out of place-column assertions.
  const source=(Array.isArray(candidates)?candidates:[]).filter(x=>x?.data?.words?.length&&Number(x.imageWidth)>0&&Number(x.imageHeight)>0).sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0))[0];
@@ -2591,7 +2454,7 @@ function buildDetailRowsFromGeometry(candidates){
  if(!profiles.compact)return null;
  for(const w of words)w.xNorm=w.x/W;
  // 時刻欄は両レイアウトの範囲を合わせて検出し、先頭行の高さでレイアウトを判定。
- // Tesseractが時刻を「05」「:」「32」のように複数wordへ分割する場合がある。
+ // ML Kitが時刻を「05」「:」「32」のように複数wordへ分割する場合がある。
  // 単語単位の正規表現だけでは全行のアンカーを失い、明細全体が空欄になるため、
  // 時刻列内の同じ高さのwordを横につないでから時刻を検出する。
  const timeColumnWords=words.filter(w=>w.xNorm>=.09&&w.xNorm<.245)
@@ -2734,7 +2597,7 @@ function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
  const rows=Array.isArray(parsed?.rows)?parsed.rows:[];
  const mlKitUsed=candidates.some(x=>/ML Kit/i.test(String(x.label||'')));
- const tesseractPasses=candidates.filter(x=>!/ML Kit/i.test(String(x.label||''))).length;
+ const mlkitPasses=candidates.filter(x=>/ML Kit/i.test(String(x.label||''))).length;
  const countLines=text=>String(text||'').split(/\r?\n/).filter(line=>{
   const normalized=normalizeOcrDigits(line);
   const times=(normalized.match(/(?:[01]?\d|2[0-3])[:：][0-5]\d/g)||[]).length;
@@ -2754,7 +2617,7 @@ function assistantReviewDetailOcr(parsed){
   ticket:activeRows.filter(x=>x.ticket===null||x.ticket===undefined||x.ticket==='').length,
   card:activeRows.filter(x=>x.card===null||x.card===undefined||x.card==='').length
  };
- const geometryUsed=rows.some(x=>x.readSource==='tesseract_bbox'||x.readSource==='row_grid_bbox');
+ const geometryUsed=rows.some(x=>x.readSource==='mlkit_bbox'||x.readSource==='row_grid_bbox');
  const incompletePaymentRows=activeRows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='')).length;
  const issues=[];
  if(!geometryUsed)issues.push('列別の文字位置抽出ができず、全文OCRの暫定結果です');
@@ -2766,7 +2629,7 @@ function assistantReviewDetailOcr(parsed){
  if(missing.boardPlace)issues.push('乗車地が未入力 '+missing.boardPlace+'行');
  if(missing.alightPlace)issues.push('降車地が未入力 '+missing.alightPlace+'行');
  if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
- return {checkedAt:new Date().toISOString(),tesseractPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
+ return {checkedAt:new Date().toISOString(),mlkitPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function assistantStructuredValue(id){const el=document.getElementById(id);return el?el.value.trim():''}
 function assistantSetField(id,value){const el=document.getElementById(id);if(el)el.value=value===null||value===undefined?'':String(value)}
@@ -3147,7 +3010,7 @@ function renderDocumentPreview(d){
   html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
   if(d.assistantReview){
    const a=d.assistantReview,m=a.missing||{};
-   const engine='Tesseract '+Number(a.tesseractPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
+   const engine='ML Kit '+Number(a.mlkitPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
    html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }

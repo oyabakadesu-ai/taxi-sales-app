@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.os.Environment;
 import android.content.pm.PackageInfo;
 import android.webkit.*;
+import androidx.webkit.WebViewAssetLoader;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -30,6 +31,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private WebViewAssetLoader assetLoader;
   private boolean webPageReady=false;
   private String pendingChatGPTResult;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
@@ -49,7 +51,7 @@ public class MainActivity extends Activity {
   private static final String KEY_CLOUD_FOLDER_URI = "cloud_backup_tree_uri";
   private String pendingBackupJson;
   private String pendingBackupName;
-  private static final String BASE_URL = "file:///android_asset/www/index.html";
+  private static final String BASE_URL = "https://appassets.androidplatform.net/assets/www/index.html";
   private File pendingUpdateApk;
   private boolean updateFailureDialogShown=false;
   private android.app.ProgressDialog updateProgressDialog;
@@ -67,10 +69,17 @@ public class MainActivity extends Activity {
   @Override public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().setStatusBarColor(android.graphics.Color.rgb(23,59,87));
+    assetLoader = new WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this))
+        .build();
     web = new WebView(this);
     web.setBackgroundColor(android.graphics.Color.rgb(243,246,248));
     WebSettings s=web.getSettings();
     s.setJavaScriptEnabled(true);
+    s.setJavaScriptCanOpenWindowsAutomatically(false);
+    s.setSupportMultipleWindows(false);
+    s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    if(android.os.Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
     web.addJavascriptInterface(new DraftBridge(), "AndroidDraftBridge");
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
@@ -82,15 +91,27 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new RailDisruptionBridge(), "AndroidRailDisruptionBridge");
     s.setDomStorageEnabled(true);
     s.setDatabaseEnabled(true);
-    s.setAllowFileAccess(true);
+    s.setAllowFileAccess(false);
     s.setAllowContentAccess(true);
     s.setAllowFileAccessFromFileURLs(false);
     s.setAllowUniversalAccessFromFileURLs(false);
     web.setWebViewClient(new WebViewClient(){
+      @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest request){
+        return assetLoader.shouldInterceptRequest(request.getUrl());
+      }
+      @Override public WebResourceResponse shouldInterceptRequest(WebView view,String url){
+        return assetLoader.shouldInterceptRequest(Uri.parse(url));
+      }
+      @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
+        return !isTrustedAppAssetUrl(request.getUrl());
+      }
+      @Override public boolean shouldOverrideUrlLoading(WebView view,String url){
+        return !isTrustedAppAssetUrl(Uri.parse(url));
+      }
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
-        webPageReady=true;
-        deliverPendingChatGPTResult();
+        webPageReady=isTrustedAppAssetUrl(Uri.parse(url));
+        if(webPageReady)deliverPendingChatGPTResult();
       }
     });
     web.setWebChromeClient(new WebChromeClient(){
@@ -170,6 +191,12 @@ public class MainActivity extends Activity {
   
 
   
+
+  private boolean isTrustedAppAssetUrl(Uri uri){
+    return uri!=null && "https".equalsIgnoreCase(uri.getScheme())
+        && "appassets.androidplatform.net".equalsIgnoreCase(uri.getHost())
+        && uri.getPath()!=null && uri.getPath().startsWith("/assets/www/");
+  }
 
   private void loadBundledAssets() {
     SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
@@ -1582,6 +1609,8 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void openExternalUrl(String rawUrl){
       try{
         Uri uri=Uri.parse(rawUrl);
+        if(uri==null || !"https".equalsIgnoreCase(uri.getScheme())
+            || uri.getUserInfo()!=null || (uri.getPort()!=-1 && uri.getPort()!=443)) return;
         String host=uri.getHost();
         boolean eventHost="db.nagoya-info.jp".equals(host) || "www.nagoya-info.jp".equals(host) ||
           "www.ig-arena.jp".equals(host) || "ig-arena.jp".equals(host) || "aichi-budo.sakura.ne.jp".equals(host) ||

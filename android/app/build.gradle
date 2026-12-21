@@ -15,6 +15,7 @@ configurations.configureEach {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
     // 日本語帳票の端末内OCR。写真を外部サービスへ送信せずに認識する。
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     // OpenCV image analysis runs locally; it detects table rules and row/column geometry, not text.
@@ -46,7 +47,8 @@ android {
     compileSdk 35
 
     // This is a sideloaded standalone APK, not a Google Play release.
-    // Keep targetSdk 28 for legacy compatibility; suppress Play-only expiry lint.
+    // targetSdk 28 is retained for the current Android 10-era installed base; this is not treated as a Play Protect fix.
+    // A target SDK migration needs separate device compatibility testing.
     lint {
         disable 'ExpiredTargetSdkVersion'
     }
