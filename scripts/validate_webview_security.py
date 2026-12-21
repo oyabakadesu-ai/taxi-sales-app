@@ -9,6 +9,7 @@ manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encodin
 for value in (
     "Content-Security-Policy",
     "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self'",
     "frame-src 'none'",
     "object-src 'none'",
     "form-action 'self'",
