@@ -1740,10 +1740,9 @@ document.addEventListener('visibilitychange',()=>{
 });
 // 迎車回数は表面の手書き欄を自動確定しない。未確定でも印字項目が揃えばOCR処理を完了し、追加の日本語専用再走査を避ける。
 function hasEnoughSalesOcrCoverage(hasDate,start,end,confidence,hits){
- // 印字欄の座標OCRは全方式の比較後に実行するため、ここでは固定座標値の有無を条件にしない。
+ // ML Kitは数値の認識確信度を返さないため、偽の％値ではなく必須項目と見出しの読み取り状況で判定する。
  // 日付・始終業時刻・主要見出しが十分に読めたら、手書き迎車欄を理由に日本語専用OCRを追加実行しない。
- return !!hasDate && !!start && !!end && Number.isFinite(Number(confidence)) &&
-  Number(confidence)>=65 && Number(hits)>=3;
+ return !!hasDate && !!start && !!end && Number(hits)>=3;
 }
 async function readReportPhoto(){
  if(!reportPhotoUrl)return;
