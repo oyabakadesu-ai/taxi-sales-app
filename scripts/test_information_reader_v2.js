@@ -43,12 +43,13 @@ for(const name of ['clearReportPhotoSelection','clearReportFilesSelection','rend
  assert(new RegExp('function\\s+'+name+'\\s*\\(').test(htmlSource),'local report/OCR helper must remain: '+name);
 }
 assert(/id=["']reportFiles["']/.test(htmlSource),'local report file picker must remain');
-assert(/onclick=["']classifyReportBatchFiles\\(\\)["']/.test(htmlSource),'local three-photo classification control must remain');
-assert.doesNotMatch(htmlSource,/AndroidShareBridge|assistantSharePhotoFiles|navigator\\.share/,'outbound ChatGPT sharing path must remain removed');
-const classifierMatch=htmlSource.match(/function classifyReportOcrText\\(text\\)\\s*\\{[\\s\\S]*?\\n\\}/);
-assert(classifierMatch,'local report OCR classifier source must exist');
+assert(htmlSource.includes('onclick="classifyReportBatchFiles()"')||htmlSource.includes("onclick='classifyReportBatchFiles()'"),'local three-photo classification control must remain');
+assert.doesNotMatch(htmlSource,new RegExp('AndroidShareBridge|assistantSharePhotoFiles|navigator\\.share'),'outbound ChatGPT sharing path must remain removed');
+const classifierStart=htmlSource.indexOf('function classifyReportOcrText(text){');
+const classifierEnd=htmlSource.indexOf('\\n}',classifierStart)+2;
+assert(classifierStart>=0&&classifierEnd>classifierStart,'local report OCR classifier source must exist');
 const classifierScope={normalizeOcrDigits:value=>String(value||'')};
-vm.runInNewContext(classifierMatch[0],classifierScope);
+vm.runInNewContext(htmlSource.slice(classifierStart,classifierEnd),classifierScope);
 assert.strictEqual(classifierScope.classifyReportOcrText('営業日報 表面 2026/12/21 始業 終業 8:00 18:00 120,000').type,'sales');
 assert.strictEqual(classifierScope.classifyReportOcrText('営業明細 乗車時刻 降車時刻 現収').type,'detail');
 assert.strictEqual(classifierScope.classifyReportOcrText('つばめ Uber 迎え先 現金 未収').type,'handwritten');
