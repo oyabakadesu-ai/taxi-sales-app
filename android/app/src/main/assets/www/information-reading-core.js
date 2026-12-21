@@ -54,9 +54,9 @@
  }
  const legacy={classifyTemporalLabel,reconcileTemporalCandidates,decodeEventDisplayText,cleanEventDisplayTitle};
 
- function normalizeText(value){return decodeEventDisplayText(value).normalize('NFKC').replace(/[\\s　]+/g,' ').trim();}
+ function normalizeText(value){return decodeEventDisplayText(value).normalize('NFKC').replace(/[\s　]+/g,' ').trim();}
  function normalizeClock(value){
-  const raw=normalizeText(value),match=raw.match(/^(\\d{1,2})\\s*[:：時]\\s*(\\d{1,2})\\s*(?:分)?$/);
+  const raw=normalizeText(value),match=raw.match(/^(\d{1,2})\s*[:：時]\s*(\d{1,2})\s*(?:分)?$/);
   if(!match)return raw;
   const hour=Number(match[1]),minute=Number(match[2]);
   if(hour>23||minute>59)return raw;
