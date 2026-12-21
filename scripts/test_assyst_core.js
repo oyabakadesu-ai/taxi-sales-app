@@ -18,7 +18,7 @@ result=core.reconcileDailyReport(wrongDate);
 assert.strictEqual(result.status,'conflict');
 assert.strictEqual(result.analysisEligible,false);
 assert(result.issues.some(x=>x.code==='WORK_DATE_MISMATCH'));
-const wrongFare=base.map(x=>({...x}));wrongFare[2]={...wrongFare[2],handwrittenRows:wrongFare[2].handwrittenRows.map((r,i)=>({...r,fare:i===0?2500:r.fare}))};
+const wrongFare=base.map(x=>({...x}));wrongFare[2]={...wrongFare[2],handwrittenRows:wrongFare[2].handwrittenRows.map((r,i)=>({...r,fare:i<2?2500:r.fare}))};
 result=core.reconcileDailyReport(wrongFare);
 assert.strictEqual(result.status,'conflict');
 assert(result.issues.some(x=>x.code==='FARE_MISMATCH'));
