@@ -33,7 +33,7 @@ const saved=app.connect();
 assert.strictEqual(saved.saveStatus,'保存成功');
 assert.strictEqual(app.snapshot().historyCount,1);
 assert.strictEqual(app.snapshot().latest.data.analysisEligible,true);
-const events=app.setEvents([{evidenceVersion:3,evidence:{version:1,verified:true},title:'公式確認イベント',sourceUrl:'https://venue.example/event',dateKey:'2026-12-22'}],{source:'official'});
+const events=app.setEvents([{evidenceVersion:3,evidence:{version:1,verified:true},title:'公式確認イベント',sourceUrl:'https://venue.example/event',dateKey:'2026-12-22',checkedAt:'2026-12-21T08:00:00Z'}],{source:'official'});
 assert.strictEqual(events.confirmed,1);
 const stations=app.setStations([{name:'名古屋駅',lat:35.17,lon:136.88}],{source:'station-data',status:'confirmed'});
 assert.strictEqual(stations.count,1);
@@ -41,7 +41,7 @@ assert.strictEqual(app.snapshot().eventCount,1);
 assert.strictEqual(app.snapshot().stationCount,1);
 const advice=app.buildAdvice({dailyReports:[saved],events:[],stations:[]});
 assert.strictEqual(advice.status,'insufficient');
-const integratedMemory=new Map([['tsubameEventRecordsV1',JSON.stringify([{evidenceVersion:3,evidence:{version:1,verified:true},title:'保存済み公式イベント',sourceUrl:'https://venue.example/event',dateKey:'2026-12-22'}])]]);
+const integratedMemory=new Map([['tsubameEventRecordsV1',JSON.stringify([{evidenceVersion:3,evidence:{version:1,verified:true},title:'保存済み公式イベント',sourceUrl:'https://venue.example/event',dateKey:'2026-12-22',checkedAt:'2026-12-21T08:00:00Z'}])]]);
 const integratedStorage={getItem:k=>integratedMemory.has(k)?integratedMemory.get(k):null,setItem:(k,v)=>integratedMemory.set(k,v)};
 const integratedScope={getSavedDocuments:()=>base,TSUBAME_STATION_DATA:{stations:[{name:'名古屋駅',lat:35.17,lon:136.88}]},localStorage:integratedStorage};
 vm.runInNewContext(source,integratedScope,{filename:'assyst-core-integration.js'});
@@ -73,6 +73,22 @@ const revised=base.map(x=>({...x}));revised[0].sales=15100;
 const revisionResult=historyApp.ingestDocuments(revised);
 assert.strictEqual(revisionResult.revision,2,'changed content must create a new revision');
 assert.strictEqual(historyApp.snapshot().historyCount,2);
+const currentDate=new Date(),dateText=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=dateText(currentDate),lastWeek=new Date(currentDate);lastWeek.setDate(lastWeek.getDate()-7);
+const priorDate=dateText(lastWeek),slotHour=Math.floor(currentDate.getHours()/2)*2,slotTime=String(slotHour).padStart(2,'0')+':10';
+const makeEligibleDocs=(date,suffix)=>[
+ {type:'sales',id:'s-'+suffix,date,sales:15000,cashRevenue:10000,uncollectedRevenue:2000},
+ {type:'detail',id:'d-'+suffix,date,rows:Array.from({length:5},(_,i)=>({rowNo:i+1,boardTime:slotTime,boardPlace:'名古屋駅',fare:3000,cash:2000,ticket:500,card:500,uncollected:400}))},
+ {type:'handwritten',id:'h-'+suffix,date,handwrittenRows:Array.from({length:5},(_,i)=>({rowNo:i+1,fare:3000}))}
+];
+const eligibleOne=core.reconcileDailyReports(makeEligibleDocs(today,'now'));
+const eligibleTwo=core.reconcileDailyReports(makeEligibleDocs(priorDate,'prev'));
+const adviceApp=core.create({storage:{getItem:()=>null,setItem:()=>{}}});
+const limited=adviceApp.buildAdvice({dailyReports:[eligibleOne,eligibleTwo],events:[],stations:[]});
+assert.strictEqual(limited.status,'limited','repeated same-weekday/time pickup should produce a cautious reference');
+assert.strictEqual(limited.place,'名古屋駅');
+assert(limited.reason.includes('複数日'));
+
 const advisorSource=fs.readFileSync('android/app/src/main/assets/www/time-location-advisor.js','utf8');
 assert(advisorSource.includes('eligibleDocumentIds'),'advisor must accept eligibility evidence');
 assert(advisorSource.includes('doc.analysisEligible===true'),'advisor must reject unqualified documents');
