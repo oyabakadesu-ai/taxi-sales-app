@@ -1,9 +1,9 @@
 {
-  "version": "1.9.268",
-  "versionName": "1.9.268",
-  "versionCode": 354,
+  "version": "1.9.275",
+  "versionName": "1.9.275",
+  "versionCode": 361,
   "updatedAt": "2026-12-21",
   "releaseNotes": "アッシーの根拠付き情報管理・日報3枚照合コアを追加。",
-  "htmlSha256": "c833cdc09265b6898d2a1fe6db9c695814f840d98b3c20bd700d9a4b114d5aa8",
+  "htmlSha256": "52cad7b1f14dcc508f3535a64202c8f8d0273d5bea86f32cfcd4c5bf42587ae6",
   "ocrCoordinateMapSha256": "adadde3583cfe9f977f214c8c12545598004260d78730b17d347c14c3af1bfc0"
 }
