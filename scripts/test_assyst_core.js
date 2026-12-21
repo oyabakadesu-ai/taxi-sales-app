@@ -49,6 +49,8 @@ const integratedResult=integrated.connect();
 assert.strictEqual(integratedResult.saveStatus,'保存成功');
 assert.strictEqual(integrated.snapshot().verifiedEventCount,1);
 assert.strictEqual(integrated.snapshot().stationCount,1);
+const snapshotAdvice=integrated.buildAdvice({dailyReports:[integratedResult,integratedResult],events:integrated.snapshot().events,stations:integrated.snapshot().stations});
+assert(snapshotAdvice.evidence.some(item=>item.title==='保存済み公式イベント'));
 const failing=core.create({storage:{getItem:()=>null,setItem:()=>{throw new Error('quota')}}});
 assert.strictEqual(failing.ingestDocuments(base).saveStatus,'保存失敗');
 assert.strictEqual(core.normalizeDate('2026-02-30'),'');
