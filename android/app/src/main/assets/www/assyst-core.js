@@ -112,10 +112,38 @@ function create(options){
  function connect(){
   let docs=[];
   try{if(typeof opts.getDocuments==='function')docs=opts.getDocuments();else if(typeof root.getSavedDocuments==='function')docs=root.getSavedDocuments();}catch(e){return {ok:false,error:'日報データ取得失敗：'+String(e&&e.message||e)};}
-  return ingestDocuments(docs,{source:'taxiSalesDocumentsV1',evidenceLocation:'getSavedDocuments()'});
+  const daily=ingestDocuments(docs,{source:'taxiSalesDocumentsV1',evidenceLocation:'getSavedDocuments()'});
+  try{
+   const events=JSON.parse(storage&&storage.getItem('tsubameEventRecordsV1')||'[]');
+   if(Array.isArray(events))setEvents(events,{source:'tsubameEventRecordsV1',checkedAt:now()});
+  }catch(e){}
+  try{
+   const stationData=root.TSUBAME_STATION_DATA;
+   if(stationData&&Array.isArray(stationData.stations))setStations(stationData,{source:'TSUBAME_STATION_DATA',status:'unknown'});
+  }catch(e){}
+  return daily;
  }
  return Object.freeze({version:1,reconcileDailyReport,ingestDocuments,setEvents,setStations,snapshot,buildAdvice,connect,storageKey:STORE_KEY});
 }
 const api=Object.freeze({version:1,STATUS,create,reconcileDailyReport,normalizeDate:validDate,normalizeAmount:amount});
 root.TSUBAME_ASSYST_CORE=api;
+if(root.document){
+ const start=()=>{
+  try{
+   const instance=create({storage:root.localStorage||null,getDocuments:()=>typeof root.getSavedDocuments==='function'?root.getSavedDocuments():[]});
+   root.TSUBAME_ASSYST=instance;
+   instance.connect();
+   const original=root.renderVenueEventPages;
+   if(typeof original==='function'&&!original.__assystWrapped){
+    const wrapped=function(payload){
+     const result=original.apply(this,arguments);
+     try{const events=JSON.parse(root.localStorage.getItem('tsubameEventRecordsV1')||'[]');if(Array.isArray(events))instance.setEvents(events,{source:'tsubameEventRecordsV1',checkedAt:now()});}catch(e){}
+     return result;
+    };
+    wrapped.__assystWrapped=true;root.renderVenueEventPages=wrapped;
+   }
+  }catch(e){root.TSUBAME_ASSYST_INIT_ERROR=String(e&&e.message||e);}
+ };
+ if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+}
 })(typeof window!=='undefined'?window:globalThis);
