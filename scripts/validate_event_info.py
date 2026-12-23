@@ -322,7 +322,7 @@ const tableEvidence = venueEventEvidenceFromNode('2026-12-12','M!LK ARENA TOUR 2
 assert.strictEqual(tableEvidence.method,'official-event-table-row');
 assert.strictEqual(isTrustedVenueEventRecord({...validEvidence,evidence:tableEvidence}),true);
 const zeppListingText="2026 12.27 SUN May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track's(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026 [お問合せ] READ MORE";
-const zeppDirectLinkEvidence=venueEventEvidenceFromNode('2026-12-27','May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track\\'s(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026',{
+const zeppDirectLinkEvidence=venueEventEvidenceFromNode('2026-12-27','May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track\'s(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026',{
  tagName:'A',className:'',textContent:zeppListingText,querySelectorAll:()=>[]
 },'Zepp Nagoya',{method:'official-date-detail-link',dateText:zeppListingText,href:'/hall/nagoya/schedule/single/?rid=159055'});
 assert.strictEqual(zeppDirectLinkEvidence.method,'official-date-detail-link','dated Zepp detail link should be accepted without a small parent card');
