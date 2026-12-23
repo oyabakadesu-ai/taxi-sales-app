@@ -53,6 +53,7 @@ const [GOAL_KEY, WORK_GOALS_KEY, CLOSE_DAY_KEY] = keySource.slice(1);
 
 function loadPeriodContext(day = 15) {
   const env = makeContext({ [CLOSE_DAY_KEY]: String(day) });
+  env.context.CLOSE_DAY_KEY = CLOSE_DAY_KEY;
   vm.runInContext(
     extractFunction('closingDay') + '\n' +
     extractFunction('closingDate') + '\n' +
