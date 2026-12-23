@@ -33,7 +33,6 @@ public class MainActivity extends Activity {
   private WebView web;
   private WebViewAssetLoader assetLoader;
   private boolean webPageReady=false;
-  private String pendingChatGPTResult;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
   private Runnable pendingWebPause;
   private ValueCallback<Uri[]> upload;
@@ -117,7 +116,6 @@ public class MainActivity extends Activity {
       @Override public void onPageFinished(WebView view,String url){
         super.onPageFinished(view,url);
         webPageReady=isTrustedAppAssetUrl(Uri.parse(url));
-        if(webPageReady)deliverPendingChatGPTResult();
       }
     });
     web.setWebChromeClient(new WebChromeClient(){
@@ -156,47 +154,8 @@ public class MainActivity extends Activity {
     });
     setContentView(web);
     loadBundledAssets();
-    handleIncomingShare(getIntent());
     checkForUpdates();
   }
-
-  private void handleIncomingShare(Intent intent){
-    if(intent==null || !(Intent.ACTION_SEND.equals(intent.getAction()) || "android.intent.action.PROCESS_TEXT".equals(intent.getAction()))) return;
-    String incoming=null;
-    try{
-      CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-      if(text!=null) incoming=text.toString();
-      if((incoming==null || incoming.trim().isEmpty()) && intent.hasExtra(Intent.EXTRA_PROCESS_TEXT)){
-        CharSequence selected=intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
-        if(selected!=null) incoming=selected.toString();
-      }
-    }catch(Exception ignored){}
-    if(incoming==null || incoming.trim().isEmpty()) return;
-    if(incoming.length()>2*1024*1024){
-      showUpdateStatus("ChatGPTの回答が大きすぎます。2MB以内のJSON結果を共有してください");
-      return;
-    }
-    pendingChatGPTResult=incoming;
-    deliverPendingChatGPTResult();
-  }
-
-  private void deliverPendingChatGPTResult(){
-    if(!webPageReady || web==null || pendingChatGPTResult==null) return;
-    final String payload=pendingChatGPTResult;
-    pendingChatGPTResult=null;
-    String script="if(typeof window.receiveChatGPTResult==='function'){window.receiveChatGPTResult("+org.json.JSONObject.quote(payload)+");}";
-    web.post(() -> web.evaluateJavascript(script,null));
-  }
-
-  @Override protected void onNewIntent(Intent intent){
-    super.onNewIntent(intent);
-    setIntent(intent);
-    handleIncomingShare(intent);
-  }
-
-  
-
-  
 
   private boolean isTrustedAppAssetUrl(Uri uri){
     return uri!=null && "https".equalsIgnoreCase(uri.getScheme())
