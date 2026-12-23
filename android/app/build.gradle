@@ -45,6 +45,7 @@ android {
     }
     namespace 'jp.co.tsubame.taxi'
     compileSdk 35
+    buildToolsVersion '35.0.0'
 
     // This is a sideloaded standalone APK, not a Google Play release.
     // targetSdk 28 is retained for the current Android 10-era installed base; this is not treated as a Play Protect fix.
