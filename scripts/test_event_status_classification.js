@@ -51,12 +51,12 @@ function sourceBetween(startMarker, endMarker) {
   return html.slice(start, end);
 }
 const timeSource = [
-  sourceBetween('function normalizeVenueClock(', '\\nfunction venueTimeCapture'),
-  sourceBetween('function venueTimeCapture(', '\\nfunction venueEventTimeInfo'),
-  sourceBetween('function venueEventStructuredTimes(', '\\nfunction venueEventTimeInfo')
-].join('\\n');
+  sourceBetween('function normalizeVenueClock(', '\nfunction venueTimeCapture'),
+  sourceBetween('function venueTimeCapture(', '\nfunction venueEventTimeInfo'),
+  sourceBetween('function venueEventStructuredTimes(', '\nfunction venueEventTimeInfo')
+].join('\n');
 const dom = new JSDOM('');
-const normalize = value => String(value || '').normalize('NFKC').replace(/\\s+/g, ' ').trim();
+const normalize = value => String(value || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
 const timeSandbox = {
   DOMParser: dom.window.DOMParser,
   window: {
@@ -75,13 +75,13 @@ const timeSandbox = {
     return a === b || a.includes(b) ? 1 : 0;
   },
   venueEventDateMatches(text, dateKey) {
-    return dateKey === '2026-12-27' && /12月27\\s*2026/.test(String(text || ''));
+    return dateKey === '2026-12-27' && /12月27\s*2026/.test(String(text || ''));
   },
   venueTextHasExplicitDate(text) {
-    return /20\\d{2}|\\d{1,2}月\\d{1,2}/.test(String(text || ''));
+    return /20\d{2}|\d{1,2}月\d{1,2}/.test(String(text || ''));
   }
 };
-vm.runInNewContext(timeSource + '\\nglobalThis.extractTimes = venueEventStructuredTimes;', timeSandbox);
+vm.runInNewContext(timeSource + '\nglobalThis.extractTimes = venueEventStructuredTimes;', timeSandbox);
 const detailHtml = '<!doctype html><article><a href="/schedule/20261227/">' + title +
   '</a><p>12月27 2026</p><p>開場時間/開演時間 OPEN 18:00 / START 19:00</p></article>';
 const timeResult = timeSandbox.extractTimes(detailHtml, {
