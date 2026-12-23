@@ -44,20 +44,20 @@ assert.ok(/takePersistableUriPermission/.test(android),'Drive folder permission 
 assert.ok(/KEY_CLOUD_FOLDER_URI|KEY_CLOUD_BACKUP_URI|cloudBackupUri|CLOUD_BACKUP_URI/.test(android),'Drive folder URI must be stored');
 
 // GD-08: changes queue a delayed sync instead of immediate repeated writes.
-assert.ok(/if\\(CLOUD_BACKUP_KEYS\\.includes\\(String\\(key\\)\\)\\)queueCloudBackupSync\\(\\)/.test(html));
-assert.ok(/setTimeout\\(\\(\\)=>syncCloudBackupNow\\(\\),1800\\)/.test(extract('queueCloudBackupSync')));
+assert.ok(/if\(CLOUD_BACKUP_KEYS\.includes\(String\(key\)\)\)queueCloudBackupSync\(\)/.test(html));
+assert.ok(/setTimeout\(\(\)=>syncCloudBackupNow\(\),1800\)/.test(extract('queueCloudBackupSync')));
 
 // GD-09 / GD-10: sync errors and disconnect do not clear localStorage.
-assert.ok(/function syncCloudBackupNow\\(\\)[\\s\\S]*?catch\\(e\\)\\{cloudBackupStatus\\(false/.test(html));
-assert.ok(/function disconnectCloudBackup\\(\\)[\\s\\S]*?AndroidCloudBackupBridge\\.disconnect\\(\\)/.test(html));
+assert.ok(/function syncCloudBackupNow\(\)[\s\S]*?catch\(e\)\{cloudBackupStatus\(false/.test(html));
+assert.ok(/function disconnectCloudBackup\(\)[\s\S]*?AndroidCloudBackupBridge\.disconnect\(\)/.test(html));
 assert.strictEqual(localStorage.getItem(KEY),store[KEY]);
 
 // GD-02 / GD-05 / GD-11 / GD-12 / GD-13: migration archive includes photo blobs and guarded restore.
-assert.ok(/formatVersion:1,createdAt:new Date\\(\\)\\.toISOString\\(\\),localStorage:local,photos/.test(html));
-assert.ok(/async function readAllStoredPhotos\\(\\)/.test(html));
-assert.ok(/const photoList=b\\.photos===undefined\\?\\[\\]:b\\.photos/.test(html));
-assert.ok(/const prepared=\\[\\],seen=new Set\\(\\)/.test(html));
-assert.ok(/seen\\.has\\(id\\)/.test(html));
+assert.ok(/formatVersion:1,createdAt:new Date\(\)\.toISOString\(\),localStorage:local,photos/.test(html));
+assert.ok(/async function readAllStoredPhotos\(\)/.test(html));
+assert.ok(/const photoList=b\.photos===undefined\?\[\]:b\.photos/.test(html));
+assert.ok(/const prepared=\[\],seen=new Set\(\)/.test(html));
+assert.ok(/seen\.has\(id\)/.test(html));
 assert.ok(/writeRestoredPhotos|restoreStoredPhotos|storeOriginalPhoto/.test(html));
 // Exercise the 1.8-second debounce with a fake Android bridge.
 {
