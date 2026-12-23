@@ -1,123 +1,92 @@
 'use strict';
 const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const html = fs.readFileSync('android/app/src/main/assets/www/index.html', 'utf8');
+const java = fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java', 'utf8');
+const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+const workflow = fs.readFileSync('.github/workflows/android-apk.yml', 'utf8');
 
-function extractFunction(name) {
-  const re = new RegExp('function\\s+' + name + '\\s*\\(');
-  const m = re.exec(html);
-  assert(m, 'missing function: ' + name);
-  const open = html.indexOf('{', m.index);
+function extractFunction(source, name) {
+  const re = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
+  const match = re.exec(source);
+  assert(match, 'missing function: ' + name);
+  const open = source.indexOf('{', match.index);
   let depth = 0, quote = '', escaped = false, line = false, block = false;
-  for (let i = open; i < html.length; i++) {
-    const c = html[i], n = html[i + 1];
-    if (line) { if (c === '\n') line = false; continue; }
+  for (let i = open; i < source.length; i++) {
+    const c = source[i], n = source[i + 1];
+    if (line) { if (c === '\\n') line = false; continue; }
     if (block) { if (c === '*' && n === '/') { block = false; i++; } continue; }
     if (quote) {
       if (escaped) escaped = false;
-      else if (c === '\\') escaped = true;
+      else if (c === '\\\\') escaped = true;
       else if (c === quote) quote = '';
       continue;
     }
     if (c === '/' && n === '/') { line = true; i++; continue; }
     if (c === '/' && n === '*') { block = true; i++; continue; }
-    if (c === "'" || c === '"' || c === '\`') { quote = c; continue; }
+    if (c === "'" || c === '"' || c === '\\`') { quote = c; continue; }
     if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return html.slice(m.index, i + 1);
+    else if (c === '}' && --depth === 0) return source.slice(match.index, i + 1);
   }
   throw new Error('unterminated function: ' + name);
 }
 
-const normalize = extractFunction('assistantNormalizeResponseObject');
-const scope = { Number, String, Array, Object, JSON, Error };
-vm.createContext(scope);
-vm.runInContext(normalize, scope);
+// ChatGPT-to-app import UI and JSON/receive handlers must be fully absent.
+for (const text of [
+  'チャッピーの読み取り結果をアプリに取り込む',
+  'assistantResponseJson', 'assistantImportStatus', 'assistantBatchPreview',
+  'assistantResultDate', 'assistantStartTime', 'assistantEndTime',
+  'assistantOperatingCount', 'assistantLandingCount', 'assistantDispatchCount',
+  'assistantTotalRevenue', 'assistantPayrollRevenue', 'pendingChatGPTDocuments',
+  'function assistantStructuredValue(', 'function assistantNormalizeResponseObject(',
+  'function importAssistantResponse(', 'function receiveChatGPTResult(',
+  'window.receiveChatGPTResult', 'function buildAssistantStructuredDocument(',
+  'function saveAssistantStructuredDocument(', 'function applyAssistantStructuredReport('
+]) assert(!html.includes(text), 'ChatGPT import residue remains: ' + text);
+for (const text of [
+  'pendingChatGPTResult', 'handleIncomingShare', 'deliverPendingChatGPTResult',
+  'Intent.ACTION_SEND', 'PROCESS_TEXT', 'onNewIntent(Intent intent)'
+]) assert(!java.includes(text), 'Android share receiver residue remains: ' + text);
+assert(!manifest.includes('android.intent.action.SEND'), 'Manifest still accepts ACTION_SEND');
+assert(!manifest.includes('android.intent.action.PROCESS_TEXT'), 'Manifest still accepts PROCESS_TEXT');
+assert(manifest.includes('android.intent.action.MAIN') && manifest.includes('android.intent.category.LAUNCHER'),
+  'normal launcher entry must remain');
 
-// AI-01 / AI-02: both English and Japanese new-input field names are discarded.
-for (const input of [
-  { type: 'sales', date: '2026-12-23', landingCount: 9 },
-  { type: 'sales', date: '2026-12-23', '下車回数': 9 }
-]) {
-  const result = scope.assistantNormalizeResponseObject(input);
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result, 'landingCount'), false);
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result, '下車回数'), false);
-}
+// Local assistant, OCR review, report processing, and common document state remain.
+for (const text of [
+  'assistantPanel', 'assistantAsk', 'assistantSafeAction', 'assistantReviewDetailOcr',
+  'currentDocumentData', 'reanalysisDocumentId', 'readReportPhoto',
+  'classifyReportBatchFiles', 'function storeOriginalPhoto(', 'function getOriginalPhoto(',
+  'function saveDocument(', 'documentSaveStatus', 'savedDocuments'
+]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
+assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
+assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document picker must remain');
 
-// AI-03: raw imported payload must not retain either spelling.
+// Original photos must be stored before the report record is committed.
 {
-  const result = scope.assistantNormalizeResponseObject({
-    type: 'sales', date: '2026-12-23', landingCount: 9, '下車回数': 9, externalNote: 'keep'
-  });
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result.assistantRaw, 'landingCount'), false);
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result.assistantRaw, '下車回数'), false);
-  assert.strictEqual(result.assistantRaw.externalNote, 'keep');
-}
-
-// Build path must also omit the removed field from newly structured documents.
-{
-  const build = extractFunction('buildAssistantStructuredDocument');
-  const values = {
-    assistantResultDate: '2026-12-23', assistantStartTime: '08:00', assistantEndTime: '18:00',
-    assistantOperatingCount: '20', assistantLandingCount: '9', assistantDispatchCount: '4',
-    assistantTotalRevenue: '40000', assistantPayrollRevenue: '36000', documentDate: ''
-  };
-  const context = {
-    currentDocumentData: null,
-    assistantStructuredValue: id => values[id] ?? '',
-    document: { getElementById: id => ({ value: values[id] || '' }) },
-    saveOcrDraft() {},
-    Number, String, Object
-  };
-  vm.createContext(context);
-  vm.runInContext(build, context);
-  const result = context.buildAssistantStructuredDocument();
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result, 'landingCount'), false);
-  assert.strictEqual(Object.prototype.hasOwnProperty.call(result, '下車回数'), false);
-}
-// AI-06 / AI-07: calculate only when all three fare components are known; otherwise preserve fallback or unknown.
-{
-  const complete = scope.assistantNormalizeResponseObject({
-    type: 'detail', date: '2026-12-23',
-    rows: [{ cash: 1000, ticket: 200, card: 300 }]
-  });
-  assert.strictEqual(complete.rows[0].fare, 1500);
-
-  const incompleteWithFallback = scope.assistantNormalizeResponseObject({
-    type: 'detail', date: '2026-12-23',
-    rows: [{ cash: 1000, ticket: null, card: 300, fare: 1700 }]
-  });
-  assert.strictEqual(incompleteWithFallback.rows[0].fare, 1700);
-
-  const incompleteUnknown = scope.assistantNormalizeResponseObject({
-    type: 'detail', date: '2026-12-23',
-    rows: [{ cash: 1000, ticket: null, card: 300 }]
-  });
-  assert.strictEqual(incompleteUnknown.rows[0].fare, null);
-}
-
-// AI-09 / AI-10: the three report-photo categories remain distinct; unknown types are held.
-{
-  for (const type of ['sales', 'detail', 'handwritten']) {
-    assert.strictEqual(scope.assistantNormalizeResponseObject({ type, date: '2026-12-23' }).type, type);
-  }
-  assert.strictEqual(scope.assistantNormalizeResponseObject({ date: '2026-12-23' }).type, 'unknown');
-  assert.ok(html.includes('帳票の種類を判定できません'));
-  assert.ok(html.includes("type==='unknown'"));
-}
-
-// RG-03 / RG-08: each original report image is stored before its document is committed.
-{
-  assert.ok(html.includes("const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1'"));
-  assert.ok(html.includes("const PHOTO_STORE_NAME='photos'"));
-  const store = extractFunction('storeOriginalPhoto');
-  assert.ok(store.includes(".put(file,id)"));
-  const save = extractFunction('saveDocument');
-  const photoWrite = save.indexOf("await storeOriginalPhoto(id,currentPhotoFile)");
-  const documentCommit = save.indexOf("setSavedDocuments(docs)");
-  assert.ok(photoWrite >= 0 && documentCommit > photoWrite,
+  const save = extractFunction(html, 'saveDocument');
+  const photoWrite = save.indexOf('await storeOriginalPhoto(id,currentPhotoFile)');
+  const documentCommit = save.indexOf('setSavedDocuments(docs)');
+  assert(photoWrite >= 0 && documentCommit > photoWrite,
     'original photo must be stored before the document record is committed');
-  assert.ok(/catch\s*\(/.test(save), 'photo write failure must be handled');
+  assert(/catch\\s*\\(/.test(save), 'photo write failure must be handled');
 }
 
-console.log('Daily-report import contract tests passed.');
+// Google Drive backup and phone-migration restoration must remain unchanged.
+// The legacy filename includes "ChatGPT" but is a Drive backup name, not a share receiver.
+for (const text of [
+  'buildCloudBackupJson', 'CLOUD_BACKUP_KEYS', 'syncCloudBackupNow',
+  'queueCloudBackupSync', 'disconnectCloudBackup', 'ChatGPT用データ'
+]) assert(html.includes(text), 'Drive backup compatibility missing: ' + text);
+for (const text of [
+  'CloudBackupBridge', 'KEY_CLOUD_FOLDER_URI', 'takePersistableUriPermission',
+  'saveJson', 'buildCloudBackupJson', 'ChatGPT用データ'
+]) assert(java.includes(text), 'Android Drive backup bridge missing: ' + text);
+for (const path of [
+  'scripts/test_cloud_backup_contract.js',
+  'scripts/test_phone_migration_backup.js'
+]) assert(fs.existsSync(path), 'backup regression test missing: ' + path);
+for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.js','test_phone_migration_backup.js']) {
+  assert(workflow.includes(test), 'Android workflow must run ' + test);
+}
+console.log('Daily-report/OCR/ChatGPT-removal/Drive-backup contract tests passed.');
