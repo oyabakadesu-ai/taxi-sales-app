@@ -6,31 +6,6 @@ const java = fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/MainA
 const manifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
 const workflow = fs.readFileSync('.github/workflows/android-apk.yml', 'utf8');
 
-function extractFunction(source, name) {
-  const re = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
-  const match = re.exec(source);
-  assert(match, 'missing function: ' + name);
-  const open = source.indexOf('{', match.index);
-  let depth = 0, quote = '', escaped = false, line = false, block = false;
-  for (let i = open; i < source.length; i++) {
-    const c = source[i], n = source[i + 1];
-    if (line) { if (c === '\\n') line = false; continue; }
-    if (block) { if (c === '*' && n === '/') { block = false; i++; } continue; }
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (c === '\\\\') escaped = true;
-      else if (c === quote) quote = '';
-      continue;
-    }
-    if (c === '/' && n === '/') { line = true; i++; continue; }
-    if (c === '/' && n === '*') { block = true; i++; continue; }
-    if (c === "'" || c === '"' || c === '\\`') { quote = c; continue; }
-    if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return source.slice(match.index, i + 1);
-  }
-  throw new Error('unterminated function: ' + name);
-}
-
 // ChatGPT-to-app import UI and JSON/receive handlers must be fully absent.
 for (const text of [
   'チャッピーの読み取り結果をアプリに取り込む',
@@ -64,12 +39,15 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
 
 // Original photos must be stored before the report record is committed.
 {
-  const save = extractFunction(html, 'saveDocument');
+  const saveStart = html.indexOf('async function saveDocument(');
+  const saveEnd = html.indexOf('\\nfunction ', saveStart + 1);
+  assert(saveStart >= 0 && saveEnd > saveStart, 'saveDocument function must remain');
+  const save = html.slice(saveStart, saveEnd);
   const photoWrite = save.indexOf('await storeOriginalPhoto(id,currentPhotoFile)');
   const documentCommit = save.indexOf('setSavedDocuments(docs)');
   assert(photoWrite >= 0 && documentCommit > photoWrite,
     'original photo must be stored before the document record is committed');
-  assert(/catch\s*\(/.test(save), 'photo write failure must be handled');
+  assert(save.includes('catch(err)'), 'photo write failure must be handled');
 }
 
 // Google Drive backup and phone-migration restoration must remain unchanged.
