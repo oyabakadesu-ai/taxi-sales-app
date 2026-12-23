@@ -24,7 +24,7 @@ if not any(name == "クロコくんホール" for name, _ in registered):
 
 helpers = "\n".join(extract_function(name) for name in (
     "eventCategory", "eventPriorityScore", "normalizeVenueEventName",
-    "eventRecordKey", "venuePreferredEventTitle", "venueSameEventRecord",
+    "eventRecordKey", "venuePreferredEventTitle", "venueZeppEventIdentityTitle", "venueSameEventRecord",
     "isVenueEventTitleCandidate", "venueEventDateAllowed",
     "dedupeVenueEventRecords", "isTrustedVenueEventRecord"
 ))
