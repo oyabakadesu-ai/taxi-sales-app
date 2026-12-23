@@ -57,6 +57,6 @@ assert.ok(/formatVersion:1,createdAt:new Date\\(\\)\\.toISOString\\(\\),localSto
 assert.ok(/async function readAllStoredPhotos\\(\\)/.test(html));
 assert.ok(/const photoList=b\\.photos===undefined\\?\\[\\]:b\\.photos/.test(html));
 assert.ok(/const prepared=\\[\\],seen=new Set\\(\\)/.test(html));
-assert.ok(/seen\\.has\\(p\\.id\\)/.test(html));
+assert.ok(/seen\\.has\\(id\\)/.test(html));
 assert.ok(/writeRestoredPhotos|restoreStoredPhotos|storeOriginalPhoto/.test(html));
 console.log('Google Drive and phone-migration backup contract tests passed.');
