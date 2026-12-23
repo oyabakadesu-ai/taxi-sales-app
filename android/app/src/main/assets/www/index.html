@@ -4072,7 +4072,7 @@ function venueEventStructuredTimes(source,event){
  const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part))||venueEventTitleMatchScore(text,title)>=0.55);
  const hasDate=text=>venueEventDateMatches(text,dateKey,true);
  const hasConflictingDate=text=>venueTextHasExplicitDate(text)&&!hasDate(text);
- const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
+ const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
  const contexts=[];
  // 詳細ページに複数日分の時刻がある場合は、対象日の見出しから次の日付までを独立して扱う。
  if(event&&event.detailPageVerified){
@@ -4162,7 +4162,7 @@ function venueEventStructuredTimes(source,event){
   const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b')||(range?normalizeVenueClock(range[2]):'');
   listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
   listed.start=listed.start||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?)/i.test(text);
-  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b)/i.test(text);
+  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA))/i.test(text);
   add('open','OPEN / 開場',open,ctx);add('start','START / 開演',start,ctx);add('end','END / 終演',end,ctx);
   if(!open&&explicitUnpublished(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?')){unpublished.open=true;add('open','開場','未掲載',ctx);}
   if(!start&&explicitUnpublished(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')){unpublished.start=true;add('start','開演','未掲載',ctx);}
@@ -4251,7 +4251,7 @@ function venueFindEventDetailPage(detailPages,event){
  });
  return best;
 }
-function timeMarkerForDetail(text){return /(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|終演|終了|未定|未発表|TBA)/i.test(String(text||''));}
+function timeMarkerForDetail(text){return /(?:\bOPEN\b|\bSTART\b|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|開場|開演|開始|終演|終了|未定|未発表|TBA)/i.test(String(text||''));
 function venueParseGrampusHtml(html){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html'),out=[],seen=new Set(),now=new Date();
  const rows=Array.from(doc.querySelectorAll('tr'));
