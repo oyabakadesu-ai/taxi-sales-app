@@ -232,8 +232,8 @@ if "const linkedDates=dateKeys(listingText)" not in html or "method:'official-da
 event_renderer = extract_function("renderVenueEventPages")
 if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
-if "const key=eventRecordKey(normalized)" not in html or "const venue=rawVenue.includes" not in html:
-    raise SystemExit("Event de-duplication must use normalized date/venue/title keys")
+if "const key=eventRecordKey(normalized)" not in html or "const venue=rawVenue.includes" not in html or "venueSameEventRecord" not in html:
+    raise SystemExit("Event de-duplication must use normalized date/venue/title keys and safe Zepp title matching")
 # The same ¥ellow Bucks Zepp Tour listing may be exposed with/without venue text.
 if "title.includes('ellowbucks')&&title.includes('zepptour2026')" not in html:
     raise SystemExit("¥ellow Bucks Zepp Tour cross-source duplicates must collapse by date")
@@ -271,10 +271,13 @@ if not registry_match:
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "venuePreferredEventTitle", "venueSameEventRecord", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.cleanEventDisplayTitle(
+ 'TODAY 2026 12.24 THU 応援☆少女ワンマンライブ 応援☆少女ワンマンライブ'
+),'応援☆少女ワンマンライブ','Zepp TODAY prefix and repeated event title must be normalized');
 
 // Detail-page title matching tolerates organizer abbreviations and punctuation variants,
 // while the full event date must still match exactly.
@@ -318,6 +321,11 @@ const tableEvidence = venueEventEvidenceFromNode('2026-12-12','M!LK ARENA TOUR 2
 },'Aichi Sky Expo');
 assert.strictEqual(tableEvidence.method,'official-event-table-row');
 assert.strictEqual(isTrustedVenueEventRecord({...validEvidence,evidence:tableEvidence}),true);
+const zeppListingText="2026 12.27 SUN May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track's(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026 [お問合せ] READ MORE";
+const zeppDirectLinkEvidence=venueEventEvidenceFromNode('2026-12-27','May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track\\'s(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026',{
+ tagName:'A',className:'',textContent:zeppListingText,querySelectorAll:()=>[]
+},'Zepp Nagoya',{method:'official-date-detail-link',dateText:zeppListingText,href:'/hall/nagoya/schedule/single/?rid=159055'});
+assert.strictEqual(zeppDirectLinkEvidence.method,'official-date-detail-link','dated Zepp detail link should be accepted without a small parent card');
 const zeppListingText="2026 12.27 SUN May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track's(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026 [お問合せ] READ MORE";
 const zeppDirectLinkEvidence=venueEventEvidenceFromNode('2026-12-27','May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track\'s(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026',{
  tagName:'A',className:'',textContent:zeppListingText,querySelectorAll:()=>[]
@@ -481,6 +489,19 @@ const artistMerge = dedupeVenueEventRecords([
 ].map(trustedEventRecord));
 assert.strictEqual(artistMerge.length,1);
 assert.strictEqual(artistMerge[0].artists,'04 Limited Sazabys');
+const zeppDuplicateTitle='応援☆少女ワンマンライブ';
+const zeppDuplicateRecords=dedupeVenueEventRecords([
+ {dateKey:'2026-12-24',title:'TODAY 2026 12.24 THU 応援☆少女ワンマンライブ 応援☆少女ワンマンライブ',venue:'Zepp Nagoya',open:'13:30',start:'14:00'},
+ {dateKey:'2026-12-24',title:zeppDuplicateTitle,venue:'Zepp Nagoya',open:'',start:'',endStatus:'unpublished'}
+].map(trustedEventRecord));
+assert.strictEqual(zeppDuplicateRecords.length,1,'same-day Zepp listing/cache titles with date prefix and repeated event name must collapse');
+assert.strictEqual(zeppDuplicateRecords[0].title,zeppDuplicateTitle,'clean official event title must be preferred over a decorated duplicate');
+assert.strictEqual(zeppDuplicateRecords[0].start,'14:00','deduplication must retain confirmed times');
+const distinctZeppRecords=dedupeVenueEventRecords([
+ {dateKey:'2026-12-24',title:'応援☆少女ワンマンライブ',venue:'Zepp Nagoya'},
+ {dateKey:'2026-12-24',title:'別公演のワンマンライブ',venue:'Zepp Nagoya'}
+].map(trustedEventRecord));
+assert.strictEqual(distinctZeppRecords.length,2,'different same-day Zepp events must not be merged by shared generic wording');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
 assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'','event title alone must not be treated as a performer');
 assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'','event title alone must not be treated as a performer');
