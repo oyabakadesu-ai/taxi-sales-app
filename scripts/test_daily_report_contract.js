@@ -75,4 +75,25 @@ for (const input of [
   assert.strictEqual(Object.prototype.hasOwnProperty.call(result, 'landingCount'), false);
   assert.strictEqual(Object.prototype.hasOwnProperty.call(result, '下車回数'), false);
 }
+// AI-06 / AI-07: calculate only when all three fare components are known; otherwise preserve fallback or unknown.
+{
+  const complete = scope.assistantNormalizeResponseObject({
+    type: 'detail', date: '2026-12-23',
+    rows: [{ cash: 1000, ticket: 200, card: 300 }]
+  });
+  assert.strictEqual(complete.rows[0].fare, 1500);
+
+  const incompleteWithFallback = scope.assistantNormalizeResponseObject({
+    type: 'detail', date: '2026-12-23',
+    rows: [{ cash: 1000, ticket: null, card: 300, fare: 1700 }]
+  });
+  assert.strictEqual(incompleteWithFallback.rows[0].fare, 1700);
+
+  const incompleteUnknown = scope.assistantNormalizeResponseObject({
+    type: 'detail', date: '2026-12-23',
+    rows: [{ cash: 1000, ticket: null, card: 300 }]
+  });
+  assert.strictEqual(incompleteUnknown.rows[0].fare, null);
+}
+
 console.log('Daily-report import contract tests passed.');
