@@ -99,6 +99,7 @@ console.log('COMTEC OPEN/START extraction and unpublished END tests passed');
 assert(html.includes('rawText:text,file'), 'batch OCR must retain the complete recognized text and its source file');
 assert(html.includes('id="reportBatchRawText'), 'each classified image must show an editable OCR text area');
 assert(html.includes('id="reportBatchType'), 'the user must be able to correct an uncertain document type');
+assert(html.includes("r.type==='unknown'?'selected':''"), 'an uncertain document type must stay unselected until the user chooses');
 assert(html.includes('function openReportBatchResult(index)'), 'each image must open its parsed field review');
 assert(html.includes("document.getElementById('ocrText').value=recognized"), 'edited OCR text must feed the existing parser');
 assert(html.includes("document.getElementById('reportBatchParsedPreview')"), 'parsed fields must render in the visible batch review panel');
