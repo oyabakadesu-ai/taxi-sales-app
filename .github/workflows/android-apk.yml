@@ -75,6 +75,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Validate WebView and local OCR security
         run: python3 scripts/validate_webview_security.py
+      - name: Generate offline station data for APK
+        run: python3 scripts/build_station_data.py
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
@@ -98,6 +100,7 @@ jobs:
           node scripts/test_phone_migration_backup.js
           node scripts/test_monthly_goals.js
           node scripts/test_daily_report_contract.js
+          node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
