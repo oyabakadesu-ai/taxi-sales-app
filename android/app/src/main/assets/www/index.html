@@ -1363,6 +1363,8 @@ function openReportBatchResult(index){
  if(!recognized.trim())document.getElementById('reportBatchClassifyStatus').textContent='この写真から文字を読み取れていません。原本を確認し、上の文字欄へ入力してから項目確認へ進んでください。';
  const type=document.getElementById('reportBatchType'+index)?.value||'';
  if(!type){alert('帳票の種類を選択してください。判定できないままでは保存できません。');return}
+ item.confirmed=false;updateReportBatchReviewState(index,'確認中（未確定）');
+ document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
  activeReportBatchIndex=index;
  currentPhotoFile=item.file||null;
  if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
@@ -1401,7 +1403,7 @@ function confirmReportBatchResult(){
  if(!item)return;
  const raw=String(document.getElementById('ocrText').value||'');
  currentDocumentData.rawText=raw;
- currentDocumentData.date=document.getElementById('documentDate').value||currentDocumentData.date||'';
+ currentDocumentData.date=document.getElementById('documentDate').value;
  if(currentDocumentData.type!==document.getElementById('documentType').value){alert('帳票の種類が変わっています。もう一度項目を確認してください。');return}
  if(hasMojibake(raw)){alert('文字化けの可能性があるため確認済みにできません。読み取り文字を直してください。');return}
  window.reportBatchParsedDocuments[index]=JSON.parse(JSON.stringify(currentDocumentData));
