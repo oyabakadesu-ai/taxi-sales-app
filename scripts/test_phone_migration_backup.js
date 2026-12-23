@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
+assert(/const CLOSE_DAY_KEY=['"]taxiSalesClosingDayV1['"]/.test(html),'closing-day storage key must remain defined');
+assert(/const BACKUP_LOCAL_KEYS=\[[^;]*CLOSE_DAY_KEY/.test(html),'full migration backup must include closing-day key');
+const match=html.match(/^\s*\[GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'\]\.forEach\(k=>\{if\(incoming\[k\]!==undefined&&localStorage\.getItem\(k\)===null\)staged\[k\]=incoming\[k\]\}\);$/m);
+assert(match,'restore staging must include closing-day key and preserve existing local values');
+const run=(initial,incomingValue)=>{
+ const store={...initial},staged={};
+ const localStorage={getItem:k=>Object.prototype.hasOwnProperty.call(store,k)?store[k]:null};
+ const incoming={taxiSalesClosingDayV1:incomingValue};
+ const GOAL_KEY='taxiSalesMonthlyGoalV1',WORK_GOALS_KEY='taxiSalesWorkGoalsV1',CLOSE_DAY_KEY='taxiSalesClosingDayV1';
+ vm.runInNewContext(match[0],{GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,incoming,localStorage,staged});
+ return staged;
+};
+assert.strictEqual(run({},'25').taxiSalesClosingDayV1,'25','missing local closing day must be restored');
+assert.strictEqual(run({taxiSalesClosingDayV1:'20'},'25').taxiSalesClosingDayV1,undefined,'existing local closing day must not be overwritten');
+assert.strictEqual(run({unrelated:'keep'},'25').unrelated,undefined,'unrelated settings must not be staged');
+assert.strictEqual(run({},undefined).taxiSalesClosingDayV1,undefined,'missing incoming value must not be staged');
+console.log('GD-14 PC regression passed: restore missing closing day; preserve existing value; ignore absent incoming value.');
