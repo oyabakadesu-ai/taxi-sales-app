@@ -117,7 +117,7 @@ for (const input of [
   const documentCommit = save.indexOf("setSavedDocuments(docs)");
   assert.ok(photoWrite >= 0 && documentCommit > photoWrite,
     'original photo must be stored before the document record is committed');
-  assert.ok(/catch\\s*\\(/.test(save), 'photo write failure must be handled');
+  assert.ok(/catch\s*\(/.test(save), 'photo write failure must be handled');
 }
 
 console.log('Daily-report import contract tests passed.');
