@@ -766,19 +766,22 @@ public class MainActivity extends Activity {
         java.util.regex.Matcher cards=java.util.regex.Pattern.compile(
           "(?is)<(?:article|li)\\b[^>]*>|<div\\b[^>]*class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"][^>]*>")
           .matcher(html);
-        int cardStart=-1,bestLength=Integer.MAX_VALUE;String nearestContext="",bestContext="";
+        int bestLength=Integer.MAX_VALUE,nearestLength=Integer.MAX_VALUE;String nearestContext="",bestContext="";
         while(cards.find()&&cards.start()<anchorStart){
           String candidateTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
           String candidate=extractBalancedVenueElement(html,cards.start(),candidateTag);
-          cardStart=cards.start();nearestContext=candidate;
           int candidateEnd=cards.start()+candidate.length();
+          // Track the smallest containing card even if its date is not readable.
+          if(anchorStart>=cards.start()&&anchorStart<candidateEnd&&candidate.length()<nearestLength){
+            nearestLength=candidate.length();nearestContext=candidate;
+          }
           // Bind the link to the smallest dated card that actually contains it.
           if(anchorStart>=cards.start()&&anchorStart<candidateEnd&&hasVenueEventDateEvidence(candidate)&&candidate.length()<bestLength){
             bestLength=candidate.length();bestContext=candidate;
           }
         }
         if(!bestContext.isEmpty())return bestContext;
-        if(cardStart>=0)return nearestContext;
+        if(!nearestContext.isEmpty())return nearestContext;
       }
       int start=Math.max(0,anchorStart-1200),end=Math.min(html.length(),anchorStart+1800);
       return html.substring(start,end);
