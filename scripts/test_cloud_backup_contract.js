@@ -59,4 +59,40 @@ assert.ok(/const photoList=b\\.photos===undefined\\?\\[\\]:b\\.photos/.test(html
 assert.ok(/const prepared=\\[\\],seen=new Set\\(\\)/.test(html));
 assert.ok(/seen\\.has\\(id\\)/.test(html));
 assert.ok(/writeRestoredPhotos|restoreStoredPhotos|storeOriginalPhoto/.test(html));
+// Exercise the 1.8-second debounce with a fake Android bridge.
+{
+  let queuedDelay = 0, queuedTask = null;
+  const queueContext = {
+    window: { AndroidCloudBackupBridge: {} },
+    AndroidCloudBackupBridge: { hasFolder: () => true },
+    cloudSyncTimer: null,
+    setTimeout: (fn, delay) => { queuedTask = fn; queuedDelay = delay; return 7; },
+    clearTimeout: () => {}
+  };
+  vm.createContext(queueContext);
+  vm.runInContext(extract('queueCloudBackupSync'), queueContext);
+  queueContext.queueCloudBackupSync();
+  assert.strictEqual(queuedDelay, 1800);
+  assert.strictEqual(typeof queuedTask, 'function');
+}
+
+// A Drive write failure reports the error and leaves local records untouched.
+{
+  let status = '';
+  const failureContext = {
+    window: { AndroidCloudBackupBridge: {} },
+    AndroidCloudBackupBridge: {
+      hasFolder: () => true,
+      saveJson: () => { throw new Error('synthetic Drive failure'); }
+    },
+    buildCloudBackupJson: () => '{}',
+    cloudBackupStatus: (_ok, message) => { status = message; }
+  };
+  vm.createContext(failureContext);
+  vm.runInContext(extract('syncCloudBackupNow'), failureContext);
+  failureContext.syncCloudBackupNow();
+  assert.ok(status.includes('同期を開始できませんでした'));
+  assert.strictEqual(localStorage.getItem(KEY), store[KEY]);
+}
+
 console.log('Google Drive and phone-migration backup contract tests passed.');
