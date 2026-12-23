@@ -109,6 +109,9 @@ assert(html.includes('oninput="invalidateReportBatchResult('), 'editing OCR text
 assert(html.includes('onchange="invalidateReportBatchResult('), 'changing the document type must require re-confirmation');
 assert(html.includes('function validateReportBatchReady()'), 'the complete batch must be validated before saving');
 assert(html.includes('id="reportBatchValidationStatus"'), 'date and amount validation failures must remain visible before save');
+assert(html.includes('function addDetailRow()')&&html.includes('onclick="addDetailRow()"'), 'missing printed rows must be manually addable');
+assert(html.includes('function addHandwrittenRow()')&&html.includes('onclick="addHandwrittenRow()"'), 'missing handwritten rows must be manually addable');
+assert(html.includes('aria-label="手書き行番号"'), 'handwritten row numbers must be editable for amount matching');
 assert(html.includes("sales.date!==detail.date"), 'sales and printed-detail dates must match before saving');
 assert(html.includes("window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs)"), 'printed and handwritten amounts must be reconciled before saving');
 assert(html.includes('onclick="confirmReportBatchResult()"'), 'the user must confirm each reviewed document');
