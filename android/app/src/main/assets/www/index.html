@@ -2880,10 +2880,30 @@ function updateParsedListField(field,value){
  currentDocumentData[field]=String(value||'').split(/[、,，/／\n]+/).map(x=>x.trim()).filter(Boolean);
  saveOcrDraft();
 }
+function addHandwrittenRow(){
+ if(!currentDocumentData||currentDocumentData.type!=='handwritten')return;
+ const rows=Array.isArray(currentDocumentData.handwrittenRows)?currentDocumentData.handwrittenRows:[];
+ const used=new Set(rows.map((row,index)=>Number(row.rowNo??row.lineNo??index+1)).filter(Number.isInteger));
+ let next=1;while(used.has(next)&&next<=35)next++;
+ if(next>35){alert('手書き裏面は35行までです。');return}
+ rows.push({lineNo:String(next),rowNo:next,rawLine:'手入力',amountCandidates:[],amounts:[],amountText:'',dispatchProvider:'',readSource:'manual'});
+ rows.sort((a,b)=>Number(a.rowNo??a.lineNo)-Number(b.rowNo??b.lineNo));
+ currentDocumentData.handwrittenRows=rows;saveOcrDraft();renderDocumentPreview(currentDocumentData);
+}
 function updateHandwrittenRow(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;
  currentDocumentData.handwrittenRows[index][field]=String(value??'');
  saveOcrDraft();
+}
+function addDetailRow(){
+ if(!currentDocumentData||currentDocumentData.type!=='detail')return;
+ const rows=Array.isArray(currentDocumentData.rows)?currentDocumentData.rows:[];
+ const used=new Set(rows.map((row,index)=>Number(row.rowNo??row.lineNo??index+1)).filter(Number.isInteger));
+ let next=1;while(used.has(next)&&next<=30)next++;
+ if(next>30){alert('印字明細は30行までです。');return}
+ rows.push({lineNo:String(next),rowNo:next,boardTime:'',alightTime:'',duration:'',dispatchMark:'',boardPlace:'',alightPlace:'',distance:null,cash:null,ticket:null,card:null,fare:null,isCancelled:false,rawLine:'手入力',readSource:'manual'});
+ rows.sort((a,b)=>Number(a.rowNo??a.lineNo)-Number(b.rowNo??b.lineNo));
+ currentDocumentData.rows=rows;saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
@@ -2919,7 +2939,7 @@ function renderDocumentPreview(d){
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   const cancelledCount=rows.filter(x=>x.isCancelled).length;
-  html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
+  html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small><br><button type="button" onclick="addDetailRow()">印字明細の行を手入力で追加</button></td></tr>';
   if(d.assistantReview){
    const a=d.assistantReview,m=a.missing||{};
    const engine='ML Kit '+Number(a.mlkitPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
@@ -2952,9 +2972,10 @@ function renderDocumentPreview(d){
   html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
   const handwrittenRows=d.handwrittenRows||[];
   html+=row('行番号候補',handwrittenRows.length+'行');
+  html+='<tr><td colspan="2"><button type="button" onclick="addHandwrittenRow()">手書き裏面の行を手入力で追加</button></td></tr>';
   if(handwrittenRows.length){
    html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:620px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th><th>配車区分</th></tr></thead><tbody>';
-   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select></td></tr>';});
+   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');html+='<tr><td><input type="number" min="1" max="35" value="'+escapeHtml(x.rowNo??x.lineNo??i+1)+'" aria-label="手書き行番号" onchange="updateHandwrittenRow('+i+',\'rowNo\',this.value)" style="width:64px;padding:6px"></td><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select></td></tr>';});
    html+='</tbody></table></div></td></tr>';
   }
   html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
