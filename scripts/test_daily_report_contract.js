@@ -40,7 +40,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
 // Original photos must be stored before the report record is committed.
 {
   const saveStart = html.indexOf('async function saveDocument(');
-  const saveEnd = html.indexOf('\\nfunction ', saveStart + 1);
+  const saveEnd = html.indexOf('\nfunction ', saveStart + 1);
   assert(saveStart >= 0 && saveEnd > saveStart, 'saveDocument function must remain');
   const save = html.slice(saveStart, saveEnd);
   const photoWrite = save.indexOf('await storeOriginalPhoto(id,currentPhotoFile)');
