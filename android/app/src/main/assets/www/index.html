@@ -140,6 +140,31 @@ details.analysis-inline-detail:not([open]){display:none!important}
 .analysis-day-inline{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:#fff}
 #dailyChart svg,#weekdayChart svg{display:block;width:100%;height:auto;min-height:160px;overflow:visible}
 @media(max-width:420px){.analysis-ranking-grid{grid-template-columns:1fr}.analysis-detail-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.analysis-tile{padding:9px 2px}.analysis-tile b{font-size:12px}.analysis-ranking-column{padding:9px}}
+\n/* Daily-report detail review: mobile-first ride cards */
+.detail-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.detail-review-stat{background:#f3f7fa;border:1px solid #d9e3e9;border-radius:12px;padding:10px;min-width:0}
+.detail-review-stat strong{display:block;font-size:19px;line-height:1.3;overflow-wrap:anywhere}
+.detail-review-stat span{display:block;color:#52636d;font-size:11px;margin-top:3px}
+.detail-ride-list{display:grid;gap:10px;margin:12px 0}
+.detail-ride-card{background:#fff;border:1px solid #d7e1e7;border-radius:14px;padding:12px;min-width:0}
+.detail-ride-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.detail-ride-no{font-weight:750;font-size:16px}
+.detail-ride-state{font-size:11px;border-radius:999px;padding:4px 8px;background:#fff2d8;color:#80520d}
+.detail-ride-state.complete{background:#e7f4ec;color:#24613c}
+.detail-ride-times{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.detail-ride-times label,.detail-ride-fields label{display:block;font-size:11px;color:#586a75;margin-bottom:4px}
+.detail-ride-times input,.detail-ride-fields input,.detail-ride-fields select{width:100%;min-width:0;max-width:100%;padding:9px 7px;border:1px solid #cbd6dd;border-radius:8px;background:#fff;font-size:14px}
+.detail-ride-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.detail-ride-fields .wide{grid-column:1/-1}
+.detail-ride-payment{background:#f5f8fa;border-radius:10px;padding:9px;margin-top:10px}
+.detail-ride-payment-title{font-size:12px;font-weight:700;margin-bottom:7px}
+.detail-ride-total{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #dce4e9;margin-top:8px;padding-top:8px;font-weight:700}
+.detail-ride-total strong{font-size:18px}
+.detail-ride-original{margin-top:9px;font-size:12px;color:#52636d}
+.detail-ride-original summary{cursor:pointer;padding:5px 0}
+.detail-ride-original p{overflow-wrap:anywhere;white-space:pre-wrap;margin:5px 0}
+.detail-ride-cancel{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:9px}
+@media(max-width:380px){.detail-review-summary{gap:5px}.detail-review-stat{padding:8px}.detail-review-stat strong{font-size:16px}.detail-ride-card{padding:10px}}
 </style>
 <!-- CI trigger: final Android 1.9.91 release build -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
@@ -1382,7 +1407,7 @@ function openReportBatchResult(index){
  document.getElementById('documentType').value=type;
  document.getElementById('ocrText').value=recognized;
  currentOcrGeometryData=item.geometry?.data||null;
- ocrCandidateResults=item.geometry?.data?[{data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+ ocrCandidateResults=item.geometry?.data?[{label:'端末内ML Kit',text:recognized,data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
  currentOcrDetailDate=type==='detail'?(item.date||''):'';
  currentOcrDetailTimes=[];
  currentOcrCoordinateValues={};
@@ -2946,16 +2971,27 @@ function renderDocumentPreview(d){
    const issueText=(a.issues||[]).length?a.issues.join('、'):'大きな欠落警告はありません';
    html+='<tr><th>アシスタント照合</th><td><b>'+escapeHtml(engine)+'</b><br>'+escapeHtml(issueText)+'<br><small>時刻不足 '+(m.boardTime||0)+'/'+(m.alightTime||0)+'行・乗車地不足 '+(m.boardPlace||0)+'行・降車地不足 '+(m.alightPlace||0)+'行・支払欄不足 現収'+(m.cash||0)+'/券'+(m.ticket||0)+'/カード'+(m.card||0)+'。不一致や未読は自動補完せず確認待ちにします。</small></td></tr>';
   }
-  html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:1150px;border-collapse:collapse"><thead><tr><th>No.</th><th>乗車</th><th>降車</th><th>営業時間</th><th>迎車欄</th><th>乗車地</th><th>降車地</th><th>営業km</th><th>現収</th><th>チケット</th><th>カード／プリペイド</th><th>1回売上合計</th><th>取消</th></tr></thead><tbody>';
+  const activeRows=rows.filter(x=>!x.isCancelled);
+  const incompleteRows=activeRows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
+  html+='<tr><td colspan="2"><div class="detail-review-summary">'+
+   '<div class="detail-review-stat"><strong>'+completeRows.length+'/'+activeRows.length+'</strong><span>金額確認済み</span></div>'+
+   '<div class="detail-review-stat"><strong>'+incompleteRows.length+'</strong><span>未確認の乗車</span></div>'+
+   '<div class="detail-review-stat"><strong>'+cancelledCount+'</strong><span>取消</span></div></div></td></tr>';
+  html+='<tr><td colspan="2"><div class="detail-ride-list">';
   rows.forEach((x,i)=>{
    const paymentComplete=[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!=='');
    const total=paymentComplete?Number(x.cash)+Number(x.ticket)+Number(x.card):null;
-   html+='<tr>'+cell(i,'rowNo',x.rowNo||x.lineNo||i+1,'number')+cell(i,'boardTime',x.boardTime,'time')+cell(i,'alightTime',x.alightTime,'time')+cell(i,'duration',x.duration)+cell(i,'dispatchMark',x.dispatchMark||'')+cell(i,'boardPlace',x.boardPlace||'')+cell(i,'alightPlace',x.alightPlace||'')+cell(i,'distance',x.distance,'number')+cell(i,'cash',x.cash,'number')+cell(i,'ticket',x.ticket,'number')+cell(i,'card',x.card,'number')+cell(i,'fare',x.fare===undefined?total:x.fare,'number')+'<td><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"></td></tr>';
-   html+='<tr><td colspan="13"><small>OCR原文：'+escapeHtml(x.rawLine||'')+'</small></td></tr>';
+   const field=(key,label,value,type='text',wide=false)=>'<div class="'+(wide?'wide':'')+'"><label>'+label+'</label>'+cell(i,key,value,type).replace('<td>','').replace('</td>','')+'</div>';
+   html+='<section class="detail-ride-card"><div class="detail-ride-head"><span class="detail-ride-no">乗車 '+escapeHtml(x.rowNo||x.lineNo||i+1)+'</span><span class="detail-ride-state '+(paymentComplete?'complete':'')+'">'+(x.isCancelled?'取消':paymentComplete?'金額確認済み':'金額未確認')+'</span></div>';
+   html+='<div class="detail-ride-times">'+field('boardTime','乗車時刻',x.boardTime,'time')+field('alightTime','降車時刻',x.alightTime,'time')+'</div>';
+   html+='<div class="detail-ride-fields">'+field('boardPlace','乗車地',x.boardPlace||'', 'text',true)+field('alightPlace','降車地',x.alightPlace||'', 'text',true)+field('dispatchMark','迎車・配車',x.dispatchMark||'')+field('distance','営業km',x.distance,'number')+'</div>';
+   html+='<div class="detail-ride-payment"><div class="detail-ride-payment-title">支払い内訳</div><div class="detail-ride-fields">'+field('cash','現収',x.cash,'number')+field('ticket','チケット',x.ticket,'number')+field('card','カード／プリペイド',x.card,'number')+'</div><div class="detail-ride-total"><span>1回売上合計</span><strong>'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</strong></div></div>';
+   html+='<div class="detail-ride-fields" style="margin-top:9px">'+field('rowNo','行番号',x.rowNo||x.lineNo||i+1,'number')+field('duration','乗車時間',x.duration)+'</div>';
+   html+='<label class="detail-ride-cancel"><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"> この乗車を取消扱いにする</label>';
+   html+='<details class="detail-ride-original"><summary>OCR原文を確認</summary><p>'+escapeHtml(x.rawLine||'原文なし')+'</p></details></section>';
   });
-  const completeRows=rows.filter(x=>!x.isCancelled&&[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
-  const sum=completeRows.reduce((a,x)=>a+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
-  html+='</tbody><tfoot><tr><th colspan="12">確認済み明細合計（'+completeRows.length+'/'+(rows.length-cancelledCount)+'有効行・取消 '+cancelledCount+'行）</th><th>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<rows.length-cancelledCount?'（未確定行あり）':'')+'</th></tr></tfoot></table></div></td></tr>';
+  html+='</div></td></tr>';
+  html+='<tr><td colspan="2"><div class="detail-review-stat"><span>確認済み明細合計（'+completeRows.length+'/'+activeRows.length+'有効行・取消 '+cancelledCount+'行）</span><strong>'+sum.toLocaleString('ja-JP')+'円'+(completeRows.length<activeRows.length?'（未確定行あり）':'')+'</strong></div></td></tr>';
   html+='<tr><td colspan="2"><small>※各セルを編集すると帳票データに保存されます。印字欄を対象にし、手書きの訂正・記入は自動入力しません。現収・チケット・カード等は別々に保持します。</small></td></tr>';
  }
  if(d.type==='driver'){
