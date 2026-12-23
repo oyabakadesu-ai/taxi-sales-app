@@ -271,7 +271,7 @@ if not registry_match:
 venue_registry = "const NAGOYA_VENUE_SOURCES=" + registry_match.group(1) + ";"
 helpers = "global.window = globalThis;\n" + reader_source + "\n" + venue_registry + "\n" + "const EVENT_RECORD_CACHE_MAX_AGE_MS=24*60*60*1000;\n" + "\n".join(
     extract_function(name)
-    for name in ("eventRecordKey", "venuePreferredEventTitle", "venueSameEventRecord", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
+    for name in ("eventRecordKey", "venuePreferredEventTitle", "venueZeppEventIdentityTitle", "venueSameEventRecord", "dedupeVenueEventRecords", "eventPriorityScore", "normalizeVenueEventName", "isVenueEventTitleCandidate", "venueEventHasConflictingLocation", "venueMonthContextForNode", "venueEventEvidenceHasDate", "venueEventEvidenceFromNode", "venueEventEvidenceFromTextLine", "isTrustedVenueEventRecord", "venueUpcomingSnippets", "venueEventArtistNames", "venueEventDateAllowed", "normalizeVenueClock", "venueTimeCapture", "venueTextHasExplicitDate", "venueEventDateMatches", "venueEventTitleMatchScore", "venueFindEventDetailPage", "timeMarkerForDetail", "venueWinterSportsTimes", "venueEventStructuredTimes", "eventTimeStatus", "eventTimeLabel", "eventCategory", "isRecentVenueEventRecord", "loadEventCalendarCache")
 )
 tests = helpers + r"""
 const assert = require('assert');
@@ -496,6 +496,11 @@ const distinctZeppRecords=dedupeVenueEventRecords([
  {dateKey:'2026-12-24',title:'別公演のワンマンライブ',venue:'Zepp Nagoya'}
 ].map(trustedEventRecord));
 assert.strictEqual(distinctZeppRecords.length,2,'different same-day Zepp events must not be merged by shared generic wording');
+const prefixOverlapZeppRecords=dedupeVenueEventRecords([
+ {dateKey:'2026-12-24',title:'THE FINAL SHOW 2026',venue:'Zepp Nagoya'},
+ {dateKey:'2026-12-24',title:'THE FINAL SHOW 2026 SPECIAL',venue:'Zepp Nagoya'}
+].map(trustedEventRecord));
+assert.strictEqual(prefixOverlapZeppRecords.length,2,'different Zepp event titles where one contains the other must remain separate');
 assert.strictEqual(venueEventArtistNames('<html><body>M!LK ARENA TOUR 2026-2027</body></html>',{title:'M!LK ARENA TOUR 2026-2027'}),'','event title alone must not be treated as a performer');
 assert.strictEqual(venueEventArtistNames('<html><body>NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”</body></html>',{title:'NMIXX JAPAN DEBUT SHOWCASE “N=MIXX”'}),'','event title alone must not be treated as a performer');
 assert.strictEqual(venueEventArtistNames('<html><body>BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis</body></html>',{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'}),'','event title alone must not be treated as a performer');
