@@ -1382,7 +1382,7 @@ function openReportBatchResult(index){
  document.getElementById('documentType').value=type;
  document.getElementById('ocrText').value=recognized;
  currentOcrGeometryData=item.geometry?.data||null;
- ocrCandidateResults=item.geometry?.data?[{data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+ ocrCandidateResults=item.geometry?.data?[{label:'端末内ML Kit',text:recognized,data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
  currentOcrDetailDate=type==='detail'?(item.date||''):'';
  currentOcrDetailTimes=[];
  currentOcrCoordinateValues={};
