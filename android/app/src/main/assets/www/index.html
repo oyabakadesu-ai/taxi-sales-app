@@ -468,7 +468,8 @@ function closingDate(year,month){return new Date(year,month,Math.min(closingDay(
 function periodFor(d){
  const x=new Date(d+'T12:00:00');
  let end=closingDate(x.getFullYear(),x.getMonth());
- if(x>end)end=closingDate(x.getFullYear(),x.getMonth()+1);
+ // x is parsed at noon while closingDate is midnight; compare calendar days so the closing day itself stays in its period.
+ if(x.getDate()>end.getDate())end=closingDate(x.getFullYear(),x.getMonth()+1);
  const start=new Date(end.getFullYear(),end.getMonth()-1,Math.min(closingDay(),new Date(end.getFullYear(),end.getMonth(),0).getDate())+1);
  const labelMonth=end.getMonth()+1;
  return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月${start.getDate()}日〜${end.getFullYear()}年${end.getMonth()+1}月${end.getDate()}日（${labelMonth}月度）`};
