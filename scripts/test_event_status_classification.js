@@ -91,4 +91,24 @@ assert.strictEqual(timeResult.open, '18:00', 'COMTEC opening time must be extrac
 assert.strictEqual(timeResult.start, '19:00', 'COMTEC start time must be extracted despite YEAR END PARTY title');
 assert.strictEqual(timeResult.end, '', 'no official end time must remain empty');
 assert.strictEqual(timeResult.endListed, false, 'YEAR END in the event title must not be mistaken for an END field');
+
 console.log('COMTEC OPEN/START extraction and unpublished END tests passed');
+
+// Batch OCR must expose the complete text and let the user edit/confirm each document
+// before any save. The parsed detail editor reuses the existing row-field editor.
+assert(html.includes('rawText:text,file'), 'batch OCR must retain the complete recognized text and its source file');
+assert(html.includes('id="reportBatchRawText'+i+'"'), 'each classified image must show an editable OCR text area');
+assert(html.includes('id="reportBatchType'+i+'"'), 'the user must be able to correct an uncertain document type');
+assert(html.includes('function openReportBatchResult(index)'), 'each image must open its parsed field review');
+assert(html.includes("document.getElementById('ocrText').value=recognized"), 'edited OCR text must feed the existing parser');
+assert(html.includes("document.getElementById('reportBatchParsedPreview')"), 'parsed fields must render in the visible batch review panel');
+assert(html.includes('onclick="saveDocument()"'), 'saving must require an explicit user action');
+assert(html.includes('function closeReportBatchReview()'), 'the review panel must be closable');
+const batchStart=html.indexOf('async function classifyReportBatchFiles()');
+const batchEnd=html.indexOf('function openReportBatchResult(index)',batchStart);
+assert(batchStart>=0&&batchEnd>batchStart,'batch classification and review functions must remain separate');
+const batchCode=html.slice(batchStart,batchEnd);
+assert(!batchCode.includes('storeOriginalPhoto(')&&!batchCode.includes('saveDocument('),
+  'classification alone must never save OCR data or original photos');
+console.log('Batch OCR visible review, editable text, parsed fields, and manual-save tests passed');
+
