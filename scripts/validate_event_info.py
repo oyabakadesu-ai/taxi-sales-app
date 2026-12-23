@@ -227,6 +227,8 @@ if '"fuyusupo.jp"' not in java or "isVenueEventDetailCandidate" not in java:
     raise SystemExit("Winter Sports organizer links must be eligible trusted event details")
 if "detailLinkCard=dateInNode&&validLinks.length===1" not in html or "const evidence=venueEventEvidenceFromNode(dateKey,title,node,venue," not in html:
     raise SystemExit("Zepp event candidates must be tied to one dated official detail link in a verified card")
+if "const linkedDates=dateKeys(listingText)" not in html or "method:'official-date-detail-link',dateText:listingText,href" not in html:
+    raise SystemExit("Zepp dated event links must be accepted even when their parent container is too large to parse")
 event_renderer = extract_function("renderVenueEventPages")
 if "dedupeVenueEventRecords(tsubameEventRecords.filter" not in event_renderer:
     raise SystemExit("Existing event cache must be de-duplicated before event updates")
