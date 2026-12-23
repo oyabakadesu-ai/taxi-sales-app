@@ -33,25 +33,25 @@ class StationDataTests(unittest.TestCase):
                  "清須市", "北名古屋市", "弥富市", "あま市", "長久手市",
                  "東郷町", "豊山町", "大治町", "蟹江町", "飛島村", "名古屋市"]
         areas = [polygon_feature(n) for n in names]
-        # main() builds the WHERE clause from the configured 16 non-Nagoya municipalities
-        # and adds Nagoya separately as SEIREI.
+        stations = [station("新清洲"), station("愛・地球博記念公園")]
+        stations += [station("架空駅" + str(i), lon=i * 0.001) for i in range(20)]
+
+        def fake_fetch(url, params):
+            if "市区町村界" in url:
+                captured["where"] = params["where"]
+                return areas
+            return stations
+
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(builder, "OUT", Path(tmp) / "station-data.js"), \
-                 patch.object(builder, "fetch_features", side_effect=lambda url, params: (
-                     captured.setdefault("params", params) or areas
-                 ) if "市区町村界" in url else [station("新清洲"), station("愛・地球博記念公園")] + [
-                     station("架空駅" + str(i), lon=0.1 + i * 0.001) for i in range(20)
-                 ]):
-                # Use a direct query assertion as the area response is intentionally synthetic.
-                try:
-                    builder.main()
-                except Exception:
-                    # Required only to inspect the query; test generation is covered separately.
-                    pass
-        where = captured.get("params", {}).get("where", "")
+            with patch.object(builder, "OUT", Path(tmp) / "station-data.js"), \\
+                 patch.object(builder, "fetch_features", side_effect=fake_fetch):
+                builder.main()
+            generated = Path(tmp, "station-data.js").read_text(encoding="utf-8")
+            self.assertIn("window.TSUBAME_STATION_DATA=", generated)
+
         for name in names[:-1]:
-            self.assertIn(name, where)
-        self.assertIn("SEIREI='名古屋市'", where)
+            self.assertIn(name, captured["where"])
+        self.assertIn("SEIREI='名古屋市'", captured["where"])
 
     def test_st03_sukaguchi_two_lines_are_not_collapsed(self):
         areas = [{"name": "test", "rings": [[[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]]}]
