@@ -37,7 +37,7 @@ class StationDataTests(unittest.TestCase):
         stations += [station("架空駅" + str(i), lon=i * 0.001) for i in range(20)]
 
         def fake_fetch(url, params):
-            if "市区町村界" in url:
+            if params.get("outFields") == "KEN,SEIREI,SIKUCHOSON":
                 captured["where"] = params["where"]
                 return areas
             return stations
