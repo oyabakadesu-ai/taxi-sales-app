@@ -468,7 +468,8 @@ function closingDate(year,month){return new Date(year,month,Math.min(closingDay(
 function periodFor(d){
  const x=new Date(d+'T12:00:00');
  let end=closingDate(x.getFullYear(),x.getMonth());
- if(x>end)end=closingDate(x.getFullYear(),x.getMonth()+1);
+ // x is parsed at noon while closingDate is midnight; compare calendar days so the closing day itself stays in its period.
+ if(x.getDate()>end.getDate())end=closingDate(x.getFullYear(),x.getMonth()+1);
  const start=new Date(end.getFullYear(),end.getMonth()-1,Math.min(closingDay(),new Date(end.getFullYear(),end.getMonth(),0).getDate())+1);
  const labelMonth=end.getMonth()+1;
  return {start,end,label:`${start.getFullYear()}年${start.getMonth()+1}月${start.getDate()}日〜${end.getFullYear()}年${end.getMonth()+1}月${end.getDate()}日（${labelMonth}月度）`};
@@ -2625,8 +2626,8 @@ function assistantNormalizeResponseObject(obj){
  if(Array.isArray(obj))obj=obj[0];
  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('JSONの先頭はオブジェクトにしてください');
  const pick=(...keys)=>{for(const k of keys)if(obj[k]!==undefined&&obj[k]!==null)return obj[k];return null};
- const typeRaw=String(pick('type','帳票種類','帳票種別')||'sales').toLowerCase();
- const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':'sales';
+ const typeRaw=String(pick('type','帳票種類','帳票種別')||'').toLowerCase();
+ const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':/sales|営業日報|表面/.test(typeRaw)?'sales':'unknown';
  const date=pick('date','businessDate','営業日','日付')||'';
  const rows=pick('rows','details','trips','乗車明細')||[];
  const normalizedRows=Array.isArray(rows)?rows.map((r,i)=>{
@@ -2642,10 +2643,13 @@ function assistantNormalizeResponseObject(obj){
    isCancelled:r.isCancelled??r.cancelled??r.取消??false
   };
  }):[];
+ const assistantRaw={...obj};
+ delete assistantRaw.landingCount;
+ delete assistantRaw['下車回数'];
  return {type,date:String(date),startTime:pick('startTime','始業時刻'),endTime:pick('endTime','終業時刻'),
-  operatingCount:pick('operatingCount','operating','営業回数'),landingCount:pick('landingCount','下車回数'),
+  operatingCount:pick('operatingCount','operating','営業回数'),
   dispatch:pick('dispatchCount','dispatch','迎車回数'),totalRevenue:pick('totalRevenue','総営収'),
-  sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw:obj};
+  sales:pick('sales','payrollRevenue','給与対象営収'),rows:normalizedRows,rawText:'',source:'chatgpt_import',assistantRaw};
 }
 function clearAssistantImportData(){
  // ChatGPTから受け取った未保存データと、その編集・プレビュー状態をまとめて消去する。
@@ -2691,6 +2695,9 @@ function importAssistantResponse(){
   const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
   if(!list.length)throw new Error('帳票データがありません');
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
+  if(!pendingChatGPTDocuments.length)throw new Error('帳票データの形式が不正です');
+  if(pendingChatGPTDocuments.some(x=>assistantNormalizeResponseObject(x).type==='unknown'))
+   throw new Error('帳票の種類を判定できません。typeにsales・detail・handwrittenのいずれかを指定してください。');
   const preview=document.getElementById('assistantBatchPreview');
   if(preview){
    const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'};
@@ -2774,12 +2781,14 @@ function copyAssistantJsonTemplate(){
  else{document.getElementById('assistantResponseJson').value=template;document.getElementById('assistantImportStatus').textContent='見本を入力欄に表示しました。'}
 }
 function buildAssistantStructuredDocument(){
- const imported=currentDocumentData?.source==='chatgpt_import'?currentDocumentData:null;
+ const importedSource=currentDocumentData?.source==='chatgpt_import'?currentDocumentData:null;
+ const imported=importedSource?{...importedSource}:null;
+ if(imported){delete imported.landingCount;delete imported['下車回数'];}
  const date=assistantStructuredValue('assistantResultDate')||document.getElementById('documentDate').value||'';
  const number=id=>{const v=assistantStructuredValue(id);return v===''?null:Number(v)};
  const d={...(imported||{}),type:imported?.type||'sales',date,rawText:'',
   startTime:assistantStructuredValue('assistantStartTime'),endTime:assistantStructuredValue('assistantEndTime'),
-  operatingCount:number('assistantOperatingCount'),landingCount:number('assistantLandingCount'),dispatch:number('assistantDispatchCount'),
+  operatingCount:number('assistantOperatingCount'),dispatch:number('assistantDispatchCount'),
   totalRevenue:number('assistantTotalRevenue'),sales:number('assistantPayrollRevenue'),source:'chatgpt_import'};
  currentDocumentData=d;document.getElementById('documentDate').value=date;saveOcrDraft();return d;
 }
