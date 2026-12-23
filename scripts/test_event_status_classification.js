@@ -53,7 +53,7 @@ function sourceBetween(startMarker, endMarker) {
 const timeSource = [
   sourceBetween('function normalizeVenueClock(', '\nfunction venueTimeCapture'),
   sourceBetween('function venueTimeCapture(', '\nfunction venueEventTimeInfo'),
-  sourceBetween('function venueEventStructuredTimes(', '\nfunction venueEventTimeInfo')
+  sourceBetween('function venueEventStructuredTimes(', '\nfunction venueFindEventDetailPage')
 ].join('\n');
 const dom = new JSDOM('');
 const normalize = value => String(value || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
