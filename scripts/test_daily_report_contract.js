@@ -96,4 +96,14 @@ for (const input of [
   assert.strictEqual(incompleteUnknown.rows[0].fare, null);
 }
 
+// AI-09 / AI-10: the three report-photo categories remain distinct; unknown types are held.
+{
+  for (const type of ['sales', 'detail', 'handwritten']) {
+    assert.strictEqual(scope.assistantNormalizeResponseObject({ type, date: '2026-12-23' }).type, type);
+  }
+  assert.strictEqual(scope.assistantNormalizeResponseObject({ date: '2026-12-23' }).type, 'unknown');
+  assert.ok(html.includes('帳票の種類を判定できません'));
+  assert.ok(html.includes("type==='unknown'"));
+}
+
 console.log('Daily-report import contract tests passed.');
