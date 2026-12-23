@@ -390,6 +390,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
+  <div id="reportBatchActiveReview" class="panel hidden" style="margin-top:12px"><b>読み取り結果の確認・修正</b><p class="muted">読み取った文字を確認し、必要なら修正してから項目に整理してください。保存は下のボタンを押すまで行いません。</p><div id="reportBatchParsedPreview"></div><div class="row" style="margin-top:10px"><button type="button" onclick="saveDocument()">確認したこの帳票を保存</button><button type="button" class="secondary" onclick="closeReportBatchReview()">確認を閉じる</button></div></div>
 
   <div class="row" style="margin-top:9px">
    <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
@@ -1295,7 +1296,7 @@ async function classifyReportBatchFiles(){
    const geometryRows=nativeGeometry&&detected.type==='handwritten'
     ?buildHandwrittenRowsFromGeometry(nativeGeometry.data,[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
@@ -1311,7 +1312,7 @@ async function classifyReportBatchFiles(){
   }
   window.reportBatchClassification=results;
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
    ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
@@ -1321,6 +1322,37 @@ async function classifyReportBatchFiles(){
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
  finally{reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
+let batchReviewActive=false;
+function openReportBatchResult(index){
+ const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
+ const item=results[index];if(!item){alert('読み取り結果が見つかりません。もう一度3枚を判定してください。');return}
+ const textArea=document.getElementById('reportBatchRawText'+index);
+ const recognized=String(textArea?.value??item.rawText??'');
+ if(!recognized.trim()){document.getElementById('reportBatchClassifyStatus').textContent='この写真から文字を読み取れていません。原本を確認し、上の文字欄へ入力してから項目確認へ進んでください。';}
+ const type=item.type==='sales'?'sales':item.type==='detail'?'detail':item.type==='handwritten'?'handwritten':'';
+ if(!type){alert('帳票の種類を判定できませんでした。原本を確認して、通常の帳票読み取りから登録してください。');return}
+ currentPhotoFile=item.file||null;
+ if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
+ reportPhotoUrl=currentPhotoFile?URL.createObjectURL(currentPhotoFile):null;
+ const preview=document.getElementById('photoPreview'),wrap=document.getElementById('photoPreviewWrap');
+ if(preview&&reportPhotoUrl){preview.src=reportPhotoUrl;wrap?.classList.remove('hidden')}
+ document.getElementById('documentType').value=type;
+ document.getElementById('documentDate').value=item.date||'';
+ document.getElementById('ocrText').value=recognized;
+ currentDocumentData=null;reanalysisDocumentId=null;
+ currentOcrGeometryData=item.geometry?.data||null;
+ ocrCandidateResults=item.geometry?.data?[{data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+ currentOcrDetailDate=type==='detail'?(item.date||''):'';
+ currentOcrDetailTimes=[];
+ currentOcrCoordinateValues={};
+ currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ batchReviewActive=true;
+ const panel=document.getElementById('reportBatchActiveReview');panel?.classList.remove('hidden');
+ analyzeDocumentText();
+ document.getElementById('documentSaveStatus').textContent='まだ保存していません。項目を確認・修正してから「確認したこの帳票を保存」を押してください。';
+ panel?.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function closeReportBatchReview(){batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden')}
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
  input.dataset.previewBound='1';
@@ -2750,7 +2782,7 @@ function updateDetailCell(index,field,value){
  saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function renderDocumentPreview(d){
- const el=document.getElementById('documentPreview');
+ const el=batchReviewActive?(document.getElementById('reportBatchParsedPreview')||document.getElementById('documentPreview')):document.getElementById('documentPreview');
  const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
