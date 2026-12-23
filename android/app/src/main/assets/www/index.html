@@ -390,6 +390,8 @@ details.analysis-inline-detail:not([open]){display:none!important}
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
+  <p id="reportBatchValidationStatus" class="muted" role="status" style="margin:8px 0">3枚すべてを確認すると、日付と金額を照合します。</p>
+  <div id="reportBatchActiveReview" class="panel hidden" style="margin-top:12px"><b>読み取り結果の確認・修正</b><p class="muted">各帳票の内容を確認・修正して「この帳票を確認済みにする」を押してください。3枚の日付と金額が一致するまで保存されません。</p><div id="reportBatchParsedPreview"></div><div class="row" style="margin-top:10px"><button type="button" class="secondary" onclick="readBatchSelectedWithFullOcr()">この写真を詳細OCRで読み直す</button><button type="button" onclick="confirmReportBatchResult()">この帳票を確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchReview()">確認を閉じる</button></div></div><div id="reportBatchFinalSave" class="panel hidden" style="margin-top:12px"><b>3枚の照合結果</b><p id="reportBatchSaveStatus" class="muted">3枚すべての確認が必要です。</p><button type="button" id="reportBatchSaveButton" onclick="saveReviewedReportBatch()">照合済みの3帳票をまとめて保存</button></div>
 
   <div class="row" style="margin-top:9px">
    <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
@@ -1120,7 +1122,7 @@ function classifyReportOcrText(text){
  if(has(/手書き|配車/))scores.handwritten+=2;
  const ranked=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
  const best=ranked[0],second=ranked[1];
- const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'運転日報・裏面（手書き）'};
+ const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',handwritten:'手書き日報・裏面'};
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
@@ -1295,7 +1297,7 @@ async function classifyReportBatchFiles(){
    const geometryRows=nativeGeometry&&detected.type==='handwritten'
     ?buildHandwrittenRowsFromGeometry(nativeGeometry.data,[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,results.filter(r=>r.type===type)]));
@@ -1311,7 +1313,9 @@ async function classifyReportBatchFiles(){
   }
   window.reportBatchClassification=results;
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small></div>').join('');
+  window.reportBatchParsedDocuments=[];
+  window.reportBatchValidation={ready:false,message:'3枚すべての確認が必要です。'};
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><label for="reportBatchType'+i+'" style="display:block;margin-top:9px">帳票の種類（必要なら変更）</label><select id="reportBatchType'+i+'" style="width:100%;padding:8px" onchange="invalidateReportBatchResult('+i+')"><option value="" '+(r.type==='unknown'?'selected':'')+'>判定できない（種類を選択）</option><option value="sales" '+(r.type==='sales'?'selected':'')+'>営業日報・表面</option><option value="detail" '+(r.type==='detail'?'selected':'')+'>営業日報・裏面（印字）</option><option value="handwritten" '+(r.type==='handwritten'?'selected':'')+'>手書き日報・裏面</option></select><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" oninput="invalidateReportBatchResult('+i+')" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><p id="reportBatchReviewState'+i+'" class="muted" style="margin:6px 0">未確認</p><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
    ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
@@ -1321,6 +1325,146 @@ async function classifyReportBatchFiles(){
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
  finally{reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
+let batchReviewActive=false,activeReportBatchIndex=null;
+function invalidateReportBatchResult(index){
+ const item=window.reportBatchClassification?.[index];if(!item)return;
+ if(item.confirmed){item.confirmed=false;updateReportBatchReviewState(index,'内容が変更されました（再確認が必要）');}
+ document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ validateReportBatchReady();
+}
+function updateReportBatchReviewState(index,label){
+ const el=document.getElementById('reportBatchReviewState'+index);if(el)el.textContent=label;
+}
+function validateReportBatchReady(){
+ const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
+ const parsed=Array.isArray(window.reportBatchParsedDocuments)?window.reportBatchParsedDocuments:[];
+ const confirmed=results.filter((item,index)=>item.confirmed&&parsed[index]).length;
+ const panel=document.getElementById('reportBatchFinalSave'),status=document.getElementById('reportBatchSaveStatus');
+ let ready=false,message=confirmed+'/3枚を確認済み。';
+ if(confirmed!==3){message+='残りの帳票を確認してください。'}
+ else{
+  const sales=parsed.find(x=>x&&x.type==='sales'),detail=parsed.find(x=>x&&x.type==='detail'),hand=parsed.find(x=>x&&x.type==='handwritten');
+  if(!sales||!detail||!hand)message='営業日報・表面、印字裏面、手書き裏面を各1枚ずつ選んでください。';
+  else if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(String(sales.date||''))||!/^20\\d{2}-\\d{2}-\\d{2}$/.test(String(detail.date||'')))message='表面または印字裏面の日付が未確認です。日付を入力してください。';
+  else if(sales.date!==detail.date)message='表面と印字裏面の日付が一致しません。原本を確認してください。';
+  else if(!window.TSUBAME_DOCUMENT_PAIRING||typeof window.TSUBAME_DOCUMENT_PAIRING.reconcile!=='function')message='金額照合機能を読み込めません。保存を保留しました。';
+  else{
+   const pairingDocs=[{...detail,id:'batch-detail'},{...hand,id:'batch-hand'}];
+   const pairing=window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs);
+   const outcome=(pairing.outcomes||[]).find(x=>String(x.id)==='batch-hand');
+   if(outcome&&outcome.status==='matched'){ready=true;message='日付一致：'+sales.date+'。手書き裏面の金額照合：'+(outcome.message||'80%以上一致')+'。3枚すべて手動確認済みです。保存できます。';}
+   else message='日付は一致していますが、手書き裏面の金額照合が完了していません：'+(outcome?.message||outcome?.status||'照合結果なし')+'。金額・行番号を確認してください。';
+  }
+ }
+ window.reportBatchValidation={ready,message};
+ if(status)status.textContent=message;
+ const visibleStatus=document.getElementById('reportBatchValidationStatus');if(visibleStatus)visibleStatus.textContent=message;
+ if(panel)panel.classList.toggle('hidden',!ready);
+ const button=document.getElementById('reportBatchSaveButton');if(button)button.disabled=!ready;
+ return window.reportBatchValidation;
+}
+function openReportBatchResult(index){
+ const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
+ const item=results[index];if(!item){alert('読み取り結果が見つかりません。もう一度3枚を判定してください。');return}
+ const textArea=document.getElementById('reportBatchRawText'+index);
+ const recognized=String(textArea?.value??item.rawText??'');
+ if(!recognized.trim())document.getElementById('reportBatchClassifyStatus').textContent='この写真から文字を読み取れていません。原本を確認し、上の文字欄へ入力してから項目確認へ進んでください。';
+ const type=document.getElementById('reportBatchType'+index)?.value||'';
+ if(!type){alert('帳票の種類を選択してください。判定できないままでは保存できません。');return}
+ item.confirmed=false;updateReportBatchReviewState(index,'確認中（未確定）');
+ document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ activeReportBatchIndex=index;
+ currentPhotoFile=item.file||null;
+ if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
+ reportPhotoUrl=currentPhotoFile?URL.createObjectURL(currentPhotoFile):null;
+ const preview=document.getElementById('photoPreview'),wrap=document.getElementById('photoPreviewWrap');
+ if(preview&&reportPhotoUrl){preview.src=reportPhotoUrl;wrap?.classList.remove('hidden')}
+ document.getElementById('documentType').value=type;
+ document.getElementById('ocrText').value=recognized;
+ currentOcrGeometryData=item.geometry?.data||null;
+ ocrCandidateResults=item.geometry?.data?[{data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+ currentOcrDetailDate=type==='detail'?(item.date||''):'';
+ currentOcrDetailTimes=[];
+ currentOcrCoordinateValues={};
+ currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
+ const saved=window.reportBatchParsedDocuments?.[index];
+ if(saved&&saved.type===type&&String(saved.rawText||'')===recognized){
+  currentDocumentData=JSON.parse(JSON.stringify(saved));
+  document.getElementById('documentDate').value=currentDocumentData.date||'';
+  updateDocumentHelp();batchReviewActive=true;
+  renderDocumentPreview(currentDocumentData);
+ }else{
+  item.confirmed=false;
+  updateReportBatchReviewState(index,'未確認（内容が変更されています）');
+  currentDocumentData=null;reanalysisDocumentId=null;
+  document.getElementById('documentDate').value=item.date||'';
+  updateDocumentHelp();batchReviewActive=true;
+  analyzeDocumentText();
+ }
+ const panel=document.getElementById('reportBatchActiveReview');panel?.classList.remove('hidden');
+ document.getElementById('documentSaveStatus').textContent='この帳票はまだ保存されていません。内容を確認して「この帳票を確認済みにする」を押してください。';
+ panel?.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function confirmReportBatchResult(){
+ if(activeReportBatchIndex===null||!currentDocumentData){alert('先に帳票の項目を確認してください。');return}
+ const index=activeReportBatchIndex,results=window.reportBatchClassification||[],item=results[index];
+ if(!item)return;
+ const raw=String(document.getElementById('ocrText').value||'');
+ currentDocumentData.rawText=raw;
+ currentDocumentData.date=document.getElementById('documentDate').value;
+ if(currentDocumentData.type!==document.getElementById('documentType').value){alert('帳票の種類が変わっています。もう一度項目を確認してください。');return}
+ if(hasMojibake(raw)){alert('文字化けの可能性があるため確認済みにできません。読み取り文字を直してください。');return}
+ window.reportBatchParsedDocuments[index]=JSON.parse(JSON.stringify(currentDocumentData));
+ item.rawText=raw;item.type=currentDocumentData.type;item.date=currentDocumentData.date;item.confirmed=true;
+ const textarea=document.getElementById('reportBatchRawText'+index);if(textarea)textarea.value=raw;
+ updateReportBatchReviewState(index,'確認済み（未保存）');
+ batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
+ validateReportBatchReady();
+}
+async function readBatchSelectedWithFullOcr(){
+ if(!currentPhotoFile||!reportPhotoUrl){document.getElementById('ocrStatus').textContent='読み直す写真を選び直してください。';return}
+ await readReportPhoto();
+ if(activeReportBatchIndex!==null){
+  const index=activeReportBatchIndex,item=window.reportBatchClassification?.[index];
+  const raw=String(document.getElementById('ocrText').value||'');
+  const textarea=document.getElementById('reportBatchRawText'+index);if(textarea)textarea.value=raw;
+  if(item){item.rawText=raw;item.confirmed=false;}
+  updateReportBatchReviewState(index,'再読み取り後・未確認');
+ }
+}
+async function saveReviewedReportBatch(){
+ const validation=validateReportBatchReady();
+ const status=document.getElementById('reportBatchSaveStatus'),button=document.getElementById('reportBatchSaveButton');
+ if(!validation.ready){if(status)status.textContent=validation.message;return}
+ if(button)button.disabled=true;
+ const results=window.reportBatchClassification||[],parsed=window.reportBatchParsedDocuments||[];
+ const order=['sales','detail','handwritten'];
+ const queue=results.map((item,index)=>({item,index,data:parsed[index]})).sort((a,b)=>order.indexOf(a.data.type)-order.indexOf(b.data.type));
+ let saved=0;
+ try{
+  for(const entry of queue){
+   if(!entry.item.file)throw new Error(entry.item.name+' の原本写真がありません。');
+   const data=JSON.parse(JSON.stringify(entry.data));
+   if(!data.importId)data.importId=Date.now()+entry.index;
+   window.reportBatchParsedDocuments[entry.index]=data;
+   currentDocumentData=data;currentPhotoFile=entry.item.file;reanalysisDocumentId=null;
+   document.getElementById('documentType').value=data.type;
+   document.getElementById('documentDate').value=data.date||'';
+   const ok=await saveDocument();
+   if(!ok)throw new Error(entry.item.name+' の保存に失敗しました。');
+   saved++;entry.item.saved=true;
+  }
+  if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。';
+  if(button)button.textContent='保存済み';
+  button?.setAttribute('disabled','disabled');
+  const finalPanel=document.getElementById('reportBatchFinalSave');
+  if(finalPanel)finalPanel.classList.remove('hidden');
+ }catch(error){
+  if(status)status.textContent=saved+'件保存済み。残りの保存で問題が発生しました：'+(error.message||error)+'。重複登録を避けるため、保存済みの帳票一覧を確認してください。';
+  if(button)button.disabled=false;
+ }
+}
+function closeReportBatchReview(){batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden')}
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
  input.dataset.previewBound='1';
@@ -2736,10 +2880,30 @@ function updateParsedListField(field,value){
  currentDocumentData[field]=String(value||'').split(/[、,，/／\n]+/).map(x=>x.trim()).filter(Boolean);
  saveOcrDraft();
 }
+function addHandwrittenRow(){
+ if(!currentDocumentData||currentDocumentData.type!=='handwritten')return;
+ const rows=Array.isArray(currentDocumentData.handwrittenRows)?currentDocumentData.handwrittenRows:[];
+ const used=new Set(rows.map((row,index)=>Number(row.rowNo??row.lineNo??index+1)).filter(Number.isInteger));
+ let next=1;while(used.has(next)&&next<=35)next++;
+ if(next>35){alert('手書き裏面は35行までです。');return}
+ rows.push({lineNo:String(next),rowNo:next,rawLine:'手入力',amountCandidates:[],amounts:[],amountText:'',dispatchProvider:'',readSource:'manual'});
+ rows.sort((a,b)=>Number(a.rowNo??a.lineNo)-Number(b.rowNo??b.lineNo));
+ currentDocumentData.handwrittenRows=rows;saveOcrDraft();renderDocumentPreview(currentDocumentData);
+}
 function updateHandwrittenRow(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='handwritten'||!currentDocumentData.handwrittenRows?.[index])return;
  currentDocumentData.handwrittenRows[index][field]=String(value??'');
  saveOcrDraft();
+}
+function addDetailRow(){
+ if(!currentDocumentData||currentDocumentData.type!=='detail')return;
+ const rows=Array.isArray(currentDocumentData.rows)?currentDocumentData.rows:[];
+ const used=new Set(rows.map((row,index)=>Number(row.rowNo??row.lineNo??index+1)).filter(Number.isInteger));
+ let next=1;while(used.has(next)&&next<=30)next++;
+ if(next>30){alert('印字明細は30行までです。');return}
+ rows.push({lineNo:String(next),rowNo:next,boardTime:'',alightTime:'',duration:'',dispatchMark:'',boardPlace:'',alightPlace:'',distance:null,cash:null,ticket:null,card:null,fare:null,isCancelled:false,rawLine:'手入力',readSource:'manual'});
+ rows.sort((a,b)=>Number(a.rowNo??a.lineNo)-Number(b.rowNo??b.lineNo));
+ currentDocumentData.rows=rows;saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function updateDetailCell(index,field,value){
  if(!currentDocumentData||currentDocumentData.type!=='detail'||!currentDocumentData.rows?.[index])return;
@@ -2750,7 +2914,7 @@ function updateDetailCell(index,field,value){
  saveOcrDraft();renderDocumentPreview(currentDocumentData);
 }
 function renderDocumentPreview(d){
- const el=document.getElementById('documentPreview');
+ const el=batchReviewActive?(document.getElementById('reportBatchParsedPreview')||document.getElementById('documentPreview')):document.getElementById('documentPreview');
  const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
  const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
@@ -2775,7 +2939,7 @@ function renderDocumentPreview(d){
   const rows=d.rows||[];
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   const cancelledCount=rows.filter(x=>x.isCancelled).length;
-  html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small></td></tr>';
+  html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small><br><button type="button" onclick="addDetailRow()">印字明細の行を手入力で追加</button></td></tr>';
   if(d.assistantReview){
    const a=d.assistantReview,m=a.missing||{};
    const engine='ML Kit '+Number(a.mlkitPasses||0)+'候補 / ML Kit '+(a.mlKitUsed?'実行':'結果なし');
@@ -2808,9 +2972,10 @@ function renderDocumentPreview(d){
   html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
   const handwrittenRows=d.handwrittenRows||[];
   html+=row('行番号候補',handwrittenRows.length+'行');
+  html+='<tr><td colspan="2"><button type="button" onclick="addHandwrittenRow()">手書き裏面の行を手入力で追加</button></td></tr>';
   if(handwrittenRows.length){
    html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:620px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th><th>配車区分</th></tr></thead><tbody>';
-   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');html+='<tr><th>'+escapeHtml(x.lineNo)+'</th><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select></td></tr>';});
+   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');html+='<tr><td><input type="number" min="1" max="35" value="'+escapeHtml(x.rowNo??x.lineNo??i+1)+'" aria-label="手書き行番号" onchange="updateHandwrittenRow('+i+',\'rowNo\',this.value)" style="width:64px;padding:6px"></td><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select></td></tr>';});
    html+='</tbody></table></div></td></tr>';
   }
   html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
@@ -4072,7 +4237,7 @@ function venueEventStructuredTimes(source,event){
  const titleMatches=text=>!!title&&((text||'').includes(title)||titleParts.some(part=>(text||'').includes(part))||venueEventTitleMatchScore(text,title)>=0.55);
  const hasDate=text=>venueEventDateMatches(text,dateKey,true);
  const hasConflictingDate=text=>venueTextHasExplicitDate(text)&&!hasDate(text);
- const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
+ const timeMarker=/(?:\bOPEN\b|\bSTART\b|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|開場|開演|開始|試合開始|TIP\s*OFF|終演|終了|開催時間|開催時刻|午前|午後|未定|未発表|TBA|(?:[01]?\d|2[0-3])[:：][0-5]\d\s*(?:〜|～|~|－|–|—|-|から))/i;
  const contexts=[];
  // 詳細ページに複数日分の時刻がある場合は、対象日の見出しから次の日付までを独立して扱う。
  if(event&&event.detailPageVerified){
@@ -4162,7 +4327,7 @@ function venueEventStructuredTimes(source,event){
   const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b')||(range?normalizeVenueClock(range[2]):'');
   listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
   listed.start=listed.start||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?)/i.test(text);
-  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b)/i.test(text);
+  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA))/i.test(text);
   add('open','OPEN / 開場',open,ctx);add('start','START / 開演',start,ctx);add('end','END / 終演',end,ctx);
   if(!open&&explicitUnpublished(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?')){unpublished.open=true;add('open','開場','未掲載',ctx);}
   if(!start&&explicitUnpublished(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')){unpublished.start=true;add('start','開演','未掲載',ctx);}
@@ -4251,7 +4416,9 @@ function venueFindEventDetailPage(detailPages,event){
  });
  return best;
 }
-function timeMarkerForDetail(text){return /(?:\bOPEN\b|\bSTART\b|\bEND\b|開場|開演|開始|終演|終了|未定|未発表|TBA)/i.test(String(text||''));}
+function timeMarkerForDetail(text){
+ return /(?:\bOPEN\b|\bSTART\b|\bEND\s*TIME\b|\bEND\s*[:：]\s*(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|\bEND\s+(?:(?:[01]?\d|2[0-3])[:：][0-5]\d|未定|未発表|TBA)|開場|開演|開始|終演|終了|未定|未発表|TBA)/i.test(String(text||''));
+}
 function venueParseGrampusHtml(html){
  const doc=new DOMParser().parseFromString(String(html||''),'text/html'),out=[],seen=new Set(),now=new Date();
  const rows=Array.from(doc.querySelectorAll('tr'));
@@ -4350,7 +4517,9 @@ function eventCancellationStatus(source,title){
  const normalized=raw.normalize('NFKC').replace(/\s+/g,' ');
  let at=normalized.indexOf(name);
  while(at>=0){
-  const context=normalized.slice(Math.max(0,at-260),Math.min(normalized.length,at+Math.max(name.length,1)+420));
+  // Exclude the event title itself and inspect only a short, title-adjacent notice area.
+  // A neighbouring event card (for example another event's 振替公演 notice) must not leak in.
+  const context=normalized.slice(Math.max(0,at-40),at)+' '+normalized.slice(at+name.length,Math.min(normalized.length,at+name.length+80));
   if(/開催中止|公演中止|イベント中止|中止となりました|中止のお知らせ|開催を中止|中止/.test(context))return 'cancelled';
   if(/開催日変更|日程変更|開催日が変更|日程を変更|振替公演|開催日を変更/.test(context))return 'date-changed';
   if(/延期|開催を延期/.test(context))return 'postponed';
@@ -4573,14 +4742,14 @@ function renderEventCalendar(){
  const base=new Date();base.setDate(1);base.setMonth(base.getMonth()+eventCalendarMonthOffset);
  const year=base.getFullYear(),month=base.getMonth(),prefix=year+'-'+String(month+1).padStart(2,'0'),first=new Date(year,month,1).getDay(),days=new Date(year,month+1,0).getDate();
  monthLabel.textContent=year+'年'+(month+1)+'月';
- const counts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix))counts[e.dateKey]=(counts[e.dateKey]||0)+1;});
+ const counts={};tsubameEventRecords.forEach(e=>{if(e.dateKey.startsWith(prefix)&&e.status!=='date-changed')counts[e.dateKey]=(counts[e.dateKey]||0)+1;});
  let cells=['日','月','火','水','木','金','土'].map(w=>'<div class="weekday">'+w+'</div>');
  for(let i=0;i<first;i++)cells.push('<div class="day empty"></div>');
  for(let d=1;d<=days;d++){const key=prefix+'-'+String(d).padStart(2,'0'),count=counts[key]||0,selected=key===eventCalendarSelectedDate;cells.push('<button type="button" class="day'+(selected?' selected':'')+(count?' has-events':'')+'" data-event-date="'+key+'"><span class="num">'+d+'</span><span class="count">'+(count?count+'件':'')+'</span></button>');}
  grid.innerHTML=cells.join('');
  if(!eventCalendarSelectedDate||!eventCalendarSelectedDate.startsWith(prefix)){const today=localDateString();eventCalendarSelectedDate=today.startsWith(prefix)?today:prefix+'-01';}
  grid.querySelectorAll('[data-event-date]').forEach(button=>button.addEventListener('click',()=>selectEventCalendarDate(button.dataset.eventDate)));
- const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate).sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
+ const dayEvents=tsubameEventRecords.filter(e=>e.dateKey===eventCalendarSelectedDate&&e.status!=='date-changed').sort((a,b)=>b.priority-a.priority||a.title.localeCompare(b.title,'ja'));
  selectedLabel.textContent=eventCalendarSelectedDate.replace(/-/g,'/')+' のイベント（'+dayEvents.length+'件）';
  dayList.innerHTML=dayEvents.length?dayEvents.map((e,i)=>'<div class="event-event-card"><button type="button" class="event-day-button" data-event-index="'+i+'" aria-expanded="false" aria-controls="event-inline-detail-'+i+'"><b>'+eventEscape(e.title)+(e.status==='cancelled'?'（中止）':e.status==='postponed'?'（延期）':e.status==='date-changed'?'（日程変更・旧日程）':'')+'</b><div class="meta">'+eventEscape(e.venue)+'<br>開演・開始 '+eventEscape(eventTimeLabel(e,'start'))+' ／ 終演・終了 '+eventEscape(eventTimeLabel(e,'end'))+'</div></button><div id="event-inline-detail-'+i+'" class="ship-date-details hidden" style="padding:0 10px 10px"></div></div>').join(''):'<div class="empty">この日の掲載対象イベントはありません。</div>';
  dayList.querySelectorAll('[data-event-index]').forEach(button=>button.addEventListener('click',()=>toggleEventCalendarDetail(button,dayEvents[Number(button.dataset.eventIndex)])));
@@ -4752,7 +4921,7 @@ function renderVenueEventPages(payload){
    const previousSame=sameIndex>=0?allEvents[sameIndex]:null;
    // 状態の記載がない通常更新では、保存済みの中止・延期情報を消さない。
    item.status=detectedStatus&&detectedStatus!=='date-changed'?detectedStatus:
-    (detectedStatus==='date-changed'?'':(previousSame&&previousSame.status?previousSame.status:''));
+    (detectedStatus==='date-changed'?'':(previousSame&&previousSame.status&&previousSame.status!=='date-changed'?previousSame.status:''));
    item.priority=eventPriorityScore(item);
    // 旧日程の履歴化は、公式ページに日程変更の明記がある場合だけ行う。
    // 同名イベントが別日に開催されるケースを、日程変更と誤認しない。

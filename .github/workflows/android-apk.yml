@@ -92,6 +92,8 @@ jobs:
       - name: Live-check all nine official event sources
         run: python3 scripts/validate_event_live_sources.py
       - name: Validate app JavaScript and JSON assets
+        env:
+          NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
@@ -104,6 +106,7 @@ jobs:
           node scripts/test_daily_report_contract.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
+          node scripts/test_event_status_classification.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
           manifest = json.loads(pathlib.Path("android/app/src/main/assets/www/version.json").read_text(encoding="utf-8"))
