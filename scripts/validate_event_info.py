@@ -278,6 +278,9 @@ const assert = require('assert');
 assert.strictEqual(window.TSUBAME_INFORMATION_READER.cleanEventDisplayTitle(
  'TODAY 2026 12.24 THU 応援☆少女ワンマンライブ 応援☆少女ワンマンライブ'
 ),'応援☆少女ワンマンライブ','Zepp TODAY prefix and repeated event title must be normalized');
+assert.strictEqual(window.TSUBAME_INFORMATION_READER.cleanEventDisplayTitle(
+ "2026 12.27 SUN May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track's(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026 [お問合せ] READ MORE"
+).endsWith('['),false,'Zepp contact-link brackets must not remain in the event title');
 
 // Detail-page title matching tolerates organizer abbreviations and punctuation variants,
 // while the full event date must still match exactly.
