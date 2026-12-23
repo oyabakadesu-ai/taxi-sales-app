@@ -46,7 +46,7 @@
   let text=decodeEventDisplayText(value).normalize('NFKC');
   text=text.replace(/^(?:TODAY\s+)?20\d{2}\s+\d{1,2}[./]\d{1,2}\s+[A-Z]{2,9}\s+/i,'');
   text=text.replace(/\s*(?:\[\s*)?(?:OPEN|START|PRICE)(?:\s*\])?\s*[:：]?\s*(?:\d{1,2}[:：]\d{2}|\/|指定席|自由席|¥|￥).*$/i,'');
-  text=text.replace(/\s*(?:お問合せ|お問い合わせ|READ\s+MORE).*$/i,'');
+  text=text.replace(/\s*(?:\[\s*)?(?:お問合せ|お問い合わせ|READ\s+MORE)\s*\]?.*$/i,'');
   text=text.replace(/\s+/g,' ').replace(/^[\s|｜:：/／・]+|[\s|｜:：/／・]+$/g,'').trim();
   const words=text.split(' ');
   if(words.length>1&&words[0]&&words[0]===words[1])words.splice(1,1);
