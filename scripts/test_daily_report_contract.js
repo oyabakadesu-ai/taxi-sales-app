@@ -32,6 +32,7 @@ for (const text of [
   'assistantPanel', 'assistantAsk', 'assistantSafeAction', 'assistantReviewDetailOcr',
   'currentDocumentData', 'reanalysisDocumentId', 'readReportPhoto',
   'classifyReportBatchFiles', 'function storeOriginalPhoto(', 'function getOriginalPhoto(',
+  "label:'端末内ML Kit',text:recognized,data:item.geometry.data",
   'function saveDocument(', 'documentSaveStatus', 'savedDocuments'
 ]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
