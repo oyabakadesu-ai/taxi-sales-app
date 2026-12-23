@@ -96,6 +96,7 @@ jobs:
           node --check android/app/src/main/assets/www/information-reading-core.js
           node scripts/test_information_reader_v2.js
           node scripts/test_phone_migration_backup.js
+          node scripts/test_monthly_goals.js
           node scripts/validate_event_diagnostics.js
           python3 - <<'PY'
           import hashlib, json, pathlib, re
