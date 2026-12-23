@@ -104,6 +104,8 @@ assert(html.includes('function openReportBatchResult(index)'), 'each image must 
 assert(html.includes("document.getElementById('ocrText').value=recognized"), 'edited OCR text must feed the existing parser');
 assert(html.includes("document.getElementById('reportBatchParsedPreview')"), 'parsed fields must render in the visible batch review panel');
 assert(html.includes('function confirmReportBatchResult()'), 'each document must be manually confirmed before batch save');
+assert(html.includes('function invalidateReportBatchResult(index)'), 'changing OCR text or document type must cancel prior confirmation');
+assert(html.includes('oninput="invalidateReportBatchResult('+i+')"'), 'editing OCR text must require re-confirmation');
 assert(html.includes('function validateReportBatchReady()'), 'the complete batch must be validated before saving');
 assert(html.includes("sales.date!==detail.date"), 'sales and printed-detail dates must match before saving');
 assert(html.includes("window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs)"), 'printed and handwritten amounts must be reconciled before saving');
