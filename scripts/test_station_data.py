@@ -92,6 +92,7 @@ class StationDataTests(unittest.TestCase):
     def test_st08_station_asset_is_generated_before_android_compile(self):
         workflow = Path(".github/workflows/android-apk.yml").read_text(encoding="utf-8")
         self.assertIn("python3 scripts/build_station_data.py", workflow)
+        self.assertIn("test -s android/app/src/main/assets/www/station-data.js", workflow)
         self.assertLess(workflow.index("python3 scripts/build_station_data.py"),
                         workflow.index("gradle -p android compileReleaseJavaWithJavac"))
 
