@@ -390,6 +390,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
+  <p id="reportBatchValidationStatus" class="muted" role="status" style="margin:8px 0">3枚すべてを確認すると、日付と金額を照合します。</p>
   <div id="reportBatchActiveReview" class="panel hidden" style="margin-top:12px"><b>読み取り結果の確認・修正</b><p class="muted">各帳票の内容を確認・修正して「この帳票を確認済みにする」を押してください。3枚の日付と金額が一致するまで保存されません。</p><div id="reportBatchParsedPreview"></div><div class="row" style="margin-top:10px"><button type="button" class="secondary" onclick="readBatchSelectedWithFullOcr()">この写真を詳細OCRで読み直す</button><button type="button" onclick="confirmReportBatchResult()">この帳票を確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchReview()">確認を閉じる</button></div></div><div id="reportBatchFinalSave" class="panel hidden" style="margin-top:12px"><b>3枚の照合結果</b><p id="reportBatchSaveStatus" class="muted">3枚すべての確認が必要です。</p><button type="button" id="reportBatchSaveButton" onclick="saveReviewedReportBatch()">照合済みの3帳票をまとめて保存</button></div>
 
   <div class="row" style="margin-top:9px">
@@ -1357,6 +1358,7 @@ function validateReportBatchReady(){
  }
  window.reportBatchValidation={ready,message};
  if(status)status.textContent=message;
+ const visibleStatus=document.getElementById('reportBatchValidationStatus');if(visibleStatus)visibleStatus.textContent=message;
  if(panel)panel.classList.toggle('hidden',!ready);
  const button=document.getElementById('reportBatchSaveButton');if(button)button.disabled=!ready;
  return window.reportBatchValidation;
