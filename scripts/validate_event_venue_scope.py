@@ -575,3 +575,18 @@ for required in (
     if required not in renderer and required not in html:
         raise SystemExit("Per-URL failure diagnostic display missing: " + required)
 print("Android venue-specific detail candidates and actionable diagnostics validated")
+
+# Sky Expo detail candidates must be bound to the smallest dated card containing the link.
+for required in (
+    'int bestLength=Integer.MAX_VALUE,nearestLength=Integer.MAX_VALUE;String nearestContext="",bestContext="";',
+    'int candidateEnd=cards.start()+candidate.length();',
+    'anchorStart>=cards.start()&&anchorStart<candidateEnd',
+    'if(!bestContext.isEmpty())return bestContext;',
+    'if(!nearestContext.isEmpty())return nearestContext;',
+    'isExpiredAichiSkyExpoEventContext(String context)',
+    'if("Aichi Sky Expo".equals(pages[index][0])&&isExpiredAichiSkyExpoEventContext(eventContext))continue;',
+    'latestDate.compareTo(today)<0',
+):
+    if required not in java_source:
+        raise SystemExit("Aichi Sky Expo detail selection regression contract missing: " + required)
+print("Aichi Sky Expo dated-card association and expired-detail filtering validated")

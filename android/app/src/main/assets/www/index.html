@@ -325,6 +325,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('daily')"><b>日別売上</b></button>
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('weekday')"><b>曜日別売上</b></button>
   <button class="analysis-tile" type="button" onclick="openAnalysisDetail('other')"><b>その他の分析</b></button>
+  <button class="analysis-tile" type="button" onclick="openAnalysisDetail('goal')"><b>売上管理設定</b></button>
  </div>
 </section>
 </section>
@@ -4388,14 +4389,14 @@ function venueEventStructuredTimes(source,event){
   const rangePattern=new RegExp(clock+'\\s*(?:〜|～|~|－|–|—|-)\\s*'+clock,'i'),range=rangePattern.exec(text);
   const open=combined?normalizeVenueClock(combined[1]):venueTimeCapture(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?');
   const start=combined?normalizeVenueClock(combined[2]):(beforeLabel(text,'試合開始|TIP\s*OFF')||venueTimeCapture(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')||(range?normalizeVenueClock(range[1]):''));
-  const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')||(range?normalizeVenueClock(range[2]):'');
+  const end=beforeLabel(text,'試合終了')||venueTimeCapture(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b')||(range?normalizeVenueClock(range[2]):'');
   listed.open=listed.open||/(?:一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?)/i.test(text);
   listed.start=listed.start||/(?:開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?)/i.test(text);
-  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?)/i.test(text);
+  listed.end=listed.end||/(?:終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b)/i.test(text);
   add('open','OPEN / 開場',open,ctx);add('start','START / 開演',start,ctx);add('end','END / 終演',end,ctx);
   if(!open&&explicitUnpublished(text,'一般来場者開場|来場者開場|開場(?:時刻|時間)?|OPEN(?:\s*TIME)?')){unpublished.open=true;add('open','開場','未掲載',ctx);}
   if(!start&&explicitUnpublished(text,'開演(?:時刻|時間)?|開始(?:時刻|時間)?|試合開始|TIP\s*OFF|START(?:\s*TIME)?|STARTS?')){unpublished.start=true;add('start','開演','未掲載',ctx);}
-  if(!end&&explicitUnpublished(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|END(?:\s*TIME)?|ENDS?')){unpublished.end=true;add('end','終演','未掲載',ctx);}
+  if(!end&&explicitUnpublished(text,'終演(?:時刻|時間)?|終了(?:時刻|時間)?|試合終了|\bEND(?:\s*TIME)?\b')){unpublished.end=true;add('end','終演','未掲載',ctx);}
  };
  matchingContexts.forEach(inspect);
  if(schemaStart){const value=(String(schemaStart).match(/T([0-2]?\d):([0-5]\d)/)||[]);if(value.length)add('start','START',String(Number(value[1])).padStart(2,'0')+':'+value[2],{source:'公式構造化データ'});}
@@ -4639,14 +4640,16 @@ function seasonalEventForDate(key){
 }
 function venueEventArtistNames(source,event){
  const raw=String(source||''),title=String(event&&event.title||'').trim(),venue=String(event&&event.venue||''),found=[];
+ const titleKey=title.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
  const add=value=>{
   const values=Array.isArray(value)?value:[value];
   values.forEach(item=>{
    const name=typeof item==='string'?item:(item&&typeof item==='object'?(item.name||item.alternateName||''):'');
    const clean=String(name||'').replace(/\s+/g,' ').trim();
+   const cleanKey=clean.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
    const noise=/(?:演出およびステージが見えづらい|一部見えない|見えづらいお席|お席となります|座席|注意事項|チケット|受付|販売|払い戻し|アクセス|お問い合わせ|開場|開演|終演|終了|時間|料金|\bTICKET\b|\bACCESS\b|TIME\s*TABLE|AREA\s*MAP|ATTENTION|\bNEWS\b|\bGOODS\b|\bFAQ\b|\bHOME\b|\bABOUT\b|\bCONTACT\b|\bSCHEDULE\b|\bMENU\b)/i;
    const navigation=/^(出演者|アーティスト|出演|artist|artists|performer|performers|home|about|ticket|access|time table|area map|attention|news|goods|faq|contact|link|schedule|menu|\d{1,2}\.\d{1,2}\s+(?:sat|sun))$/i;
-   if(clean&&clean.length<=100&&!noise.test(clean)&&!navigation.test(clean)&&!found.includes(clean))found.push(clean);
+   if(clean&&(venue!=='Zepp Nagoya'||cleanKey!==titleKey)&&clean.length<=100&&!noise.test(clean)&&!navigation.test(clean)&&!found.includes(clean))found.push(clean);
   });
  };
  const plain=raw.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
@@ -4742,7 +4745,8 @@ function venueEventArtistNames(source,event){
   const titleIndex=headings.findIndex(item=>item.text===title||title.includes(item.text)||venueEventTitleMatchScore(item.text,title)>=0.85);
   if(titleIndex>=0){
    const heading=headings[titleIndex];
-   const artistHeading=headings.slice(titleIndex+1).find(item=>item.level>heading.level&&item.text.length>=2&&item.text.length<=60&&!/(時間|料金|チケット|問い合わせ|公演情報|スケジュール)/i.test(item.text));
+   const normalizedTitle=title.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase();
+   const artistHeading=headings.slice(titleIndex+1).find(item=>item.level>heading.level&&item.text.length>=2&&item.text.length<=60&&item.text.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase()!==normalizedTitle&&!/(時間|料金|チケット|問い合わせ|公演情報|スケジュール)/i.test(item.text));
    if(artistHeading)add(artistHeading.text);
   }
  }

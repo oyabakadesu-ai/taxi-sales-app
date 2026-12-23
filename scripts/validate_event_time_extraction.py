@@ -24,13 +24,15 @@ helpers = "global.window = globalThis;\n" + reader_source + "\n" + "\n".join(ext
     "venueEventTitleMatchScore",
     "venueWinterSportsTimes",
     "venueEventStructuredTimes",
+    "venueEventArtistNames",
+    "eventTimeLabel",
 ))
 
 tests = r"""
 const assert = require("assert");
 globalThis.DOMParser = class {
   parseFromString(value) {
-    return {body:{textContent:String(value).replace(/<[^>]*>/g," ")}};
+    return {body:{textContent:String(value).replace(/<[^>]*>/g," ")},querySelectorAll:()=>[]};
   }
 };
 
@@ -114,7 +116,28 @@ assert.strictEqual(window.TSUBAME_INFORMATION_READER.decodeEventDisplayText(
  "天月 &#91;OPEN&#93; 16:30 &amp; LIVE"
 ), "天月 [OPEN] 16:30 & LIVE",
  "HTML entities must be decoded");
-console.log("Official event time and minimal display-title regression tests passed");
+
+const noEndLabel = venueEventStructuredTimes(
+  "2026年12月24日 応援☆少女ワンマンライブ OPEN 13:30 START 14:00 FRIENDS",
+  {title:"応援☆少女ワンマンライブ",dateKey:"2026-12-24",venue:"Zepp Nagoya"}
+);
+assert.strictEqual(noEndLabel.endListed,false,
+  "the substring END inside FRIENDS must not be mistaken for an official end-time label");
+assert.strictEqual(eventTimeLabel({endStatus:noEndLabel.endListed?"unreadable":"unpublished"},"end"),"公式未掲載",
+  "a Zepp schedule with OPEN/START but no END must display official end-time not listed");
+
+const zeppTitle = "応援☆少女ワンマンライブ";
+assert.strictEqual(venueEventArtistNames(
+  "<html><body><h3>"+zeppTitle+"</h3><h4>"+zeppTitle+"</h4></body></html>",
+  {title:zeppTitle,venue:"Zepp Nagoya"}
+), "",
+  "a repeated event title heading must not be treated as the performer");
+assert.strictEqual(venueEventArtistNames(
+  "<html><body><h3>"+zeppTitle+"</h3><h4>応援☆少女</h4></body></html>",
+  {title:zeppTitle,venue:"Zepp Nagoya"}
+), "応援☆少女",
+  "the distinct performer heading after the event title must still be retained");
+console.log("Official event time, performer and minimal display-title regression tests passed");
 """
 subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
 print("Official event time extraction helpers and representative venue fixtures validated")
