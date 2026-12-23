@@ -766,13 +766,18 @@ public class MainActivity extends Activity {
         java.util.regex.Matcher cards=java.util.regex.Pattern.compile(
           "(?is)<(?:article|li)\\b[^>]*>|<div\\b[^>]*class\\s*=\\s*['\\\"][^'\\\"]*(?:event|schedule|card|item|program)[^'\\\"]*['\\\"][^>]*>")
           .matcher(html);
-        int cardStart=-1;String nearestContext="";
+        int cardStart=-1,bestLength=Integer.MAX_VALUE;String nearestContext="",bestContext="";
         while(cards.find()&&cards.start()<anchorStart){
           String candidateTag=cards.group().matches("(?is)^<article.*")?"article":cards.group().matches("(?is)^<li.*")?"li":"div";
           String candidate=extractBalancedVenueElement(html,cards.start(),candidateTag);
           cardStart=cards.start();nearestContext=candidate;
-          if(hasVenueEventDateEvidence(candidate))return candidate;
+          int candidateEnd=cards.start()+candidate.length();
+          // Bind the link to the smallest dated card that actually contains it.
+          if(anchorStart>=cards.start()&&anchorStart<candidateEnd&&hasVenueEventDateEvidence(candidate)&&candidate.length()<bestLength){
+            bestLength=candidate.length();bestContext=candidate;
+          }
         }
+        if(!bestContext.isEmpty())return bestContext;
         if(cardStart>=0)return nearestContext;
       }
       int start=Math.max(0,anchorStart-1200),end=Math.min(html.length(),anchorStart+1800);
@@ -781,6 +786,28 @@ public class MainActivity extends Activity {
     private boolean hasVenueEventDateEvidence(String value){
       return value!=null&&java.util.regex.Pattern.compile("(?i)(?:20\\d{2}\\s*(?:年|[./-])\\s*\\d{1,2}|\\d{1,2}\\s*月\\s*\\d{1,2}\\s*日|\\d{1,2}[./]\\d{1,2})").matcher(value).find();
     }
+    // Ignore organizer detail links for Sky Expo events whose full date range has ended.
+    private boolean isExpiredAichiSkyExpoEventContext(String context){
+      if(context==null||context.isEmpty())return false;
+      java.util.regex.Matcher matcher=java.util.regex.Pattern
+        .compile("(?<!\\d)(20\\d{2})\\s*[./年-]\\s*(\\d{1,2})\\s*[./月-]\\s*(\\d{1,2})日?")
+        .matcher(context);
+      String latestDate="";
+      while(matcher.find()){
+        int year=Integer.parseInt(matcher.group(1));
+        int month=Integer.parseInt(matcher.group(2));
+        int day=Integer.parseInt(matcher.group(3));
+        java.util.Calendar date=java.util.Calendar.getInstance();
+        date.clear();date.set(year,month-1,day);
+        if(date.get(java.util.Calendar.YEAR)!=year||date.get(java.util.Calendar.MONTH)!=month-1||date.get(java.util.Calendar.DAY_OF_MONTH)!=day)continue;
+        String value=String.format(java.util.Locale.US,"%04d-%02d-%02d",year,month,day);
+        if(value.compareTo(latestDate)>0)latestDate=value;
+      }
+      if(latestDate.isEmpty())return false;
+      String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
+      return latestDate.compareTo(today)<0;
+    }
+
     private boolean isVenueEventDetailCandidate(String venue,String path,String query,String anchorText,boolean sameHost,String context){
       boolean basic=isVenueEventDetailCandidate(venue,path,query,anchorText,sameHost);
       if(!basic)return false;
@@ -888,6 +915,7 @@ public class MainActivity extends Activity {
                   if(!isTrustedVenueEventHost(pages[index][0],baseUrl.getHost(),detailUrl.getHost()))continue;
                   String path=detailUrl.getPath().toLowerCase(java.util.Locale.ROOT);
                   String eventContext=extractVenueEventContext(html,detailMatcher.start(),pages[index][0]);
+                  if("Aichi Sky Expo".equals(pages[index][0])&&isExpiredAichiSkyExpoEventContext(eventContext))continue;
                   if(!isVenueEventDetailCandidate(pages[index][0],path,detailUrl.getQuery(),anchorText,sameHost,eventContext))continue;
                   if(baseUrl.getPath().equals(detailUrl.getPath())&&
                      (baseUrl.getQuery()==null?detailUrl.getQuery()==null:baseUrl.getQuery().equals(detailUrl.getQuery())))continue;

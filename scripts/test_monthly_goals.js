@@ -113,4 +113,8 @@ function ymd(d) {
   assert.strictEqual(WORK_GOALS_KEY, 'taxiSalesWorkGoalsV1');
   assert.strictEqual(CLOSE_DAY_KEY, 'taxiSalesClosingDayV1');
 }
-console.log('Monthly goal, work-goal, closing-day period and legacy-key tests passed.');
+assert.ok(html.includes(`<button class="analysis-tile" type="button" onclick="openAnalysisDetail('goal')"><b>売上管理設定</b></button>`),
+  'sales management settings must have a visible button in the analysis detail tiles');
+assert.ok(extractFunction('openAnalysisDetail').includes("goal:['analysisGoalSection','目標設定・集計数値']"),
+  'the sales management settings button must open the existing goal settings section');
+console.log('Monthly goal settings entry point, work-goal, closing-day period and legacy-key tests passed.');
