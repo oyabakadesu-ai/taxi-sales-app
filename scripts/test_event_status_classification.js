@@ -4,29 +4,13 @@ const fs = require('fs');
 const vm = require('vm');
 
 const html = fs.readFileSync('android/app/src/main/assets/www/index.html', 'utf8');
-function extractFunction(source, name) {
-  const marker = 'function ' + name + '(';
-  const start = source.indexOf(marker);
-  assert(start >= 0, 'missing function ' + name);
-  const open = source.indexOf('{', start);
-  let depth = 0, quote = '', escaped = false;
-  for (let i = open; i < source.length; i++) {
-    const c = source[i];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (c === '\\\\') escaped = true;
-      else if (c === quote) quote = '';
-      continue;
-    }
-    if (c === "'" || c === '"' || c === '`') { quote = c; continue; }
-    if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return source.slice(start, i + 1);
-  }
-  throw new Error('unterminated function ' + name);
-}
-const statusFunction = extractFunction(html, 'eventCancellationStatus');
+const start = html.indexOf('function eventCancellationStatus(');
+const end = html.indexOf('\nconst EVENT_CALENDAR_STORAGE_KEY', start);
+assert(start >= 0 && end > start, 'eventCancellationStatus function must remain');
+const statusFunction = html.slice(start, end);
 const context = {};
-vm.runInNewContext(statusFunction + '\\nglobalThis.detect = eventCancellationStatus;', context);
+vm.runInNewContext(statusFunction + '\nglobalThis.detect = eventCancellationStatus;', context);
+
 const title = '〖Rdy? Vol.3 -THE YEAR END PARTY 2026-〗今年のRdy?は、みんなでPARTY！';
 const officialPageText = [
   '12月27 2026', title,
@@ -36,7 +20,7 @@ const officialPageText = [
   '1月15 2027 ELLEGARDEN 〖振替公演〗'
 ].join(' ');
 assert.strictEqual(context.detect(officialPageText, title), '',
-  'a nearby different event marked 振替公演 must not change Rdy? status');
+  'a different event marked 振替公演 must not change Rdy? status');
 assert.strictEqual(context.detect(title + ' 開催日変更のお知らせ 開催日が変更されました', title), 'date-changed',
   'an explicit date-change notice next to the matching event must be detected');
 assert.strictEqual(context.detect(title + ' 公演中止のお知らせ', title), 'cancelled',
