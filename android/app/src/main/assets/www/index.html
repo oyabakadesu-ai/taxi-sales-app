@@ -390,7 +390,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
-  <div id="reportBatchActiveReview" class="panel hidden" style="margin-top:12px"><b>読み取り結果の確認・修正</b><p class="muted">読み取った文字を確認し、必要なら修正してから項目に整理してください。保存は下のボタンを押すまで行いません。</p><div id="reportBatchParsedPreview"></div><div class="row" style="margin-top:10px"><button type="button" onclick="saveDocument()">確認したこの帳票を保存</button><button type="button" class="secondary" onclick="closeReportBatchReview()">確認を閉じる</button></div></div>
+  <div id="reportBatchActiveReview" class="panel hidden" style="margin-top:12px"><b>読み取り結果の確認・修正</b><p class="muted">読み取った文字を確認し、必要なら修正してから項目に整理してください。保存は下のボタンを押すまで行いません。</p><div id="reportBatchParsedPreview"></div><div class="row" style="margin-top:10px"><button type="button" class="secondary" onclick="readBatchSelectedWithFullOcr()">この写真を詳細OCRで読み直す</button><button type="button" onclick="saveDocument()">確認したこの帳票を保存</button><button type="button" class="secondary" onclick="closeReportBatchReview()">確認を閉じる</button></div></div>
 
   <div class="row" style="margin-top:9px">
    <button type="button" class="secondary" onclick="clearReportFilesSelection()">選択ファイルをクリア</button>
@@ -1351,6 +1351,10 @@ function openReportBatchResult(index){
  analyzeDocumentText();
  document.getElementById('documentSaveStatus').textContent='まだ保存していません。項目を確認・修正してから「確認したこの帳票を保存」を押してください。';
  panel?.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+async function readBatchSelectedWithFullOcr(){
+ if(!currentPhotoFile||!reportPhotoUrl){document.getElementById('ocrStatus').textContent='読み直す写真を選び直してください。';return}
+ await readReportPhoto();
 }
 function closeReportBatchReview(){batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden')}
 function setupReportFilesPreview(){
