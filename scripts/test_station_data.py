@@ -43,9 +43,9 @@ class StationDataTests(unittest.TestCase):
             return stations
 
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(builder, "OUT", Path(tmp) / "station-data.js"), \\
-                 patch.object(builder, "fetch_features", side_effect=fake_fetch):
-                builder.main()
+            with patch.object(builder, "OUT", Path(tmp) / "station-data.js"):
+                with patch.object(builder, "fetch_features", side_effect=fake_fetch):
+                    builder.main()
             generated = Path(tmp, "station-data.js").read_text(encoding="utf-8")
             self.assertIn("window.TSUBAME_STATION_DATA=", generated)
 
