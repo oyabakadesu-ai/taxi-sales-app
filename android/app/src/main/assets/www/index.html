@@ -4027,8 +4027,13 @@ function venueParseRegisteredVenueHtml(html,venue,sourceUrl){
     }else{
      // 一覧ページでは日付・OPEN/STARTを含む最小カードと公演名リンクを結び付ける。
      doc.querySelectorAll('a[href]').forEach(a=>{
-      const title=cleanTitle(textOf(a)),href=a.getAttribute('href')||'';
+      const listingText=textOf(a),title=cleanTitle(listingText),href=a.getAttribute('href')||'';
       if(!isVenueEventTitleCandidate(title,venue)||isVenueNavigationHref(href))return;
+      // 日付と公演名がリンク自身に入っているZepp一覧は、親要素が巨大でも公式詳細リンクとして採用する。
+      const linkedDates=dateKeys(listingText);
+      if(/\\/schedule\\/single\\//i.test(href)&&linkedDates.length===1){
+       add(linkedDates[0],title,a,{method:'official-date-detail-link',dateText:listingText,href,timeText:listingText,artistSource:a.outerHTML||listingText});
+      }
       let node=a;
       for(let depth=0;node&&node!==doc.body&&depth<5;depth++,node=node.parentElement){
        const text=textOf(node);if(text.length>650)continue;
@@ -4744,7 +4749,7 @@ function renderSeasonalEventNotice(prefix){
  list.querySelectorAll('[data-season-open]').forEach(b=>b.addEventListener('click',()=>{const d=list.querySelector('[data-season-detail="'+b.dataset.seasonOpen+'"]');if(d)d.style.display=d.style.display==='none'?'block':'none';}));
 }
 function eventRecordKey(event){
- const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\s\u3000・:：「」『』（）()【】［］\[\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\\s\\u3000・:：「」『』（）()【】［］\\[\\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
  const date=String(event&&event.dateKey||''),rawVenue=normalize(event&&event.venue),title=normalize(event&&event.title);
  const venue=rawVenue.includes('日本ガイシホール')||rawVenue.includes('クロコくんホール')?'クロコくんホール':
   (rawVenue.includes('portmesse')||rawVenue.includes('ポートメッセ'))?'portmesse':rawVenue;
@@ -4752,25 +4757,48 @@ function eventRecordKey(event){
  if(title.includes('merryrockparade'))return [date,'portmesse','merryrockparade2026'].join('|');
  return [date,venue,title].join('|');
 }
+function venuePreferredEventTitle(first,second){
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\\s\\u3000・:：「」『』（）()【】［］\\[\\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
+ const a=String(first||''),b=String(second||''),na=normalize(a),nb=normalize(b);
+ if(na.length>=8&&nb.length>=8&&na.includes(nb))return b.length<a.length?b:a;
+ if(na.length>=8&&nb.length>=8&&nb.includes(na))return a.length<b.length?a:b;
+ return a||b;
+}
+function venueSameEventRecord(first,second){
+ if(!first||!second||String(first.dateKey||'')!==String(second.dateKey||''))return false;
+ const aVenue=normalizeVenueEventName(first.venue),bVenue=normalizeVenueEventName(second.venue);
+ if(aVenue!==bVenue)return false;
+ if(eventRecordKey(first)===eventRecordKey(second))return true;
+ if(aVenue!=='Zepp Nagoya')return false;
+ const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\\s\\u3000・:：「」『』（）()【】［］\\[\\]〈〉《》!！?？.,，。／/＋+＆&'’“”_-]/g,'');
+ const a=normalize(first.title),b=normalize(second.title);
+ if(Math.min(a.length,b.length)<8||!(a.includes(b)||b.includes(a)))return false;
+ return Math.max(venueEventTitleMatchScore(first.title,second.title),venueEventTitleMatchScore(second.title,first.title))>=0.95;
+}
 function dedupeVenueEventRecords(records){
- const byKey=new Map();
+ const result=[];
  (Array.isArray(records)?records:[]).forEach(source=>{
   if(!source||!source.dateKey||!source.title||!source.venue)return;
   const normalized={...source,venue:normalizeVenueEventName(source.venue)};
   if(!isTrustedVenueEventRecord(normalized)||!isVenueEventTitleCandidate(normalized.title,normalized.venue)||!venueEventDateAllowed(normalized,normalized.venue))return;
-  const key=eventRecordKey(normalized),current=byKey.get(key);
-  if(!current){byKey.set(key,normalized);return;}
+  const key=eventRecordKey(normalized);
+  let index=result.findIndex(current=>eventRecordKey(current)===key);
+  if(index<0)index=result.findIndex(current=>venueSameEventRecord(current,normalized));
+  if(index<0){result.push(normalized);return;}
+  const current=result[index];
   const score=value=>['open','start','end'].filter(field=>String(value[field]||'').trim()).length;
   const winner=score(normalized)>score(current)?normalized:current,other=winner===normalized?current:normalized;
-  const merged={...other,...winner};
+  const merged={...other,...winner,title:venuePreferredEventTitle(current.title,normalized.title)};
+  if(merged.evidence)merged.evidence={...merged.evidence,title:merged.title};
+  if(merged.label)merged.label=Number(merged.dateKey.slice(5,7))+'月'+Number(merged.dateKey.slice(8,10))+'日　'+merged.title;
   ['open','start','end','url','endType','artists'].forEach(field=>{if(!String(merged[field]||'').trim()&&String(other[field]||'').trim())merged[field]=other[field];});
   ['openStatus','startStatus','endStatus'].forEach(field=>{if((!merged[field]||merged[field]==='unreadable')&&other[field])merged[field]=other[field];});
   if(!merged.status&&other.status)merged.status=other.status;
   if(!merged.history&&other.history)merged.history=other.history;
-  if(!merged.id)merged.id=other.id||[merged.dateKey,merged.venue,merged.title].join('|');
-  byKey.set(key,merged);
+  merged.id=[merged.dateKey,merged.venue,merged.title].join('|');
+  result[index]=merged;
  });
- return Array.from(byKey.values());
+ return result;
 }
 function renderEventCalendar(){
  const grid=document.getElementById('eventCalendarGrid'),monthLabel=document.getElementById('eventCalendarMonth'),dayList=document.getElementById('eventCalendarDayList'),selectedLabel=document.getElementById('eventCalendarSelectedDate');
@@ -4860,6 +4888,12 @@ function renderVenueEventPages(payload){
      const sameIndex=events.findIndex(existing=>existing.dateKey===candidate.dateKey&&venueEventTitleMatchScore(existing.title,candidate.title)>=0.88);
      if(sameIndex<0){events.push(candidate);return;}
      const existing=events[sameIndex];
+     const preferredTitle=venuePreferredEventTitle(existing.title,candidate.title);
+     if(preferredTitle!==existing.title){
+      existing.title=preferredTitle;
+      existing.label=Number(existing.dateKey.slice(5,7))+'月'+Number(existing.dateKey.slice(8,10))+'日　'+preferredTitle;
+      if(existing.evidence)existing.evidence={...existing.evidence,title:preferredTitle};
+     }
      ['openTime','endTime','artists','periodStart','periodEnd'].forEach(field=>{if(!existing[field]&&candidate[field])existing[field]=candidate[field];});
      if(candidate.startTime)existing.startTime=venueMergeTimeValue(existing.startTime,candidate.startTime);
      if(existing.evidence&&candidate.evidence&&candidate.evidence.href&&!existing.evidence.href)existing.evidence={...existing.evidence,href:candidate.evidence.href};
@@ -4953,8 +4987,16 @@ function renderVenueEventPages(payload){
     periodStart:ev.periodStart||ev.dateKey,periodEnd:ev.periodEnd||ev.dateKey};
    const detectedStatus=eventCancellationStatus([pageText,detail&&detail.html||''].join('\\n'),title);
    item.id=[item.dateKey,item.venue,item.title].join('|');
-   const sameIndex=allEvents.findIndex(x=>x.id===item.id);
+   const sameIndex=allEvents.findIndex(x=>venueSameEventRecord(x,item));
    const previousSame=sameIndex>=0?allEvents[sameIndex]:null;
+   if(previousSame){
+    const preferredTitle=venuePreferredEventTitle(previousSame.title,item.title);
+    if(preferredTitle!==item.title){
+     item.title=preferredTitle;
+     item.evidence={...item.evidence,title:preferredTitle};
+     item.id=[item.dateKey,item.venue,item.title].join('|');
+    }
+   }
    // 状態の記載がない通常更新では、保存済みの中止・延期情報を消さない。
    item.status=detectedStatus&&detectedStatus!=='date-changed'?detectedStatus:
     (detectedStatus==='date-changed'?'':(previousSame&&previousSame.status&&previousSame.status!=='date-changed'?previousSame.status:''));
