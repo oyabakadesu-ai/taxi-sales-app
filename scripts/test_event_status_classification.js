@@ -103,7 +103,22 @@ assert(html.includes("r.type==='unknown'?'selected':''"), 'an uncertain document
 assert(html.includes('function openReportBatchResult(index)'), 'each image must open its parsed field review');
 assert(html.includes("document.getElementById('ocrText').value=recognized"), 'edited OCR text must feed the existing parser');
 assert(html.includes("document.getElementById('reportBatchParsedPreview')"), 'parsed fields must render in the visible batch review panel');
-assert(html.includes('onclick="saveDocument()"'), 'saving must require an explicit user action');
+assert(html.includes('function confirmReportBatchResult()'), 'each document must be manually confirmed before batch save');
+assert(html.includes('function validateReportBatchReady()'), 'the complete batch must be validated before saving');
+assert(html.includes("sales.date!==detail.date"), 'sales and printed-detail dates must match before saving');
+assert(html.includes("window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs)"), 'printed and handwritten amounts must be reconciled before saving');
+assert(html.includes('onclick="confirmReportBatchResult()"'), 'the user must confirm each reviewed document');
+assert(html.includes('onclick="saveReviewedReportBatch()"'), 'the final save must be a separate explicit action');
+assert(!html.includes('onclick="saveDocument()"'), 'a single batch document must not be saved before full batch validation');
+const batchSaveStart=html.indexOf('async function saveReviewedReportBatch()');
+const batchSaveEnd=html.indexOf('function closeReportBatchReview()',batchSaveStart);
+assert(batchSaveStart>=0&&batchSaveEnd>batchSaveStart,'final batch save function must be present');
+const batchSaveCode=html.slice(batchSaveStart,batchSaveEnd);
+assert(batchSaveCode.includes('validateReportBatchReady()')&&batchSaveCode.includes('await saveDocument()'),
+  'the only batch save path must validate all three documents before invoking the existing saver');
+const pairing=fs.readFileSync('android/app/src/main/assets/www/document-pairing.js','utf8');
+assert(pairing.includes('x.comparison.total>=5&&x.comparison.ratio>=0.8'),
+  'the existing 80 percent and five-row amount match requirement must remain intact');
 assert(html.includes('function readBatchSelectedWithFullOcr()'), 'each batch result must be eligible for the full existing OCR pass');
 assert(html.includes('onclick="readBatchSelectedWithFullOcr()"'), 'full OCR must be available from the visible review panel');
 assert(html.includes('function closeReportBatchReview()'), 'the review panel must be closable');
