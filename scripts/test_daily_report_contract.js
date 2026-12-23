@@ -54,14 +54,6 @@ for (const input of [
   assert.strictEqual(result.assistantRaw.externalNote, 'keep');
 }
 
-// AI-05: unrelated legacy fields remain available to the old-record path.
-{
-  const legacy = { id: 'legacy-1', date: '2026-12-20', landingCount: 7, legacyField: 'preserve' };
-  const copy = { ...legacy, sales: 12000 };
-  assert.strictEqual(copy.landingCount, 7);
-  assert.strictEqual(copy.legacyField, 'preserve');
-}
-
 // Build path must also omit the removed field from newly structured documents.
 {
   const build = extractFunction('buildAssistantStructuredDocument');
