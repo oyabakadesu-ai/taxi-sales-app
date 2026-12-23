@@ -103,6 +103,8 @@ assert(html.includes('function openReportBatchResult(index)'), 'each image must 
 assert(html.includes("document.getElementById('ocrText').value=recognized"), 'edited OCR text must feed the existing parser');
 assert(html.includes("document.getElementById('reportBatchParsedPreview')"), 'parsed fields must render in the visible batch review panel');
 assert(html.includes('onclick="saveDocument()"'), 'saving must require an explicit user action');
+assert(html.includes('function readBatchSelectedWithFullOcr()'), 'each batch result must be eligible for the full existing OCR pass');
+assert(html.includes('onclick="readBatchSelectedWithFullOcr()"'), 'full OCR must be available from the visible review panel');
 assert(html.includes('function closeReportBatchReview()'), 'the review panel must be closable');
 const batchStart=html.indexOf('async function classifyReportBatchFiles()');
 const batchEnd=html.indexOf('function openReportBatchResult(index)',batchStart);
