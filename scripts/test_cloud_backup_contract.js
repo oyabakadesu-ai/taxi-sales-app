@@ -41,7 +41,7 @@ assert.strictEqual(docs[0].memo,undefined);
 // GD-06 / GD-07: Android bridge keeps folder URI and persistable permission hooks.
 const android=fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java','utf8');
 assert.ok(/takePersistableUriPermission/.test(android),'Drive folder permission must be persisted');
-assert.ok(/KEY_CLOUD_BACKUP_URI|cloudBackupUri|CLOUD_BACKUP_URI/.test(android),'Drive folder URI must be stored');
+assert.ok(/KEY_CLOUD_FOLDER_URI|KEY_CLOUD_BACKUP_URI|cloudBackupUri|CLOUD_BACKUP_URI/.test(android),'Drive folder URI must be stored');
 
 // GD-08: changes queue a delayed sync instead of immediate repeated writes.
 assert.ok(/if\\(CLOUD_BACKUP_KEYS\\.includes\\(String\\(key\\)\\)\\)queueCloudBackupSync\\(\\)/.test(html));
