@@ -4388,7 +4388,9 @@ function eventCancellationStatus(source,title){
  const normalized=raw.normalize('NFKC').replace(/\s+/g,' ');
  let at=normalized.indexOf(name);
  while(at>=0){
-  const context=normalized.slice(Math.max(0,at-120),Math.min(normalized.length,at+Math.max(name.length,1)+120));
+  // Exclude the event title itself and inspect only a short, title-adjacent notice area.
+  // A neighbouring event card (for example another event's 振替公演 notice) must not leak in.
+  const context=normalized.slice(Math.max(0,at-40),at)+' '+normalized.slice(at+name.length,Math.min(normalized.length,at+name.length+80));
   if(/開催中止|公演中止|イベント中止|中止となりました|中止のお知らせ|開催を中止|中止/.test(context))return 'cancelled';
   if(/開催日変更|日程変更|開催日が変更|日程を変更|振替公演|開催日を変更/.test(context))return 'date-changed';
   if(/延期|開催を延期/.test(context))return 'postponed';
