@@ -69,7 +69,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
   const documentCommit = save.indexOf('setSavedDocuments(docs)');
   assert(photoWrite >= 0 && documentCommit > photoWrite,
     'original photo must be stored before the document record is committed');
-  assert(/catch\\s*\\(/.test(save), 'photo write failure must be handled');
+  assert(/catch\s*\(/.test(save), 'photo write failure must be handled');
 }
 
 // Google Drive backup and phone-migration restoration must remain unchanged.
