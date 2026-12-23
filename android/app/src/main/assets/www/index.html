@@ -6481,7 +6481,7 @@ async function importFullBackup(file){
   const staged={};
   if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(load(),parsedRecords,x=>x.date||x.id));
   if(incoming[DOCUMENT_KEY]!==undefined)staged[DOCUMENT_KEY]=JSON.stringify(mergeBackupArray(getSavedDocuments(),parsedDocs,x=>x.id||x.savedAt));
-  [GOAL_KEY,WORK_GOALS_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
+  [GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,'taxiSalesEntryDraftV1','taxiSalesOcrDraftV1'].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
   const additions=[];let skipped=0;
   for(const p of prepared){if(alreadyStoredPhotos.has(String(p.id))){skipped++;continue}additions.push(p)}
   Object.keys(staged).forEach(k=>{previous[k]=localStorage.getItem(k)});
