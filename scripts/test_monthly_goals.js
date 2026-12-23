@@ -90,7 +90,7 @@ function ymd(d) {
   const env = loadPeriodContext(31);
   const p = env.context.periodFor('2026-02-28');
   assert.strictEqual(ymd(p.end), '2026-02-28');
-  assert.strictEqual(ymd(p.start), '2026-02-01'); // Jan 1 is the start after Jan 31.
+  assert.strictEqual(ymd(p.start), '2026-02-01'); // Period starts on the first day after the previous month's closing day.
 }
 // GO-05/06: sales and work goals persist under the established common keys.
 {
