@@ -76,7 +76,9 @@ jobs:
       - name: Validate WebView and local OCR security
         run: python3 scripts/validate_webview_security.py
       - name: Generate offline station data for APK
-        run: python3 scripts/build_station_data.py
+        run: |
+          python3 scripts/build_station_data.py
+          test -s android/app/src/main/assets/www/station-data.js
       - name: Compile Android release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
