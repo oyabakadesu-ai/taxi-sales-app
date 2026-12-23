@@ -92,6 +92,8 @@ jobs:
       - name: Live-check all nine official event sources
         run: python3 scripts/validate_event_live_sources.py
       - name: Validate app JavaScript and JSON assets
+        env:
+          NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
         run: |
           node --check android/app/src/main/assets/www/ocr-coordinate-map.js
           node --check android/app/src/main/assets/www/dispatch-analysis.js
