@@ -2625,8 +2625,8 @@ function assistantNormalizeResponseObject(obj){
  if(Array.isArray(obj))obj=obj[0];
  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('JSONの先頭はオブジェクトにしてください');
  const pick=(...keys)=>{for(const k of keys)if(obj[k]!==undefined&&obj[k]!==null)return obj[k];return null};
- const typeRaw=String(pick('type','帳票種類','帳票種別')||'sales').toLowerCase();
- const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':'sales';
+ const typeRaw=String(pick('type','帳票種類','帳票種別')||'').toLowerCase();
+ const type=/detail|明細/.test(typeRaw)?'detail':/driver|運転/.test(typeRaw)?'driver':/handwritten|手書/.test(typeRaw)?'handwritten':/sales|営業日報|表面/.test(typeRaw)?'sales':'unknown';
  const date=pick('date','businessDate','営業日','日付')||'';
  const rows=pick('rows','details','trips','乗車明細')||[];
  const normalizedRows=Array.isArray(rows)?rows.map((r,i)=>{
@@ -2694,6 +2694,9 @@ function importAssistantResponse(){
   const list=Array.isArray(parsed)?parsed:(Array.isArray(parsed.documents)?parsed.documents:(Array.isArray(parsed.reports)?parsed.reports:[parsed]));
   if(!list.length)throw new Error('帳票データがありません');
   pendingChatGPTDocuments=list.filter(x=>x&&typeof x==='object');
+  if(!pendingChatGPTDocuments.length)throw new Error('帳票データの形式が不正です');
+  if(pendingChatGPTDocuments.some(x=>assistantNormalizeResponseObject(x).type==='unknown'))
+   throw new Error('帳票の種類を判定できません。typeにsales・detail・handwrittenのいずれかを指定してください。');
   const preview=document.getElementById('assistantBatchPreview');
   if(preview){
    const labels={sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'};
