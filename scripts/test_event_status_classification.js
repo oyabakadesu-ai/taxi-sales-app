@@ -39,3 +39,56 @@ assert(html.includes("e.dateKey.startsWith(prefix)&&e.status!=='date-changed'"),
 assert(html.includes("e.dateKey===eventCalendarSelectedDate&&e.status!=='date-changed'"),
   'old date-changed records must not appear in selected-day event list');
 console.log('Event status scope and handwritten report label tests passed');
+
+
+// COMTEC's event title contains the word "END" ("YEAR END PARTY").
+// It must not make a title-only anchor look like an end-time context.
+const { JSDOM } = require('jsdom');
+function sourceBetween(startMarker, endMarker) {
+  const start = html.indexOf(startMarker);
+  const end = html.indexOf(endMarker, start);
+  assert(start >= 0 && end > start, 'missing source range: ' + startMarker);
+  return html.slice(start, end);
+}
+const timeSource = [
+  sourceBetween('function normalizeVenueClock(', '\\nfunction venueTimeCapture'),
+  sourceBetween('function venueTimeCapture(', '\\nfunction venueEventTimeInfo'),
+  sourceBetween('function venueEventStructuredTimes(', '\\nfunction venueEventTimeInfo')
+].join('\\n');
+const dom = new JSDOM('');
+const normalize = value => String(value || '').normalize('NFKC').replace(/\\s+/g, ' ').trim();
+const timeSandbox = {
+  DOMParser: dom.window.DOMParser,
+  window: {
+    TSUBAME_INFORMATION_READER: {
+      reconcileTemporalCandidates(candidates) {
+        const values = [...new Set(candidates.map(item => item.value).filter(Boolean))];
+        if (!values.length) return { status: 'missing', value: '', conflicts: [] };
+        if (values.length > 1) return { status: 'conflict', value: '', conflicts: values };
+        return { status: values[0] === '未掲載' ? 'unpublished' : 'available', value: values[0], conflicts: [] };
+      }
+    }
+  },
+  venueWinterSportsTimes: () => ({ matched: false }),
+  venueEventTitleMatchScore(text, eventTitle) {
+    const a = normalize(text), b = normalize(eventTitle);
+    return a === b || a.includes(b) ? 1 : 0;
+  },
+  venueEventDateMatches(text, dateKey) {
+    return dateKey === '2026-12-27' && /12月27\\s*2026/.test(String(text || ''));
+  },
+  venueTextHasExplicitDate(text) {
+    return /20\\d{2}|\\d{1,2}月\\d{1,2}/.test(String(text || ''));
+  }
+};
+vm.runInNewContext(timeSource + '\\nglobalThis.extractTimes = venueEventStructuredTimes;', timeSandbox);
+const detailHtml = '<!doctype html><article><a href="/schedule/20261227/">' + title +
+  '</a><p>12月27 2026</p><p>開場時間/開演時間 OPEN 18:00 / START 19:00</p></article>';
+const timeResult = timeSandbox.extractTimes(detailHtml, {
+  title, dateKey: '2026-12-27', venue: 'COMTEC PORTBASE', detailPageVerified: true
+});
+assert.strictEqual(timeResult.open, '18:00', 'COMTEC opening time must be extracted');
+assert.strictEqual(timeResult.start, '19:00', 'COMTEC start time must be extracted despite YEAR END PARTY title');
+assert.strictEqual(timeResult.end, '', 'no official end time must remain empty');
+assert.strictEqual(timeResult.endListed, false, 'YEAR END in the event title must not be mistaken for an END field');
+console.log('COMTEC OPEN/START extraction and unpublished END tests passed');
