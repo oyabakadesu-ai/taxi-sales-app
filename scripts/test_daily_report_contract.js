@@ -106,4 +106,18 @@ for (const input of [
   assert.ok(html.includes("type==='unknown'"));
 }
 
+// RG-03 / RG-08: each original report image is stored before its document is committed.
+{
+  assert.ok(html.includes("const PHOTO_DB_NAME='taxiSalesOriginalPhotosV1'"));
+  assert.ok(html.includes("const PHOTO_STORE_NAME='photos'"));
+  const store = extractFunction('storeOriginalPhoto');
+  assert.ok(store.includes(".put(file,id)"));
+  const save = extractFunction('saveDocument');
+  const photoWrite = save.indexOf("await storeOriginalPhoto(id,currentPhotoFile)");
+  const documentCommit = save.indexOf("setSavedDocuments(docs)");
+  assert.ok(photoWrite >= 0 && documentCommit > photoWrite,
+    'original photo must be stored before the document record is committed');
+  assert.ok(save.includes("catch(e)"), 'photo write failure must be handled');
+}
+
 console.log('Daily-report import contract tests passed.');
