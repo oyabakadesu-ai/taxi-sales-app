@@ -318,6 +318,12 @@ const tableEvidence = venueEventEvidenceFromNode('2026-12-12','M!LK ARENA TOUR 2
 },'Aichi Sky Expo');
 assert.strictEqual(tableEvidence.method,'official-event-table-row');
 assert.strictEqual(isTrustedVenueEventRecord({...validEvidence,evidence:tableEvidence}),true);
+const zeppListingText="2026 12.27 SUN May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track's(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026 [お問合せ] READ MORE";
+const zeppDirectLinkEvidence=venueEventEvidenceFromNode('2026-12-27','May Forth / かずき山盛り / EVERLONG / Maki / ENTH / Some Life/POT/BACK LIFT / KUZIRA / Track\'s(Welcome Act) TRUST RECORDS presents TRUST NIGHT 2026',{
+ tagName:'A',className:'',textContent:zeppListingText,querySelectorAll:()=>[]
+},'Zepp Nagoya',{method:'official-date-detail-link',dateText:zeppListingText,href:'/hall/nagoya/schedule/single/?rid=159055'});
+assert.strictEqual(zeppDirectLinkEvidence.method,'official-date-detail-link',
+ 'a dated Zepp detail link must be accepted without relying on a small parent card');
 const strictTextValid = venueUpcomingSnippets('2026年12月12日 M!LK ARENA TOUR 2026-2027','Aichi Sky Expo');
 assert.strictEqual(strictTextValid.length,1);
 assert.strictEqual(strictTextValid[0].title,'M!LK ARENA TOUR 2026-2027');
