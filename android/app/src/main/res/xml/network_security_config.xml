@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <!-- Android 10 does not ship GlobalSign Root R46. Add this official root only
+         for the exact Bandai event-detail host; keep normal PKIX and hostname checks. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">onepiece-cardgame.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/globalsign_root_r46" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
