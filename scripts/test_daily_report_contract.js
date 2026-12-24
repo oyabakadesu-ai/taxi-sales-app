@@ -41,7 +41,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
 
 // Handwritten backside review must also open when OCR text is empty but ML Kit word geometry exists.
 {
-  const analyzeStart = html.indexOf('function analyzeDocumentText()');
+  const analyzeStart = html.indexOf('function analyzeDocumentText(options={})');
   const analyzeEnd = html.indexOf('\nfunction updateParsedField(', analyzeStart + 1);
   assert(analyzeStart >= 0 && analyzeEnd > analyzeStart, 'analyzeDocumentText must remain');
   const analyze = html.slice(analyzeStart, analyzeEnd);
