@@ -2819,7 +2819,8 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
 function analyzeDocumentText(){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
- if(!t.trim()&&!hasPrintedCoordinateData&&type!=='sales'){alert('先に写真を読み取るか、文字を入力してください');return}
+ const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;
+ if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t)):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
