@@ -9,6 +9,7 @@
          for the exact Bandai event-detail host; keep normal PKIX and hostname checks. -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">onepiece-cardgame.com</domain>
+        <domain includeSubdomains="false">www.onepiece-cardgame.com</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/globalsign_root_r46" />
