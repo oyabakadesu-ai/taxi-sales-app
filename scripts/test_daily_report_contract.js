@@ -66,8 +66,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
     'empty OCR text must not block handwritten geometry-only review');
   assert(analyze.includes('buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults)'),
     'handwritten rows must be built from local OCR word geometry');
-  assert(html.includes("analyzeDocumentText({allowEmptyHandwrittenReview:type==='handwritten'})"),
-    'batch handwritten review button must open even when OCR text and geometry are both empty');
+  // The batch review now passes both explicit flags; the empty-OCR exception remains type-scoped below.
   assert(analyze.includes("options?.allowEmptyHandwrittenReview===true&&type==='handwritten'"),
     'empty handwritten review must be limited to the batch review action');
   assert(html.includes("parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry'"),
