@@ -2968,7 +2968,7 @@ function renderDocumentPreview(d){
  const metric=(label,value)=>'<div class="ocr-review-metric"><strong>'+escapeHtml(value===null||value===undefined||value===''?'未確認':value)+'</strong><span>'+escapeHtml(label)+'</span></div>';
  let overview=[];
  if(d.type==='sales'){
-  overview=[metric('営業日',d.date||'未確認'),metric('営業回数',d.operatingCount===null||d.operatingCount===undefined?'未確認':d.operatingCount+'回'),metric('迎車回数',d.dispatch===null||d.dispatch===undefined?'未確認':d.dispatch+'回'),metric('総営収',d.totalRevenue===null||d.totalRevenue===undefined?'未確認':Number(d.totalRevenue).toLocaleString('ja-JP')+'円')];
+  overview=[metric('営業日',d.date||'未確認'),metric('営業回数',d.operatingCount===null||d.operatingCount===undefined?'未確認':d.operatingCount+'回'),metric('迎車回数',d.dispatch===null||d.dispatch===undefined?'未確認':d.dispatch+'回'),metric('総営収',d.totalRevenue===null||d.totalRevenue===undefined?'未確認':Number(d.totalRevenue).toLocaleString('ja-JP')+'円'),metric('給与対象営収',d.sales===null||d.sales===undefined?'未確認':Number(d.sales).toLocaleString('ja-JP')+'円')];
  }else if(d.type==='detail'){
   const overviewRows=Array.isArray(d.rows)?d.rows:[];
   const active=overviewRows.filter(x=>!x.isCancelled);
