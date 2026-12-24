@@ -72,6 +72,16 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
     'empty handwritten review must be limited to the batch review action');
   assert(html.includes("parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry'"),
     'missing handwritten geometry must be shown as unconfirmed and manually editable');
+  assert(html.includes("analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'})"),
+    'batch printed backside review button must open when OCR text and geometry are empty');
+  assert(analyze.includes("options?.allowEmptyDetailReview===true&&type==='detail'"),
+    'empty printed backside review must be limited to the batch review action');
+  assert(analyze.includes("!allowEmptyHandwrittenReview&&!allowEmptyDetailReview"),
+    'empty OCR guard must explicitly permit only the requested review types');
+  assert(html.includes("!t.trim()?'OCR文字・位置情報なし（原本を見ながら手入力）'"),
+    'printed backside with empty OCR must show manual-entry guidance');
+  assert(html.includes('if(!currentDocumentData||currentDocumentData.type!==\'detail\')return;')&&html.includes('印字明細の行を手入力で追加'),
+    'printed backside review must retain its manual row-entry control');
   assert(html.includes('nativeGeometry=nativeResult.geometry||null;'),
     'batch OCR must retain native geometry even when OCR text is empty');
 }
