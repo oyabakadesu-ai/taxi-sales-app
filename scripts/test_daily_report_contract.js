@@ -39,6 +39,20 @@ for (const text of [
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
 assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document picker must remain');
 
+// Handwritten backside review must also open when OCR text is empty but ML Kit word geometry exists.
+{
+  const analyzeStart = html.indexOf('function analyzeDocumentText()');
+  const analyzeEnd = html.indexOf('\nfunction updateParsedField(', analyzeStart + 1);
+  assert(analyzeStart >= 0 && analyzeEnd > analyzeStart, 'analyzeDocumentText must remain');
+  const analyze = html.slice(analyzeStart, analyzeEnd);
+  assert(analyze.includes("const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;"),
+    'handwritten backside geometry must count as readable input');
+  assert(analyze.includes('&&!hasHandwrittenGeometry&&type!==\'sales\''),
+    'empty OCR text must not block handwritten geometry-only review');
+  assert(analyze.includes('buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults)'),
+    'handwritten rows must be built from local OCR word geometry');
+}
+
 // Original photos must be stored before the report record is committed.
 {
   const saveStart = html.indexOf('async function saveDocument(');
