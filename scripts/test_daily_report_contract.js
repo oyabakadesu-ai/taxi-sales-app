@@ -38,6 +38,13 @@ for (const text of [
 ]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
 {
+  const network=fs.readFileSync('android/app/src/main/res/xml/network_security_config.xml','utf8');
+  assert(network.includes('<domain includeSubdomains="false">www.onepiece-cardgame.com</domain>'),
+    'R46 trust scope must include the exact www event-detail hostname');
+  assert(network.includes('<certificates src="system" />')&&network.includes('<certificates src="@raw/globalsign_root_r46" />'),
+    'event host must retain system trust and the explicit R46 root');
+}
+{
   const venueStart=java.indexOf('private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer)');
   const venueEnd=java.indexOf('private boolean isAllowedVenueEventDownloadHost(',venueStart);
   assert(venueStart>=0&&venueEnd>venueStart,'venue downloader must remain');
