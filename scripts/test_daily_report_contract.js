@@ -132,7 +132,7 @@ for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.
     'OCR review summary must use a responsive card layout');
   assert(html.includes('@media(max-width:420px){.ocr-review-overview{grid-template-columns:repeat(2,minmax(0,1fr))'),
     'OCR review summary must fit narrow Android screens');
-  assert(html.includes("v===null||v===undefined||v===''?'未確認':v"),
+  assert(html.includes("value===null||value===undefined||value===''?'未確認':value"),
     'unknown values must remain explicitly unconfirmed, not be coerced to zero');
   assert(preview.includes('detail-ride-card')&&preview.includes('updateDetailCell'),
     'printed backside editable ride cards must remain');
