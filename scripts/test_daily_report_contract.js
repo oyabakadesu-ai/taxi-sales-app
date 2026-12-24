@@ -115,4 +115,28 @@ for (const path of [
 for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.js','test_phone_migration_backup.js']) {
   assert(workflow.includes(test), 'Android workflow must run ' + test);
 }
+// ChatGPT-style review overview must cover all three report types without inventing missing values.
+{
+  const previewStart=html.indexOf('function renderDocumentPreview(d){');
+  const previewEnd=html.indexOf('\nfunction applyDocumentToEntry()',previewStart+1);
+  assert(previewStart>=0&&previewEnd>previewStart,'readable OCR review renderer must remain');
+  const preview=html.slice(previewStart,previewEnd);
+  for(const text of ['ocr-review-overview','ocr-review-metric','読み取り結果の確認','入力欄をタップして編集',
+    "d.type==='sales'","d.type==='detail'","d.type==='handwritten'",
+    "metric('営業日'","metric('営業回数'","metric('迎車回数'","metric('総営収'","metric('給与対象営収'",
+    "metric('明細行'","metric('金額確認済み'","metric('確認対象行'","metric('金額候補あり'",
+    "d.geometryReadStatus==='no_word_geometry'","未確認","原本を見ながら確認・入力してください"]) {
+    assert(preview.includes(text),'OCR review overview missing: '+text);
+  }
+  assert(html.includes('.ocr-review-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))'),
+    'OCR review summary must use a responsive card layout');
+  assert(html.includes('@media(max-width:420px){.ocr-review-overview{grid-template-columns:repeat(2,minmax(0,1fr))'),
+    'OCR review summary must fit narrow Android screens');
+  assert(html.includes("value===null||value===undefined||value===''?'未確認':value"),
+    'unknown values must remain explicitly unconfirmed, not be coerced to zero');
+  assert(preview.includes('detail-ride-card')&&preview.includes('updateDetailCell'),
+    'printed backside editable ride cards must remain');
+  assert(preview.includes('updateParsedField')&&preview.includes('updateHandwrittenRow'),
+    'sales and handwritten manual correction controls must remain');
+}
 console.log('Daily-report/OCR/ChatGPT-removal/Drive-backup contract tests passed.');
