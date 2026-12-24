@@ -118,7 +118,7 @@ for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.
 // ChatGPT-style review overview must cover all three report types without inventing missing values.
 {
   const previewStart=html.indexOf('function renderDocumentPreview(d){');
-  const previewEnd=html.indexOf('\\nfunction applyDocumentToEntry()',previewStart+1);
+  const previewEnd=html.indexOf('\nfunction applyDocumentToEntry()',previewStart+1);
   assert(previewStart>=0&&previewEnd>previewStart,'readable OCR review renderer must remain');
   const preview=html.slice(previewStart,previewEnd);
   for(const text of ['ocr-review-overview','ocr-review-metric','読み取り結果の確認','入力欄をタップして編集',
