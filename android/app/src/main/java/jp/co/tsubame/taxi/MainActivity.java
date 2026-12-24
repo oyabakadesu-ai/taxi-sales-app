@@ -1210,7 +1210,13 @@ public class MainActivity extends Activity {
       c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
       c.setRequestProperty("Accept","text/html,application/xhtml+xml");
       try{
-        int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
+        int code;
+        try{
+          code=c.getResponseCode();
+        }catch(javax.net.ssl.SSLHandshakeException tlsError){
+          // Record the actual host after redirects; the requested URL alone may hide a different TLS endpoint.
+          throw new IOException("SSL/TLS証明書検証失敗（実際の接続先ホスト: "+parsed.getHost()+"）: "+tlsError.getMessage(),tlsError);
+        }if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
         int declared=c.getContentLength();if(declared>1800000)throw new IOException("航程情報ページが大きすぎます");
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
         try(java.io.InputStream in=c.getInputStream()){
