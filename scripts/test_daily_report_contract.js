@@ -37,6 +37,14 @@ for (const text of [
   'function saveDocument(', 'documentSaveStatus', 'savedDocuments'
 ]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
+{
+  const venueStart=java.indexOf('private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer)');
+  const venueEnd=java.indexOf('private boolean isAllowedVenueEventDownloadHost(',venueStart);
+  assert(venueStart>=0&&venueEnd>venueStart,'venue downloader must remain');
+  const venue=java.slice(venueStart,venueEnd);
+  assert(venue.includes('catch(javax.net.ssl.SSLHandshakeException tlsError)')&&venue.includes('実際の接続先ホスト: "+parsed.getHost()'),
+    'venue TLS failure must report the actual host after manual redirects');
+}
 assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document picker must remain');
 
 // Handwritten backside review must also open when OCR text is empty but ML Kit word geometry exists.
