@@ -1433,8 +1433,8 @@ function openReportBatchResult(index){
   currentDocumentData=null;reanalysisDocumentId=null;
   document.getElementById('documentDate').value=item.date||'';
   updateDocumentHelp();batchReviewActive=true;
-  // 手書き裏面はOCR本文・文字位置情報が空でも、確認画面を開いて手入力できるようにする。
-  analyzeDocumentText({allowEmptyHandwrittenReview:type==='handwritten'});
+  // 印字裏面はOCR本文・文字位置情報が空でも、確認画面を開いて明細を手入力できるようにする。
+  analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
  }
  const panel=document.getElementById('reportBatchActiveReview');panel?.classList.remove('hidden');
  document.getElementById('documentSaveStatus').textContent='この帳票はまだ保存されていません。内容を確認して「この帳票を確認済みにする」を押してください。';
@@ -2831,7 +2831,8 @@ function analyzeDocumentText(options={}){
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
  const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;
  const allowEmptyHandwrittenReview=options?.allowEmptyHandwrittenReview===true&&type==='handwritten';
- if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'&&!allowEmptyHandwrittenReview){alert('先に写真を読み取るか、文字を入力してください');return}
+ const allowEmptyDetailReview=options?.allowEmptyDetailReview===true&&type==='detail';
+ if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'&&!allowEmptyHandwrittenReview&&!allowEmptyDetailReview){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t)):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
@@ -2863,7 +2864,7 @@ function analyzeDocumentText(options={}){
   parsed.overflowRowsDetected=geometry?.overflowRowsDetected||0;
   parsed.maxRowsPerReport=30;
   parsed.timeOnlyPreview=geometry?[]:fixedFallback;
-  parsed.rowReadMode=geometry?'写真レイアウト別の行グリッド＋列座標で抽出':'列の対応を確定できず（時刻だけの結果は参考表示・明細には保存しない）';
+  parsed.rowReadMode=geometry?'写真レイアウト別の行グリッド＋列座標で抽出':(!t.trim()?'OCR文字・位置情報なし（原本を見ながら手入力）':'列の対応を確定できず（時刻だけの結果は参考表示・明細には保存しない）');
   parsed.geometrySource=geometry?.source||'';
 
   parsed.lines=lines;
