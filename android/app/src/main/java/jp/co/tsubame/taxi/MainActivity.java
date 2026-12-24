@@ -1210,7 +1210,13 @@ public class MainActivity extends Activity {
       c.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
       c.setRequestProperty("Accept","text/html,application/xhtml+xml");
       try{
-        int code=c.getResponseCode();if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
+        int code;
+        try{
+          code=c.getResponseCode();
+        }catch(javax.net.ssl.SSLHandshakeException tlsError){
+          // Record the actual host after redirects; the requested URL alone may hide a different TLS endpoint.
+          throw new IOException("SSL/TLS証明書検証失敗（実際の接続先ホスト: "+parsed.getHost()+"）: "+tlsError.getMessage(),tlsError);
+        }if(code<200||code>=300)throw new IOException("航程情報 HTTP "+code);
         int declared=c.getContentLength();if(declared>1800000)throw new IOException("航程情報ページが大きすぎます");
         java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
         try(java.io.InputStream in=c.getInputStream()){
@@ -1276,7 +1282,13 @@ public class MainActivity extends Activity {
         c.setRequestProperty("Accept-Language","ja,en-US;q=0.9,en;q=0.8");
         if(referer!=null&&!referer.trim().isEmpty())c.setRequestProperty("Referer",referer);
         c.setRequestProperty("Cache-Control","no-cache");
-        int code=c.getResponseCode();
+        int code;
+        try{
+          code=c.getResponseCode();
+        }catch(javax.net.ssl.SSLHandshakeException tlsError){
+          // This method follows redirects manually, so parsed is the exact host whose TLS handshake failed.
+          throw new IOException("SSL/TLS証明書検証失敗（実際の接続先ホスト: "+parsed.getHost()+"）: "+tlsError.getMessage(),tlsError);
+        }
         if(code==301||code==302||code==303||code==307||code==308){
           String location=c.getHeaderField("Location");c.disconnect();c=null;
           if(location==null||location.trim().isEmpty())throw new IOException("転送先URLがありません");

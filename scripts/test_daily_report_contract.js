@@ -37,11 +37,26 @@ for (const text of [
   'function saveDocument(', 'documentSaveStatus', 'savedDocuments'
 ]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
+{
+  const network=fs.readFileSync('android/app/src/main/res/xml/network_security_config.xml','utf8');
+  assert(network.includes('<domain includeSubdomains="false">www.onepiece-cardgame.com</domain>'),
+    'R46 trust scope must include the exact www event-detail hostname');
+  assert(network.includes('<certificates src="system" />')&&network.includes('<certificates src="@raw/globalsign_root_r46" />'),
+    'event host must retain system trust and the explicit R46 root');
+}
+{
+  const venueStart=java.indexOf('private String downloadVenueHtml(String address,int connectTimeoutMs,int readTimeoutMs,String referer)');
+  const venueEnd=java.indexOf('private boolean isAllowedVenueEventDownloadHost(',venueStart);
+  assert(venueStart>=0&&venueEnd>venueStart,'venue downloader must remain');
+  const venue=java.slice(venueStart,venueEnd);
+  assert(venue.includes('catch(javax.net.ssl.SSLHandshakeException tlsError)')&&venue.includes('実際の接続先ホスト: "+parsed.getHost()'),
+    'venue TLS failure must report the actual host after manual redirects');
+}
 assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document picker must remain');
 
 // Handwritten backside review must also open when OCR text is empty but ML Kit word geometry exists.
 {
-  const analyzeStart = html.indexOf('function analyzeDocumentText()');
+  const analyzeStart = html.indexOf('function analyzeDocumentText(options={})');
   const analyzeEnd = html.indexOf('\nfunction updateParsedField(', analyzeStart + 1);
   assert(analyzeStart >= 0 && analyzeEnd > analyzeStart, 'analyzeDocumentText must remain');
   const analyze = html.slice(analyzeStart, analyzeEnd);
@@ -51,6 +66,14 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
     'empty OCR text must not block handwritten geometry-only review');
   assert(analyze.includes('buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults)'),
     'handwritten rows must be built from local OCR word geometry');
+  assert(html.includes("analyzeDocumentText({allowEmptyHandwrittenReview:type==='handwritten'})"),
+    'batch handwritten review button must open even when OCR text and geometry are both empty');
+  assert(analyze.includes("options?.allowEmptyHandwrittenReview===true&&type==='handwritten'"),
+    'empty handwritten review must be limited to the batch review action');
+  assert(html.includes("parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry'"),
+    'missing handwritten geometry must be shown as unconfirmed and manually editable');
+  assert(html.includes('nativeGeometry=nativeResult.geometry||null;'),
+    'batch OCR must retain native geometry even when OCR text is empty');
 }
 
 // Original photos must be stored before the report record is committed.

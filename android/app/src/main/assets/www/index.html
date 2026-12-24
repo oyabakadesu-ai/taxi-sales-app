@@ -1283,8 +1283,13 @@ async function classifyReportBatchFiles(){
     const cvPromise=analyzeDocumentImageWithOpenCV(file).catch(error=>({error:String(error&&error.message||error)}));
     const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
     openCvGeometry=await cvPromise;
-    if(nativeResult&&nativeResult.text.trim()){text=nativeResult.text.trim();nativeGeometry=nativeResult.geometry||null;}
-    else if(nativeResult?.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
+    if(nativeResult){
+     // OCR本文が空でも、ML Kitが返した単語座標は手書き裏面の確認画面で使う。
+     nativeGeometry=nativeResult.geometry||null;
+     const nativeText=String(nativeResult.text||'').trim();
+     if(nativeText)text=nativeText;
+     else if(nativeResult.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
+    }
    }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
    if(!text){
     if(status)status.textContent='端末内AIの再読み取りをしています… '+(i+1)+'/3';
@@ -1296,7 +1301,11 @@ async function classifyReportBatchFiles(){
       const retryCanvas=await makeOcrCanvas(retryUrl,mode);
       const retryResult=await retryWorker.recognize(retryCanvas);
       const retryText=String(retryResult?.data?.text||'').trim();
-      if(!retryText)continue;
+      if(!retryText){
+       if(!nativeGeometry&&Array.isArray(retryResult?.data?.words)&&retryResult.data.words.length)
+        nativeGeometry={data:retryResult.data,imageWidth:retryCanvas.width,imageHeight:retryCanvas.height};
+       continue;
+      }
       const currentScore=classifyReportOcrText(text).confidence;
       const retryScore=classifyReportOcrText(retryText).confidence;
       if(!text||retryScore>currentScore){
@@ -1424,7 +1433,8 @@ function openReportBatchResult(index){
   currentDocumentData=null;reanalysisDocumentId=null;
   document.getElementById('documentDate').value=item.date||'';
   updateDocumentHelp();batchReviewActive=true;
-  analyzeDocumentText();
+  // 手書き裏面はOCR本文・文字位置情報が空でも、確認画面を開いて手入力できるようにする。
+  analyzeDocumentText({allowEmptyHandwrittenReview:type==='handwritten'});
  }
  const panel=document.getElementById('reportBatchActiveReview');panel?.classList.remove('hidden');
  document.getElementById('documentSaveStatus').textContent='この帳票はまだ保存されていません。内容を確認して「この帳票を確認済みにする」を押してください。';
@@ -2816,11 +2826,12 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  }
  return result;
 }
-function analyzeDocumentText(){
+function analyzeDocumentText(options={}){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
  const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
  const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;
- if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'){alert('先に写真を読み取るか、文字を入力してください');return}
+ const allowEmptyHandwrittenReview=options?.allowEmptyHandwrittenReview===true&&type==='handwritten';
+ if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'&&!allowEmptyHandwrittenReview){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t)):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
  const parsed={type,date,rawText:t};
@@ -2890,7 +2901,10 @@ function analyzeDocumentText(){
    }
   });
   parsed.handwrittenRows.sort((a,b)=>a.rowNo-b.rowNo);
-  parsed.note='手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。';
+  parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry';
+  parsed.note=hasHandwrittenGeometry
+   ?'手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。'
+   :(!t.trim()?'文字・位置情報を読み取れていません。項目確認画面は開いています。原本を見ながら行を手入力してください。':'手書き裏面OCR候補。文字位置情報はありません。原文を確認して不足行を手入力してください。');
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
 }
@@ -3009,6 +3023,7 @@ function renderDocumentPreview(d){
   html+='<tr><th>チェック項目候補</th><td><textarea oninput="updateParsedListField(\'checkItems\',this.value)" placeholder="チェック内容を入力" style="width:100%;min-height:64px">'+escapeHtml(checks)+'</textarea></td></tr>';
   const handwrittenRows=d.handwrittenRows||[];
   html+=row('行番号候補',handwrittenRows.length+'行');
+  if(d.geometryReadStatus==='no_word_geometry')html+='<tr><td colspan="2"><small style="color:#9a6417">文字位置情報を取得できていません。確認画面は開けています。金額を推測せず、原本を見ながら行を追加してください。</small></td></tr>';
   html+='<tr><td colspan="2"><button type="button" onclick="addHandwrittenRow()">手書き裏面の行を手入力で追加</button></td></tr>';
   if(handwrittenRows.length){
    html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:620px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th><th>配車区分</th></tr></thead><tbody>';
