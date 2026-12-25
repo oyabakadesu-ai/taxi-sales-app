@@ -3058,8 +3058,10 @@ async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
  const rowNos=(parsed.rows||[]).map(r=>Number(r.rowNo)).filter(n=>Number.isInteger(n)&&n>0);
  const rowCount=Math.max(0,...rowNos);
  if(!(W>0&&H>0&&Number.isFinite(first)&&Number.isFinite(step)&&step>0&&rowCount>=3))return 0;
- const left=Math.max(0,Math.floor(W*.56));
- const right=Math.min(W,Math.ceil(W*.82));
+ const profile=window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles?.[parsed.layout||currentOcrDetailLayoutProfile]||window.TSUBAME_OCR_COORDINATE_MAP?.detailProfiles?.compact;
+ const cols=profile?.columns;if(!cols?.cash||!cols?.ticket||!cols?.card)return 0;
+ const left=Math.max(0,Math.floor(W*(cols.cash[0]-.02)));
+ const right=Math.min(W,Math.ceil(W*(cols.card[1]+.02)));
  const top=Math.max(0,Math.floor((first-step*.56)*H));
  const bottom=Math.min(H,Math.ceil((first+(rowCount-1)*step+step*.56)*H));
  const cropWidth=right-left,cropHeight=bottom-top;
@@ -3084,12 +3086,18 @@ async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
   },
   source:'focused_payment_crop'
  }));
- const paymentRegion=w=>{
+ const cellKey=w=>{
+  if(!w?.bbox)return '';
   const x=(w.bbox.x0+w.bbox.x1)/2/W,y=(w.bbox.y0+w.bbox.y1)/2/H;
-  return x>=.56&&x<=.82&&y>=top/H&&y<=bottom/H;
+  const row=Math.round((y-first)/step);
+  if(row<0||row>=rowCount||Math.abs(y-(first+row*step))>step*.56)return '';
+  const column=['cash','ticket','card'].find(key=>x>=cols[key][0]&&x<cols[key][1]);
+  return column?row+':'+column:'';
  };
+ // 拡大OCRが認識できたセルだけを置き換え、認識できなかったセルの全ページOCR結果は残す。
+ const replacedCells=new Set(mapped.map(cellKey).filter(Boolean));
  const original=Array.isArray(currentOcrGeometryData?.words)?currentOcrGeometryData.words:[];
- currentOcrGeometryData.words=original.filter(w=>w?.bbox&&!paymentRegion(w)).concat(mapped);
+ currentOcrGeometryData.words=original.filter(w=>!replacedCells.has(cellKey(w))).concat(mapped);
  return mapped.length;
 }
 function assistantReviewDetailOcr(parsed){
