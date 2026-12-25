@@ -3001,9 +3001,24 @@ function analyzeDocumentText(options={}){
 }
 function updateParsedField(field,value){
  if(!currentDocumentData)return;
- const numericFields=['operatingCount','dispatch','totalRevenue','sales','distance'];
+ const numericFields=['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales','distance'];
  currentDocumentData[field]=numericFields.includes(field)?(value===''?null:Number(value)):value;
  if(field==='date')document.getElementById('documentDate').value=value;
+ if(['uncollectedRevenue','cashRevenue','totalRevenue'].includes(field)){
+  const readInteger=v=>v!==null&&v!==undefined&&v!==''&&Number.isInteger(Number(v))?Number(v):null;
+  const uncollected=readInteger(currentDocumentData.uncollectedRevenue),cash=readInteger(currentDocumentData.cashRevenue),printed=readInteger(currentDocumentData.totalRevenue);
+  const calculated=uncollected!==null&&cash!==null?uncollected+cash:null;
+  if(printed!==null&&calculated!==null){
+   currentDocumentData.totalRevenueConflict=printed!==calculated;
+   currentDocumentData.totalRevenueReadNote=printed===calculated?'未収＋現収と総営収が一致しました（入力値で再照合）。':'総営収の印字欄と未収＋現収が一致しません。原本で確認してください（入力値で再照合）。';
+  }else if(calculated!==null){
+   currentDocumentData.totalRevenueConflict=false;
+   currentDocumentData.totalRevenueReadNote='未収＋現収は '+calculated.toLocaleString('ja-JP')+' 円です。総営収の印字欄は未確認です。';
+  }else{
+   currentDocumentData.totalRevenueConflict=false;
+   currentDocumentData.totalRevenueReadNote='総営収・未収・現収の3項目を入力すると金額を照合できます。';
+  }
+ }
  saveOcrDraft();
 }
 function updateParsedListField(field,value){
@@ -3052,8 +3067,8 @@ function updateDetailCell(index,field,value){
 }
 function renderDocumentPreview(d){
  const el=batchReviewActive?(document.getElementById('reportBatchParsedPreview')||document.getElementById('documentPreview')):document.getElementById('documentPreview');
- const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
- const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',totalRevenue:'number',sales:'number',};
+ const labels={date:'日付',operatingCount:'営業回数（指数の表・差引欄の3段目）',dispatch:'迎車回数（指数の表・差引欄の3段目）',uncollectedRevenue:'未収',cashRevenue:'現収',totalRevenue:'総営収',sales:'給与対象営収',startTime:'始業時刻',endTime:'終業時刻'};
+ const types={date:'date',startTime:'time',endTime:'time',operatingCount:'number',dispatch:'number',uncollectedRevenue:'number',cashRevenue:'number',totalRevenue:'number',sales:'number',};
  const row=(k,v)=>'<tr><th>'+escapeHtml(k)+'</th><td>'+escapeHtml(v===null||v===undefined||v===''?'（読み取りなし）':v)+'</td></tr>';
  const editRow=(field)=>{
   const value=d[field]===null||d[field]===undefined?'':String(d[field]);
@@ -3080,7 +3095,7 @@ function renderDocumentPreview(d){
  html+='<b>項目の確認・修正（入力欄をタップして編集）</b><div style="overflow-x:auto"><table><tbody>';
  html+=row('帳票',({sales:'営業日報・表面',detail:'営業日報・裏面（印字）',driver:'運転日報（旧形式）',handwritten:'手書き日報・裏面'})[d.type]);
  if(d.type==='sales'){
-  ['date','startTime','endTime','operatingCount','dispatch','totalRevenue','sales'].forEach(field=>html+=editRow(field));
+  ['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'].forEach(field=>html+=editRow(field));
   if(d.totalRevenueReadNote)html+='<tr><td colspan="2"><small style="color:'+(d.totalRevenueConflict?'#9a6417':'#687982')+'">'+escapeHtml(d.totalRevenueReadNote)+'</small></td></tr>';
   html+='<tr><td colspan="2"><small>※「読み取りなし」の項目もここをタップして数字を入力できます。修正内容は「帳票データを保存」や「営業日報を売上入力へ反映」に使われます。</small></td></tr>';
   html+=row('回数の読み取り結果',d.countReadReason||'OCRの位置情報を確認できません');
