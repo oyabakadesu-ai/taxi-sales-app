@@ -228,7 +228,8 @@ assert.equal(noHeader[0]?.dispatchProvider,'Uber','short provider codes must use
  const rows=runtime.buildHandwrittenRowsFromGeometry(data,[{data,imageWidth:W,imageHeight:H}]);
  assert.equal(rows[0]?.dispatchProvider,'GO','a checkmark at the measured GO column must be classified even when the heading is unread');
 }
-\n// Batch review must execute fixed-coordinate OCR before parsing the sales form.
+
+// Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
