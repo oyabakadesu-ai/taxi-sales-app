@@ -98,6 +98,27 @@ for (const profile of ['compact','offset']) {
   }
 }
 
+// Actual 2026-11-27 printed-detail photo geometry: row 1 center is near 0.118,
+// while the payment columns still match the compact layout (not the offset layout).
+{
+  const W=1059,H=1536,cols=mapJson.detailProfiles.compact.columns,words=[];
+  const add=(text,x,y)=>words.push(word(text,x*W,y*H));
+  const center=key=>(cols[key][0]+cols[key][1])/2;
+  for(const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','チケット'],['card','カード']])add(label,center(key),.07);
+  const time=m=>String(6+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  for(let i=0;i<24;i++){
+    const y=.118+i*.0283;
+    add(time(i),center('boardTime'),y); add(time(i+12),center('alightTime'),y);
+    add('0:12',center('duration'),y); add('迎',center('dispatchMark'),y);
+    add('栄'+i,center('boardPlace'),y); add('名駅'+i,center('alightPlace'),y);
+    add(String(1000+i*100),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
+  }
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.equal(parsed.layout,'compact','2026-11-27 photo must not select offset payment columns');
+  assert.equal(parsed.rows.length,24,'2026-11-27 photo must preserve all 24 rows');
+  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[1000+i*100,0,0,1000+i*100],`printed amount row ${i+1}`);
+}
+
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
@@ -117,15 +138,15 @@ assert.match(summary.totalRevenueReadNote,/照合は未完了/);
 const W=1000,H=1000, words=[];
 const add=(t,x,y)=>words.push(word(t,x*W,y*H,16,12));
 // Printed provider headings above the first ride row.
-add('つばめ',.68,.095); add('Uber',.76,.095); add('GO',.84,.095); add('DiDi',.90,.095); add('S.RIDE',.96,.095);
-const first=.126,step=.01938;
-add('1200',.50,first); add('✓',.68,first);
-add('800',.50,first+step); add('U',.76,first+step);
-add('900',.50,first+2*step); add('GO',.84,first+2*step);
-add('✓',.90,first+3*step); // provider-only row must not be discarded because its amount is blank.
-add('700',.50,first+4*step); add('S',.96,first+4*step);
-add('600',.50,first+5*step); add('U',.76,first+5*step); add('GO',.84,first+5*step); // ambiguous row stays unassigned.
-add('500',.50,first+6*step); add('□',.68,first+6*step); // an empty box is not a selected provider.
+add('つばめ',.265,.095); add('Uber',.335,.095); add('GO',.295,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
+const first=.1207,step=.02025;
+add('1200',.50,first); add('✓',.265,first);
+add('800',.50,first+step); add('U',.335,first+step);
+add('900',.50,first+2*step); add('GO',.295,first+2*step);
+add('✓',.370,first+3*step); // provider-only row must not be discarded because its amount is blank.
+add('700',.50,first+4*step); add('S',.405,first+4*step);
+add('600',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
+add('500',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -140,7 +161,27 @@ assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(1)?.amountText,'1200');
-const noHeaderWords=[word('500',500,126),word('U',760,126)];
+// Full 24-row handwritten calibration: retain row numbers and read the actual left-side dispatch columns.
+{
+  const longWords=[]; const add=(t,x,y)=>longWords.push(word(t,x*W,y*H,18,12));
+  add('つばめ',.265,.095); add('GO',.295,.095); add('Uber',.335,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
+  for(let i=0;i<24;i++){
+    const y=first+i*step; add(String(1000+i*100),.50,y);
+    if(i===0)add('✓',.295,y);
+    if(i===1)add('✓',.335,y);
+    if(i===23)add('✓',.405,y);
+  }
+  const longData={words:longWords};
+  const longRows=runtime.buildHandwrittenRowsFromGeometry(longData,[{data:longData,imageWidth:W,imageHeight:H}]);
+  const longByNo=new Map(longRows.map(x=>[x.rowNo,x]));
+  assert.equal(longRows.length,24,'handwritten photo must keep all 24 active row numbers');
+  assert.equal(longByNo.get(1)?.amountText,'1000');
+  assert.equal(longByNo.get(24)?.amountText,'3300');
+  assert.equal(longByNo.get(1)?.dispatchProvider,'GO');
+  assert.equal(longByNo.get(2)?.dispatchProvider,'Uber');
+  assert.equal(longByNo.get(24)?.dispatchProvider,'S.RIDE');
+}
+const noHeaderWords=[word('500',500,121),word('U',335,121)];
 const noHeaderData={words:noHeaderWords};
 const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
 assert.equal(noHeader[0]?.dispatchProvider,'','short provider codes without a matching printed header must remain unconfirmed');

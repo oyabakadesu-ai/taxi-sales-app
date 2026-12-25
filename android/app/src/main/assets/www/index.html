@@ -2678,7 +2678,8 @@ function buildDetailRowsFromGeometry(candidates){
  }
  const firstAnchor=anchorGroups.length?anchorGroups[0].reduce((a,b)=>a+b,0)/anchorGroups[0].length:null;
  if(firstAnchor===null)return null;
- currentOcrDetailLayoutProfile=firstAnchor>=.105?'offset':'compact';
+ // 2026-11-27 actual photo first row is near 0.118; .105 incorrectly selected offset columns.
+ currentOcrDetailLayoutProfile=firstAnchor>=.123?'offset':'compact';
  const fixedDetailProfile=profiles[currentOcrDetailLayoutProfile]||profiles.compact;
  // レイアウトごとに列位置が異なるため、時刻位置から判定したプロファイルの列座標を使う。
  const cols=fixedDetailProfile.columns||profiles.compact.columns;
@@ -2838,8 +2839,9 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  // 2026-11-27の実帳票で列位置を再計測。
  // 写真全幅に対して現金列は約0.455～0.535、未収列は約0.535～0.615。
  // 右側のGO/Uber/QR/カード等の欄を金額として誤取得しない。
- // 1行目中心は約0.126、35行目中心は約0.785。最大35行を固定ピッチで走査。
- const first=.126,step=.01938;
+ // 2026-11-27実写真は1行目中心約0.1207、24行目中心約0.586。空欄を含む最大35行を固定ピッチで走査。
+ // Calibrated from 2026-11-27 photo: row 1 center 0.1207, row pitch 0.02025.
+ const first=.1207,step=.02025;
  const half=step*.46;
 
  const cashRight=.535,amountLeft=.455,amountRight=.615;
@@ -2855,7 +2857,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const providerHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<first-half&&x>.615&&normalizeProvider(w.text);
+  return y<first-half&&x>=.255&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  const result=[];
  for(let row=1;row<=35;row++){
@@ -2867,7 +2869,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
   const dispatchCandidates=[];
   for(const w of rowWords){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
-   if(x<=.615)continue;
+   if(x<.255||x>.415)continue;
    const raw=String(w.text||'').normalize('NFKC').trim();
    const provider=normalizeProvider(raw);
    const isShortMark=/^(?:u|g|d|s|ツ|本)$/i.test(raw);
@@ -2876,7 +2878,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
     const header=providerHeaders.find(h=>h.provider===provider&&Math.abs(h.x-x)<=.04);
     if(header)dispatchCandidates.push({provider,evidence:'header_code:'+w.text});
    }
-   else if(/^[✓✔☑■レ●]$/.test(raw)&&providerHeaders.length){
+   else if((/^[✓✔☑■レ●／vV]$/.test(raw)||raw==='/')&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
     if(nearest&&Math.abs(nearest.x-x)<=.035)dispatchCandidates.push({provider:nearest.provider,evidence:'header_mark:'+w.text});
    }
