@@ -1362,6 +1362,8 @@ async function classifyReportBatchFiles(){
    :!oneEach
     ?classified+'枚を判定しましたが、3種類が各1枚ずつそろっていません。重複・判定保留を確認してください。データ保存はしていません。'
     :classified+'枚を判定しましたが、表面と印字明細の日付を同じ日付として確認できません。日付を確認するまで手書き裏面も含めて保留します。データ保存はしていません。';
+  // 3種類と日付がそろったら、一括確認画面を自動で開く。個別画面へ進ませない。
+  if(compositionValid){await openReportBatchCombinedReview();}
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
  finally{reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
@@ -1408,6 +1410,9 @@ async function readHandwrittenRowsByCrop(item){
  return extra;
 }
 async function openReportBatchCombinedReview(){
+ // 一括確認を開いたら、旧来の1帳票ずつの編集欄は隠して二重表示を防ぐ。
+ document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
+ document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
  const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
  const selected=results.map((item,i)=>({item,index:i,type:document.getElementById('reportBatchType'+i)?.value||item.type}));
  const byType=Object.fromEntries(['sales','detail','handwritten'].map(type=>[type,selected.filter(x=>x.type===type)]));
@@ -1468,6 +1473,8 @@ async function openReportBatchCombinedReview(){
  }
 }
 function renderReportBatchCombinedReview(){
+ // 一括結果を表示する間は、個別帳票の確認パネルを同時に出さない。
+ document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
  const panel=document.getElementById('reportBatchCombinedReview');
  if(!panel)return;
  const docs=window.reportBatchParsedDocuments||[];
