@@ -77,10 +77,10 @@ function makeDetailFixture(profileName) {
     add('06:'+String(i+1).padStart(2,'0'),center('alightTime'),y);
     add('0:12',center('duration'),y);
     add('迎',center('dispatchMark'),y);
-    add('栄'+i,center('boardPlace'),y);
-    add('名駅'+i,center('alightPlace'),y);
+    add('地点A'+i,center('boardPlace'),y);
+    add('地点B'+i,center('alightPlace'),y);
     add('2.5',center('distance'),y);
-    add(String(700+i*100),center('cash'),y);
+    add(String(300+i*13),center('cash'),y);
     add('0',center('ticket'),y);
     add('0',center('card'),y);
   }
@@ -95,12 +95,12 @@ for (const profile of ['compact','offset']) {
   assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
   assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
   assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[700,0,0,700],`${profile}: payment columns must stay distinct`);
-  assert.equal(parsed.rows[0].boardPlace,'栄0');
-  assert.equal(parsed.rows[0].alightPlace,'名駅0');
+  assert.equal(parsed.rows[0].boardPlace,'地点A0');
+  assert.equal(parsed.rows[0].alightPlace,'地点B0');
   for(let i=0;i<24;i++){
-    assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[700+i*100,0,0,700+i*100],`${profile}: payment row ${i+1}`);
-    assert.equal(parsed.rows[i].boardPlace,'栄'+i,`${profile}: boarding place row ${i+1}`);
-    assert.equal(parsed.rows[i].alightPlace,'名駅'+i,`${profile}: alighting place row ${i+1}`);
+    assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*13,0,0,300+i*13],`${profile}: payment row ${i+1}`);
+    assert.equal(parsed.rows[i].boardPlace,'地点A'+i,`${profile}: boarding place row ${i+1}`);
+    assert.equal(parsed.rows[i].alightPlace,'地点B'+i,`${profile}: alighting place row ${i+1}`);
   }
 }
 
@@ -169,7 +169,7 @@ for (const profile of ['compact','offset']) {
   for(let i=0;i<4;i++){
     const y=first+i*step;
     add('06:'+String(i).padStart(2,'0'),.14,y); add('06:'+String(i+1).padStart(2,'0'),.18,y);
-    add('栄'+i,.32,y); add('名駅'+i,.45,y);
+    add('地点A'+i,.32,y); add('地点B'+i,.45,y);
     add('0',(cols.cash[0]+cols.cash[1])/2,y);
     add('0',(cols.ticket[0]+cols.ticket[1])/2,y);
     if(i===0){add('1',.758,y,7);add('800',.770,y,16);}
@@ -214,8 +214,8 @@ const partialCropGuardTest=(async()=>{
   const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
   const parsed={gridFirstRatio:first,gridStepRatio:step,rows};
   const oldPayment=word('old',.617*sourceCanvas.width,first*sourceCanvas.height);
-  const placeWord=word('栄',.32*sourceCanvas.width,first*sourceCanvas.height);
-  const existingCard=word('3500',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
+  const placeWord=word('地点A',.32*sourceCanvas.width,first*sourceCanvas.height);
+  const existingCard=word('2468',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
   runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
   const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
@@ -270,13 +270,13 @@ const add=(t,x,y)=>words.push(word(t,x*W,y*H,16,12));
 // Printed provider headings above the first ride row.
 add('つばめ',.265,.095); add('Uber',.335,.095); add('GO',.295,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
 const first=.1207,step=.02025;
-add('1200',.50,first); add('✓',.265,first);
-add('800',.50,first+step); add('U',.335,first+step);
-add('900',.50,first+2*step); add('GO',.295,first+2*step);
+add('1234',.50,first); add('✓',.265,first);
+add('2345',.50,first+step); add('U',.335,first+step);
+add('3456',.50,first+2*step); add('GO',.295,first+2*step);
 add('✓',.370,first+3*step); // provider-only row must not be discarded because its amount is blank.
-add('700',.50,first+4*step); add('S',.405,first+4*step);
-add('600',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
-add('500',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
+add('4567',.50,first+4*step); add('S',.405,first+4*step);
+add('5678',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
+add('6789',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -290,13 +290,13 @@ assert.equal(byNo.get(6)?.dispatchProvider,'');
 assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
-assert.equal(byNo.get(1)?.amountText,'1200');
+assert.equal(byNo.get(1)?.amountText,'1234');
 // Full 24-row handwritten synthetic fixture: retain row numbers and dispatch columns.
 {
   const longWords=[]; const add=(t,x,y)=>longWords.push(word(t,x*W,y*H,18,12));
   add('つばめ',.265,.095); add('GO',.295,.095); add('Uber',.335,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
   for(let i=0;i<24;i++){
-    const y=first+i*step; add(String(1000+i*100),.50,y);
+    const y=first+i*step; add(String(2000+i*31),.50,y);
     if(i===0)add('✓',.295,y);
     if(i===1)add('✓',.335,y);
     if(i===23)add('✓',.405,y);
@@ -305,8 +305,8 @@ assert.equal(byNo.get(1)?.amountText,'1200');
   const longRows=runtime.buildHandwrittenRowsFromGeometry(longData,[{data:longData,imageWidth:W,imageHeight:H}]);
   const longByNo=new Map(longRows.map(x=>[x.rowNo,x]));
   assert.equal(longRows.length,24,'handwritten photo must keep all 24 active row numbers');
-  assert.equal(longByNo.get(1)?.amountText,'1000');
-  assert.equal(longByNo.get(24)?.amountText,'3300');
+  assert.equal(longByNo.get(1)?.amountText,'2000');
+  assert.equal(longByNo.get(24)?.amountText,'2713');
   assert.equal(longByNo.get(1)?.dispatchProvider,'GO');
   assert.equal(longByNo.get(2)?.dispatchProvider,'Uber');
   assert.equal(longByNo.get(24)?.dispatchProvider,'S.RIDE');
