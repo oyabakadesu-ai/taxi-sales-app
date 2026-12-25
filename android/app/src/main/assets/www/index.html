@@ -1430,7 +1430,7 @@ function renderReportBatchCombinedReview(){
  if(!sales||!detail||!hand){panel.textContent='3種類の解析結果がそろっていません。';return}
  const esc=escapeHtml;
  const yen=v=>v===null||v===undefined||v===''?'未読':Number(v).toLocaleString('ja-JP')+'円';
- const editSales=(field,label)=>'<label style="display:block;font-size:12px;margin:4px 0">'+label+'<input type="number" inputmode="numeric" value="'+esc(sales[field]??'')+'" placeholder="未読・手入力可" onchange="updateReportBatchCombinedCell(\'sales\',0,\''+field+'\',this.value)" style="width:100%;box-sizing:border-box;padding:7px"></label>';
+ const editSales=(field,label)=>{const type=field==='date'?'date':(['startTime','endTime'].includes(field)?'time':'number');return '<label style="display:block;font-size:12px;margin:4px 0">'+label+'<input type="'+type+'" '+(type==='number'?'inputmode="numeric" ':'')+'value="'+esc(sales[field]??'')+'" placeholder="未読・手入力可" onchange="updateReportBatchCombinedCell(\\'sales\\',0,\\''+field+'\\',this.value)" style="width:100%;box-sizing:border-box;padding:7px"></label>';};
  const salesFields=['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'];
  const salesLabels={date:'営業日',startTime:'始業',endTime:'終業',operatingCount:'営業回数',dispatch:'迎車回数',uncollectedRevenue:'未収',cashRevenue:'現収',totalRevenue:'総営収',sales:'給与対象営収'};
  const handRows=Array.isArray(hand.handwrittenRows)?hand.handwrittenRows:[];
