@@ -2,7 +2,7 @@
   "version": 1,
   "document": "sales_report_front",
   "reference": {
-    "image": "表面OCR基準サンプル_2026-11-28.webp",
+    "image": "synthetic-sales-front-reference.webp",
     "width": 1053,
     "height": 1536,
     "coordinateSystem": "normalized_0_to_1",
@@ -144,14 +144,14 @@
   },
   "validation": {
     "reference_expected": {
-      "date": "26/11/28",
-      "start_time": "05:44",
-      "end_time": "16:21",
-      "operating_count": 24,
-      "total_revenue": 40410,
-      "salary_revenue": 36800,
-      "uncollected_revenue": 32710,
-      "cash_revenue": 7700
+      "date": "26/01/15",
+      "start_time": "06:00",
+      "end_time": "15:00",
+      "operating_count": 10,
+      "total_revenue": 12500,
+      "salary_revenue": 10000,
+      "uncollected_revenue": 7500,
+      "cash_revenue": 5000
     }
   },
   "detailProfiles": {
