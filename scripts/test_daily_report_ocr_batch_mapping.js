@@ -151,4 +151,11 @@ assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
 assert.match(html,/select\.value=\['sales','detail','handwritten'\]\.includes\(r\.type\)\?r\.type:''/);
 assert.match(html,/parsed\.totalRevenueReadNote=summary\.totalRevenueReadNote/);
-console.log('Daily report batch OCR mapping tests passed: compact/offset payments, front totals, row-level dispatch, batch coordinate OCR, and type selection.');
+// Sales review must expose both printed components so a mismatch can be checked against the source form.
+assert.match(html,/uncollectedRevenue:'未収'/);
+assert.match(html,/cashRevenue:'現収'/);
+assert.match(html,/uncollectedRevenue:'number',cashRevenue:'number'/);
+assert.match(html,/\['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'\]/);
+assert.match(html,/numericFields=\['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales','distance'\]/);
+assert.match(html,/入力値で再照合/);
+console.log('Daily report batch OCR mapping tests passed: compact/offset payments, front totals, editable revenue components, row-level dispatch, batch coordinate OCR, and type selection.');
