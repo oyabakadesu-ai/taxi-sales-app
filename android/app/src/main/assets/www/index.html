@@ -7159,6 +7159,7 @@ if(!railDisruptionAutoTimer)railDisruptionAutoTimer=setInterval(()=>{if(!documen
 if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true);nagoyaLocationTimer=setInterval(()=>{if(!document.hidden&&AndroidLocationBridge.hasPermission())requestNearbyEventLocation(true)},5*60*1000);}
 </script>
 <script src="./event-diagnostics.js"></script>
+<script src="./mlkit-evaluation.js"></script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 <!-- Android 1.9.204: join adjacent handwritten amount tokens within the same fare column -->
 </body></html>
