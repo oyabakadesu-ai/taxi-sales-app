@@ -117,15 +117,15 @@ assert.match(summary.totalRevenueReadNote,/照合は未完了/);
 const W=1000,H=1000, words=[];
 const add=(t,x,y)=>words.push(word(t,x*W,y*H,16,12));
 // Printed provider headings above the first ride row.
-add('つばめ',.68,.095); add('Uber',.76,.095); add('GO',.84,.095); add('DiDi',.90,.095); add('S.RIDE',.96,.095);
-const first=.126,step=.01938;
-add('1200',.50,first); add('✓',.68,first);
-add('800',.50,first+step); add('U',.76,first+step);
-add('900',.50,first+2*step); add('GO',.84,first+2*step);
-add('✓',.90,first+3*step); // provider-only row must not be discarded because its amount is blank.
-add('700',.50,first+4*step); add('S',.96,first+4*step);
-add('600',.50,first+5*step); add('U',.76,first+5*step); add('GO',.84,first+5*step); // ambiguous row stays unassigned.
-add('500',.50,first+6*step); add('□',.68,first+6*step); // an empty box is not a selected provider.
+add('つばめ',.265,.095); add('Uber',.335,.095); add('GO',.295,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
+const first=.1207,step=.02025;
+add('1200',.50,first); add('✓',.265,first);
+add('800',.50,first+step); add('U',.335,first+step);
+add('900',.50,first+2*step); add('GO',.295,first+2*step);
+add('✓',.370,first+3*step); // provider-only row must not be discarded because its amount is blank.
+add('700',.50,first+4*step); add('S',.405,first+4*step);
+add('600',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
+add('500',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -140,7 +140,7 @@ assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(1)?.amountText,'1200');
-const noHeaderWords=[word('500',500,126),word('U',760,126)];
+const noHeaderWords=[word('500',500,121),word('U',335,121)];
 const noHeaderData={words:noHeaderWords};
 const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
 assert.equal(noHeader[0]?.dispatchProvider,'','short provider codes without a matching printed header must remain unconfirmed');
