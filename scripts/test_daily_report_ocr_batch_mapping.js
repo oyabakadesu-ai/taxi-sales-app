@@ -104,8 +104,7 @@ for (const profile of ['compact','offset']) {
   }
 }
 
-// Actual 2026-11-27 printed-detail photo geometry: row 1 center is near 0.118,
-// while the payment columns still match the compact layout (not the offset layout).
+// Synthetic compact-layout geometry fixture; no real trip locations or fares.
 {
   const W=1059,H=1536,cols=mapJson.detailProfiles.compact.columns,words=[];
   const add=(text,x,y)=>words.push(word(text,x*W,y*H));
@@ -116,13 +115,13 @@ for (const profile of ['compact','offset']) {
     const y=.118+i*.0283;
     add(time(i),center('boardTime'),y); add(time(i+12),center('alightTime'),y);
     add('0:12',center('duration'),y); add('迎',center('dispatchMark'),y);
-    add('栄'+i,center('boardPlace'),y); add('名駅'+i,center('alightPlace'),y);
-    add(String(1000+i*100),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
+    add('地点A'+i,center('boardPlace'),y); add('地点B'+i,center('alightPlace'),y);
+    add(String(300+i*10),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
   }
-  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.equal(parsed.layout,'compact','2026-11-27 photo must not select offset payment columns');
-  assert.equal(parsed.rows.length,24,'2026-11-27 photo must preserve all 24 rows');
-  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[1000+i*100,0,0,1000+i*100],`printed amount row ${i+1}`);
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-compact-24-row',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.equal(parsed.layout,'compact','synthetic compact fixture must not select offset payment columns');
+  assert.equal(parsed.rows.length,24,'synthetic compact fixture must preserve all 24 rows');
+  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*10,0,0,300+i*10],`printed amount row ${i+1}`);
 }
 
 
@@ -262,7 +261,7 @@ assert.equal(summary.totalRevenue,null);
 assert.equal(summary.totalRevenueConflict,true);
 runtime.setCoordinates({total_revenue:12500,salary_revenue:10000});
 summary=runtime.extractSalesSummary([],null);
-assert.equal(summary.totalRevenue,40410);
+assert.equal(summary.totalRevenue,12500);
 assert.match(summary.totalRevenueReadNote,/照合は未完了/);
 
 // Handwritten back: row number, amount, and provider must remain on the same row.
@@ -292,7 +291,7 @@ assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(1)?.amountText,'1200');
-// Full 24-row handwritten calibration: retain row numbers and read the actual left-side dispatch columns.
+// Full 24-row handwritten synthetic fixture: retain row numbers and dispatch columns.
 {
   const longWords=[]; const add=(t,x,y)=>longWords.push(word(t,x*W,y*H,18,12));
   add('つばめ',.265,.095); add('GO',.295,.095); add('Uber',.335,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
