@@ -1525,7 +1525,7 @@ function renderReportBatchCombinedReview(){
    '<td>'+esc(fareLabel)+'</td>'+
    '<td>'+textInput('handwritten',no,'amountText',h.amountText)+'</td>'+
    '<td>'+providerSelect(no,h.dispatchProvider||'')+'</td>'+
-   '<td>'+esc(comparison.label)+'</td></tr>';
+   '<td><span id="reportBatchFareCompare'+no+'">'+esc(comparison.label)+'</span></td></tr>';
  }
  const active=detailRows.filter(r=>!r.isCancelled);
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
@@ -1568,6 +1568,15 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
    if(field==='amountText'){row.amountCandidates=value?[value]:[];row.amounts=row.amountCandidates;}
    if(field==='dispatchProvider'){row.dispatchStatus=value?'manual':'unconfirmed';row.dispatchEvidence=value?['manual']:[];}
   }
+ }
+ const detailDoc=docs.find(x=>x&&x.type==='detail'),handDoc=docs.find(x=>x&&x.type==='handwritten');
+ if(detailDoc&&handDoc){
+  const drow=(detailDoc.rows||[]).find(x=>Number(x.rowNo??x.lineNo)===Number(rowNo))||{rowNo:Number(rowNo)};
+  const hrow=(handDoc.handwrittenRows||[]).find(x=>Number(x.rowNo??x.lineNo)===Number(rowNo))||{rowNo:Number(rowNo)};
+  const comparison=compareReportBatchFare(drow,hrow),cell=document.getElementById('reportBatchFareCompare'+Number(rowNo));
+  if(cell)cell.textContent=comparison.label;
+  const mismatches=(detailDoc.rows||[]).filter(d=>compareReportBatchFare(d,(handDoc.handwrittenRows||[]).find(h=>Number(h.rowNo??h.lineNo)===Number(d.rowNo??d.lineNo))).status==='mismatch').length;
+  const count=document.getElementById('reportBatchFareMismatchCount');if(count)count.textContent=String(mismatches);
  }
  const results=window.reportBatchClassification||[];
  results.forEach((item,i)=>{if(item.type===type){item.confirmed=false;updateReportBatchReviewState(i,'内容が変更されました（再確認が必要）')}});
