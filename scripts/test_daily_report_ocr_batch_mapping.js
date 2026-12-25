@@ -30,7 +30,7 @@ const normalize = extractFunction(html, 'normalizeOcrDigits');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
 const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
 const fareComparator = extractFunction(html, 'compareReportBatchFare');
-const paymentEnhancer = extractFunction(html, 'enhanceDetailPaymentOcr');
+const paymentEnhancer = 'async ' + extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
 
