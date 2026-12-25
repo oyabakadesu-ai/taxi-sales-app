@@ -36,7 +36,7 @@ assert.equal(suggestion.available,true,'three confirmed local corrections should
 assert.equal(suggestion.candidate,'100');
 assert.equal(suggestion.autoApply,false,'learned values must remain suggestions until human confirmation');
 assert.equal(brain.getLearningStats(memory).observations,3);
-const learnedReview=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:0,ticket:0,card:1}]},{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'100'}]}],{storage:memory});
+const learnedReview=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:1,ticket:0,card:0}]},{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'100'}]}],{storage:memory});
 assert.equal(learnedReview.anomalies[0].suggestion.candidate,'100','the reasoning brain should surface a learned suggestion for human review');
 assert.equal(learnedReview.anomalies[0].suggestion.autoApply,false,'learned suggestions must never be silently applied');
 console.log('Daily report understanding brain tests passed');
