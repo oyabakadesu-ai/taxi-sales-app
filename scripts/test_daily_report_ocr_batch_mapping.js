@@ -187,7 +187,7 @@ for (const profile of ['compact','offset']) {
 }
 
 // A partial focused-crop token must not erase a longer full-page amount in the same cell.
-(async()=>{
+const partialCropGuardTest=(async()=>{
   const sourceCanvas={width:1059,height:1536},first=.118,step=.0283;
   const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
   const parsed={gridFirstRatio:first,gridStepRatio:step,rows,layout:'compact'};
@@ -205,10 +205,11 @@ for (const profile of ['compact','offset']) {
   const accepted=await runtime.enhanceDetailPaymentOcr(mock,sourceCanvas,parsed);
   assert.equal(accepted,3,'three complete neighboring crop cells should be accepted while the partial cell is rejected');
   assert.ok(runtime.getGeometry().words.includes(prior),'full-page 1,800 must be preserved against a partial crop result');
-})().catch(error=>{console.error(error);process.exitCode=1;});
+})();
 
 // Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
 (async()=>{
+  await partialCropGuardTest;
   const sourceCanvas={width:1059,height:1536};
   const first=.118,step=.0283;
   const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
