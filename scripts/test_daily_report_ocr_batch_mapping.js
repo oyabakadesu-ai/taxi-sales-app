@@ -161,6 +161,26 @@ assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(1)?.amountText,'1200');
+// Full 24-row handwritten calibration: retain row numbers and read the actual left-side dispatch columns.
+{
+  const longWords=[]; const add=(t,x,y)=>longWords.push(word(t,x*W,y*H,18,12));
+  add('つばめ',.265,.095); add('GO',.295,.095); add('Uber',.335,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
+  for(let i=0;i<24;i++){
+    const y=first+i*step; add(String(1000+i*100),.50,y);
+    if(i===0)add('✓',.295,y);
+    if(i===1)add('✓',.335,y);
+    if(i===23)add('✓',.405,y);
+  }
+  const longData={words:longWords};
+  const longRows=runtime.buildHandwrittenRowsFromGeometry(longData,[{data:longData,imageWidth:W,imageHeight:H}]);
+  const longByNo=new Map(longRows.map(x=>[x.rowNo,x]));
+  assert.equal(longRows.length,24,'handwritten photo must keep all 24 active row numbers');
+  assert.equal(longByNo.get(1)?.amountText,'1000');
+  assert.equal(longByNo.get(24)?.amountText,'3300');
+  assert.equal(longByNo.get(1)?.dispatchProvider,'GO');
+  assert.equal(longByNo.get(2)?.dispatchProvider,'Uber');
+  assert.equal(longByNo.get(24)?.dispatchProvider,'S.RIDE');
+}
 const noHeaderWords=[word('500',500,121),word('U',335,121)];
 const noHeaderData={words:noHeaderWords};
 const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
