@@ -3,17 +3,17 @@
  const STORAGE_KEY='tsubameDailyReportBrainLearningV1';
  const TYPES=['sales','detail','handwritten'];
  const now=()=>new Date().toISOString();
- const text=value=>String(value==null?'':value).normalize('NFKC').replace(/[\\s　]+/g,' ').trim();
+ const text=value=>String(value==null?'':value).normalize('NFKC').replace(/[\s　]+/g,' ').trim();
  const validDate=value=>{
   const valueText=String(value||'');
-  if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(valueText))return '';
+  if(!/^20\d{2}-\d{2}-\d{2}$/.test(valueText))return '';
   const date=new Date(valueText+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===valueText?valueText:'';
  };
  const amount=value=>{
   if(value===null||value===undefined||value==='')return null;
   const raw=text(value).replace(/[円¥￥,，]/g,'');
-  if(!/^\\d+$/.test(raw))return null;
+  if(!/^\d+$/.test(raw))return null;
   const number=Number(raw);
   return Number.isSafeInteger(number)&&number>=0?number:null;
  };
