@@ -186,6 +186,22 @@ for (const profile of ['compact','offset']) {
   assert.equal(parsed.rows[3].card,0,'neighboring empty-cell zero must remain zero');
 }
 
+// A partial focused-crop token must not erase a longer full-page amount in the same cell.
+(async()=>{
+  const sourceCanvas={width:1059,height:1536},first=.118,step=.0283;
+  const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
+  const parsed={gridFirstRatio:first,gridStepRatio:step,rows,layout:'compact'};
+  const prior=word('1800',.757*sourceCanvas.width,first*sourceCanvas.height,30,12);
+  runtime.setGeometry({words:[prior]});
+  const left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02));
+  const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=2.4;
+  const p={x:(.757*sourceCanvas.width-left)*scale,y:(first*sourceCanvas.height-top)*scale};
+  const mock={recognize:async()=>({data:{words:[{text:'1',confidence:98,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}}]}})};
+  const accepted=await runtime.enhanceDetailPaymentOcr(mock,sourceCanvas,parsed);
+  assert.equal(accepted,0,'one-digit crop must be rejected when a longer full-page amount exists');
+  assert.ok(runtime.getGeometry().words.includes(prior),'full-page 1,800 must be preserved against a partial crop result');
+})().catch(error=>{console.error(error);process.exitCode=1;});
+
 // Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
 (async()=>{
   const sourceCanvas={width:1059,height:1536};
