@@ -126,40 +126,40 @@ for (const profile of ['compact','offset']) {
 }
 
 
- // 2026-11-27 actual photo: measured payment column centers are 0.617, 0.686, 0.757.
- // Blank payment cells remain null; only observed printed values contribute to a partial candidate.
- {
-  const W=1059,H=1536,words=[];
-  const add=(text,x,y)=>words.push(word(text,x*W,y*H,18,12));
-  const first=.118,step=.0283;
-  const cash=[0,0,0,0,0,0,1100,0,0,0,0,0,0,1900,700,0,0,0,80,1100,0,1000,0,0];
-  const ticket=[0,0,120,0,0,0,null,1600,1900,0,0,0,800,null,null,0,0,1700,1000,null,2250,null,0,10130];
-  const card=[2500,2100,1180,900,1000,800,null,0,0,1500,1400,2200,0,null,null,1800,1900,0,0,null,0,null,3500,0];
-  for(let i=0;i<24;i++){
-   const y=first+i*step;
-   add('06:'+String(i).padStart(2,'0'),.133,y);
-   add('06:'+String(i+1).padStart(2,'0'),.170,y);
-   add('0:12',.215,y);
-   add('栄'+i,.320,y); add('名駅'+i,.445,y);
-   if(cash[i]!==null)add(String(cash[i]),.617,y);
-   if(ticket[i]!==null)add(String(ticket[i]),.686,y);
-   if(card[i]!==null)add(String(card[i]),.757,y);
-  }
-  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo-measured',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.ok(parsed,'actual-photo geometry should parse');
-  assert.equal(parsed.layout,'compact');
-  assert.equal(parsed.rows.length,24);
-  for(let i=0;i<24;i++){
-   assert.equal(parsed.rows[i].cash,cash[i],'actual photo cash row '+(i+1));
-   assert.equal(parsed.rows[i].ticket,ticket[i],'actual photo ticket row '+(i+1));
-   assert.equal(parsed.rows[i].card,card[i],'actual photo card row '+(i+1));
-   const values=[cash[i],ticket[i],card[i]].filter(v=>v!==null);
-   assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
-   assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
-   assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
-  }
+ // Synthetic 24-row geometry fixture. No personal trip or sales data is embedded in the repository.
+{
+ const W=1059,H=1536,words=[];
+ const add=(value,x,y)=>words.push(word(value,x*W,y*H,18,12));
+ const first=.118,step=.0283;
+ const cash=[0,0,0,0,0,0,707,0,0,0,0,0,0,1404,705,0,0,0,80,1100,0,1000,0,0];
+ const ticket=[0,0,103,0,0,0,null,1608,1909,0,0,0,809,null,null,0,0,1707,1009,null,2257,null,0,10101];
+ const card=[101,202,200,404,505,606,null,0,0,1503,1404,2202,0,null,null,1806,1907,0,0,null,0,null,3503,0];
+ for(let i=0;i<24;i++){
+  const y=first+i*step;
+  add('07:'+String(i).padStart(2,'0'),.133,y);
+  add('07:'+String(i+1).padStart(2,'0'),.170,y);
+  add('0:02',.215,y);
+  add('場所A'+(i+1),.320,y);add('場所B'+(i+1),.445,y);
+  if(cash[i]!==null)add(String(cash[i]),.617,y);
+  if(ticket[i]!==null)add(String(ticket[i]),.686,y);
+  if(card[i]!==null)add(String(card[i]),.757,y);
  }
+ const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-24-row-fixture',imageWidth:W,imageHeight:H,data:{words}}]);
+ assert.ok(parsed,'synthetic geometry should parse');
+ assert.equal(parsed.layout,'compact');
+ assert.equal(parsed.rows.length,24);
+ for(let i=0;i<24;i++){
+  assert.equal(parsed.rows[i].cash,cash[i],'synthetic cash row '+(i+1));
+  assert.equal(parsed.rows[i].ticket,ticket[i],'synthetic ticket row '+(i+1));
+  assert.equal(parsed.rows[i].card,card[i],'synthetic card row '+(i+1));
+  const values=[cash[i],ticket[i],card[i]].filter(v=>v!==null);
+  assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
+  assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
+  assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
+ }
+}
 
+// A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 // A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 {
   const W=1059,H=1536,words=[];
@@ -241,26 +241,26 @@ const partialCropGuardTest=(async()=>{
   assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
   assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
 })().catch(error=>{console.error(error);process.exitCode=1;});
-// Actual 2026-11-27 row 5 is a real 100-yen discrepancy: printed 1,000 vs handwritten 900.
+// Synthetic row-5 mismatch fixture: preserve the disagreement without real sales data.
 {
- const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:1000},{amountText:'900'});
- assert.deepEqual(mismatch,{status:'mismatch',printed:1000,hand:900,label:'不一致（印字 1,000円／手書き 900円）'});
- const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:1080},{amountText:'1,080'});
+ const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:505},{amountText:'500'});
+ assert.deepEqual(mismatch,{status:'mismatch',printed:505,hand:500,label:'不一致（印字 505円／手書き 500円）'});
+ const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:808},{amountText:'808'});
  assert.equal(matched.status,'matched');
- const pending=runtime.compareReportBatchFare({cash:1100,ticket:null,card:null},{amountText:'1100'});
+ const pending=runtime.compareReportBatchFare({cash:700,ticket:null,card:null},{amountText:'700'});
  assert.equal(pending.status,'pending','partial printed payment cells must not be treated as a confirmed fare');
 }
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
-runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+runtime.setCoordinates({total_revenue:12500,uncollected_revenue:7500,cash_revenue:5000,salary_revenue:10000});
 let summary=runtime.extractSalesSummary([],null);
-assert.equal(summary.totalRevenue,40410);
+assert.equal(summary.totalRevenue,12500);
 assert.equal(summary.totalRevenueConflict,false);
-assert.equal(summary.sales,36800);
-runtime.setCoordinates({total_revenue:40411,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+assert.equal(summary.sales,10000);
+runtime.setCoordinates({total_revenue:12501,uncollected_revenue:7500,cash_revenue:5000,salary_revenue:10000});
 summary=runtime.extractSalesSummary([],null);
 assert.equal(summary.totalRevenue,null);
 assert.equal(summary.totalRevenueConflict,true);
-runtime.setCoordinates({total_revenue:40410,salary_revenue:36800});
+runtime.setCoordinates({total_revenue:12500,salary_revenue:10000});
 summary=runtime.extractSalesSummary([],null);
 assert.equal(summary.totalRevenue,40410);
 assert.match(summary.totalRevenueReadNote,/照合は未完了/);
