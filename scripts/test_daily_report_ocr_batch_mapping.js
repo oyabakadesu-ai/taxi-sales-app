@@ -159,7 +159,7 @@ for (const profile of ['compact','offset']) {
  }
 
 // Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
-{
+(async()=>{
   const sourceCanvas={width:1059,height:1536};
   const first=.118,step=.0283;
   const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
@@ -188,8 +188,7 @@ for (const profile of ['compact','offset']) {
   assert.ok(Math.abs(centers[0].x-.617)<.003&&Math.abs(centers[0].y-first)<.003,'cash amount must map to its original cell');
   assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
   assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
-}
- 
+})().catch(error=>{console.error(error);process.exitCode=1;});
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
