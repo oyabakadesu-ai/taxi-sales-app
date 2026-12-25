@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 require('../android/app/src/main/assets/www/daily-report-brain.js');
 const brain=globalThis.TSUBAME_DAILY_REPORT_BRAIN;
 assert.ok(brain,'daily report brain must be exposed');
-const sales={type:'sales',date:'2026-01-15',uncollectedRevenue:505,cashRevenue:500,totalRevenue:1500,sales:1200};
+const sales={type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500,sales:1200};
 const detail={type:'detail',date:'2026-01-15',layout:'compact',rows:[
  {rowNo:1,cash:0,ticket:0,card:101},{rowNo:2,cash:0,ticket:0,card:202},
  {rowNo:3,cash:0,ticket:120,card:183},{rowNo:4,cash:0,ticket:0,card:404},
