@@ -3,22 +3,22 @@ const assert=require('node:assert/strict');
 require('../android/app/src/main/assets/www/daily-report-brain.js');
 const brain=globalThis.TSUBAME_DAILY_REPORT_BRAIN;
 assert.ok(brain,'daily report brain must be exposed');
-const sales={type:'sales',date:'2026-11-27',uncollectedRevenue:38640,cashRevenue:5280,totalRevenue:43920,sales:40260};
-const detail={type:'detail',date:'2026-11-27',layout:'compact',rows:[
- {rowNo:1,cash:0,ticket:0,card:2500},{rowNo:2,cash:0,ticket:0,card:2100},
- {rowNo:3,cash:0,ticket:120,card:1180},{rowNo:4,cash:0,ticket:0,card:900},
- {rowNo:5,cash:0,ticket:0,card:1000},{rowNo:6,cash:0,ticket:0,card:800}
+const sales={type:'sales',date:'2026-01-15',uncollectedRevenue:505,cashRevenue:500,totalRevenue:1500,sales:1200};
+const detail={type:'detail',date:'2026-01-15',layout:'compact',rows:[
+ {rowNo:1,cash:0,ticket:0,card:101},{rowNo:2,cash:0,ticket:0,card:202},
+ {rowNo:3,cash:0,ticket:120,card:183},{rowNo:4,cash:0,ticket:0,card:404},
+ {rowNo:5,cash:0,ticket:0,card:505},{rowNo:6,cash:0,ticket:0,card:606}
 ]};
 const hand={type:'handwritten',handwrittenRows:[
- {rowNo:1,amountText:'2500'},{rowNo:2,amountText:'2100'},{rowNo:3,amountText:'1300'},
- {rowNo:4,amountText:'900'},{rowNo:5,amountText:'900'},{rowNo:6,amountText:'800'}
+ {rowNo:1,amountText:'101'},{rowNo:2,amountText:'202'},{rowNo:3,amountText:'303'},
+ {rowNo:4,amountText:'404'},{rowNo:5,amountText:'404'},{rowNo:6,amountText:'606'}
 ]};
 const good=brain.analyze([sales,detail,hand]);
 assert.equal(good.status,'conflict','real row mismatch must never be hidden');
 assert.equal(good.comparison.conflicts[0].rowNo,5,'row mismatch must retain the exact row number');
 assert.equal(good.frontArithmetic.match,true,'front arithmetic must be checked independently');
 assert.equal(good.autoCorrected,false,'brain must never silently rewrite a fare');
-const matching=brain.analyze([sales,{...detail,rows:detail.rows.map((row,index)=>({...row,card:[2500,2100,1300,900,900,800][index],ticket:0,cash:0}))},hand]);
+const matching=brain.analyze([sales,{...detail,rows:detail.rows.map((row,index)=>({...row,card:[101,202,303,404,404,606][index],ticket:0,cash:0}))},hand]);
 assert.equal(matching.status,'confirmed','matching, complete documents with valid front arithmetic should confirm');
 const partial=brain.printedAmount({cash:100,ticket:null,card:null});
 assert.equal(partial.value,null,'blank payment columns must not become zero');
