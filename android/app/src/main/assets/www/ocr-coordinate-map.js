@@ -180,16 +180,16 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
           0.55
         ],
         "cash": [
-          0.586,
-          0.648
+          0.582,
+          0.653
         ],
         "ticket": [
-          0.648,
-          0.701
+          0.653,
+          0.725
         ],
         "card": [
-          0.701,
-          0.765
+          0.725,
+          0.798
         ]
       }
     },
@@ -279,59 +279,3 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     }
   }
 };
-
-async function readFixedCoordinateField(worker, canvas, fieldName) {
-  const map = window.TSUBAME_OCR_COORDINATE_MAP;
-  const field = map?.fields?.[fieldName];
-  if (!field || !canvas) return [];
-
-  // この座標表は基準写真専用。縦横比が異なる画像は位置ずれの危険があるため
-  // 自動座標読み取りを停止し、通常OCR／手動確認に任せる。
-  const reference = map.reference;
-  const expectedRatio = Number(reference?.width) / Number(reference?.height);
-  const actualRatio = Number(canvas.width) / Number(canvas.height);
-  if (!Number.isFinite(expectedRatio) || !Number.isFinite(actualRatio) ||
-      Math.abs(actualRatio / expectedRatio - 1) > 0.015) return [];
-  const r = field.rect;
-  const left = Math.max(0, Math.floor(r.x * canvas.width));
-  const top = Math.max(0, Math.floor(r.y * canvas.height));
-  const width = Math.min(canvas.width - left, Math.ceil(r.width * canvas.width));
-  const height = Math.min(canvas.height - top, Math.ceil(r.height * canvas.height));
-  if (width < 8 || height < 8) return [];
-
-  const crop = document.createElement('canvas');
-  const scale = 5;
-  crop.width = width * scale;
-  crop.height = height * scale;
-  const ctx = crop.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, crop.width, crop.height);
-  ctx.drawImage(canvas, left, top, width, height, 0, 0, crop.width, crop.height);
-
-  const values = [];
-  const whitelist = field.whitelist || '0123456789';
-  // 端末内ML Kitで各座標領域を1回だけ読み取る。重複した同一結果を多数決に使わない。
-  const pageModes = ['native'];
-  for (const psm of pageModes) {
-    const result = await worker.recognize(crop);
-    const raw = String(result?.data?.text || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
-    if (field.format === 'index_integer') {
-      // 終業時・始業時の累計指数は100を超えるため、通常の回数欄とは別に最大5桁で読む。
-      // 桁区切りカンマやOCRが混ぜた空白・記号だけを除去する。
-      const digits = raw.replace(/[^0-9]/g, '');
-      const value = digits ? Number(digits) : NaN;
-      if (Number.isInteger(value) && value >= 0 && value <= 99999) values.push(value);
-    } else if (field.format === 'integer' || field.format === 'integer_yen') {
-      const digits = raw.replace(/[^0-9]/g, '');
-      const value = digits ? Number(digits) : NaN;
-      if (Number.isInteger(value) && value >= 0 && (field.format !== 'integer' || value <= 100)) values.push(value);
-    } else if (field.format === 'yy/MM/dd') {
-      const m = raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
-      if (m) values.push(m[1] + '/' + String(Number(m[2])).padStart(2,'0') + '/' + String(Number(m[3])).padStart(2,'0'));
-    } else if (field.format === 'HH:mm') {
-      const m = raw.match(/([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)/);
-      if (m) values.push(String(Number(m[1])).padStart(2,'0') + ':' + m[2]);
-    }
-  }
-  return values;
-}
