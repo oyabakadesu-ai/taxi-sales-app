@@ -2437,6 +2437,21 @@ async function readReportPhoto(){
   // OCR完了直後に未反映結果を永続化し、画面終了より先に保存する。
   saveOcrDraft();
   currentOcrGeometryData=bestOcrData;
+  // 全ページOCRで支払3欄の読み取りが不足しているときだけ、支払欄を一度拡大して補う。
+  if(type==='detail'&&bestOcrData?.words?.length){
+   try{
+    const detailCanvas=await getCanvas(0);
+    const baseline=buildDetailRowsFromGeometry([{score:100,label:'full_page',data:bestOcrData,imageWidth:detailCanvas.width,imageHeight:detailCanvas.height}]);
+    const completePayments=baseline?.rows?.filter(r=>r.paymentReadComplete).length||0;
+    const totalRows=baseline?.rows?.length||0;
+    if(baseline&&totalRows>=3&&completePayments<totalRows*.75){
+     ocrStage='支払欄の拡大読み取り';
+     status.textContent='支払欄の読み取りを補っています…（端末内で1回追加）';
+     const added=await enhanceDetailPaymentOcr(worker,detailCanvas,baseline);
+     if(added)status.textContent='支払欄の拡大読み取り完了（'+added+'個の数字候補）。原本と照合してください。';
+    }
+   }catch(paymentCropError){console.warn('Focused detail payment OCR failed; keeping full-page result',paymentCropError);}
+  }
   confidence=Math.round(confidence||0);
   status.textContent=(type==='handwritten'
    ?(recognized?'手書き裏面のOCR候補を取得しました。丸数字・金額・配車記号は原本と照合してください。':'手書き裏面の文字を十分に認識できませんでした。写真原本は保存されます。')
@@ -3001,7 +3016,52 @@ function buildDetailRowsFromGeometry(candidates){
  return {rows,source:source.label,sourceRows:rows.length,detectedRowCount:rowCenters.length,
   detectedRowCountBeforeCap,overflowRowsDetected,maxRowsPerReport:30,
   stepPixels:rowCenters.length>1?Math.round((rowCenters[rowCenters.length-1]-rowCenters[0])/(rowCenters.length-1)):0,
+  // 拡大読み取り用に、時刻行から推定した帳票全体の行位置を返す。
+  gridFirstRatio:gridFirst,gridStepRatio:gridStep,
   image:{width:W,height:H},layout:currentOcrDetailLayoutProfile};
+}
+// 全ページOCRで支払欄が十分に読めない場合だけ、現収・チケット・カード列をまとめて拡大再認識する。
+// 1回の追加ML Kit認識で24行分を処理し、外部送信や行ごとの24回認識は行わない。
+async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
+ if(!worker||typeof worker.recognize!=='function'||!sourceCanvas||!parsed)return 0;
+ const W=Number(sourceCanvas.width),H=Number(sourceCanvas.height);
+ const first=Number(parsed.gridFirstRatio),step=Number(parsed.gridStepRatio);
+ const rowNos=(parsed.rows||[]).map(r=>Number(r.rowNo)).filter(n=>Number.isInteger(n)&&n>0);
+ const rowCount=Math.max(0,...rowNos);
+ if(!(W>0&&H>0&&Number.isFinite(first)&&Number.isFinite(step)&&step>0&&rowCount>=3))return 0;
+ const left=Math.max(0,Math.floor(W*.56));
+ const right=Math.min(W,Math.ceil(W*.82));
+ const top=Math.max(0,Math.floor((first-step*.56)*H));
+ const bottom=Math.min(H,Math.ceil((first+(rowCount-1)*step+step*.56)*H));
+ const cropWidth=right-left,cropHeight=bottom-top;
+ if(cropWidth<40||cropHeight<40)return 0;
+ const scale=2.4;
+ const crop=document.createElement('canvas');
+ crop.width=Math.round(cropWidth*scale);crop.height=Math.round(cropHeight*scale);
+ const ctx=crop.getContext('2d');
+ if(!ctx)return 0;
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(sourceCanvas,left,top,cropWidth,cropHeight,0,0,crop.width,crop.height);
+ const result=await worker.recognize(crop);
+ const cropWords=(result?.data?.words||[]).filter(w=>w?.text&&w?.bbox&&
+  [w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&
+  w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&/[0-9０-９]/.test(w.text));
+ if(cropWords.length<4)return 0;
+ const mapped=cropWords.map(w=>({
+  ...w,
+  bbox:{
+   x0:left+w.bbox.x0/scale,x1:left+w.bbox.x1/scale,
+   y0:top+w.bbox.y0/scale,y1:top+w.bbox.y1/scale
+  },
+  source:'focused_payment_crop'
+ }));
+ const paymentRegion=w=>{
+  const x=(w.bbox.x0+w.bbox.x1)/2/W,y=(w.bbox.y0+w.bbox.y1)/2/H;
+  return x>=.56&&x<=.82&&y>=top/H&&y<=bottom/H;
+ };
+ const original=Array.isArray(currentOcrGeometryData?.words)?currentOcrGeometryData.words:[];
+ currentOcrGeometryData.words=original.filter(w=>w?.bbox&&!paymentRegion(w)).concat(mapped);
+ return mapped.length;
 }
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
