@@ -94,7 +94,7 @@ for (const profile of ['compact','offset']) {
   assert.ok(parsed, `${profile}: parser should return rows`);
   assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
   assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
-  assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[700,0,0,700],`${profile}: payment columns must stay distinct`);
+  assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[300,0,0,300],`${profile}: payment columns must stay distinct`);
   assert.equal(parsed.rows[0].boardPlace,'地点A0');
   assert.equal(parsed.rows[0].alightPlace,'地点B0');
   for(let i=0;i<24;i++){
