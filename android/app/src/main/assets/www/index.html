@@ -1555,8 +1555,10 @@ function renderReportBatchBrainStatus(){
  const result=brain.analyze(docs);
  const names={WORK_DATE_CONFLICT:'表面と印字明細の日付が不一致',WORK_DATE_UNCONFIRMED:'営業日が未確認',FARE_ROW_CONFLICT:'印字と手書きの金額が不一致',FARE_ROW_PENDING:'金額欄に未確認の行がある',FARE_PAIRING_WEAK:'印字と手書きの照合材料が不足',ROW_COUNT_DIFFERENCE:'印字と手書きの行数が不一致',SUSPICIOUS_AMOUNT:'1円など不自然に小さい金額がある',FRONT_REVENUE_ARITHMETIC_CONFLICT:'表面の未収＋現収と総営収が不一致',FRONT_REVENUE_ARITHMETIC_PENDING:'表面の金額計算に未確認欄がある',MISSING_DOCUMENT:'必要な帳票が不足',DUPLICATE_DOCUMENT:'同じ種類の帳票が複数ある',DOCUMENT_TYPE_UNKNOWN:'帳票の種類を判定できない'};
  const warnings=result.issues.map(issue=>names[issue.code]||issue.code);
+ const suggestions=result.anomalies.filter(item=>item.suggestion&&item.suggestion.available)
+  .map(item=>'No.'+item.rowNo+' '+item.field+'欄：'+item.value+'円→'+item.suggestion.candidate+'円（過去の修正例。原本確認が必要）');
  const headline=result.status==='confirmed'?'3枚の内容を照合できました':result.status==='conflict'?'矛盾を検出。自動確定しません':'確認が必要な項目があります';
- target.textContent='日報専用AI：'+headline+(warnings.length?'。'+[...new Set(warnings)].join('／'):'。日付・金額・行の対応を確認しました。')+'。自動修正は行いません。';
+ target.textContent='日報専用AI：'+headline+(warnings.length?'。'+[...new Set(warnings)].join('／'):'。日付・金額・行の対応を確認しました。')+(suggestions.length?'。学習候補：'+suggestions.join('、'):'')+'。自動修正は行いません。';
 }
 function updateReportBatchCombinedCell(type,rowNo,field,value){
  const docs=window.reportBatchParsedDocuments||[];
