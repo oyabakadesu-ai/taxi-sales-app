@@ -219,9 +219,16 @@ assert.equal(byNo.get(1)?.amountText,'1200');
 const noHeaderWords=[word('500',500,121),word('U',335,121)];
 const noHeaderData={words:noHeaderWords};
 const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
-assert.equal(noHeader[0]?.dispatchProvider,'','short provider codes without a matching printed header must remain unconfirmed');
+assert.equal(noHeader[0]?.dispatchProvider,'Uber','short provider codes must use the measured fixed-template column when the header OCR is missing');
 
-// Batch review must execute fixed-coordinate OCR before parsing the sales form.
+
+{
+ const words=[word('1200',500,121),word('✓',287,121)];
+ const data={words};
+ const rows=runtime.buildHandwrittenRowsFromGeometry(data,[{data,imageWidth:W,imageHeight:H}]);
+ assert.equal(rows[0]?.dispatchProvider,'GO','a checkmark at the measured GO column must be classified even when the heading is unread');
+}
+\n// Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
