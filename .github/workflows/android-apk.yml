@@ -104,6 +104,7 @@ jobs:
           node scripts/test_phone_migration_backup.js
           node scripts/test_monthly_goals.js
           node scripts/test_daily_report_contract.js
+          node scripts/test_daily_report_ocr_batch_mapping.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
           node scripts/test_event_status_classification.js
