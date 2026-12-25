@@ -2199,7 +2199,7 @@ async function readReportPhoto(){
   // 書類種類ごとに、原画像と補正画像の読み取り回数を制限する。
   const attempts=type==='detail'?1:type==='handwritten'?3:type==='sales'?2:3;
   const imageModes=type==='sales'?['original','contrast']:type==='detail'?['original']:['original','contrast','binary'];
-  let recognized='',confidence=0,bestScore=-1,bestOcrData=null;
+  let recognized='',confidence=0,bestScore=-1,bestOcrData=null,bestOcrCanvas=null;
   ocrCandidateResults=[];
   const labels=type==='sales'?['標準画像','コントラスト補正','大津式白黒','局所適応二値化']:['標準画像','コントラスト補正','白黒二値化'];
   const keys=type==='sales'?['給与対象営収','営業回数','始業','終業']:type==='detail'?['時刻','料金','現金','乗車']:type==='driver'?['出庫','帰庫','走行距離','車両']:['配車','チェック','確認'];
@@ -2244,7 +2244,7 @@ async function readReportPhoto(){
    const score=hits*45+Math.min(digits,40)*0.35+Math.min(candidate.length,500)*0.01+conf*0.15+detailRows*18+Math.min(detailSignals,30)*2+salesFieldScore-salesPlausibilityPenalty-qualityPenalty;
    const item={text:candidate,confidence:Math.round(conf),label:'端末内ML Kit・'+languageLabel+'・'+labels[attempt],score,data:result?.data||null,imageWidth:sourceCanvas.width,imageHeight:sourceCanvas.height};
    ocrCandidateResults.push(item);
-   if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;}
+   if(candidate&&score>bestScore){recognized=candidate;confidence=conf;bestScore=score;bestOcrData=result?.data||null;bestOcrCanvas=sourceCanvas;}
    return item;
   }
   // まず最も標準的な設定を1回だけ実行。必要な項目が揃えば追加OCRを省略する。
@@ -2268,7 +2268,7 @@ async function readReportPhoto(){
       const correctedItem={text:correctedText,confidence:Math.round(correctedConfidence),label:'傾き補正画像・日本語＋英数字',score:correctedScore,data:correctedResult.data,imageWidth:correctedCanvas.width,imageHeight:correctedCanvas.height};
       ocrCandidateResults.push(correctedItem);
       if(correctedScore>bestScore){
-       recognized=correctedText;confidence=correctedConfidence;bestScore=correctedScore;bestOcrData=correctedResult.data;
+       recognized=correctedText;confidence=correctedConfidence;bestScore=correctedScore;bestOcrData=correctedResult.data;bestOcrCanvas=correctedCanvas;
       }
      }
     }catch(deskewError){console.warn('Detail OCR deskew retry failed',deskewError);}
@@ -2462,7 +2462,7 @@ async function readReportPhoto(){
   // 全ページOCRで支払3欄の読み取りが不足しているときだけ、支払欄を一度拡大して補う。
   if(type==='detail'&&bestOcrData?.words?.length){
    try{
-    const detailCanvas=await getCanvas(0);
+    const detailCanvas=bestOcrCanvas||await getCanvas(0);
     const baseline=buildDetailRowsFromGeometry([{score:100,label:'full_page',data:bestOcrData,imageWidth:detailCanvas.width,imageHeight:detailCanvas.height}]);
     const completePayments=baseline?.rows?.filter(r=>r.paymentReadComplete).length||0;
     const totalRows=baseline?.rows?.length||0;
