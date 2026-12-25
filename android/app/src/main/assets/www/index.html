@@ -1472,6 +1472,17 @@ async function openReportBatchCombinedReview(){
   if(button)button.disabled=false;
  }
 }
+function compareReportBatchFare(detailRow,handRow){
+ const values=[detailRow?.cash,detailRow?.ticket,detailRow?.card];
+ const allRead=values.every(v=>v!==null&&v!==undefined&&v!=='');
+ const printed=allRead?values.reduce((n,v)=>n+Number(v),0):null;
+ const raw=String(handRow?.amountText||'').trim();
+ const tokens=raw.match(/[0-9０-９][0-9０-９,，]*/g)||[];
+ const hand=tokens.length===1?Number(normalizeOcrDigits(tokens[0]).replace(/[，,]/g,'')):null;
+ if(printed===null||!Number.isFinite(hand))return {status:'pending',printed,hand,label:'照合待ち'};
+ if(printed===hand)return {status:'matched',printed,hand,label:'一致'};
+ return {status:'mismatch',printed,hand,label:'不一致（印字 '+printed.toLocaleString('ja-JP')+'円／手書き '+hand.toLocaleString('ja-JP')+'円）'};
+}
 function renderReportBatchCombinedReview(){
  // 一括結果を表示する間は、個別帳票の確認パネルを同時に出さない。
  document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
@@ -1494,9 +1505,10 @@ function renderReportBatchCombinedReview(){
  const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:76px;padding:6px;box-sizing:border-box">';
  const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100px;padding:6px;box-sizing:border-box">';
  const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="min-width:92px;padding:6px"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
- let rowsHtml='';
+ let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
   const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
+  const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
   const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
   const allRead=observed.length===3,partial=observed.length>0&&!allRead;
   const candidate=observed.reduce((n,v)=>n+Number(v),0);
@@ -1512,7 +1524,8 @@ function renderReportBatchCombinedReview(){
    '<td>'+numInput('detail',no,'card',d.card)+'</td>'+
    '<td>'+esc(fareLabel)+'</td>'+
    '<td>'+textInput('handwritten',no,'amountText',h.amountText)+'</td>'+
-   '<td>'+providerSelect(no,h.dispatchProvider||'')+'</td></tr>';
+   '<td>'+providerSelect(no,h.dispatchProvider||'')+'</td>'+
+   '<td>'+esc(comparison.label)+'</td></tr>';
  }
  const active=detailRows.filter(r=>!r.isCancelled);
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
@@ -1522,9 +1535,9 @@ function renderReportBatchCombinedReview(){
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
   '<section class="panel" style="margin-top:9px"><b>② 印字明細 ＋ ③ 手書き裏面（行番号で統合）</b>'+
-  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行。候補合計は読み取れた欄だけの小計で、未読欄を0円とは扱いません。</p>'+
-  '<div style="overflow-x:auto"><table style="min-width:980px;width:100%;border-collapse:collapse"><thead><tr><th>行</th><th>乗車</th><th>降車</th><th>乗車地</th><th>降車地</th><th>現収</th><th>券</th><th>カード</th><th>印字小計</th><th>手書き金額</th><th>配車</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div></section>'+
-  '<p class="muted">金額・配車区分は原本と照合して修正できます。候補が一致しない場合は確定しません。</p>'+
+  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行 / 印字・手書きの不一致 '+fareMismatches+'行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
+  '<div style="overflow-x:auto"><table style="min-width:1080px;width:100%;border-collapse:collapse"><thead><tr><th>行</th><th>乗車</th><th>降車</th><th>乗車地</th><th>降車地</th><th>現収</th><th>券</th><th>カード</th><th>印字小計</th><th>手書き金額</th><th>配車</th><th>照合</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div></section>'+
+  '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
 }
 function updateReportBatchCombinedCell(type,rowNo,field,value){
