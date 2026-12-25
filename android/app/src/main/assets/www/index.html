@@ -2847,7 +2847,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
   const raw=String(value||'').normalize('NFKC').trim();
   if(/uber/i.test(raw)||/^u$/i.test(raw))return 'Uber';
   if(/didi/i.test(raw)||/^d$/i.test(raw))return 'DiDi';
-  if(/s\\s*[.．]?\\s*ride/i.test(raw)||/^s$/i.test(raw))return 'S.RIDE';
+  if(/s\s*[.．]?\s*ride/i.test(raw)||/^s$/i.test(raw))return 'S.RIDE';
   if(/(?:^|[^a-z])go(?:$|[^a-z])/i.test(raw)||/^g$/i.test(raw))return 'GO';
   if(/つばめ|ツバメ/.test(raw)||/^(?:ツ|本)$/.test(raw))return 'つばめ';
   if(/迎車|迎/.test(raw))return '迎';
