@@ -3007,6 +3007,8 @@ function renderDocumentPreview(d){
   }
   const activeRows=rows.filter(x=>!x.isCancelled);
   const incompleteRows=activeRows.filter(x=>![x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
+  const completeRows=activeRows.filter(x=>[x.cash,x.ticket,x.card].every(v=>v!==null&&v!==undefined&&v!==''));
+  const sum=completeRows.reduce((total,x)=>total+Number(x.cash)+Number(x.ticket)+Number(x.card),0);
   html+='<tr><td colspan="2"><div class="detail-review-summary">'+
    '<div class="detail-review-stat"><strong>'+completeRows.length+'/'+activeRows.length+'</strong><span>金額確認済み</span></div>'+
    '<div class="detail-review-stat"><strong>'+incompleteRows.length+'</strong><span>未確認の乗車</span></div>'+
