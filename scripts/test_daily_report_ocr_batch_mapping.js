@@ -168,8 +168,9 @@ for (const profile of ['compact','offset']) {
   const parsed={gridFirstRatio:first,gridStepRatio:step,rows};
   const oldPayment=word('old',.617*sourceCanvas.width,first*sourceCanvas.height);
   const placeWord=word('栄',.32*sourceCanvas.width,first*sourceCanvas.height);
-  runtime.setGeometry({words:[oldPayment,placeWord]});
-  const scale=2.4,left=Math.floor(sourceCanvas.width*.56),top=Math.floor((first-step*.56)*sourceCanvas.height);
+  const existingCard=word('3500',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
+  runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
+  const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
   const cash=local(.617,first),ticket=local(.686,first),card=local(.757,first),next=local(.617,first+step);
   const make=(text,p)=>({text,confidence:95,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}});
@@ -180,9 +181,10 @@ for (const profile of ['compact','offset']) {
   const added=await runtime.enhanceDetailPaymentOcr(mockWorker,sourceCanvas,parsed);
   assert.equal(added,4,'all focused numeric candidates should be retained');
   const merged=runtime.getGeometry().words;
-  assert.equal(merged.length,5,'old payment-region words replaced while non-payment OCR words remain');
+  assert.equal(merged.length,6,'only focused payment cells are replaced while other page OCR words remain');
   assert.ok(merged.includes(placeWord),'non-payment page OCR words must be preserved');
-  assert.ok(!merged.includes(oldPayment),'low-resolution payment word must be replaced');
+  assert.ok(merged.includes(existingCard),'an unrecognized neighboring payment cell must keep its full-page OCR result');
+  assert.ok(!merged.includes(oldPayment),'low-resolution payment word in a recognized cell must be replaced');
   const centers=merged.filter(w=>w.source==='focused_payment_crop').map(w=>({
     x:((w.bbox.x0+w.bbox.x1)/2)/sourceCanvas.width,
     y:((w.bbox.y0+w.bbox.y1)/2)/sourceCanvas.height
