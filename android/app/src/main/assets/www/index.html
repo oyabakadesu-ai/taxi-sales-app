@@ -1620,11 +1620,18 @@ function validateReportBatchReady(){
   else if(sales.date!==detail.date)message='表面と印字裏面の日付が一致しません。原本を確認してください。';
   else if(!window.TSUBAME_DOCUMENT_PAIRING||typeof window.TSUBAME_DOCUMENT_PAIRING.reconcile!=='function')message='金額照合機能を読み込めません。保存を保留しました。';
   else{
-   const pairingDocs=[{...detail,id:'batch-detail'},{...hand,id:'batch-hand'}];
-   const pairing=window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs);
-   const outcome=(pairing.outcomes||[]).find(x=>String(x.id)==='batch-hand');
-   if(outcome&&outcome.status==='matched'){ready=true;message='日付一致：'+sales.date+'。手書き裏面の金額照合：'+(outcome.message||'80%以上一致')+'。3枚すべて手動確認済みです。保存できます。';}
-   else message='日付は一致していますが、手書き裏面の金額照合が完了していません：'+(outcome?.message||outcome?.status||'照合結果なし')+'。金額・行番号を確認してください。';
+   const handRows=Array.isArray(hand.handwrittenRows)?hand.handwrittenRows:[];
+   const mismatches=detail.rows.filter(d=>compareReportBatchFare(d,handRows.find(h=>Number(h.rowNo??h.lineNo)===Number(d.rowNo??d.lineNo))).status==='mismatch');
+   if(mismatches.length){
+    const numbers=mismatches.map(r=>Number(r.rowNo??r.lineNo)).join('、');
+    message='印字・手書きの金額が一致しない行があります（No.'+numbers+'）。原本を確認して、どちらかの金額を修正するまで保存できません。';
+   }else{
+    const pairingDocs=[{...detail,id:'batch-detail'},{...hand,id:'batch-hand'}];
+    const pairing=window.TSUBAME_DOCUMENT_PAIRING.reconcile(pairingDocs);
+    const outcome=(pairing.outcomes||[]).find(x=>String(x.id)==='batch-hand');
+    if(outcome&&outcome.status==='matched'){ready=true;message='日付一致：'+sales.date+'。手書き裏面の金額照合：'+(outcome.message||'80%以上一致')+'。3枚すべて手動確認済みです。保存できます。';}
+    else message='日付は一致していますが、手書き裏面の金額照合が完了していません：'+(outcome?.message||outcome?.status||'照合結果なし')+'。金額・行番号を確認してください。';
+   }
   }
  }
  window.reportBatchValidation={ready,message};
