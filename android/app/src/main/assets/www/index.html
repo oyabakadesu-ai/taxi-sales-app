@@ -1535,7 +1535,7 @@ function renderReportBatchCombinedReview(){
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
   '<section class="panel" style="margin-top:9px"><b>② 印字明細 ＋ ③ 手書き裏面（行番号で統合）</b>'+
-  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行 / 印字・手書きの不一致 '+fareMismatches+'行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
+  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
   '<div style="overflow-x:auto"><table style="min-width:1080px;width:100%;border-collapse:collapse"><thead><tr><th>行</th><th>乗車</th><th>降車</th><th>乗車地</th><th>降車地</th><th>現収</th><th>券</th><th>カード</th><th>印字小計</th><th>手書き金額</th><th>配車</th><th>照合</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div></section>'+
   '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
