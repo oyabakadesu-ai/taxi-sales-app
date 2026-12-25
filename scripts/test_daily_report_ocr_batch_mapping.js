@@ -29,6 +29,7 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
 const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
+const fareComparator = extractFunction(html, 'compareReportBatchFare');
 const paymentEnhancer = extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
@@ -52,8 +53,9 @@ const runtime = new Function(`
   ${salesParser}
   ${detailParser}
   ${handwrittenParser}
+  ${fareComparator}
   ${paymentEnhancer}
-  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
 
 function word(text, x, y, width=18, height=12) {
@@ -189,6 +191,15 @@ for (const profile of ['compact','offset']) {
   assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
   assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+// Actual 2026-11-27 row 5 is a real 100-yen discrepancy: printed 1,000 vs handwritten 900.
+{
+ const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:1000},{amountText:'900'});
+ assert.deepEqual(mismatch,{status:'mismatch',printed:1000,hand:900,label:'不一致（印字 1,000円／手書き 900円）'});
+ const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:1080},{amountText:'1,080'});
+ assert.equal(matched.status,'matched');
+ const pending=runtime.compareReportBatchFare({cash:1100,ticket:null,card:null},{amountText:'1100'});
+ assert.equal(pending.status,'pending','partial printed payment cells must not be treated as a confirmed fare');
+}
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
@@ -275,6 +286,8 @@ assert.match(html,/function renderReportBatchCombinedReview\(\)/);
 assert.match(html,/3枚まとめて読み取り結果を見る/);
 assert.match(html,/3枚まとめて確認済みにする/);
 assert.match(html,/paymentObservedCount/);
+assert.match(html,/印字・手書きの不一致/);
+assert.match(html,/function compareReportBatchFare\(/);
 assert.ok(html.includes("if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test"),"batch date validation must use digit escapes");
 // Sales review must expose both printed components so a mismatch can be checked against the source form.
 assert.match(html,/uncollectedRevenue:'未収'/);
