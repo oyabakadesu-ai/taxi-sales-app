@@ -136,6 +136,10 @@ for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.
     'unknown values must remain explicitly unconfirmed, not be coerced to zero');
   assert(preview.includes('detail-ride-card')&&preview.includes('updateDetailCell'),
     'printed backside editable ride cards must remain');
+  assert(preview.includes('const completeRows=activeRows.filter('),
+    'printed backside renderer must define completeRows before building the review summary');
+  assert(preview.includes('const sum=completeRows.reduce('),
+    'printed backside renderer must define the confirmed amount sum before rendering');
   assert(preview.includes('updateParsedField')&&preview.includes('updateHandwrittenRow'),
     'sales and handwritten manual correction controls must remain');
 }
