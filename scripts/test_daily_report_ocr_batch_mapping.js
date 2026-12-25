@@ -98,6 +98,27 @@ for (const profile of ['compact','offset']) {
   }
 }
 
+// Actual 2026-11-27 printed-detail photo geometry: row 1 center is near 0.118,
+// while the payment columns still match the compact layout (not the offset layout).
+{
+  const W=1059,H=1536,cols=mapJson.detailProfiles.compact.columns,words=[];
+  const add=(text,x,y)=>words.push(word(text,x*W,y*H));
+  const center=key=>(cols[key][0]+cols[key][1])/2;
+  for(const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','チケット'],['card','カード']])add(label,center(key),.07);
+  const time=m=>String(6+Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  for(let i=0;i<24;i++){
+    const y=.118+i*.0283;
+    add(time(i),center('boardTime'),y); add(time(i+12),center('alightTime'),y);
+    add('0:12',center('duration'),y); add('迎',center('dispatchMark'),y);
+    add('栄'+i,center('boardPlace'),y); add('名駅'+i,center('alightPlace'),y);
+    add(String(1000+i*100),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
+  }
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.equal(parsed.layout,'compact','2026-11-27 photo must not select offset payment columns');
+  assert.equal(parsed.rows.length,24,'2026-11-27 photo must preserve all 24 rows');
+  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[1000+i*100,0,0,1000+i*100],`printed amount row ${i+1}`);
+}
+
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
