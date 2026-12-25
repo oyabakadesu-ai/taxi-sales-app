@@ -60,7 +60,7 @@ function makeDetailFixture(profileName) {
   const W=1000,H=1500, cols=profile.columns, words=[];
   const add=(text, xNorm, yNorm)=>words.push(word(text,xNorm*W,yNorm*H));
   const first=profile.row.firstCenter, step=profile.row.rowStep;
-  // header + three data rows, enough words to pass parser's geometry minimum.
+  // Header plus 24 data rows, enough words to exercise the complete daily sheet.
   for (const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','券'],['card','カード']]) {
     const c=cols[key]; add(label,(c[0]+c[1])/2,.055);
   }
@@ -125,6 +125,7 @@ add('900',.50,first+2*step); add('GO',.84,first+2*step);
 add('✓',.90,first+3*step); // provider-only row must not be discarded because its amount is blank.
 add('700',.50,first+4*step); add('S',.96,first+4*step);
 add('600',.50,first+5*step); add('U',.76,first+5*step); add('GO',.84,first+5*step); // ambiguous row stays unassigned.
+add('500',.50,first+6*step); add('□',.68,first+6*step); // an empty box is not a selected provider.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -136,6 +137,8 @@ assert.equal(byNo.get(4)?.amountText,'');
 assert.equal(byNo.get(5)?.dispatchProvider,'S.RIDE');
 assert.equal(byNo.get(6)?.dispatchProvider,'');
 assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
+assert.equal(byNo.get(7)?.dispatchProvider,'');
+assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(1)?.amountText,'1200');
 const noHeaderWords=[word('500',500,126),word('U',760,126)];
 const noHeaderData={words:noHeaderWords};
