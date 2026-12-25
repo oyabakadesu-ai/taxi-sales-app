@@ -2855,7 +2855,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const providerHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<first-step*.35&&x>.615&&normalizeProvider(w.text);
+  return y<first-half&&x>.615&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  const result=[];
  for(let row=1;row<=35;row++){
@@ -2876,7 +2876,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
     const header=providerHeaders.find(h=>h.provider===provider&&Math.abs(h.x-x)<=.04);
     if(header)dispatchCandidates.push({provider,evidence:'header_code:'+w.text});
    }
-   else if(/^[✓✔☑■□レ○●◯]$/.test(raw)&&providerHeaders.length){
+   else if(/^[✓✔☑■レ●]$/.test(raw)&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
     if(nearest&&Math.abs(nearest.x-x)<=.035)dispatchCandidates.push({provider:nearest.provider,evidence:'header_mark:'+w.text});
    }
