@@ -17,7 +17,6 @@
   const number=Number(raw);
   return Number.isSafeInteger(number)&&number>=0?number:null;
  };
- const clone=value=>JSON.parse(JSON.stringify(value));
  function classifyDocument(doc){
   const explicit=TYPES.includes(doc&&doc.type)?doc.type:'';
   if(explicit)return {type:explicit,score:1,evidence:['画面で選択された帳票種別']};
@@ -87,6 +86,7 @@
   try{if(!storage)return false;storage.setItem(STORAGE_KEY,JSON.stringify(value));return true;}catch(error){return false;}
  }
  function analyze(documents,options={}){
+  let storage=options.storage||null;try{if(!storage)storage=root.localStorage||null;}catch(error){}
   const docs=Array.isArray(documents)?documents.filter(doc=>doc&&typeof doc==='object'):[];
   const classified=docs.map(doc=>({doc,classification:classifyDocument(doc)}));
   const selected={},issues=[],evidence=[];
@@ -116,8 +116,14 @@
   const anomalies=[];
   if(detail){
    rowsOf(detail).forEach((row,index)=>{
-    const read=printedAmount(row);
-    if(read.value!==null&&read.value>0&&read.value<10)anomalies.push({code:'SUSPICIOUS_SMALL_AMOUNT',rowNo:rowNo(row,index),value:read.value,action:'原本を再確認。自動修正しない'});
+    for(const field of ['cash','ticket','card']){
+     const value=amount(row&&row[field]);
+     if(value!==null&&value>0&&value<10){
+      const suggestion=suggestCorrection(storage,{field,layout:detail.layout||'detail',observed:value});
+      anomalies.push({code:'SUSPICIOUS_SMALL_AMOUNT',rowNo:rowNo(row,index),field,value,
+       suggestion:suggestion.available?suggestion:null,action:'原本を再確認。自動修正しない'});
+     }
+    }
    });
   }
   if(anomalies.length)issues.push({code:'SUSPICIOUS_AMOUNT',severity:'review',rows:anomalies});
