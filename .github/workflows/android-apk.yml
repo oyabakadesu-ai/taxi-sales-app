@@ -358,10 +358,11 @@ jobs:
           });
           const detailFareTotal=sampleParsed.rows.reduce((sum,row)=>sum+Number(row.fare||0),0);
           if(detailFareTotal!==46160) throw new Error("2026-11-27 printed detail fare total mismatch: "+detailFareTotal);
-          const handwrittenFareTotals=[2500,2100,1300,900,1000,800,1100,1600,1900,1500,1400,2200,800,1900,700,1800,1900,1700,1080,1100,2250,1000,3500,10130];
+          const handwrittenFareTotals=[2500,2100,1300,900,900,800,1100,1600,1900,1500,1400,2200,800,1900,700,1800,1900,1700,1080,1100,2250,1000,3500,10130];
           const matched=sampleParsed.rows.filter((row,i)=>row.fare===handwrittenFareTotals[i]).length;
-          if(matched!==24) throw new Error("2026-11-27 handwritten sequence match "+matched+"/24");
-          console.log("2026-11-27 24-row printed-to-handwritten payment sequence passed: "+matched+"/24");
+          if(matched!==23) throw new Error("2026-11-27 handwritten sequence expected 23/24 matches with the original row-5 discrepancy, got "+matched+"/24");
+          if(sampleParsed.rows[4].fare!==1000||handwrittenFareTotals[4]!==900) throw new Error("2026-11-27 row 5 printed 1,000 yen versus handwritten 900 yen discrepancy was not preserved");
+          console.log("2026-11-27 24-row printed-to-handwritten comparison passed: 23/24 match; row 5 discrepancy retained");
           console.log("2026-11-27 24-row ordering and column regression passed");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
