@@ -97,28 +97,6 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       "format": "integer",
       "whitelist": "0123456789"
     },
-    "uncollected_revenue": {
-      "label": "未収",
-      "rect": {
-        "x": 0.26,
-        "y": 0.642,
-        "width": 0.115,
-        "height": 0.038
-      },
-      "format": "integer_yen",
-      "whitelist": "0123456789,"
-    },
-    "cash_revenue": {
-      "label": "現収",
-      "rect": {
-        "x": 0.25,
-        "y": 0.742,
-        "width": 0.13,
-        "height": 0.05
-      },
-      "format": "integer_yen",
-      "whitelist": "0123456789,"
-    },
     "total_revenue": {
       "label": "総営収",
       "rect": {
@@ -140,6 +118,40 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
       },
       "format": "integer_yen",
       "whitelist": "0123456789,"
+    },
+    "uncollected_revenue": {
+      "label": "未収",
+      "rect": {
+        "x": 0.26,
+        "y": 0.642,
+        "width": 0.115,
+        "height": 0.038
+      },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    },
+    "cash_revenue": {
+      "label": "現収",
+      "rect": {
+        "x": 0.25,
+        "y": 0.742,
+        "width": 0.13,
+        "height": 0.05
+      },
+      "format": "integer_yen",
+      "whitelist": "0123456789,"
+    }
+  },
+  "validation": {
+    "reference_expected": {
+      "date": "26/11/28",
+      "start_time": "05:44",
+      "end_time": "16:21",
+      "operating_count": 24,
+      "total_revenue": 40410,
+      "salary_revenue": 36800,
+      "uncollected_revenue": 32710,
+      "cash_revenue": 7700
     }
   },
   "detailProfiles": {
@@ -180,16 +192,16 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
           0.55
         ],
         "cash": [
-          0.586,
-          0.648
+          0.582,
+          0.653
         ],
         "ticket": [
-          0.648,
-          0.701
+          0.653,
+          0.725
         ],
         "card": [
-          0.701,
-          0.765
+          0.725,
+          0.798
         ]
       }
     },
@@ -265,20 +277,9 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "cash",
     "ticket",
     "card"
-  ],
-  "validation": {
-    "reference_expected": {
-      "date": "26/11/28",
-      "start_time": "05:44",
-      "end_time": "16:21",
-      "operating_count": 24,
-      "total_revenue": 40410,
-      "salary_revenue": 36800,
-      "uncollected_revenue": 32710,
-      "cash_revenue": 7700
-    }
-  }
+  ]
 };
+
 
 async function readFixedCoordinateField(worker, canvas, fieldName) {
   const map = window.TSUBAME_OCR_COORDINATE_MAP;
