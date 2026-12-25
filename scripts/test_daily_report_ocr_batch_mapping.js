@@ -287,6 +287,7 @@ assert.match(html,/3枚まとめて読み取り結果を見る/);
 assert.match(html,/3枚まとめて確認済みにする/);
 assert.match(html,/paymentObservedCount/);
 assert.match(html,/印字・手書きの不一致/);
+assert.match(html,/一致しない行があります.*保存できません/);
 assert.match(html,/function compareReportBatchFare\(/);
 assert.ok(html.includes("if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test"),"batch date validation must use digit escapes");
 // Sales review must expose both printed components so a mismatch can be checked against the source form.
