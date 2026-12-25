@@ -3060,10 +3060,18 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
   if(/迎車|迎/.test(raw))return '迎';
   return '';
  };
- const providerHeaders=words.filter(w=>{
+ const detectedProviderHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<first-half&&x>=.255&&x<=.415&&normalizeProvider(w.text);
+  return y<first-half&&x>=.245&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
+ // 2026-11-27の手書き帳票で実測した配車列中心。見出しOCRが欠けても、
+ // チェック記号の横位置が列中心に一致した場合だけ配車会社候補にする。
+ const knownProviderHeaders=[
+  {provider:'つばめ',x:.257},{provider:'GO',x:.287},
+  {provider:'Uber',x:.319},{provider:'DiDi',x:.349},
+  {provider:'S.RIDE',x:.376}
+ ];
+ const providerHeaders=[...knownProviderHeaders,...detectedProviderHeaders];
  const result=[];
  for(let row=1;row<=35;row++){
   const cy=(first+(row-1)*step)*height;
