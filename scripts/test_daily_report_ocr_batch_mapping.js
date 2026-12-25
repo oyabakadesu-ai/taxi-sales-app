@@ -29,11 +29,15 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
 const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
+const fareComparator = extractFunction(html, 'compareReportBatchFare');
+const paymentEnhancer = 'async ' + extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
 
 const runtime = new Function(`
   const window = { TSUBAME_OCR_COORDINATE_MAP: ${JSON.stringify(mapJson)} };
+  let currentOcrGeometryData=null;
+  const document={createElement(){return {width:0,height:0,getContext(){return {imageSmoothingEnabled:false,imageSmoothingQuality:'',drawImage(){}};}};}};
   let currentOcrDetailFirstRowCenterRatio=.0788;
   let currentOcrDetailRowStepRatio=.03155;
   let currentOcrDetailTableLeftRatio=.003;
@@ -49,7 +53,9 @@ const runtime = new Function(`
   ${salesParser}
   ${detailParser}
   ${handwrittenParser}
-  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;} };
+  ${fareComparator}
+  ${paymentEnhancer}
+  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
 
 function word(text, x, y, width=18, height=12) {
@@ -154,6 +160,48 @@ for (const profile of ['compact','offset']) {
   }
  }
 
+// Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
+(async()=>{
+  const sourceCanvas={width:1059,height:1536};
+  const first=.118,step=.0283;
+  const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
+  const parsed={gridFirstRatio:first,gridStepRatio:step,rows};
+  const oldPayment=word('old',.617*sourceCanvas.width,first*sourceCanvas.height);
+  const placeWord=word('栄',.32*sourceCanvas.width,first*sourceCanvas.height);
+  const existingCard=word('3500',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
+  runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
+  const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
+  const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
+  const cash=local(.617,first),ticket=local(.686,first),card=local(.757,first),next=local(.617,first+step);
+  const make=(text,p)=>({text,confidence:95,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}});
+  const mockWorker={recognize:async canvas=>{
+    assert.ok(canvas.width>500&&canvas.height>1000,'payment strip must be enlarged for small printed digits');
+    return {data:{words:[make('0',cash),make('120',ticket),make('1180',card),make('1100',next)]}};
+  }};
+  const added=await runtime.enhanceDetailPaymentOcr(mockWorker,sourceCanvas,parsed);
+  assert.equal(added,4,'all focused numeric candidates should be retained');
+  const merged=runtime.getGeometry().words;
+  assert.equal(merged.length,6,'only focused payment cells are replaced while other page OCR words remain');
+  assert.ok(merged.includes(placeWord),'non-payment page OCR words must be preserved');
+  assert.ok(merged.includes(existingCard),'an unrecognized neighboring payment cell must keep its full-page OCR result');
+  assert.ok(!merged.includes(oldPayment),'low-resolution payment word in a recognized cell must be replaced');
+  const centers=merged.filter(w=>w.source==='focused_payment_crop').map(w=>({
+    x:((w.bbox.x0+w.bbox.x1)/2)/sourceCanvas.width,
+    y:((w.bbox.y0+w.bbox.y1)/2)/sourceCanvas.height
+  }));
+  assert.ok(Math.abs(centers[0].x-.617)<.003&&Math.abs(centers[0].y-first)<.003,'cash amount must map to its original cell');
+  assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
+  assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
+})().catch(error=>{console.error(error);process.exitCode=1;});
+// Actual 2026-11-27 row 5 is a real 100-yen discrepancy: printed 1,000 vs handwritten 900.
+{
+ const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:1000},{amountText:'900'});
+ assert.deepEqual(mismatch,{status:'mismatch',printed:1000,hand:900,label:'不一致（印字 1,000円／手書き 900円）'});
+ const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:1080},{amountText:'1,080'});
+ assert.equal(matched.status,'matched');
+ const pending=runtime.compareReportBatchFare({cash:1100,ticket:null,card:null},{amountText:'1100'});
+ assert.equal(pending.status,'pending','partial printed payment cells must not be treated as a confirmed fare');
+}
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
@@ -240,6 +288,9 @@ assert.match(html,/function renderReportBatchCombinedReview\(\)/);
 assert.match(html,/3枚まとめて読み取り結果を見る/);
 assert.match(html,/3枚まとめて確認済みにする/);
 assert.match(html,/paymentObservedCount/);
+assert.match(html,/印字・手書きの不一致/);
+assert.match(html,/一致しない行があります.*保存できません/);
+assert.match(html,/function compareReportBatchFare\(/);
 assert.ok(html.includes("if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test"),"batch date validation must use digit escapes");
 // Sales review must expose both printed components so a mismatch can be checked against the source form.
 assert.match(html,/uncollectedRevenue:'未収'/);
