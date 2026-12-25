@@ -1508,13 +1508,6 @@ function renderReportBatchCombinedReview(){
  const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d">'+label+control+'</label>';
  let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
-  const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
-  const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
-  const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
-  const allRead=observed.length===3,partial=observed.length>0&&!allRead;
-  const candidate=observed.reduce((n,v)=>n+Number(v),0);
-  const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
-  for(let no=1;no<=maxNo;no++){
    const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
    const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
    const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
@@ -1546,7 +1539,7 @@ function renderReportBatchCombinedReview(){
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
   '<section class="panel" style="margin-top:9px"><b>② 印字明細 ＋ ③ 手書き裏面（行番号で統合）</b>'+
-  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
+  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partiallyReadRows.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
    '<div class="report-batch-row-list" style="display:block;width:100%;min-width:0">'+rowsHtml+'</div></section>'+
   '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
