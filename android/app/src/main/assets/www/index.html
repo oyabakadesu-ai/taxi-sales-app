@@ -1371,6 +1371,42 @@ function reportBatchDocByType(type){
  const index=results.findIndex((item,i)=>(document.getElementById('reportBatchType'+i)?.value||item.type)===type);
  return index>=0?{index,item:results[index],data:parsed[index]}:null;
 }
+async function readHandwrittenRowsByCrop(item){
+ if(!reportPhotoUrl||!item?.file)return [];
+ let worker=null;const extra=[];
+ try{
+  const source=await makeOcrCanvas(reportPhotoUrl,'contrast');
+  worker=await createNativeMlKitWorker();
+  const targetW=Number(item.imageWidth)||source.width,targetH=Number(item.imageHeight)||source.height;
+  const left=Math.floor(source.width*.245),right=Math.ceil(source.width*.62);
+  const first=.1207,step=.02025;
+  for(let row=1;row<=24;row++){
+   const center=(first+(row-1)*step)*source.height;
+   const top=Math.max(0,Math.floor(center-step*.47*source.height));
+   const bottom=Math.min(source.height,Math.ceil(center+step*.47*source.height));
+   const crop=document.createElement('canvas'),scale=1.5;
+   crop.width=Math.max(1,Math.round((right-left)*scale));
+   crop.height=Math.max(1,Math.round((bottom-top)*scale));
+   const ctx=crop.getContext('2d',{willReadFrequently:true});
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+   ctx.drawImage(source,left,top,right-left,bottom-top,0,0,crop.width,crop.height);
+   const result=await worker.recognize(crop);
+   const words=result?.data?.words||[];
+   for(const w of words){
+    const b=w?.bbox;
+    if(!b||![b.x0,b.x1,b.y0,b.y1].every(Number.isFinite))continue;
+    const xScale=targetW/source.width,yScale=targetH/source.height;
+    extra.push({...w,bbox:{
+     x0:(left+b.x0/scale)*xScale,x1:(left+b.x1/scale)*xScale,
+     y0:(top+b.y0/scale)*yScale,y1:(top+b.y1/scale)*yScale
+    }});
+   }
+  }
+ }catch(error){console.warn('Handwritten row-crop OCR failed',error)}
+ finally{if(worker)try{await worker.terminate()}catch(error){console.warn('Handwritten OCR worker cleanup failed',error)}}
+ return extra;
+}
 async function openReportBatchCombinedReview(){
  const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
  const selected=results.map((item,i)=>({item,index:i,type:document.getElementById('reportBatchType'+i)?.value||item.type}));
@@ -1406,6 +1442,16 @@ async function openReportBatchCombinedReview(){
     if(coordinate.status!=='read')console.warn('Combined sales coordinate OCR incomplete',coordinate.status);
    }
    analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
+   if(type==='handwritten'){
+    if(panel)panel.textContent='手書き裏面を24行に分けて追加OCRしています…';
+    const extraWords=await readHandwrittenRowsByCrop(item);
+    if(extraWords.length){
+     currentOcrGeometryData=currentOcrGeometryData||{text:'',words:[]};
+     currentOcrGeometryData.words=[...(currentOcrGeometryData.words||[]),...extraWords];
+     if(ocrCandidateResults[0])ocrCandidateResults[0].data=currentOcrGeometryData;
+     analyzeDocumentText({allowEmptyHandwrittenReview:true});
+    }
+   }
    if(!currentDocumentData)throw new Error(item.name+' の解析結果を作成できませんでした。');
    currentDocumentData.date=currentDocumentData.date||item.date||'';
    parsed.push({index,data:JSON.parse(JSON.stringify(currentDocumentData))});
