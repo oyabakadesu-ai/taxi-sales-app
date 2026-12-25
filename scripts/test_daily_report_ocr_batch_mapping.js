@@ -160,6 +160,32 @@ for (const profile of ['compact','offset']) {
   }
  }
 
+// A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
+{
+  const W=1059,H=1536,words=[];
+  const add=(text,x,y,width=10)=>words.push(word(text,x*W,y*H,width,12));
+  const first=.118,step=.0283,cols=mapJson.detailProfiles.compact.columns;
+  for(const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','券'],['card','カード']])
+    add(label,(cols[key][0]+cols[key][1])/2,.07);
+  for(let i=0;i<4;i++){
+    const y=first+i*step;
+    add('06:'+String(i).padStart(2,'0'),.14,y); add('06:'+String(i+1).padStart(2,'0'),.18,y);
+    add('栄'+i,.32,y); add('名駅'+i,.45,y);
+    add('0',(cols.cash[0]+cols.cash[1])/2,y);
+    add('0',(cols.ticket[0]+cols.ticket[1])/2,y);
+    if(i===0){add('1',.758,y,7);add('800',.770,y,16);}
+    else if(i===1){add('1,',.758,y,9);add('900',.771,y,16);}
+    else if(i===2){add('1',.758,y,7);add('900',.770,y,16);}
+    else add('0',(cols.card[0]+cols.card[1])/2,y);
+  }
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'split-payment-token-edge',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.ok(parsed&&parsed.rows.length===4,'split-token fixture must retain four rows');
+  assert.equal(parsed.rows[0].card,1800,'a token beyond the column edge must join the leading digit');
+  assert.equal(parsed.rows[1].card,1900,'a split comma and trailing digits must remain one amount');
+  assert.equal(parsed.rows[2].card,1900,'split amount without comma must not be read as 1 yen');
+  assert.equal(parsed.rows[3].card,0,'neighboring empty-cell zero must remain zero');
+}
+
 // Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
 (async()=>{
   const sourceCanvas={width:1059,height:1536};
