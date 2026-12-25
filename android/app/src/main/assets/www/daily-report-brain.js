@@ -1,0 +1,203 @@
+(function(root){
+ 'use strict';
+ const STORAGE_KEY='tsubameDailyReportBrainLearningV1';
+ const TYPES=['sales','detail','handwritten'];
+ const now=()=>new Date().toISOString();
+ const text=value=>String(value==null?'':value).normalize('NFKC').replace(/[\\s　]+/g,' ').trim();
+ const validDate=value=>{
+  const valueText=String(value||'');
+  if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test(valueText))return '';
+  const date=new Date(valueText+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===valueText?valueText:'';
+ };
+ const amount=value=>{
+  if(value===null||value===undefined||value==='')return null;
+  const raw=text(value).replace(/[円¥￥,，]/g,'');
+  if(!/^\\d+$/.test(raw))return null;
+  const number=Number(raw);
+  return Number.isSafeInteger(number)&&number>=0?number:null;
+ };
+ const clone=value=>JSON.parse(JSON.stringify(value));
+ function classifyDocument(doc){
+  const explicit=TYPES.includes(doc&&doc.type)?doc.type:'';
+  if(explicit)return {type:explicit,score:1,evidence:['画面で選択された帳票種別']};
+  const raw=text(doc&&(doc.rawText||doc.text||doc.ocrText));
+  const evidence=[];
+  if(/給与対象営収|総営収|営業日報/.test(raw))evidence.push('営業日報の見出し・集計欄');
+  if(/乗車地|降車地/.test(raw)&&/現収/.test(raw)&&/チケット|カード|プリペイド/.test(raw))evidence.push('印字明細の列見出し');
+  if(/お迎え先|未収種別/.test(raw)&&/営業回数/.test(raw))evidence.push('手書き明細の列見出し');
+  if(evidence.length>1)return {type:'ambiguous',score:.5,evidence};
+  if(/給与対象営収|総営収|営業日報/.test(raw))return {type:'sales',score:.9,evidence};
+  if(/乗車地|降車地/.test(raw)&&/現収/.test(raw))return {type:'detail',score:.9,evidence};
+  if(/お迎え先|未収種別/.test(raw)&&/営業回数/.test(raw))return {type:'handwritten',score:.9,evidence};
+  return {type:'unknown',score:0,evidence:[]};
+ }
+ function rowsOf(doc){
+  if(Array.isArray(doc&&doc.rows))return doc.rows;
+  if(Array.isArray(doc&&doc.handwrittenRows))return doc.handwrittenRows;
+  return [];
+ }
+ function rowNo(row,index){const value=Number(row&&(row.rowNo??row.lineNo));return Number.isInteger(value)&&value>0?value:index+1;}
+ function handwrittenAmount(row){
+  if(!row||typeof row!=='object')return null;
+  const direct=amount(row.amount??row.fare??row.total);
+  if(direct!==null)return direct;
+  const candidates=Array.isArray(row.amountCandidates)?row.amountCandidates:(Array.isArray(row.amounts)?row.amounts:[]);
+  const unique=[...new Set(candidates.map(amount).filter(v=>v!==null))];
+  if(unique.length===1)return unique[0];
+  const raw=String(row.amountText||'');
+  const tokens=raw.match(/[0-9０-９][0-9０-９,，円¥￥]*/g)||[];
+  const values=[...new Set(tokens.map(amount).filter(v=>v!==null))];
+  return values.length===1?values[0]:null;
+ }
+ function printedAmount(row){
+  if(!row||typeof row!=='object')return {value:null,complete:false,observed:0};
+  if(row.isCancelled)return {value:null,complete:true,observed:0,cancelled:true};
+  const keys=['cash','ticket','card'];
+  const values=keys.map(key=>amount(row[key]));
+  const observed=values.filter(value=>value!==null).length;
+  if(observed!==3)return {value:null,complete:false,observed};
+  const total=values.reduce((sum,value)=>sum+value,0);
+  return {value:Number.isSafeInteger(total)?total:null,complete:true,observed};
+ }
+ function sequenceComparison(detail,hand){
+  const printed=rowsOf(detail),written=rowsOf(hand);
+  const left=new Map(printed.map((row,index)=>[rowNo(row,index),{row,amount:printedAmount(row)}]));
+  const right=new Map(written.map((row,index)=>[rowNo(row,index),{row,amount:handwrittenAmount(row)}]));
+  const keys=[...new Set([...left.keys(),...right.keys()])].sort((a,b)=>a-b);
+  const conflicts=[],matches=[],pending=[];
+  for(const key of keys){
+   const a=left.get(key),b=right.get(key);
+   if(!a||!b){pending.push({rowNo:key,reason:'行が片方にありません'});continue;}
+   if(a.row.isCancelled)continue;
+   if(a.amount.value===null||b.amount===null){pending.push({rowNo:key,printed:a.amount.value,handwritten:b.amount,reason:'金額未確認'});continue;}
+   if(a.amount.value===b.amount)matches.push({rowNo:key,amount:a.amount.value});
+   else conflicts.push({rowNo:key,printed:a.amount.value,handwritten:b.amount});
+  }
+  const compared=matches.length+conflicts.length;
+  return {matched:matches.length,compared,ratio:compared?matches.length/compared:0,matches,conflicts,pending,printedRows:printed.length,handwrittenRows:written.length};
+ }
+ function readLearningStore(storage){
+  try{
+   const parsed=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');
+   return parsed&&parsed.version===1&&Array.isArray(parsed.examples)?parsed:{version:1,revision:0,examples:[]};
+  }catch(error){return {version:1,revision:0,examples:[],readError:String(error&&error.message||error)};}
+ }
+ function writeLearningStore(storage,value){
+  try{if(!storage)return false;storage.setItem(STORAGE_KEY,JSON.stringify(value));return true;}catch(error){return false;}
+ }
+ function analyze(documents,options={}){
+  const docs=Array.isArray(documents)?documents.filter(doc=>doc&&typeof doc==='object'):[];
+  const classified=docs.map(doc=>({doc,classification:classifyDocument(doc)}));
+  const selected={},issues=[],evidence=[];
+  TYPES.forEach(type=>{
+   const matches=classified.filter(item=>(item.doc.type===type||item.classification.type===type));
+   selected[type]=matches.length===1?matches[0].doc:null;
+   if(matches.length!==1)issues.push({code:matches.length?'DUPLICATE_DOCUMENT':'MISSING_DOCUMENT',severity:'review',type,count:matches.length});
+   if(matches.length===1)evidence.push({type,source:'document',date:validDate(matches[0].doc.date||matches[0].doc.workDate),classification:matches[0].classification});
+  });
+  classified.filter(item=>!TYPES.includes(item.doc.type)&&!TYPES.includes(item.classification.type)).forEach(item=>issues.push({code:'DOCUMENT_TYPE_UNKNOWN',severity:'review',id:item.doc.id??null}));
+  const sales=selected.sales,detail=selected.detail,hand=selected.handwritten;
+  const dates={sales:validDate(sales&&(sales.date||sales.workDate)),detail:validDate(detail&&(detail.date||detail.workDate)),handwritten:validDate(hand&&(hand.date||hand.workDate))};
+  if(dates.sales&&dates.detail&&dates.sales!==dates.detail)issues.push({code:'WORK_DATE_CONFLICT',severity:'block',dates});
+  if(!dates.sales||!dates.detail)issues.push({code:'WORK_DATE_UNCONFIRMED',severity:'review',dates});
+  let comparison=null;
+  if(detail&&hand){
+   comparison=sequenceComparison(detail,hand);
+   if(comparison.conflicts.length)issues.push({code:'FARE_ROW_CONFLICT',severity:'block',rows:comparison.conflicts});
+   if(comparison.pending.length)issues.push({code:'FARE_ROW_PENDING',severity:'review',rows:comparison.pending});
+   if(comparison.compared<5||comparison.ratio<.8)issues.push({code:'FARE_PAIRING_WEAK',severity:'review',matched:comparison.matched,compared:comparison.compared,ratio:comparison.ratio});
+   if(!dates.handwritten&&dates.detail&&comparison.compared>=5&&comparison.ratio>=.8&&!comparison.conflicts.length){
+    dates.handwritten=dates.detail;
+    evidence.push({type:'handwritten',date:dates.detail,dateSource:'printed-detail amount pairing',matched:comparison.matched,compared:comparison.compared});
+   }
+   if(comparison.printedRows!==comparison.handwrittenRows)issues.push({code:'ROW_COUNT_DIFFERENCE',severity:'review',printed:comparison.printedRows,handwritten:comparison.handwrittenRows});
+  }
+  const anomalies=[];
+  if(detail){
+   rowsOf(detail).forEach((row,index)=>{
+    const read=printedAmount(row);
+    if(read.value!==null&&read.value>0&&read.value<10)anomalies.push({code:'SUSPICIOUS_SMALL_AMOUNT',rowNo:rowNo(row,index),value:read.value,action:'原本を再確認。自動修正しない'});
+   });
+  }
+  if(anomalies.length)issues.push({code:'SUSPICIOUS_AMOUNT',severity:'review',rows:anomalies});
+  let frontArithmetic=null;
+  if(sales){
+   const uncollected=amount(sales.uncollectedRevenue??sales.uncollected_revenue);
+   const cash=amount(sales.cashRevenue??sales.cash_revenue);
+   const total=amount(sales.totalRevenue??sales.total_revenue);
+   if(uncollected!==null&&cash!==null&&total!==null){
+    const calculated=uncollected+cash;
+    frontArithmetic={uncollected,cash,total,calculated,match:calculated===total};
+    if(!frontArithmetic.match)issues.push({code:'FRONT_REVENUE_ARITHMETIC_CONFLICT',severity:'block',...frontArithmetic});
+   }else issues.push({code:'FRONT_REVENUE_ARITHMETIC_PENDING',severity:'review'});
+  }
+  const blocked=issues.some(issue=>issue.severity==='block');
+  const review=issues.length>0;
+  const allDocs=TYPES.every(type=>!!selected[type]);
+  const allDates=!!dates.sales&&!!dates.detail&&dates.sales===dates.detail&&dates.handwritten===dates.detail;
+  const status=blocked?'conflict':allDocs&&allDates&&!review&&comparison&&comparison.compared>=5?'confirmed':'review';
+  return {
+   version:1,status,workDate:allDates?dates.sales:'',dates,documentCount:docs.length,
+   documentTypes:Object.fromEntries(TYPES.map(type=>[type,!!selected[type]])),
+   comparison,frontArithmetic,anomalies,issues,evidence,
+   decision:status==='confirmed'?'3枚の内容に重大な矛盾は見つかりません。':blocked?'矛盾があるため確定しません。':'未確認項目があります。原本で確認してください。',
+   autoCorrected:false
+  };
+ }
+ function learnCorrection(storage,input){
+  if(!input||input.confirmed!==true||input.saved!==true)return {saved:false,reason:'保存済みの手動確認データだけ学習できます'};
+  const field=text(input.field),observed=text(input.observed),corrected=text(input.corrected),layout=text(input.layout||'unknown');
+  if(!field||!observed||!corrected||observed===corrected)return {saved:false,reason:'学習できる修正内容がありません'};
+  const store=readLearningStore(storage),key=[field,layout,observed].join('|');
+  const found=store.examples.find(example=>example.key===key&&example.corrected===corrected);
+  if(found){found.count++;found.updatedAt=now();}
+  else store.examples.push({key,field,layout,observed,corrected,count:1,createdAt:now(),updatedAt:now()});
+  store.revision++;
+  return {saved:writeLearningStore(storage,store),revision:store.revision,exampleCount:store.examples.length};
+ }
+ function suggestCorrection(storage,input){
+  const field=text(input&&input.field),observed=text(input&&input.observed),layout=text(input&&input.layout||'unknown');
+  const store=readLearningStore(storage),key=[field,layout,observed].join('|');
+  const matches=store.examples.filter(example=>example.key===key).sort((a,b)=>b.count-a.count);
+  const total=matches.reduce((sum,example)=>sum+example.count,0),best=matches[0];
+  if(!best||best.count<3||best.count/Math.max(1,total)<.8)return {available:false,autoApply:false};
+  return {available:true,autoApply:false,candidate:best.corrected,confidence:best.count/total,support:best.count,reason:'過去の手動修正例に基づく候補。原本確認が必要'};
+ }
+ function learnFromConfirmedBatch(storage,originalDocs,correctedDocs,options={}){
+  if(options.confirmed!==true||options.saved!==true)return {saved:0,skipped:true};
+  const original=Array.isArray(originalDocs)?originalDocs:[],corrected=Array.isArray(correctedDocs)?correctedDocs:[];
+  let saved=0;
+  for(const type of TYPES){
+   const before=original.find(doc=>doc&&doc.type===type),after=corrected.find(doc=>doc&&doc.type===type);
+   if(!before||!after)continue;
+   if(type==='detail'){
+    const oldRows=rowsOf(before),newRows=rowsOf(after);
+    newRows.forEach((row,index)=>{
+     const old=oldRows.find((item,i)=>rowNo(item,i)===rowNo(row,index));if(!old)return;
+     for(const field of ['cash','ticket','card']){
+      const a=amount(old[field]),b=amount(row[field]);
+      if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field,layout:after.layout||'detail',observed:a,corrected:b});if(result.saved)saved++;}
+     }
+    });
+   }else if(type==='handwritten'){
+    const oldRows=rowsOf(before),newRows=rowsOf(after);
+    newRows.forEach((row,index)=>{
+     const old=oldRows.find((item,i)=>rowNo(item,i)===rowNo(row,index));if(!old)return;
+     const a=handwrittenAmount(old),b=handwrittenAmount(row);
+     if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field:'handwritten_amount',layout:after.layout||'handwritten',observed:a,corrected:b});if(result.saved)saved++;}
+    });
+   }
+  }
+  return {saved,skipped:false,stats:getLearningStats(storage)};
+ }
+ function getLearningStats(storage){
+  const store=readLearningStore(storage);
+  return {revision:store.revision,examples:store.examples.length,observations:store.examples.reduce((sum,item)=>sum+Number(item.count||0),0)};
+ }
+ root.TSUBAME_DAILY_REPORT_BRAIN=Object.freeze({
+  version:1,analyze,classifyDocument,sequenceComparison,printedAmount,handwrittenAmount,
+  learnCorrection,suggestCorrection,learnFromConfirmedBatch,getLearningStats,
+  storageKey:STORAGE_KEY
+ });
+})(typeof window!=='undefined'?window:globalThis);
