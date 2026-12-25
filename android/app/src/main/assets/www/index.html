@@ -1502,41 +1502,45 @@ function renderReportBatchCombinedReview(){
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
- const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:76px;padding:6px;box-sizing:border-box">';
- const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100px;padding:6px;box-sizing:border-box">';
- const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="min-width:92px;padding:6px"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
+ const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
+ const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d">'+label+control+'</label>';
  let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
-  const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
-  const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
-  const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
-  const allRead=observed.length===3,partial=observed.length>0&&!allRead;
-  const candidate=observed.reduce((n,v)=>n+Number(v),0);
-  const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
-  rowsHtml+='<tr>'+
-   '<td>'+no+'</td>'+
-   '<td>'+textInput('detail',no,'boardTime',d.boardTime)+'</td>'+
-   '<td>'+textInput('detail',no,'alightTime',d.alightTime)+'</td>'+
-   '<td>'+textInput('detail',no,'boardPlace',d.boardPlace)+'</td>'+
-   '<td>'+textInput('detail',no,'alightPlace',d.alightPlace)+'</td>'+
-   '<td>'+numInput('detail',no,'cash',d.cash)+'</td>'+
-   '<td>'+numInput('detail',no,'ticket',d.ticket)+'</td>'+
-   '<td>'+numInput('detail',no,'card',d.card)+'</td>'+
-   '<td>'+esc(fareLabel)+'</td>'+
-   '<td>'+textInput('handwritten',no,'amountText',h.amountText)+'</td>'+
-   '<td>'+providerSelect(no,h.dispatchProvider||'')+'</td>'+
-   '<td><span id="reportBatchFareCompare'+no+'">'+esc(comparison.label)+'</span></td></tr>';
- }
+   const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
+   const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
+   const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
+   const allRead=observed.length===3,partial=observed.length>0&&!allRead;
+   const candidate=observed.reduce((n,v)=>n+Number(v),0);
+   const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
+   rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:10px;padding:10px;margin:9px 0;background:#fff;min-width:0">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px"><b>No.'+no+'</b><strong id="reportBatchFareCompare'+no+'" style="font-size:13px;text-align:right">'+esc(comparison.label)+'</strong></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+    fieldCell('乗車時刻',textInput('detail',no,'boardTime',d.boardTime))+
+    fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
+    fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+
+    fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
+    '<div style="margin-top:9px;font-size:12px;font-weight:600">印字の支払欄</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:5px">'+
+    fieldCell('現収',numInput('detail',no,'cash',d.cash))+
+    fieldCell('券',numInput('detail',no,'ticket',d.ticket))+
+    fieldCell('カード',numInput('detail',no,'card',d.card))+'</div>'+
+    '<div style="margin-top:9px;font-size:12px">印字小計：<b>'+esc(fareLabel)+'</b></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+
+    fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
+    fieldCell('配車区分',providerSelect(no,h.dispatchProvider||''))+'</div></article>';
+  }
  const active=detailRows.filter(r=>!r.isCancelled);
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
- const partial=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
+ const partiallyReadRows=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>3枚まとめて読み取り結果</b><span class="muted">個別画面への切替なし</span></div>'+
   '<p class="muted">表面・印字明細・手書き裏面を同じ営業日の1画面にまとめています。未読欄は0円にせず空欄のままです。</p>'+
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
   '<section class="panel" style="margin-top:9px"><b>② 印字明細 ＋ ③ 手書き裏面（行番号で統合）</b>'+
-  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partial.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
-  '<div style="overflow-x:auto"><table style="min-width:1080px;width:100%;border-collapse:collapse"><thead><tr><th>行</th><th>乗車</th><th>降車</th><th>乗車地</th><th>降車地</th><th>現収</th><th>券</th><th>カード</th><th>印字小計</th><th>手書き金額</th><th>配車</th><th>照合</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div></section>'+
+  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partiallyReadRows.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
+   '<div class="report-batch-row-list" style="display:block;width:100%;min-width:0">'+rowsHtml+'</div></section>'+
   '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
 }
@@ -2900,7 +2904,7 @@ function buildDetailRowsFromGeometry(candidates){
  if(!source)return null;
  const W=Number(source.imageWidth),H=Number(source.imageHeight);
  const words=source.data.words.filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&Number(w.confidence??100)>=15)
-  .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
+  .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,x0Norm:w.bbox.x0/W,x1Norm:w.bbox.x1/W,y0Norm:w.bbox.y0/H,y1Norm:w.bbox.y1/H,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
  if(words.length<30)return null;
  const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio;
  // 列座標はOCR画像全体に対する正規化座標。tableLeftを再適用すると
@@ -3006,7 +3010,23 @@ function buildDetailRowsFromGeometry(candidates){
   rowsByNo[nearest].push(w);
  }
  const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim();
- const cell=(row,key)=>join(row.filter(w=>w.xNorm>=cols[key][0]&&w.xNorm<cols[key][1]));
+ const cell=(row,key)=>{
+  const [left,right]=cols[key];
+  const inside=row.filter(w=>w.xNorm>=left&&w.xNorm<right);
+  // ML Kit can split a printed amount at a column edge (for example "1" + "800").
+  // Keep a nearby numeric fragment only when it touches an in-cell token on the same row.
+  const edgeFragments=row.filter(w=>{
+   if(!/[0-9]/.test(w.text)||inside.includes(w))return false;
+   const nearEdge=(w.xNorm<left&&left-w.xNorm<=.012)||(w.xNorm>=right&&w.xNorm-right<=.012);
+   if(!nearEdge)return false;
+   return inside.some(base=>{
+    if(Math.abs((w.y0Norm+w.y1Norm-base.y0Norm-base.y1Norm)/2)>.006)return false;
+    const gap=Math.max(0,Math.max(w.x0Norm,base.x0Norm)-Math.min(w.x1Norm,base.x1Norm));
+    return gap<=.014;
+   });
+  });
+  return join(inside.concat(edgeFragments));
+ };
  const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
  const rows=[];
@@ -3091,14 +3111,32 @@ async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
   const x=(w.bbox.x0+w.bbox.x1)/2/W,y=(w.bbox.y0+w.bbox.y1)/2/H;
   const row=Math.round((y-first)/step);
   if(row<0||row>=rowCount||Math.abs(y-(first+row*step))>step*.56)return '';
-  const column=['cash','ticket','card'].find(key=>x>=cols[key][0]&&x<cols[key][1]);
-  return column?row+':'+column:'';
+  const x0=w.bbox.x0/W,x1=w.bbox.x1/W;
+  const column=['cash','ticket','card'].map(key=>({key,overlap:Math.max(0,Math.min(x1,cols[key][1])-Math.max(x0,cols[key][0]))}))
+   .sort((a,b)=>b.overlap-a.overlap)[0];
+  return column&&column.overlap>0?row+':'+column.key:'';
  };
- // 拡大OCRが認識できたセルだけを置き換え、認識できなかったセルの全ページOCR結果は残す。
- const replacedCells=new Set(mapped.map(cellKey).filter(Boolean));
  const original=Array.isArray(currentOcrGeometryData?.words)?currentOcrGeometryData.words:[];
- currentOcrGeometryData.words=original.filter(w=>!replacedCells.has(cellKey(w))).concat(mapped);
- return mapped.length;
+ const byCell=new Map();
+ for(const word of mapped){
+  const key=cellKey(word);if(!key)continue;
+  if(!byCell.has(key))byCell.set(key,[]);
+  byCell.get(key).push(word);
+ }
+ const digits=items=>normalizeOcrDigits(items.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text).join('')).replace(/[^0-9]/g,'');
+ const accepted=[];
+ for(const [key,items] of byCell){
+  const prior=original.filter(w=>cellKey(w)===key);
+  const priorDigits=digits(prior),cropDigits=digits(items);
+  if(!cropDigits)continue;
+  // A one-digit crop result must never erase a longer full-page amount (e.g. 1 replacing 1,800).
+  // Prefer the more complete numeric reading; manual review remains the final authority.
+  if(priorDigits.length>=2&&cropDigits.length<priorDigits.length)continue;
+  accepted.push(...items);
+ }
+ const replacedCells=new Set(accepted.map(cellKey).filter(Boolean));
+ currentOcrGeometryData.words=original.filter(w=>!replacedCells.has(cellKey(w))).concat(accepted);
+ return accepted.length;
 }
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
