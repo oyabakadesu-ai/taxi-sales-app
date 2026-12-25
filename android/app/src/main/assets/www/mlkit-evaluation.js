@@ -52,7 +52,7 @@
     const url=await dataUrl(file),base64=url.slice(url.indexOf(',')+1);
     if(base64.length>12000000)throw new Error('画像データがML Kitブリッジの上限を超えています。');
     const r=await nativeRead(base64);
-    results.push({documentType:kind,fileName:file.name,processedAt:new Date().toISOString(),imageWidth:r.imageWidth||null,imageHeight:r.imageHeight||null,text:r.text||'',words:Array.isArray(r.words)?r.words:[]});render();
+    results.push({documentType:kind,fileName:file.name,processedAt:new Date().toISOString(),imageWidth:r.imageWidth||null,imageHeight:r.imageHeight||null,text:r.text||'',words:Array.isArray(r.words)?r.words.map(w=>{const copy=Object.assign({},w);delete copy.confidence;return copy;}):[]});render();
    }
    status('完了：'+results.length+'枚を現行アプリと同じML Kitで読み取りました。結果は端末内メモリーにあります。');
   }catch(e){status('読み取り停止：'+(e&&e.message?e.message:String(e)));}
