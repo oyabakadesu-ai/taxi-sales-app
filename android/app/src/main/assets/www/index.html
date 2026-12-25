@@ -1502,9 +1502,9 @@ function renderReportBatchCombinedReview(){
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
- const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\\''+type+'\\','+no+',\\''+field+'\\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
- const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\\''+type+'\\','+no+',\\''+field+'\\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
- const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\\'handwritten\\','+no+',\\'dispatchProvider\\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
+ const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
+ const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
  const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d">'+label+control+'</label>';
  let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
