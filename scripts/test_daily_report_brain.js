@@ -23,7 +23,7 @@ assert.equal(matching.status,'confirmed','matching, complete documents with vali
 const partial=brain.printedAmount({cash:100,ticket:null,card:null});
 assert.equal(partial.value,null,'blank payment columns must not become zero');
 assert.equal(partial.complete,false,'partial payment rows must stay pending');
-const small=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:0,ticket:0,card:1}]},{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'1'}]}]);
+const small=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:1,ticket:0,card:0}]},{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'1'}]}]);
 assert.ok(small.issues.some(issue=>issue.code==='SUSPICIOUS_AMOUNT'),'one-yen reads must be flagged for review');
 assert.equal(small.autoCorrected,false,'suspicious values must not be auto-corrected');
 const memory={value:null,getItem(){return this.value},setItem(_key,value){this.value=value}};
