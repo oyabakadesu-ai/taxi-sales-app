@@ -119,6 +119,41 @@ for (const profile of ['compact','offset']) {
   for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[1000+i*100,0,0,1000+i*100],`printed amount row ${i+1}`);
 }
 
+
+ // 2026-11-27 actual photo: measured payment column centers are 0.617, 0.686, 0.757.
+ // Blank payment cells remain null; only observed printed values contribute to a partial candidate.
+ {
+  const W=1059,H=1536,words=[];
+  const add=(text,x,y)=>words.push(word(text,x*W,y*H,18,12));
+  const first=.118,step=.0283;
+  const cash=[0,0,0,0,0,0,1100,0,0,0,0,0,0,1900,700,0,0,0,80,1100,0,1000,0,0];
+  const ticket=[0,0,120,0,0,0,null,1600,1900,0,0,0,800,null,null,0,0,1700,1000,null,2250,null,0,10130];
+  const card=[2500,2100,1180,900,1000,800,null,0,0,1500,1400,2200,0,null,null,1800,1900,0,0,null,0,null,3500,0];
+  for(let i=0;i<24;i++){
+   const y=first+i*step;
+   add('06:'+String(i).padStart(2,'0'),.133,y);
+   add('06:'+String(i+1).padStart(2,'0'),.170,y);
+   add('0:12',.215,y);
+   add('栄'+i,.320,y); add('名駅'+i,.445,y);
+   if(cash[i]!==null)add(String(cash[i]),.617,y);
+   if(ticket[i]!==null)add(String(ticket[i]),.686,y);
+   if(card[i]!==null)add(String(card[i]),.757,y);
+  }
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo-measured',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.ok(parsed,'actual-photo geometry should parse');
+  assert.equal(parsed.layout,'compact');
+  assert.equal(parsed.rows.length,24);
+  for(let i=0;i<24;i++){
+   assert.equal(parsed.rows[i].cash,cash[i],'actual photo cash row '+(i+1));
+   assert.equal(parsed.rows[i].ticket,ticket[i],'actual photo ticket row '+(i+1));
+   assert.equal(parsed.rows[i].card,card[i],'actual photo card row '+(i+1));
+   const values=[cash[i],ticket[i],card[i]].filter(v=>v!==null);
+   assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
+   assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
+   assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
+  }
+ }
+
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
@@ -192,6 +227,12 @@ assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
 assert.match(html,/select\.value=\['sales','detail','handwritten'\]\.includes\(r\.type\)\?r\.type:''/);
 assert.match(html,/parsed\.totalRevenueReadNote=summary\.totalRevenueReadNote/);
+assert.match(html,/function openReportBatchCombinedReview\(\)/);
+assert.match(html,/function renderReportBatchCombinedReview\(\)/);
+assert.match(html,/3枚まとめて読み取り結果を見る/);
+assert.match(html,/3枚まとめて確認済みにする/);
+assert.match(html,/paymentObservedCount/);
+assert.match(html,/if\(!\/\^20\\d\{2\}-\\d\{2\}-\\d\{2\}\$/.test\(String\(sales\.date/);
 // Sales review must expose both printed components so a mismatch can be checked against the source form.
 assert.match(html,/uncollectedRevenue:'未収'/);
 assert.match(html,/cashRevenue:'現収'/);
