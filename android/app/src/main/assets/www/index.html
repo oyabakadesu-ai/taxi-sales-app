@@ -1540,7 +1540,7 @@ function renderReportBatchCombinedReview(){
   }
  const active=detailRows.filter(r=>!r.isCancelled);
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
- const partial=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
+ const partiallyReadRows=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>3枚まとめて読み取り結果</b><span class="muted">個別画面への切替なし</span></div>'+
   '<p class="muted">表面・印字明細・手書き裏面を同じ営業日の1画面にまとめています。未読欄は0円にせず空欄のままです。</p>'+
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
@@ -2911,7 +2911,7 @@ function buildDetailRowsFromGeometry(candidates){
  if(!source)return null;
  const W=Number(source.imageWidth),H=Number(source.imageHeight);
  const words=source.data.words.filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite)&&w.bbox.x1>w.bbox.x0&&w.bbox.y1>w.bbox.y0&&Number(w.confidence??100)>=15)
-  .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
+  .map(w=>({text:normalizeOcrDigits(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2,y:(w.bbox.y0+w.bbox.y1)/2,x0Norm:w.bbox.x0/W,x1Norm:w.bbox.x1/W,y0Norm:w.bbox.y0/H,y1Norm:w.bbox.y1/H,h:w.bbox.y1-w.bbox.y0,confidence:Number(w.confidence??0)})).filter(w=>w.text);
  if(words.length<30)return null;
  const nominalFirst=currentOcrDetailFirstRowCenterRatio,nominalStep=currentOcrDetailRowStepRatio;
  // 列座標はOCR画像全体に対する正規化座標。tableLeftを再適用すると
@@ -3017,7 +3017,23 @@ function buildDetailRowsFromGeometry(candidates){
   rowsByNo[nearest].push(w);
  }
  const join=arr=>arr.sort((a,b)=>a.x-b.x).map(w=>w.text).join(' ').trim();
- const cell=(row,key)=>join(row.filter(w=>w.xNorm>=cols[key][0]&&w.xNorm<cols[key][1]));
+ const cell=(row,key)=>{
+  const [left,right]=cols[key];
+  const inside=row.filter(w=>w.xNorm>=left&&w.xNorm<right);
+  // ML Kit can split a printed amount at a column edge (for example "1" + "800").
+  // Keep a nearby numeric fragment only when it touches an in-cell token on the same row.
+  const edgeFragments=row.filter(w=>{
+   if(!/[0-9]/.test(w.text)||inside.includes(w))return false;
+   const nearEdge=(w.xNorm<left&&left-w.xNorm<=.012)||(w.xNorm>=right&&w.xNorm-right<=.012);
+   if(!nearEdge)return false;
+   return inside.some(base=>{
+    if(Math.abs((w.y0Norm+w.y1Norm-base.y0Norm-base.y1Norm)/2)>.006)return false;
+    const gap=Math.max(0,Math.max(w.x0Norm,base.x0Norm)-Math.min(w.x1Norm,base.x1Norm));
+    return gap<=.014;
+   });
+  });
+  return join(inside.concat(edgeFragments));
+ };
  const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
  const rows=[];
