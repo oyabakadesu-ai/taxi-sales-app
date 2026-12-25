@@ -1,0 +1,151 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const htmlPath = process.env.TSUBAME_HTML || path.join(__dirname, '../android/app/src/main/assets/www/index.html');
+const mapPath = process.env.TSUBAME_MAP || path.join(__dirname, '../android/app/src/main/assets/www/ocr-coordinate-map.js');
+const html = fs.readFileSync(htmlPath, 'utf8');
+const mapJson = JSON.parse(fs.readFileSync(path.join(path.dirname(mapPath), 'ocr-coordinate-map.v1.json'), 'utf8'));
+
+function extractFunction(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `missing function ${name}`);
+  let brace = source.indexOf('{', start), depth = 0, quote = null, escaped = false;
+  for (let i = brace; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error(`unterminated function ${name}`);
+}
+
+const normalize = extractFunction(html, 'normalizeOcrDigits');
+const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
+const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
+const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
+const salesParser = extractFunction(html, 'extractSalesSummary');
+
+const runtime = new Function(`
+  const window = { TSUBAME_OCR_COORDINATE_MAP: ${JSON.stringify(mapJson)} };
+  let currentOcrDetailFirstRowCenterRatio=.0788;
+  let currentOcrDetailRowStepRatio=.03155;
+  let currentOcrDetailTableLeftRatio=.003;
+  let currentOcrDetailLayoutProfile='compact';
+  let currentOcrCoordinateValues={};
+  const extractIndexCountsUnderHeaders=()=>({operatingCount:null,dispatch:null});
+  const extractIndexCountsByGeometry=()=>({operatingCount:null,dispatch:null});
+  const extractIndexCountsFromText=()=>({operatingCount:null,dispatch:null});
+  const extractIndexCountsByStartEnd=()=>({operatingCount:null,dispatch:null});
+  const extractAmountNearLabel=()=>null;
+  ${normalize}
+  ${totalHelper}
+  ${salesParser}
+  ${detailParser}
+  ${handwrittenParser}
+  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;} };
+`)();
+
+function word(text, x, y, width=18, height=12) {
+  return {text, confidence:96, bbox:{x0:x-width/2,x1:x+width/2,y0:y-height/2,y1:y+height/2}};
+}
+function makeDetailFixture(profileName) {
+  const profile = mapJson.detailProfiles[profileName];
+  const W=1000,H=1500, cols=profile.columns, words=[];
+  const add=(text, xNorm, yNorm)=>words.push(word(text,xNorm*W,yNorm*H));
+  const first=profile.row.firstCenter, step=profile.row.rowStep;
+  // header + three data rows, enough words to pass parser's geometry minimum.
+  for (const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','券'],['card','カード']]) {
+    const c=cols[key]; add(label,(c[0]+c[1])/2,.055);
+  }
+  for(let i=0;i<24;i++){
+    const y=first+i*step;
+    const center=k=>(cols[k][0]+cols[k][1])/2;
+    add('06:'+String(i).padStart(2,'0'),center('boardTime'),y);
+    add('06:'+String(i+1).padStart(2,'0'),center('alightTime'),y);
+    add('0:12',center('duration'),y);
+    add('迎',center('dispatchMark'),y);
+    add('栄'+i,center('boardPlace'),y);
+    add('名駅'+i,center('alightPlace'),y);
+    add('2.5',center('distance'),y);
+    add(String(700+i*100),center('cash'),y);
+    add('0',center('ticket'),y);
+    add('0',center('card'),y);
+  }
+  return {width:W,height:H,words};
+}
+
+// Both supported layouts must read the three payment columns from their own coordinates.
+for (const profile of ['compact','offset']) {
+  const fixture=makeDetailFixture(profile);
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:profile,imageWidth:fixture.width,imageHeight:fixture.height,data:{words:fixture.words}}]);
+  assert.ok(parsed, `${profile}: parser should return rows`);
+  assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
+  assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
+  assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[700,0,0,700],`${profile}: payment columns must stay distinct`);
+  assert.equal(parsed.rows[0].boardPlace,'栄0');
+  assert.equal(parsed.rows[0].alightPlace,'名駅0');
+  for(let i=0;i<24;i++){
+    assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[700+i*100,0,0,700+i*100],`${profile}: payment row ${i+1}`);
+    assert.equal(parsed.rows[i].boardPlace,'栄'+i,`${profile}: boarding place row ${i+1}`);
+    assert.equal(parsed.rows[i].alightPlace,'名駅'+i,`${profile}: alighting place row ${i+1}`);
+  }
+}
+
+// Sales front: direct printed total is used only as a candidate; disagreements remain blank.
+runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+let summary=runtime.extractSalesSummary([],null);
+assert.equal(summary.totalRevenue,40410);
+assert.equal(summary.totalRevenueConflict,false);
+assert.equal(summary.sales,36800);
+runtime.setCoordinates({total_revenue:40411,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+summary=runtime.extractSalesSummary([],null);
+assert.equal(summary.totalRevenue,null);
+assert.equal(summary.totalRevenueConflict,true);
+runtime.setCoordinates({total_revenue:40410,salary_revenue:36800});
+summary=runtime.extractSalesSummary([],null);
+assert.equal(summary.totalRevenue,40410);
+assert.match(summary.totalRevenueReadNote,/照合は未完了/);
+
+// Handwritten back: row number, amount, and provider must remain on the same row.
+const W=1000,H=1000, words=[];
+const add=(t,x,y)=>words.push(word(t,x*W,y*H,16,12));
+// Printed provider headings above the first ride row.
+add('つばめ',.68,.095); add('Uber',.76,.095); add('GO',.84,.095); add('DiDi',.90,.095); add('S.RIDE',.96,.095);
+const first=.126,step=.01938;
+add('1200',.50,first); add('✓',.68,first);
+add('800',.50,first+step); add('U',.76,first+step);
+add('900',.50,first+2*step); add('GO',.84,first+2*step);
+add('✓',.90,first+3*step); // provider-only row must not be discarded because its amount is blank.
+add('700',.50,first+4*step); add('S',.96,first+4*step);
+add('600',.50,first+5*step); add('U',.76,first+5*step); add('GO',.84,first+5*step); // ambiguous row stays unassigned.
+const handData={words};
+const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
+const byNo=new Map(hand.map(x=>[x.rowNo,x]));
+assert.equal(byNo.get(1)?.dispatchProvider,'つばめ');
+assert.equal(byNo.get(2)?.dispatchProvider,'Uber');
+assert.equal(byNo.get(3)?.dispatchProvider,'GO');
+assert.equal(byNo.get(4)?.dispatchProvider,'DiDi');
+assert.equal(byNo.get(4)?.amountText,'');
+assert.equal(byNo.get(5)?.dispatchProvider,'S.RIDE');
+assert.equal(byNo.get(6)?.dispatchProvider,'');
+assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
+assert.equal(byNo.get(1)?.amountText,'1200');
+const noHeaderWords=[word('500',500,126),word('U',760,126)];
+const noHeaderData={words:noHeaderWords};
+const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
+assert.equal(noHeader[0]?.dispatchProvider,'','short provider codes without a matching printed header must remain unconfirmed');
+
+// Batch review must execute fixed-coordinate OCR before parsing the sales form.
+assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
+assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
+assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
+assert.match(html,/select\.value=\['sales','detail','handwritten'\]\.includes\(r\.type\)\?r\.type:''/);
+assert.match(html,/parsed\.totalRevenueReadNote=summary\.totalRevenueReadNote/);
+console.log('Daily report batch OCR mapping tests passed: compact/offset payments, front totals, row-level dispatch, batch coordinate OCR, and type selection.');
