@@ -29,11 +29,14 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
 const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
+const paymentEnhancer = extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
 
 const runtime = new Function(`
   const window = { TSUBAME_OCR_COORDINATE_MAP: ${JSON.stringify(mapJson)} };
+  let currentOcrGeometryData=null;
+  const document={createElement(){return {width:0,height:0,getContext(){return {imageSmoothingEnabled:false,imageSmoothingQuality:'',drawImage(){}};}};}};
   let currentOcrDetailFirstRowCenterRatio=.0788;
   let currentOcrDetailRowStepRatio=.03155;
   let currentOcrDetailTableLeftRatio=.003;
@@ -49,7 +52,8 @@ const runtime = new Function(`
   ${salesParser}
   ${detailParser}
   ${handwrittenParser}
-  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;} };
+  ${paymentEnhancer}
+  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
 
 function word(text, x, y, width=18, height=12) {
@@ -154,6 +158,38 @@ for (const profile of ['compact','offset']) {
   }
  }
 
+// Focused payment crop maps enlarged ML Kit word boxes back to the original page coordinates.
+{
+  const sourceCanvas={width:1059,height:1536};
+  const first=.118,step=.0283;
+  const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
+  const parsed={gridFirstRatio:first,gridStepRatio:step,rows};
+  const oldPayment=word('old',.617*sourceCanvas.width,first*sourceCanvas.height);
+  const placeWord=word('栄',.32*sourceCanvas.width,first*sourceCanvas.height);
+  runtime.setGeometry({words:[oldPayment,placeWord]});
+  const scale=2.4,left=Math.floor(sourceCanvas.width*.56),top=Math.floor((first-step*.56)*sourceCanvas.height);
+  const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
+  const cash=local(.617,first),ticket=local(.686,first),card=local(.757,first),next=local(.617,first+step);
+  const make=(text,p)=>({text,confidence:95,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}});
+  const mockWorker={recognize:async canvas=>{
+    assert.ok(canvas.width>500&&canvas.height>1000,'payment strip must be enlarged for small printed digits');
+    return {data:{words:[make('0',cash),make('120',ticket),make('1180',card),make('1100',next)]}};
+  }};
+  const added=await runtime.enhanceDetailPaymentOcr(mockWorker,sourceCanvas,parsed);
+  assert.equal(added,4,'all focused numeric candidates should be retained');
+  const merged=runtime.getGeometry().words;
+  assert.equal(merged.length,5,'old payment-region words replaced while non-payment OCR words remain');
+  assert.ok(merged.includes(placeWord),'non-payment page OCR words must be preserved');
+  assert.ok(!merged.includes(oldPayment),'low-resolution payment word must be replaced');
+  const centers=merged.filter(w=>w.source==='focused_payment_crop').map(w=>({
+    x:((w.bbox.x0+w.bbox.x1)/2)/sourceCanvas.width,
+    y:((w.bbox.y0+w.bbox.y1)/2)/sourceCanvas.height
+  }));
+  assert.ok(Math.abs(centers[0].x-.617)<.003&&Math.abs(centers[0].y-first)<.003,'cash amount must map to its original cell');
+  assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
+  assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
+}
+ 
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
 runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
 let summary=runtime.extractSalesSummary([],null);
