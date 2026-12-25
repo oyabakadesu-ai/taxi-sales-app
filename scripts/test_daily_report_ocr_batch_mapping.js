@@ -232,7 +232,7 @@ assert.match(html,/function renderReportBatchCombinedReview\(\)/);
 assert.match(html,/3枚まとめて読み取り結果を見る/);
 assert.match(html,/3枚まとめて確認済みにする/);
 assert.match(html,/paymentObservedCount/);
-assert.match(html,/if\(!\/\^20\\d\{2\}-\\d\{2\}-\\d\{2\}\$/.test\(String\(sales\.date/);
+assert.ok(html.includes("if(!/^20\\d{2}-\\d{2}-\\d{2}$/.test"),"batch date validation must use digit escapes");
 // Sales review must expose both printed components so a mismatch can be checked against the source form.
 assert.match(html,/uncollectedRevenue:'未収'/);
 assert.match(html,/cashRevenue:'現収'/);
