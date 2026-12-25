@@ -196,9 +196,14 @@ for (const profile of ['compact','offset']) {
   const left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02));
   const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=2.4;
   const p={x:(.757*sourceCanvas.width-left)*scale,y:(first*sourceCanvas.height-top)*scale};
-  const mock={recognize:async()=>({data:{words:[{text:'1',confidence:98,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}}]}})};
+  const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
+  const make=(text,q)=>({text,confidence:98,bbox:{x0:q.x-5,x1:q.x+5,y0:q.y-6,y1:q.y+6}});
+  const cash=local(.617,first),ticket=local(.686,first),nextCard=local(.757,first+step);
+  const mock={recognize:async()=>({data:{words:[
+    make('1',p),make('0',cash),make('0',ticket),make('1900',nextCard)
+  ]}})};
   const accepted=await runtime.enhanceDetailPaymentOcr(mock,sourceCanvas,parsed);
-  assert.equal(accepted,0,'one-digit crop must be rejected when a longer full-page amount exists');
+  assert.equal(accepted,3,'three complete neighboring crop cells should be accepted while the partial cell is rejected');
   assert.ok(runtime.getGeometry().words.includes(prior),'full-page 1,800 must be preserved against a partial crop result');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
