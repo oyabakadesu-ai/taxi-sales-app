@@ -3118,14 +3118,32 @@ async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
   const x=(w.bbox.x0+w.bbox.x1)/2/W,y=(w.bbox.y0+w.bbox.y1)/2/H;
   const row=Math.round((y-first)/step);
   if(row<0||row>=rowCount||Math.abs(y-(first+row*step))>step*.56)return '';
-  const column=['cash','ticket','card'].find(key=>x>=cols[key][0]&&x<cols[key][1]);
-  return column?row+':'+column:'';
+  const x0=w.bbox.x0/W,x1=w.bbox.x1/W;
+  const column=['cash','ticket','card'].map(key=>({key,overlap:Math.max(0,Math.min(x1,cols[key][1])-Math.max(x0,cols[key][0]))}))
+   .sort((a,b)=>b.overlap-a.overlap)[0];
+  return column&&column.overlap>0?row+':'+column.key:'';
  };
- // 拡大OCRが認識できたセルだけを置き換え、認識できなかったセルの全ページOCR結果は残す。
- const replacedCells=new Set(mapped.map(cellKey).filter(Boolean));
  const original=Array.isArray(currentOcrGeometryData?.words)?currentOcrGeometryData.words:[];
- currentOcrGeometryData.words=original.filter(w=>!replacedCells.has(cellKey(w))).concat(mapped);
- return mapped.length;
+ const byCell=new Map();
+ for(const word of mapped){
+  const key=cellKey(word);if(!key)continue;
+  if(!byCell.has(key))byCell.set(key,[]);
+  byCell.get(key).push(word);
+ }
+ const digits=items=>normalizeOcrDigits(items.slice().sort((a,b)=>a.bbox.x0-b.bbox.x0).map(w=>w.text).join('')).replace(/[^0-9]/g,'');
+ const accepted=[];
+ for(const [key,items] of byCell){
+  const prior=original.filter(w=>cellKey(w)===key);
+  const priorDigits=digits(prior),cropDigits=digits(items);
+  if(!cropDigits)continue;
+  // A one-digit crop result must never erase a longer full-page amount (e.g. 1 replacing 1,800).
+  // Prefer the more complete numeric reading; manual review remains the final authority.
+  if(priorDigits.length>=2&&cropDigits.length<priorDigits.length)continue;
+  accepted.push(...items);
+ }
+ const replacedCells=new Set(accepted.map(cellKey).filter(Boolean));
+ currentOcrGeometryData.words=original.filter(w=>!replacedCells.has(cellKey(w))).concat(accepted);
+ return accepted.length;
 }
 function assistantReviewDetailOcr(parsed){
  const candidates=Array.isArray(ocrCandidateResults)?ocrCandidateResults:[];
