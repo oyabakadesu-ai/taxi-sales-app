@@ -1792,12 +1792,13 @@ async function saveReviewedReportBatch(){
    if(!ok)throw new Error(entry.item.name+' の保存に失敗しました。');
    saved++;entry.item.saved=true;
   }
+  let learningNote='';
   const brain=window.TSUBAME_DAILY_REPORT_BRAIN;
   if(brain&&typeof brain.learnFromConfirmedBatch==='function'){
    const learned=brain.learnFromConfirmedBatch(window.localStorage,window.reportBatchOriginalParsedDocuments||[],window.reportBatchParsedDocuments||[],{confirmed:true,saved:saved===3});
-   if(status&&learned.saved>0)status.textContent+=' 修正例'+learned.saved+'件を端末内の学習メモリに保存しました。';
+   if(learned.saved>0)learningNote=' 修正例'+learned.saved+'件を端末内の学習メモリに保存しました。';
   }
-  if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。';
+  if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。'+learningNote;
   if(button)button.textContent='保存済み';
   button?.setAttribute('disabled','disabled');
   const finalPanel=document.getElementById('reportBatchFinalSave');
