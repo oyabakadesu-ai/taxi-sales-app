@@ -100,6 +100,8 @@ jobs:
           node --check android/app/src/main/assets/www/time-location-advisor.js
           node --check android/app/src/main/assets/www/event-diagnostics.js
           node --check android/app/src/main/assets/www/information-reading-core.js
+          node --check android/app/src/main/assets/www/daily-report-brain.js
+          node scripts/test_daily_report_brain.js
           node scripts/test_information_reader_v2.js
           node scripts/test_phone_migration_backup.js
           node scripts/test_monthly_goals.js
@@ -193,11 +195,11 @@ jobs:
               raise SystemExit("Total revenue calculation helper missing")
           test = match.group(0) + r"""
           const assert = require('assert');
-          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, 7700), 40410);
-          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(0, 7700), 7700);
-          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(null, 7700), null);
-          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(32710, null), null);
-          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(undefined, 7700), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(7500, 5000), 12500);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(0, 5000), 5000);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(null, 5000), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(7500, null), null);
+          assert.strictEqual(calculateTotalRevenueFromCashAndUncollected(undefined, 5000), null);
           console.log('Uncollected + cash revenue tests passed');
           """
           with tempfile.NamedTemporaryFile("w", suffix=".cjs", encoding="utf-8") as f:
@@ -258,15 +260,15 @@ jobs:
               raise SystemExit("Sales OCR coverage helper was not found")
           sales_helper = source[helper_start:helper_end]
           completion_test = r"""
-          if(!hasEnoughSalesOcrCoverage(true,"05:44","16:21",78,3))
+          if(!hasEnoughSalesOcrCoverage(true,"06:00","15:00",78,3))
             throw new Error("Clear printed fields should finish OCR without manual dispatch count");
-          if(hasEnoughSalesOcrCoverage(false,"05:44","16:21",78,4))
+          if(hasEnoughSalesOcrCoverage(false,"06:00","15:00",78,4))
             throw new Error("Missing date must not pass OCR coverage");
-          if(hasEnoughSalesOcrCoverage(true,"","16:21",78,4))
+          if(hasEnoughSalesOcrCoverage(true,"","15:00",78,4))
             throw new Error("Missing start time must not pass OCR coverage");
-          if(hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,2))
+          if(hasEnoughSalesOcrCoverage(true,"06:00","15:00",0,2))
             throw new Error("Insufficient heading coverage must trigger fallback");
-          if(!hasEnoughSalesOcrCoverage(true,"05:44","16:21",0,3))
+          if(!hasEnoughSalesOcrCoverage(true,"06:00","15:00",0,3))
             throw new Error("Required printed fields must not depend on unavailable ML Kit confidence");
           console.log("Sales OCR coverage tests passed: handwritten dispatch is not a fallback prerequisite");
           """
@@ -305,72 +307,66 @@ jobs:
           for(let i=1;i<=3;i++){
             const y=118+(i-1)*47.3;
             add(String(i),75,y); add("06:0"+(i-1),150,y); add("06:0"+i,190,y);
-            add("中区栄"+i,340,y); add("中区名駅"+i,470,y);
+            add("地点A"+i,340,y); add("地点B"+i,470,y);
             add(String(700*i),620,y); add("0",675,y); add("0",735,y); add("現金",840,y);
           }
           const parsed=buildDetailRowsFromGeometry([{score:100,label:"test",imageWidth:W,imageHeight:H,data:{words}}]);
           if(!parsed || parsed.rows.length!==3) throw new Error("Expected three parsed detail rows");
           const row=parsed.rows[0];
           if(row.boardTime!=="06:00"||row.alightTime!=="06:01") throw new Error("Time columns were not separated: "+JSON.stringify(row));
-          if(row.boardPlace!=="中区栄1"||row.alightPlace!=="中区名駅1") throw new Error("Place columns were not separated: "+JSON.stringify(row));
+          if(row.boardPlace!=="地点A1"||row.alightPlace!=="地点B1") throw new Error("Place columns were not separated: "+JSON.stringify(row));
           if(row.cash!==700||row.ticket!==0||row.card!==0||row.fare!==700) throw new Error("Payment columns or fare total incorrect: "+JSON.stringify(row));
           if(row.paymentMethod!=="現金") throw new Error("Payment method column missing: "+JSON.stringify(row));
           console.log("Detail geometry parser synthetic tests passed");
-          // 2026-11-27 actual printed form regression: all 24 trip rows must retain order.
-          const expectedTimes=[
-            ["05:59","06:11"],["06:34","06:45"],["06:53","07:00"],["07:12","07:20"],
-            ["07:50","07:56"],["08:08","08:13"],["08:24","08:29"],["08:33","08:43"],
-            ["08:47","08:59"],["09:22","09:31"],["09:44","09:55"],["10:04","10:16"],
-            ["10:33","10:36"],["10:42","10:54"],["11:25","11:28"],["11:37","11:47"],
-            ["12:09","12:17"],["12:25","12:36"],["13:25","13:36"],["13:40","13:45"],
-            ["13:53","14:08"],["14:25","14:31"],["14:42","15:06"],["15:31","16:00"]
-          ];
+          // Synthetic 24-row regression fixture. No real trip times, places, or fares are stored in CI.
+          const formatTime = total => String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");
+          const expectedTimes=Array.from({length:24},(_,i)=>[formatTime(420+i*5),formatTime(422+i*5)]);
           const sampleWords=[];
           const addSample=(text,x,y)=>sampleWords.push({text,confidence:96,bbox:{x0:x-12,x1:x+12,y0:y-9,y1:y+9}});
           const expectedPayments=[
-            [0,0,2500],[0,0,2100],[0,120,1180],[0,0,900],[0,0,1000],[0,0,800],
-            [1100,null,null],[0,1600,0],[0,1900,0],[0,0,1500],[0,0,1400],[0,0,2200],
-            [0,800,0],[1900,null,null],[700,null,null],[0,0,1800],[0,0,1900],[0,1700,0],
-            [80,1000,0],[1100,null,null],[0,2250,0],[1000,null,null],[0,0,3500],[0,10130,0]
+            [0,0,101],[0,0,202],[0,103,200],[0,0,404],[0,0,505],[0,0,606],
+            [707,null,null],[0,1608,0],[0,1909,0],[0,0,1503],[0,0,1404],[0,0,2202],
+            [0,809,0],[1404,null,null],[705,null,null],[0,0,1806],[0,0,1907],[0,1707,0],
+            [80,1009,0],[1100,null,null],[0,2257,0],[1000,null,null],[0,0,3503],[0,10101,0]
           ];
           expectedTimes.forEach((times,i)=>{
             const y=(.111+i*.0282)*H;
-            // 実OCRで起きる「05」「:」「59」の分割を再現し、行アンカーと時刻欄の復元を検証。
             const splitTime=(value,base)=>{const m=value.match(/^(\d{2}):(\d{2})$/);if(!m)throw new Error("Invalid fixture time "+value);addSample(m[1],base-12,y);addSample(":",base,y);addSample(m[2],base+11,y);};
             splitTime(times[0],145); splitTime(times[1],185);
-            addSample("0:12",225,y); // 営業時間欄。乗車・降車時刻へ混入しないことを検証
-            addSample("中区栄"+(i+1),340,y); addSample("中区名駅"+(i+1),470,y);
+            addSample("00:02",225,y);
+            addSample("場所A"+(i+1),340,y); addSample("場所B"+(i+1),470,y);
             addSample("2.5",560,y);
             addSample(String(expectedPayments[i][0]),620,y);
             addSample(String(expectedPayments[i][1]),675,y);
             addSample(String(expectedPayments[i][2]),735,y);
           });
-          const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"2026-11-27 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
-          if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("2026-11-27 regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
+          const sampleParsed=buildDetailRowsFromGeometry([{score:100,label:"synthetic 24-row regression",imageWidth:W,imageHeight:H,data:{words:sampleWords}}]);
+          if(!sampleParsed||sampleParsed.rows.length!==24) throw new Error("Synthetic 24-row regression expected 24 rows, got "+(sampleParsed?.rows?.length||0));
           expectedTimes.forEach((times,i)=>{
             const actual=sampleParsed.rows[i];
             if(!actual||actual.boardTime!==times[0]||actual.alightTime!==times[1])
-              throw new Error("2026-11-27 row order mismatch at "+(i+1)+": "+JSON.stringify(actual));
-            if(actual.boardPlace!=="中区栄"+(i+1)||actual.alightPlace!=="中区名駅"+(i+1))
-              throw new Error("2026-11-27 place-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
+              throw new Error("Synthetic row order mismatch at "+(i+1)+": "+JSON.stringify(actual));
+            if(actual.boardPlace!=="場所A"+(i+1)||actual.alightPlace!=="場所B"+(i+1))
+              throw new Error("Synthetic place-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
             const expected=expectedPayments[i],observed=expected.filter(v=>v!==null),expectedCandidate=observed.reduce((a,b)=>a+b,0);
             const expectedComplete=expected.every(v=>v!==null);
             if(actual.cash!==expected[0]||actual.ticket!==expected[1]||actual.card!==expected[2]||
                actual.fare!==(expectedComplete?expectedCandidate:null)||actual.fareCandidate!==(observed.length?expectedCandidate:null)||
                actual.paymentReadComplete!==expectedComplete)
-              throw new Error("2026-11-27 payment-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
+              throw new Error("Synthetic payment-column mismatch at "+(i+1)+": "+JSON.stringify(actual));
           });
           const detailFareTotal=sampleParsed.rows.reduce((sum,row)=>sum+Number(row.fareCandidate||0),0);
-          if(detailFareTotal!==46160) throw new Error("2026-11-27 printed detail observed-amount candidate total mismatch: "+detailFareTotal);
+          const expectedFareTotal=expectedPayments.reduce((sum,values)=>sum+values.filter(v=>v!==null).reduce((a,b)=>a+b,0),0);
+          if(detailFareTotal!==expectedFareTotal) throw new Error("Synthetic printed-detail candidate total mismatch: "+detailFareTotal);
           const completeRows=sampleParsed.rows.filter(row=>row.paymentReadComplete).length;
           const partialRows=sampleParsed.rows.filter(row=>row.paymentObservedCount>0&&!row.paymentReadComplete).length;
-          if(completeRows!==19||partialRows!==5) throw new Error("2026-11-27 payment blank-cell state mismatch: complete="+completeRows+", partial="+partialRows);
-          const handwrittenFareTotals=[2500,2100,1300,900,900,800,1100,1600,1900,1500,1400,2200,800,1900,700,1800,1900,1700,1080,1100,2250,1000,3500,10130];
+          if(completeRows!==19||partialRows!==5) throw new Error("Synthetic payment blank-cell state mismatch: complete="+completeRows+", partial="+partialRows);
+          const handwrittenFareTotals=[101,202,303,404,500,606,707,1608,1909,1503,1404,2202,809,1404,705,1806,1907,1707,1089,1100,2257,1000,3503,10101];
           const matched=sampleParsed.rows.filter((row,i)=>row.fareCandidate===handwrittenFareTotals[i]).length;
-          if(matched!==23) throw new Error("2026-11-27 handwritten sequence expected 23/24 observed-candidate matches with the original row-5 discrepancy, got "+matched+"/24");
-          if(sampleParsed.rows[4].fare!==1000||sampleParsed.rows[4].fareCandidate!==1000||handwrittenFareTotals[4]!==900) throw new Error("2026-11-27 row 5 printed 1,000 yen versus handwritten 900 yen discrepancy was not preserved");
-          console.log("2026-11-27 24-row printed-to-handwritten comparison passed: 23/24 match; row 5 discrepancy retained");
-          console.log("2026-11-27 24-row ordering and column regression passed");
+          if(matched!==23) throw new Error("Synthetic handwritten sequence expected 23/24 matches with one deliberate row-5 discrepancy, got "+matched+"/24");
+          if(sampleParsed.rows[4].fare!==505||sampleParsed.rows[4].fareCandidate!==505||handwrittenFareTotals[4]!==500) throw new Error("Synthetic row-5 discrepancy was not preserved");
+          console.log("Synthetic 24-row printed-to-handwritten comparison passed: 23/24 match; row-5 discrepancy retained");
+          console.log("Synthetic 24-row ordering and column regression passed");
           """
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
               f.write(normalizer + "\n" + helper + "\n" + test)

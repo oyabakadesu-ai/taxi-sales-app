@@ -77,10 +77,10 @@ function makeDetailFixture(profileName) {
     add('06:'+String(i+1).padStart(2,'0'),center('alightTime'),y);
     add('0:12',center('duration'),y);
     add('迎',center('dispatchMark'),y);
-    add('栄'+i,center('boardPlace'),y);
-    add('名駅'+i,center('alightPlace'),y);
+    add('地点A'+i,center('boardPlace'),y);
+    add('地点B'+i,center('alightPlace'),y);
     add('2.5',center('distance'),y);
-    add(String(700+i*100),center('cash'),y);
+    add(String(300+i*13),center('cash'),y);
     add('0',center('ticket'),y);
     add('0',center('card'),y);
   }
@@ -94,18 +94,17 @@ for (const profile of ['compact','offset']) {
   assert.ok(parsed, `${profile}: parser should return rows`);
   assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
   assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
-  assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[700,0,0,700],`${profile}: payment columns must stay distinct`);
-  assert.equal(parsed.rows[0].boardPlace,'栄0');
-  assert.equal(parsed.rows[0].alightPlace,'名駅0');
+  assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[300,0,0,300],`${profile}: payment columns must stay distinct`);
+  assert.equal(parsed.rows[0].boardPlace,'地点A0');
+  assert.equal(parsed.rows[0].alightPlace,'地点B0');
   for(let i=0;i<24;i++){
-    assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[700+i*100,0,0,700+i*100],`${profile}: payment row ${i+1}`);
-    assert.equal(parsed.rows[i].boardPlace,'栄'+i,`${profile}: boarding place row ${i+1}`);
-    assert.equal(parsed.rows[i].alightPlace,'名駅'+i,`${profile}: alighting place row ${i+1}`);
+    assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*13,0,0,300+i*13],`${profile}: payment row ${i+1}`);
+    assert.equal(parsed.rows[i].boardPlace,'地点A'+i,`${profile}: boarding place row ${i+1}`);
+    assert.equal(parsed.rows[i].alightPlace,'地点B'+i,`${profile}: alighting place row ${i+1}`);
   }
 }
 
-// Actual 2026-11-27 printed-detail photo geometry: row 1 center is near 0.118,
-// while the payment columns still match the compact layout (not the offset layout).
+// Synthetic compact-layout geometry fixture; no real trip locations or fares.
 {
   const W=1059,H=1536,cols=mapJson.detailProfiles.compact.columns,words=[];
   const add=(text,x,y)=>words.push(word(text,x*W,y*H));
@@ -116,50 +115,50 @@ for (const profile of ['compact','offset']) {
     const y=.118+i*.0283;
     add(time(i),center('boardTime'),y); add(time(i+12),center('alightTime'),y);
     add('0:12',center('duration'),y); add('迎',center('dispatchMark'),y);
-    add('栄'+i,center('boardPlace'),y); add('名駅'+i,center('alightPlace'),y);
-    add(String(1000+i*100),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
+    add('地点A'+i,center('boardPlace'),y); add('地点B'+i,center('alightPlace'),y);
+    add(String(300+i*10),center('cash'),y); add('0',center('ticket'),y); add('0',center('card'),y);
   }
-  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.equal(parsed.layout,'compact','2026-11-27 photo must not select offset payment columns');
-  assert.equal(parsed.rows.length,24,'2026-11-27 photo must preserve all 24 rows');
-  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[1000+i*100,0,0,1000+i*100],`printed amount row ${i+1}`);
+  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-compact-24-row',imageWidth:W,imageHeight:H,data:{words}}]);
+  assert.equal(parsed.layout,'compact','synthetic compact fixture must not select offset payment columns');
+  assert.equal(parsed.rows.length,24,'synthetic compact fixture must preserve all 24 rows');
+  for(let i=0;i<24;i++)assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*10,0,0,300+i*10],`printed amount row ${i+1}`);
 }
 
 
- // 2026-11-27 actual photo: measured payment column centers are 0.617, 0.686, 0.757.
- // Blank payment cells remain null; only observed printed values contribute to a partial candidate.
- {
-  const W=1059,H=1536,words=[];
-  const add=(text,x,y)=>words.push(word(text,x*W,y*H,18,12));
-  const first=.118,step=.0283;
-  const cash=[0,0,0,0,0,0,1100,0,0,0,0,0,0,1900,700,0,0,0,80,1100,0,1000,0,0];
-  const ticket=[0,0,120,0,0,0,null,1600,1900,0,0,0,800,null,null,0,0,1700,1000,null,2250,null,0,10130];
-  const card=[2500,2100,1180,900,1000,800,null,0,0,1500,1400,2200,0,null,null,1800,1900,0,0,null,0,null,3500,0];
-  for(let i=0;i<24;i++){
-   const y=first+i*step;
-   add('06:'+String(i).padStart(2,'0'),.133,y);
-   add('06:'+String(i+1).padStart(2,'0'),.170,y);
-   add('0:12',.215,y);
-   add('栄'+i,.320,y); add('名駅'+i,.445,y);
-   if(cash[i]!==null)add(String(cash[i]),.617,y);
-   if(ticket[i]!==null)add(String(ticket[i]),.686,y);
-   if(card[i]!==null)add(String(card[i]),.757,y);
-  }
-  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'2026-11-27-photo-measured',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.ok(parsed,'actual-photo geometry should parse');
-  assert.equal(parsed.layout,'compact');
-  assert.equal(parsed.rows.length,24);
-  for(let i=0;i<24;i++){
-   assert.equal(parsed.rows[i].cash,cash[i],'actual photo cash row '+(i+1));
-   assert.equal(parsed.rows[i].ticket,ticket[i],'actual photo ticket row '+(i+1));
-   assert.equal(parsed.rows[i].card,card[i],'actual photo card row '+(i+1));
-   const values=[cash[i],ticket[i],card[i]].filter(v=>v!==null);
-   assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
-   assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
-   assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
-  }
+ // Synthetic 24-row geometry fixture. No personal trip or sales data is embedded in the repository.
+{
+ const W=1059,H=1536,words=[];
+ const add=(value,x,y)=>words.push(word(value,x*W,y*H,18,12));
+ const first=.118,step=.0283;
+ const cash=[0,0,0,0,0,0,707,0,0,0,0,0,0,1404,705,0,0,0,80,1100,0,1000,0,0];
+ const ticket=[0,0,103,0,0,0,null,1608,1909,0,0,0,809,null,null,0,0,1707,1009,null,2257,null,0,10101];
+ const card=[101,202,200,404,505,606,null,0,0,1503,1404,2202,0,null,null,1806,1907,0,0,null,0,null,3503,0];
+ for(let i=0;i<24;i++){
+  const y=first+i*step;
+  add('07:'+String(i).padStart(2,'0'),.133,y);
+  add('07:'+String(i+1).padStart(2,'0'),.170,y);
+  add('0:02',.215,y);
+  add('場所A'+(i+1),.320,y);add('場所B'+(i+1),.445,y);
+  if(cash[i]!==null)add(String(cash[i]),.617,y);
+  if(ticket[i]!==null)add(String(ticket[i]),.686,y);
+  if(card[i]!==null)add(String(card[i]),.757,y);
  }
+ const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-24-row-fixture',imageWidth:W,imageHeight:H,data:{words}}]);
+ assert.ok(parsed,'synthetic geometry should parse');
+ assert.equal(parsed.layout,'compact');
+ assert.equal(parsed.rows.length,24);
+ for(let i=0;i<24;i++){
+  assert.equal(parsed.rows[i].cash,cash[i],'synthetic cash row '+(i+1));
+  assert.equal(parsed.rows[i].ticket,ticket[i],'synthetic ticket row '+(i+1));
+  assert.equal(parsed.rows[i].card,card[i],'synthetic card row '+(i+1));
+  const values=[cash[i],ticket[i],card[i]].filter(v=>v!==null);
+  assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
+  assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
+  assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
+ }
+}
 
+// A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 // A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 {
   const W=1059,H=1536,words=[];
@@ -170,7 +169,7 @@ for (const profile of ['compact','offset']) {
   for(let i=0;i<4;i++){
     const y=first+i*step;
     add('06:'+String(i).padStart(2,'0'),.14,y); add('06:'+String(i+1).padStart(2,'0'),.18,y);
-    add('栄'+i,.32,y); add('名駅'+i,.45,y);
+    add('地点A'+i,.32,y); add('地点B'+i,.45,y);
     add('0',(cols.cash[0]+cols.cash[1])/2,y);
     add('0',(cols.ticket[0]+cols.ticket[1])/2,y);
     if(i===0){add('1',.758,y,7);add('800',.770,y,16);}
@@ -215,8 +214,8 @@ const partialCropGuardTest=(async()=>{
   const rows=Array.from({length:24},(_,i)=>({rowNo:i+1}));
   const parsed={gridFirstRatio:first,gridStepRatio:step,rows};
   const oldPayment=word('old',.617*sourceCanvas.width,first*sourceCanvas.height);
-  const placeWord=word('栄',.32*sourceCanvas.width,first*sourceCanvas.height);
-  const existingCard=word('3500',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
+  const placeWord=word('地点A',.32*sourceCanvas.width,first*sourceCanvas.height);
+  const existingCard=word('2468',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
   runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
   const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
@@ -241,28 +240,28 @@ const partialCropGuardTest=(async()=>{
   assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
   assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
 })().catch(error=>{console.error(error);process.exitCode=1;});
-// Actual 2026-11-27 row 5 is a real 100-yen discrepancy: printed 1,000 vs handwritten 900.
+// Synthetic row-5 mismatch fixture: preserve the disagreement without real sales data.
 {
- const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:1000},{amountText:'900'});
- assert.deepEqual(mismatch,{status:'mismatch',printed:1000,hand:900,label:'不一致（印字 1,000円／手書き 900円）'});
- const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:1080},{amountText:'1,080'});
+ const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:505},{amountText:'500'});
+ assert.deepEqual(mismatch,{status:'mismatch',printed:505,hand:500,label:'不一致（印字 505円／手書き 500円）'});
+ const matched=runtime.compareReportBatchFare({cash:0,ticket:0,card:808},{amountText:'808'});
  assert.equal(matched.status,'matched');
- const pending=runtime.compareReportBatchFare({cash:1100,ticket:null,card:null},{amountText:'1100'});
+ const pending=runtime.compareReportBatchFare({cash:700,ticket:null,card:null},{amountText:'700'});
  assert.equal(pending.status,'pending','partial printed payment cells must not be treated as a confirmed fare');
 }
 // Sales front: direct printed total is used only as a candidate; disagreements remain blank.
-runtime.setCoordinates({total_revenue:40410,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+runtime.setCoordinates({total_revenue:12500,uncollected_revenue:7500,cash_revenue:5000,salary_revenue:10000});
 let summary=runtime.extractSalesSummary([],null);
-assert.equal(summary.totalRevenue,40410);
+assert.equal(summary.totalRevenue,12500);
 assert.equal(summary.totalRevenueConflict,false);
-assert.equal(summary.sales,36800);
-runtime.setCoordinates({total_revenue:40411,uncollected_revenue:32710,cash_revenue:7700,salary_revenue:36800});
+assert.equal(summary.sales,10000);
+runtime.setCoordinates({total_revenue:12501,uncollected_revenue:7500,cash_revenue:5000,salary_revenue:10000});
 summary=runtime.extractSalesSummary([],null);
 assert.equal(summary.totalRevenue,null);
 assert.equal(summary.totalRevenueConflict,true);
-runtime.setCoordinates({total_revenue:40410,salary_revenue:36800});
+runtime.setCoordinates({total_revenue:12500,salary_revenue:10000});
 summary=runtime.extractSalesSummary([],null);
-assert.equal(summary.totalRevenue,40410);
+assert.equal(summary.totalRevenue,12500);
 assert.match(summary.totalRevenueReadNote,/照合は未完了/);
 
 // Handwritten back: row number, amount, and provider must remain on the same row.
@@ -271,13 +270,13 @@ const add=(t,x,y)=>words.push(word(t,x*W,y*H,16,12));
 // Printed provider headings above the first ride row.
 add('つばめ',.265,.095); add('Uber',.335,.095); add('GO',.295,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
 const first=.1207,step=.02025;
-add('1200',.50,first); add('✓',.265,first);
-add('800',.50,first+step); add('U',.335,first+step);
-add('900',.50,first+2*step); add('GO',.295,first+2*step);
+add('1234',.50,first); add('✓',.265,first);
+add('2345',.50,first+step); add('U',.335,first+step);
+add('3456',.50,first+2*step); add('GO',.295,first+2*step);
 add('✓',.370,first+3*step); // provider-only row must not be discarded because its amount is blank.
-add('700',.50,first+4*step); add('S',.405,first+4*step);
-add('600',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
-add('500',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
+add('4567',.50,first+4*step); add('S',.405,first+4*step);
+add('5678',.50,first+5*step); add('U',.335,first+5*step); add('GO',.295,first+5*step); // ambiguous row stays unassigned.
+add('6789',.50,first+6*step); add('□',.265,first+6*step); // an empty box is not a selected provider.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -291,13 +290,13 @@ assert.equal(byNo.get(6)?.dispatchProvider,'');
 assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
-assert.equal(byNo.get(1)?.amountText,'1200');
-// Full 24-row handwritten calibration: retain row numbers and read the actual left-side dispatch columns.
+assert.equal(byNo.get(1)?.amountText,'1234');
+// Full 24-row handwritten synthetic fixture: retain row numbers and dispatch columns.
 {
   const longWords=[]; const add=(t,x,y)=>longWords.push(word(t,x*W,y*H,18,12));
   add('つばめ',.265,.095); add('GO',.295,.095); add('Uber',.335,.095); add('DiDi',.370,.095); add('S.RIDE',.405,.095);
   for(let i=0;i<24;i++){
-    const y=first+i*step; add(String(1000+i*100),.50,y);
+    const y=first+i*step; add(String(2000+i*31),.50,y);
     if(i===0)add('✓',.295,y);
     if(i===1)add('✓',.335,y);
     if(i===23)add('✓',.405,y);
@@ -306,8 +305,8 @@ assert.equal(byNo.get(1)?.amountText,'1200');
   const longRows=runtime.buildHandwrittenRowsFromGeometry(longData,[{data:longData,imageWidth:W,imageHeight:H}]);
   const longByNo=new Map(longRows.map(x=>[x.rowNo,x]));
   assert.equal(longRows.length,24,'handwritten photo must keep all 24 active row numbers');
-  assert.equal(longByNo.get(1)?.amountText,'1000');
-  assert.equal(longByNo.get(24)?.amountText,'3300');
+  assert.equal(longByNo.get(1)?.amountText,'2000');
+  assert.equal(longByNo.get(24)?.amountText,'2713');
   assert.equal(longByNo.get(1)?.dispatchProvider,'GO');
   assert.equal(longByNo.get(2)?.dispatchProvider,'Uber');
   assert.equal(longByNo.get(24)?.dispatchProvider,'S.RIDE');

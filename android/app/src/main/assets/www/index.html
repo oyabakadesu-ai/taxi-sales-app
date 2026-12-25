@@ -448,6 +448,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 </main>
 <script src="./ocr-coordinate-map.js"></script>
 <script src="./document-pairing.js"></script>
+<script src="./daily-report-brain.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
 <script src="./station-data.js"></script>
@@ -1463,6 +1464,7 @@ async function openReportBatchCombinedReview(){
   }
   window.reportBatchParsedDocuments=results.map(()=>null);
   parsed.forEach(x=>window.reportBatchParsedDocuments[x.index]=x.data);
+  window.reportBatchOriginalParsedDocuments=JSON.parse(JSON.stringify(window.reportBatchParsedDocuments));
   window.reportBatchCombinedPrepared=true;
   renderReportBatchCombinedReview();
   if(panel)panel.scrollIntoView?.({behavior:'smooth',block:'start'});
@@ -1535,6 +1537,7 @@ function renderReportBatchCombinedReview(){
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  const partiallyReadRows=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>3枚まとめて読み取り結果</b><span class="muted">個別画面への切替なし</span></div>'+
+  '<section class="panel" id="reportBatchBrainStatus" style="margin:8px 0;border-left:4px solid #64748b">日報専用AI：内容を照合しています。</section>'+
   '<p class="muted">表面・印字明細・手書き裏面を同じ営業日の1画面にまとめています。未読欄は0円にせず空欄のままです。</p>'+
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
@@ -1543,6 +1546,19 @@ function renderReportBatchCombinedReview(){
    '<div class="report-batch-row-list" style="display:block;width:100%;min-width:0">'+rowsHtml+'</div></section>'+
   '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
+ renderReportBatchBrainStatus();
+}
+function renderReportBatchBrainStatus(){
+ const target=document.getElementById('reportBatchBrainStatus');if(!target)return;
+ const brain=window.TSUBAME_DAILY_REPORT_BRAIN,docs=window.reportBatchParsedDocuments||[];
+ if(!brain||typeof brain.analyze!=='function'){target.textContent='日報専用AIを読み込めません。保存前に原本を確認してください。';return;}
+ const result=brain.analyze(docs);
+ const names={WORK_DATE_CONFLICT:'表面と印字明細の日付が不一致',WORK_DATE_UNCONFIRMED:'営業日が未確認',FARE_ROW_CONFLICT:'印字と手書きの金額が不一致',FARE_ROW_PENDING:'金額欄に未確認の行がある',FARE_PAIRING_WEAK:'印字と手書きの照合材料が不足',ROW_COUNT_DIFFERENCE:'印字と手書きの行数が不一致',SUSPICIOUS_AMOUNT:'1円など不自然に小さい金額がある',FRONT_REVENUE_ARITHMETIC_CONFLICT:'表面の未収＋現収と総営収が不一致',FRONT_REVENUE_ARITHMETIC_PENDING:'表面の金額計算に未確認欄がある',MISSING_DOCUMENT:'必要な帳票が不足',DUPLICATE_DOCUMENT:'同じ種類の帳票が複数ある',DOCUMENT_TYPE_UNKNOWN:'帳票の種類を判定できない'};
+ const warnings=result.issues.map(issue=>names[issue.code]||issue.code);
+ const suggestions=result.anomalies.filter(item=>item.suggestion&&item.suggestion.available)
+  .map(item=>'No.'+item.rowNo+' '+item.field+'欄：'+item.value+'円→'+item.suggestion.candidate+'円（過去の修正例。原本確認が必要）');
+ const headline=result.status==='confirmed'?'3枚の内容を照合できました':result.status==='conflict'?'矛盾を検出。自動確定しません':'確認が必要な項目があります';
+ target.textContent='日報専用AI：'+headline+(warnings.length?'。'+[...new Set(warnings)].join('／'):'。日付・金額・行の対応を確認しました。')+(suggestions.length?'。学習候補：'+suggestions.join('、'):'')+'。自動修正は行いません。';
 }
 function updateReportBatchCombinedCell(type,rowNo,field,value){
  const docs=window.reportBatchParsedDocuments||[];
@@ -1585,6 +1601,7 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
  const results=window.reportBatchClassification||[];
  results.forEach((item,i)=>{if(item.type===type){item.confirmed=false;updateReportBatchReviewState(i,'内容が変更されました（再確認が必要）')}});
  document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ renderReportBatchBrainStatus();
 }
 function confirmReportBatchCombinedResult(){
  const results=window.reportBatchClassification||[],parsed=window.reportBatchParsedDocuments||[];
@@ -1777,7 +1794,15 @@ async function saveReviewedReportBatch(){
    if(!ok)throw new Error(entry.item.name+' の保存に失敗しました。');
    saved++;entry.item.saved=true;
   }
-  if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。';
+  let learningNote='';
+  const brain=window.TSUBAME_DAILY_REPORT_BRAIN;
+  if(brain&&typeof brain.learnFromConfirmedBatch==='function'){
+   try{
+    const learned=brain.learnFromConfirmedBatch(window.localStorage,window.reportBatchOriginalParsedDocuments||[],window.reportBatchParsedDocuments||[],{confirmed:true,saved:saved===3});
+    if(learned.saved>0)learningNote=' 修正例'+learned.saved+'件を端末内の学習メモリに保存しました。';
+   }catch(error){console.warn('Daily report local learning was skipped',error);}
+  }
+  if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。'+learningNote;
   if(button)button.textContent='保存済み';
   button?.setAttribute('disabled','disabled');
   const finalPanel=document.getElementById('reportBatchFinalSave');
