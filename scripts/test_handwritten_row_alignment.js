@@ -24,6 +24,9 @@ assert.ok(cropStart>=0&&cropEnd>cropStart,'handwritten crop OCR function must ex
 const cropSource=html.slice(cropStart,cropEnd);
 assert.ok(html.includes('手書き裏面の配車区分（レ点を確認して選択）'),'combined ride card must show a dedicated handwritten dispatch input');
 assert.ok(html.includes('印字日報の迎マーク'),'combined ride card must show printed pickup-mark status');
+assert.ok(html.includes('report-batch-dispatch-review')&&html.includes('grid-template-columns:minmax(0,1fr)'),'dispatch review controls must be stacked in a single mobile column');
+assert.ok(html.includes('配車の判定結果'),'dispatch result must be grouped in its own readable section');
+
 assert.ok(html.includes('value="present"')&&html.includes('value="none"'),'pickup mark must support present and explicitly confirmed absent states');
 assert.ok(html.includes('OCRで見つからなかっただけでは「なし」にしません'),'OCR absence must not be treated as confirmed no-mark');
 assert.ok(cropSource.includes('resolveHandwrittenRowGrid(item.openCvGeometry)'),'crop OCR must use OpenCV row boundaries');

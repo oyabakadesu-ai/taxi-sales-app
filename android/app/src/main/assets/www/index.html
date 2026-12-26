@@ -1576,7 +1576,7 @@ function renderReportBatchCombinedReview(){
    const paymentLabel=ai?.paymentMethod||'未確認';
    const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
    const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
-    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+    '<label style="display:flex;gap:9px;align-items:center;font-size:14px;line-height:1.5;font-weight:700;color:#344b5a"><input type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin:0" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き配車欄にレ点がないことを原本で確認</label>'+
     '<small style="color:#64748b">手書きのレ点がないことと、上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
@@ -1588,7 +1588,7 @@ function renderReportBatchCombinedReview(){
     fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
     '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
     '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+    '<div class="report-batch-dispatch-review" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0">'+
     fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
     '<section style="grid-column:1/-1;border:2px solid #8aa6b8;border-radius:10px;padding:10px;background:#f8fbfd">'+
     '<div style="font-size:13px;font-weight:800;color:#183447;margin-bottom:6px">手書き裏面の配車区分（レ点を確認して選択）</div>'+
@@ -1601,7 +1601,9 @@ function renderReportBatchCombinedReview(){
     '<option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり（迎マークあり）</option>'+
     '<option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本で確認）</option></select>'+
     '<small style="display:block;margin-top:6px;color:#725b3b">OCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。</small></section>'+
-    fieldCell('判定結果（迎マークは別判定）',readOnlyValue(dispatchLabel))+
+    '<section style="padding:10px;border:1px solid #dbe3e8;border-radius:9px;background:#fff;min-width:0">'+
+    '<div style="font-size:13px;font-weight:800;color:#344b5a;margin-bottom:5px">配車の判定結果</div>'+
+    '<div style="font-size:15px;font-weight:800;line-height:1.5;color:#243746;overflow-wrap:anywhere">'+esc(dispatchLabel)+'</div></section>'+
     dispatchEvidenceControls+
     fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
     fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
