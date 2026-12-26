@@ -1552,14 +1552,31 @@ function renderReportBatchBrainStatus(){
  const target=document.getElementById('reportBatchBrainStatus');if(!target)return;
  const brain=window.TSUBAME_DAILY_REPORT_BRAIN,docs=window.reportBatchParsedDocuments||[];
  if(!brain||typeof brain.analyze!=='function'){target.textContent='日報専用AIを読み込めません。保存前に原本を確認してください。';return;}
- const result=brain.analyze(docs);
- const names={WORK_DATE_CONFLICT:'表面と印字明細の日付が不一致',WORK_DATE_UNCONFIRMED:'営業日が未確認',FARE_ROW_CONFLICT:'印字と手書きの金額が不一致',FARE_ROW_PENDING:'金額欄に未確認の行がある',FARE_PAIRING_WEAK:'印字と手書きの照合材料が不足',ROW_COUNT_DIFFERENCE:'印字と手書きの行数が不一致',SUSPICIOUS_AMOUNT:'1円など不自然に小さい金額がある',FRONT_REVENUE_ARITHMETIC_CONFLICT:'表面の未収＋現収と総営収が不一致',FRONT_REVENUE_ARITHMETIC_PENDING:'表面の金額計算に未確認欄がある',MISSING_DOCUMENT:'必要な帳票が不足',DUPLICATE_DOCUMENT:'同じ種類の帳票が複数ある',DOCUMENT_TYPE_UNKNOWN:'帳票の種類を判定できない'};
- const warnings=result.issues.map(issue=>names[issue.code]||issue.code);
- const suggestions=result.anomalies.filter(item=>item.suggestion&&item.suggestion.available)
-  .map(item=>'No.'+item.rowNo+' '+item.field+'欄：'+item.value+'円→'+item.suggestion.candidate+'円（過去の修正例。原本確認が必要）');
+ const result=brain.analyze(docs),esc=escapeHtml;
+ const names={WORK_DATE_CONFLICT:'表面と印字明細の日付が不一致',WORK_DATE_UNCONFIRMED:'営業日が未確認',FARE_ROW_CONFLICT:'印字と手書きの金額が不一致',FARE_ROW_PENDING:'金額欄に未確認の行がある',FARE_PAIRING_WEAK:'印字と手書きの照合材料が不足',ROW_COUNT_DIFFERENCE:'印字と手書きの行数が不一致',SUSPICIOUS_AMOUNT:'不自然に小さい金額がある',FRONT_REVENUE_ARITHMETIC_CONFLICT:'表面の未収＋現収と総営収が不一致',FRONT_REVENUE_ARITHMETIC_PENDING:'表面の金額計算に未確認欄がある',MISSING_DOCUMENT:'必要な帳票が不足',DUPLICATE_DOCUMENT:'同じ種類の帳票が複数ある',DOCUMENT_TYPE_UNKNOWN:'帳票の種類を判定できない'};
+ const warnings=(result.issues||[]).map(issue=>names[issue.code]||issue.code);
+ const counts=result.rowDecisionCounts||{};
  const headline=result.status==='confirmed'?'3枚の内容を照合できました':result.status==='conflict'?'矛盾を検出。自動確定しません':'確認が必要な項目があります';
- target.textContent='日報専用AI：'+headline+(warnings.length?'。'+[...new Set(warnings)].join('／'):'。日付・金額・行の対応を確認しました。')+(suggestions.length?'。学習候補：'+suggestions.join('、'):'')+'。自動修正は行いません。';
+ const yen=v=>Number.isSafeInteger(v)?v.toLocaleString('ja-JP')+'円':'未確認';
+ const docsHtml=(result.inputSummary?.documents||[]).map(d=>'<li>'+esc(({sales:'表面',detail:'印字明細',handwritten:'手書き裏面'}[d.type]||d.type))+'：日付 '+esc(d.date||'未確認')+' ／ 行 '+Number(d.rowCount||0)+' ／ OCR文字 '+Number(d.textLength||0)+'文字</li>').join('');
+ const front=result.inputSummary?.front||{};
+ const frontHtml='<p>表面の入力：未収 '+yen(front.uncollectedRevenue)+' ／ 現収 '+yen(front.cashRevenue)+' ／ 総営収 '+yen(front.totalRevenue)+' ／ 給与対象営収 '+yen(front.salaryRevenue)+'</p>';
+ const arithmetic=result.frontArithmetic?'<p>計算確認：未収 '+yen(result.frontArithmetic.uncollected)+' ＋ 現収 '+yen(result.frontArithmetic.cash)+' ＝ '+yen(result.frontArithmetic.calculated)+'。総営収 '+yen(result.frontArithmetic.total)+' と '+(result.frontArithmetic.match?'一致':'不一致')+'。</p>':'<p>計算確認：必要な金額がそろっていないため保留。</p>';
+ const labels={matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'};
+ const rows=(result.structuredRows||[]).map(row=>{
+  const c=row.printedComponents||{},printed=yen(row.printedAmountYen),hand=row.handwrittenAmountYen===null?((row.handwrittenCandidatesYen||[]).length?row.handwrittenCandidatesYen.map(yen).join(' / '):'未確認'):yen(row.handwrittenAmountYen);
+  const detail='印字内訳：現収 '+yen(c.cash)+'・券 '+yen(c.ticket)+'・カード '+yen(c.card);
+  const evidence=[row.printedEvidence?'印字OCR：'+row.printedEvidence:'',row.handwrittenEvidence?'手書きOCR：'+row.handwrittenEvidence:''].filter(Boolean).join(' ／ ');
+  return '<article style="border:1px solid #d5dee4;border-radius:8px;padding:8px;margin:6px 0"><b>No.'+row.rowNo+'：'+(labels[row.status]||'未確認')+'</b><div>印字合計 '+printed+' ／ 手書き候補 '+esc(hand)+'</div><small>'+esc(detail)+'</small><p style="margin:5px 0">'+esc(row.reason||'理由なし')+'</p>'+(evidence?'<small class="muted">'+esc(evidence)+'</small>':'')+'</article>';
+ }).join('');
+ const reasoning=(result.reasoning||[]).map(x=>'<li>'+esc(x)+'</li>').join('');
+ target.innerHTML='<b>日報専用AI：'+esc(headline)+'</b><p>'+esc(warnings.length?[...new Set(warnings)].join('／'):'大きな矛盾は検出されていません。ただし、未確認行はそのまま保留します。')+'</p>'+
+ '<details open style="margin-top:8px"><summary><b>AIに渡した入力内容</b></summary><ul>'+docsHtml+'</ul>'+frontHtml+arithmetic+'<p>印字明細 '+Number(result.inputSummary?.printedRowCount||0)+'行 ／ 手書き裏面 '+Number(result.inputSummary?.handwrittenRowCount||0)+'行</p></details>'+
+ '<details open style="margin-top:8px"><summary><b>AIが整理した行ごとの結果</b>（一致 '+Number(counts.matched||0)+'・不一致 '+Number(counts.conflict||0)+'・未確認 '+Number(counts.pending||0)+'・複数候補 '+Number(counts.ambiguous||0)+'・取消 '+Number(counts.cancelled||0)+'）</summary>'+(rows||'<p>照合できる行情報がありません。</p>')+'</details>'+
+ '<details style="margin-top:8px"><summary><b>判断の考え方・不明の扱い</b></summary><ul>'+reasoning+'</ul></details>'+
+ '<p class="muted">AIは候補を整理して表示します。矛盾や不明値を勝手に書き換えず、原本確認と人の確定を待ちます。</p>';
 }
+
 function updateReportBatchCombinedCell(type,rowNo,field,value){
  const docs=window.reportBatchParsedDocuments||[];
  const doc=docs.find(x=>x&&x.type===type);if(!doc)return;

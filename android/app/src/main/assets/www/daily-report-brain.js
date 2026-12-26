@@ -49,6 +49,17 @@
   const values=[...new Set(tokens.map(amount).filter(v=>v!==null))];
   return values.length===1?values[0]:null;
  }
+ function handwrittenCandidates(row){
+  if(!row||typeof row!=='object')return [];
+  const source=Array.isArray(row.amountCandidates)?row.amountCandidates:(Array.isArray(row.amounts)?row.amounts:[]);
+  const values=source.map(amount).filter(value=>value!==null);
+  const raw=String(row.amountText||'');
+  const tokens=raw.match(/[0-9０-９][0-9０-９,，円¥￥]*/g)||[];
+  values.push(...tokens.map(amount).filter(value=>value!==null));
+  const direct=amount(row.amount??row.fare??row.total);
+  if(direct!==null)values.push(direct);
+  return [...new Set(values)];
+ }
  function printedAmount(row){
   if(!row||typeof row!=='object')return {value:null,complete:false,observed:0};
   if(row.isCancelled)return {value:null,complete:true,observed:0,cancelled:true};
@@ -113,6 +124,49 @@
    }
    if(comparison.printedRows!==comparison.handwrittenRows)issues.push({code:'ROW_COUNT_DIFFERENCE',severity:'review',printed:comparison.printedRows,handwritten:comparison.handwrittenRows});
   }
+  const detailRows=rowsOf(detail),handRows=rowsOf(hand);
+  const detailByNo=new Map(detailRows.map((row,index)=>[rowNo(row,index),row]));
+  const handByNo=new Map(handRows.map((row,index)=>[rowNo(row,index),row]));
+  const structuredRows=[...new Set([...detailByNo.keys(),...handByNo.keys()])].sort((a,b)=>a-b).map(no=>{
+   const printedRow=detailByNo.get(no)||null,handRow=handByNo.get(no)||null;
+   const printed=printedAmount(printedRow);
+   const candidates=handwrittenCandidates(handRow);
+   let status='pending',reason='印字または手書きの行情報が不足しています。';
+   if(printedRow&&printedRow.isCancelled){status='cancelled';reason='印字明細で取消行と確認されたため、金額照合・採点から除外します。'}
+   else if(!printedRow){reason='印字明細に同じ行番号がありません。'}
+   else if(!handRow){reason='手書き裏面に同じ行番号がありません。'}
+   else if(!printed.complete){reason='印字の現収・チケット・カードの3欄がそろっていないため、小計を確定できません。'}
+   else if(candidates.length===0){reason='手書き金額を読み取れませんでした。空欄を0円とは扱いません。'}
+   else if(candidates.length>1){status='ambiguous';reason='手書き欄に複数の金額候補があります。取消線などを原本で確認してください。'}
+   else if(candidates[0]===printed.value){status='matched';reason='同じ行番号で、印字3欄の合計と手書き金額が一致しました。'}
+   else{status='conflict';reason='同じ行番号の印字合計と手書き金額が一致しません。どちらも自動修正しません。'}
+   return {
+    rowNo:no,status,reason,
+    printedComponents:printedRow?{cash:amount(printedRow.cash),ticket:amount(printedRow.ticket),card:amount(printedRow.card)}:null,
+    printedAmountYen:printed.complete?printed.value:null,
+    handwrittenCandidatesYen:candidates,
+    handwrittenAmountYen:candidates.length===1?candidates[0]:null,
+    cancelled:status==='cancelled',
+    printedEvidence:printedRow?String(printedRow.rawLine||''):'',
+    handwrittenEvidence:handRow?String(handRow.rawLine||handRow.amountText||''):''
+   };
+  });
+  const inputSummary={
+   documents:classified.map(item=>{
+    const doc=item.doc,type=TYPES.includes(doc.type)?doc.type:item.classification.type;
+    const rows=rowsOf(doc);
+    return {type,date:validDate(doc.date||doc.workDate),rowCount:rows.length,textLength:String(doc.rawText||doc.text||doc.ocrText||'').length,geometryWordCount:Array.isArray(doc.words)?doc.words.length:null};
+   }),
+   front:{uncollectedRevenue:sales?amount(sales.uncollectedRevenue??sales.uncollected_revenue):null,cashRevenue:sales?amount(sales.cashRevenue??sales.cash_revenue):null,totalRevenue:sales?amount(sales.totalRevenue??sales.total_revenue):null,salaryRevenue:sales?amount(sales.sales??sales.salaryRevenue??sales.salary_revenue):null},
+   printedRowCount:detailRows.length,handwrittenRowCount:handRows.length
+  };
+  const rowDecisionCounts={matched:structuredRows.filter(row=>row.status==='matched').length,conflict:structuredRows.filter(row=>row.status==='conflict').length,pending:structuredRows.filter(row=>row.status==='pending').length,ambiguous:structuredRows.filter(row=>row.status==='ambiguous').length,cancelled:structuredRows.filter(row=>row.status==='cancelled').length};
+  const reasoning=[
+   '表面・印字明細・手書き裏面を別々の帳票として受け取り、営業日と帳票種別を確認。',
+   '印字明細と手書き裏面は、金額だけでなく行番号を対応づけて照合。',
+   '印字の支払3欄がそろわない行、手書きに複数候補がある行は確定せず保留。',
+   '取消行は売上照合の対象外。読み取れない欄を0円で補完せず、自動修正もしない。'
+  ];
   const anomalies=[];
   if(detail){
    rowsOf(detail).forEach((row,index)=>{
@@ -146,7 +200,7 @@
   return {
    version:1,status,workDate:allDates?dates.sales:'',dates,documentCount:docs.length,
    documentTypes:Object.fromEntries(TYPES.map(type=>[type,!!selected[type]])),
-   comparison,frontArithmetic,anomalies,issues,evidence,
+   comparison,frontArithmetic,structuredRows,rowDecisionCounts,inputSummary,reasoning,anomalies,issues,evidence,
    decision:status==='confirmed'?'3枚の内容に重大な矛盾は見つかりません。':blocked?'矛盾があるため確定しません。':'未確認項目があります。原本で確認してください。',
    autoCorrected:false
   };
