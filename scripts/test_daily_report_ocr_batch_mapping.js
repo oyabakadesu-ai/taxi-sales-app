@@ -246,6 +246,7 @@ const partialCropGuardTest=(async()=>{
  const W=1059,H=1536,words=[],first=.118,step=.0283;
  const add=(t,x,y,width=18)=>words.push(word(t,x*W,y*H,width,12));
  const combined=['05:59 06:110:12','07:5007:56 0:06','08:08 08:13 0:05','08:24 08:29 0:05'];
+ add('乗車地',.32,.07);add('降車地',.445,.07);add('現収',.617,.07);
  for(let i=0;i<4;i++){
   const y=first+i*step;
   add(combined[i],.14,y,95);
