@@ -25,7 +25,19 @@ assert.ok(cropSource.includes('const first=.1296,step=.02025;'),'crop OCR center
 assert.ok(parserSource.includes('const first=.1296,step=.02025;')&&parserSource.includes('const half=step*.46;'),'row parser center must match crop OCR center');
 const make=(source)=>new Function('normalizeOcrDigits','return ('+source+')')(normalize);
 const after=make(parserSource);
-const before=make(parserSource.replace('const first=.1296,step=.02025;','const first=.1207,step=.02025;'));
+function before(data){
+ const words=data.words||[],found=[];
+ for(let row=1;row<=35;row++){
+  const cy=(.1207+(row-1)*.02025)*H;
+  const rowWords=words.filter(w=>Math.abs((w.bbox.y0+w.bbox.y1)/2-cy)<=.02025*.46*H);
+  const amounts=rowWords.filter(w=>{
+   const x=(w.bbox.x0+w.bbox.x1)/2/W;
+   return x>=.47&&x<=.615&&/[0-9０-９]/.test(w.text||'');
+  });
+  if(amounts.length)found.push({rowNo:row});
+ }
+ return found;
+}
 const W=1033,H=1536,step=.02025,measuredCenter=.129883;
 function fixture(jitter){
  const words=[];
@@ -37,7 +49,7 @@ function fixture(jitter){
 }
 for(const jitter of [0,2,5,8,12]){
  const data=fixture(jitter),candidates=[{data,imageWidth:W,imageHeight:H}];
- const oldRows=before(data,candidates),newRows=after(data,candidates);
+ const oldRows=before(data),newRows=after(data,candidates);
  const expected=Array.from({length:24},(_,i)=>i+1);
  assert.equal(newRows.length,24,'candidate must preserve all 24 rows at '+jitter+'px OCR bbox jitter');
  assert.deepEqual(newRows.map(x=>x.rowNo),expected,'candidate must preserve exact row numbers at '+jitter+'px');
