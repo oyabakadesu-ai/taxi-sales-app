@@ -1341,8 +1341,9 @@ async function classifyReportBatchFiles(){
     const headerDate=await readNativeDetailHeaderDate(file,status);
     if(headerDate)detectedDate=headerDate;
    }
-   const geometryRows=nativeGeometry&&detected.type==='handwritten'
-    ?buildHandwrittenRowsFromGeometry({...nativeGeometry.data,openCvGeometry},[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
+   const geometryData=nativeGeometry?{...nativeGeometry.data,openCvGeometry}:null;
+   const geometryRows=geometryData&&detected.type==='handwritten'
+    ?buildHandwrittenRowsFromGeometry(geometryData,[{data:geometryData,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
@@ -3336,7 +3337,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const detectedProviderHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<first-half&&x>=.245&&x<=.415&&normalizeProvider(w.text);
+  return y<(rowGrid.centers[0]-half)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  // 2026-11-27の手書き帳票で実測した配車列中心。見出しOCRが欠けても、
  // チェック記号の横位置が列中心に一致した場合だけ配車会社候補にする。
