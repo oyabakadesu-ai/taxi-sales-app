@@ -148,7 +148,10 @@
     handwrittenAmountYen:candidates.length===1?candidates[0]:null,
     cancelled:status==='cancelled',
     printedEvidence:printedRow?String(printedRow.rawLine||''):'',
-    handwrittenEvidence:handRow?String(handRow.rawLine||handRow.amountText||''):''
+    handwrittenEvidence:handRow?String(handRow.rawLine||handRow.amountText||''):'',
+    dispatchProvider:handRow&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?handRow.dispatchProvider:'',
+    dispatchStatus:handRow&&handRow.dispatchStatus==='read'&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?'read':handRow&&handRow.dispatchStatus==='ambiguous'?'ambiguous':'unconfirmed',
+    dispatchEvidence:handRow&&Array.isArray(handRow.dispatchEvidence)?handRow.dispatchEvidence.filter(value=>String(value).startsWith('check_mark:')):[]
    };
   });
   const inputSummary={
@@ -164,6 +167,9 @@
   const reasoning=[
    '表面・印字明細・手書き裏面を別々の帳票として受け取り、営業日と帳票種別を確認。',
    '印字明細と手書き裏面は、金額だけでなく行番号を対応づけて照合。',
+   '配車サービスは手書き裏面のレ点・レ点状の斜線だけで判定し、サービス名のOCR文字や数字は判定根拠にしない。',
+   'S.RIDE欄の数字は乗車人数として扱い、配車サービスのチェック印とは区別して無視する。',
+   '迎車・定額などの営業区分、つばめ/GO/Uber/DiDi/S.RIDEの配車サービス、現金/チケット/カードの支払方法は別項目として扱う。',
    '印字の支払3欄がそろわない行、手書きに複数候補がある行は確定せず保留。',
    '取消行は売上照合の対象外。読み取れない欄を0円で補完せず、自動修正もしない。'
   ];
