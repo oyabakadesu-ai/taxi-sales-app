@@ -5,6 +5,7 @@ html = (ROOT / "android/app/src/main/assets/www/index.html").read_text(encoding=
 activity = (ROOT / "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
 gradle = (ROOT / "android/app/build.gradle").read_text(encoding="utf-8")
 manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+gradle = (ROOT / "android/app/build.gradle").read_text(encoding="utf-8")
 model_manager = (ROOT / "android/app/src/main/kotlin/jp/co/tsubame/taxi/ppocr/PpOcrv5ModelManager.kt").read_text(encoding="utf-8")
 
 for value in (
