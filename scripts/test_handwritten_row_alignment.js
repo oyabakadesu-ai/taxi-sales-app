@@ -16,6 +16,7 @@ function extractFunction(source,name){
 }
 const normalize=extractFunction(html,'normalizeOcrDigits');
 const gridSource=extractFunction(html,'resolveHandwrittenRowGrid');
+const rowCentersSource=extractFunction(html,'resolveHandwrittenRowCenters');
 const parserSource=extractFunction(html,'buildHandwrittenRowsFromGeometry');
 const cropStart=html.indexOf('async function readHandwrittenRowsByCrop(');
 const cropEnd=html.indexOf('\nasync function ',cropStart+10);
@@ -24,13 +25,15 @@ const cropSource=html.slice(cropStart,cropEnd);
 assert.ok(html.includes('手書き裏面の配車区分（レ点を確認して選択）'));
 assert.ok(html.includes('印字日報の迎マーク'));
 assert.ok(html.includes('OCRで見つからなかっただけでは「なし」にしません'));
-assert.ok(cropSource.includes('resolveHandwrittenRowGrid(item.openCvGeometry)'));
-assert.ok(parserSource.includes('resolveHandwrittenRowGrid(data?.openCvGeometry)'));
+assert.ok(cropSource.includes('resolveHandwrittenRowCenters(item.openCvGeometry,fullPageOcrData?.words||[],targetW,targetH)'));
+assert.ok(parserSource.includes('resolveHandwrittenRowCenters(data?.openCvGeometry,words,width,height)'));
+assert.ok(html.includes('rowAnchorCount:anchors.size'));
 assert.ok(analyzer.includes('handwrittenGridBoundaries'));
 assert.ok(analyzer.includes('height, 0.05, 2'),'weak horizontal-line pass must be isolated');
 const normalizeFn=new Function('return ('+normalize+')')();
 const gridFn=new Function('return ('+gridSource+')')();
-const make=source=>new Function('normalizeOcrDigits','resolveHandwrittenRowGrid','return ('+source+')')(normalizeFn,gridFn);
+const rowCentersFn=new Function('resolveHandwrittenRowGrid','normalizeOcrDigits','return ('+rowCentersSource+')')(gridFn,normalizeFn);
+const make=source=>new Function('normalizeOcrDigits','resolveHandwrittenRowGrid','resolveHandwrittenRowCenters','return ('+source+')')(normalizeFn,gridFn,rowCentersFn);
 const after=make(parserSource);
 const W=1033,H=1536,top=179/H,step=(1250-179)/35/H;
 const lines=Array.from({length:36},(_,i)=>top+i*step);
@@ -46,6 +49,23 @@ for(const jitter of [0,2,5,8,12]){
  const data=fixture(jitter),rows=after(data,[{data,imageWidth:W,imageHeight:H}]);
  assert.equal(rows.length,24,'24 filled rides must be retained at '+jitter+'px bbox jitter');
  assert.deepEqual(rows.map(x=>x.rowNo),Array.from({length:24},(_,i)=>i+1),'35-row paper grid must preserve actual ride row numbers');
+}
+{
+ // Printed row-number labels are stronger anchors than an evenly spaced grid when
+ // handwritten amounts sit close to a row separator (observed on 2026-11-27 No.24).
+ const words=[];
+ for(let i=1;i<=24;i++){
+  const cy=199+(i-1)*31.13;
+  words.push({text:String(i),confidence:99,bbox:{x0:.075*W,y0:cy-5,x1:.085*W,y1:cy+5}});
+  words.push({text:i===24?'10130':'1250',confidence:96,bbox:{x0:.62*W,y0:cy-6,x1:.635*W,y1:cy+6}});
+ }
+ const data={openCvGeometry:{handwrittenGridBoundaries:lines},words};
+ const aligned=rowCentersFn(data.openCvGeometry,words,W,H);
+ assert.equal(aligned.rowAnchorCount,24);
+ assert.ok(Math.abs(aligned.centers[23]*H-915)<.1,'No.24 must use its printed row-number anchor');
+ const rows=after(data,[{data,imageWidth:W,imageHeight:H}]);
+ assert.equal(rows.length,24);
+ assert.deepEqual(rows[23].amountCandidates,['10130'],'No.24 amount must remain attached to row 24');
 }
 {
  const grid=gridFn({handwrittenGridBoundaries:lines});

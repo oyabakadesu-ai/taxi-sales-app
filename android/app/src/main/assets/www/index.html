@@ -1424,7 +1424,7 @@ function reportBatchDocByType(type){
  const index=results.findIndex((item,i)=>(document.getElementById('reportBatchType'+i)?.value||item.type)===type);
  return index>=0?{index,item:results[index],data:parsed[index]}:null;
 }
-async function readHandwrittenRowsByCrop(item){
+async function readHandwrittenRowsByCrop(item,fullPageOcrData){
  if(!reportPhotoUrl||!item?.file)return [];
  let worker=null;const extra=[];
  try{
@@ -1432,7 +1432,7 @@ async function readHandwrittenRowsByCrop(item){
   for(const mode of ['contrast','binary'])sources.push({mode,canvas:await makeOcrCanvas(reportPhotoUrl,mode)});
   worker=await createNativeMlKitWorker();
   const targetW=Number(item.imageWidth)||sources[0].canvas.width,targetH=Number(item.imageHeight)||sources[0].canvas.height;
-  const rowGrid=resolveHandwrittenRowGrid(item.openCvGeometry);
+  const rowGrid=resolveHandwrittenRowCenters(item.openCvGeometry,fullPageOcrData?.words||[],targetW,targetH);
   const step=rowGrid.step;
   for(let row=1;row<=rowGrid.centers.length;row++){
    const center=rowGrid.centers[row-1]*sources[0].canvas.height;
@@ -1540,7 +1540,7 @@ async function openReportBatchCombinedReview(){
    }
    if(type==='handwritten'){
     if(panel)panel.textContent='手書き裏面の35行の表を基準に追加OCRしています…';
-    const extraWords=await readHandwrittenRowsByCrop(item);
+    const extraWords=await readHandwrittenRowsByCrop(item,currentOcrGeometryData);
     if(extraWords.length){
      currentOcrGeometryData=currentOcrGeometryData||{text:'',words:[]};
      currentOcrGeometryData.words=[...(currentOcrGeometryData.words||[]),...extraWords];
@@ -3385,6 +3385,25 @@ function resolveHandwrittenRowGrid(openCvGeometry){
  const first=.1296,step=.02025;
  return {centers:Array.from({length:35},(_,i)=>first+i*step),step,source:'fixed_fallback',boundaryCount:boundaries.length,rowCount:35};
 }
+function resolveHandwrittenRowCenters(openCvGeometry,words,width,height){
+ const grid=resolveHandwrittenRowGrid(openCvGeometry);
+ const anchors=new Map();
+ for(const word of Array.isArray(words)?words:[]){
+  if(!word?.text||!word?.bbox)continue;
+  const x=(Number(word.bbox.x0)+Number(word.bbox.x1))/2/width;
+  if(!Number.isFinite(x)||x<.055||x>.12)continue;
+  const token=normalizeOcrDigits(String(word.text).normalize('NFKC').trim()).replace(/[^\d]/g,'');
+  if(!/^\d{1,2}$/.test(token))continue;
+  const rowNo=Number(token);
+  if(rowNo<1||rowNo>35)continue;
+  const center=(Number(word.bbox.y0)+Number(word.bbox.y1))/2/height;
+  if(!Number.isFinite(center))continue;
+  if(Number.isFinite(grid.top)&&Number.isFinite(grid.bottom)&&(center<grid.top-.025||center>grid.bottom+.025))continue;
+  const confidence=Number(word.confidence)||0,old=anchors.get(rowNo);
+  if(!old||confidence>old.confidence)anchors.set(rowNo,{center,confidence});
+ }
+ return {...grid,centers:grid.centers.map((center,index)=>anchors.get(index+1)?.center??center),rowAnchorCount:anchors.size};
+}
 function buildHandwrittenRowsFromGeometry(data,candidates){
  const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
  if(!words.length)return [];
@@ -3393,8 +3412,20 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const height=Number(source?.imageHeight)||Math.max(...words.map(w=>w.bbox.y1));
  if(!(width>0&&height>0))return [];
  // 現金・未収の列範囲は維持し、行位置だけOpenCVの横罫線から補正する。
- const rowGrid=resolveHandwrittenRowGrid(data?.openCvGeometry);
- const step=rowGrid.step,half=step*.46;
+ const rowGrid=resolveHandwrittenRowCenters(data?.openCvGeometry,words,width,height);
+ const step=rowGrid.step,maxDistance=step*height*.65;
+ // Assign every OCR word to exactly one nearest row. A wide per-row tolerance alone
+ // can duplicate a word across adjacent rows when handwriting touches a separator.
+ const rowWordsByRow=Array.from({length:35},()=>[]);
+ for(const word of words){
+  const y=(word.bbox.y0+word.bbox.y1)/2;
+  let nearestRow=-1,nearestDistance=Infinity;
+  for(let index=0;index<35;index++){
+   const center=rowGrid.centers[index]*height,distance=Math.abs(y-center);
+   if(distance<nearestDistance){nearestDistance=distance;nearestRow=index;}
+  }
+  if(nearestRow>=0&&nearestDistance<=maxDistance)rowWordsByRow[nearestRow].push(word);
+ }
 
  const cashRight=.535,amountLeft=.435,amountRight=.645;
  const normalizeProvider=(value)=>{
@@ -3408,7 +3439,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const detectedProviderHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<(rowGrid.centers[0]-half)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
+  return y<(rowGrid.centers[0]-step*.46)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  // 2026-11-27の手書き帳票で実測した配車列中心。見出しOCRが欠けても、
  // チェック記号の横位置が列中心に一致した場合だけ配車会社候補にする。
@@ -3421,10 +3452,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const result=[];
  for(let row=1;row<=35;row++){
   const cy=(rowGrid.centers[row-1]??(.1296+(row-1)*.02025))*height;
-  const rowWords=words.filter(w=>{
-   const y=(w.bbox.y0+w.bbox.y1)/2;
-   return Math.abs(y-cy)<=half*height;
-  });
+  const rowWords=rowWordsByRow[row-1]||[];
   const dispatchCandidates=[];
   for(const w of rowWords){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
@@ -7335,7 +7363,9 @@ if(window.AndroidLocationBridge){if(AndroidLocationBridge.hasPermission())reques
 </script>
 <script src="./event-diagnostics.js"></script>
 <script src="./mlkit-evaluation.js"></script>
+<script src="./ppocrv5-bridge.js"></script>
 <script src="./daily-report-accuracy-evaluation.js"></script>
+<script src="./ppocrv5-evaluation.js"></script>
 <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").then(reg => reg.update()).catch(console.error)); }</script>
 <!-- Android 1.9.204: join adjacent handwritten amount tokens within the same fare column -->
 </body></html>
