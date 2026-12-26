@@ -32,7 +32,7 @@ const normalizeFn=new Function('return ('+normalize+')')();
 const gridFn=new Function('return ('+gridSource+')')();
 const make=source=>new Function('normalizeOcrDigits','resolveHandwrittenRowGrid','return ('+source+')')(normalizeFn,gridFn);
 const after=make(parserSource);
-const W=1033,H=1536,top=179/H,step=(1219-179)/35/H;
+const W=1033,H=1536,top=179/H,step=(1250-179)/35/H;
 const lines=Array.from({length:36},(_,i)=>top+i*step);
 function fixture(jitter){
  const words=[];
@@ -51,8 +51,8 @@ for(const jitter of [0,2,5,8,12]){
  const grid=gridFn({handwrittenGridBoundaries:lines});
  assert.equal(grid.source,'opencv_handwritten_grid');
  assert.equal(grid.centers.length,35,'36 boundaries must produce 35 row centers');
- assert.ok(Math.abs(grid.centers[0]-(179+((1219-179)/35)/2)/H)<1e-9);
- assert.ok(Math.abs(grid.centers[34]-(1219-((1219-179)/35)/2)/H)<1e-9);
+ assert.ok(Math.abs(grid.centers[0]-(179+((1250-179)/35)/2)/H)<1e-9);
+ assert.ok(Math.abs(grid.centers[34]-(1219-((1250-179)/35)/2)/H)<1e-9);
  const fallback=gridFn({handwrittenGridBoundaries:[]});
  assert.equal(fallback.source,'fixed_fallback');
  assert.equal(fallback.centers.length,35);
