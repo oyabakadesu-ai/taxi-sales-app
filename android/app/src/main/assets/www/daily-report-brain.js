@@ -170,7 +170,6 @@
     dispatchAbsenceConfirmed:handRow?.dispatchAbsenceConfirmed===true,
     dispatchEvidenceType:'handwritten_check_mark_only',
     dispatchEvidence:handRow&&Array.isArray(handRow.dispatchEvidence)?handRow.dispatchEvidence.filter(value=>String(value).startsWith('check_mark:')):[],
-    printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
     printedDispatchMarkStatus:printedRow&&['present','none'].includes(printedRow.dispatchMarkStatus)?printedRow.dispatchMarkStatus:'unconfirmed'
    };
   });
