@@ -166,9 +166,12 @@
     handwrittenEvidence:handRow?String(handRow.rawLine||handRow.amountText||''):'',
     dispatchProvider:handRow&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?handRow.dispatchProvider:'',
     dispatchService:handRow&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?handRow.dispatchProvider:'',
-    dispatchStatus:handRow&&handRow.dispatchStatus==='read'&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?'read':handRow&&handRow.dispatchStatus==='ambiguous'?'ambiguous':'unconfirmed',
+    dispatchStatus:handRow&&['read','manual','ambiguous','no_check_mark'].includes(handRow.dispatchStatus)?handRow.dispatchStatus:'unconfirmed',
+    dispatchAbsenceConfirmed:handRow?.dispatchAbsenceConfirmed===true,
     dispatchEvidenceType:'handwritten_check_mark_only',
-    dispatchEvidence:handRow&&Array.isArray(handRow.dispatchEvidence)?handRow.dispatchEvidence.filter(value=>String(value).startsWith('check_mark:')):[]
+    dispatchEvidence:handRow&&Array.isArray(handRow.dispatchEvidence)?handRow.dispatchEvidence.filter(value=>String(value).startsWith('check_mark:')):[],
+    printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
+    printedDispatchMarkStatus:printedRow&&['present','none'].includes(printedRow.dispatchMarkStatus)?printedRow.dispatchMarkStatus:'unconfirmed'
    };
   });
   const inputSummary={
@@ -186,7 +189,7 @@
    '印字明細と手書き裏面は、金額だけでなく行番号を対応づけて照合。',
    '配車サービスは手書き裏面のレ点・レ点状の斜線だけで判定し、サービス名のOCR文字や数字は判定根拠にしない。',
    'S.RIDE欄の数字は乗車人数として扱い、配車サービスのチェック印とは区別して無視する。',
-   '表面の迎車回数は集計値として扱い、乗車ごとの配車サービスは手書き裏面のチェック印だけで判定。支払方法は印字3欄から別に確認。',
+   '配車サービスは手書き裏面のレ点で判定し、印字の迎マークは迎車料金の有無を示す別情報として保持。つばめのレ点があり迎マークなしの場合は迎車料金なしのつばめ配車。手上げは手書きのレ点なしと印字の迎マークなしを両方確認した場合だけ。',
    '印字の支払3欄がそろわない行、手書きに複数候補がある行は確定せず保留。',
    '取消行は売上照合の対象外。読み取れない欄を0円で補完せず、自動修正もしない。'
   ];
