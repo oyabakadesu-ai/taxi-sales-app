@@ -1834,6 +1834,8 @@ public class MainActivity extends Activity {
     private PpOcrv5Engine engine;
 
     private synchronized PpOcrv5Engine getEngine() {
+      if(Build.VERSION.SDK_INT < Build.VERSION_CODES.N)
+        throw new IllegalStateException("PP-OCRv5はAndroid 7.0/API24以上で利用できます。ほかの日報機能はそのまま使えます。");
       if(engine==null) engine=new PpOcrv5Engine(MainActivity.this);
       return engine;
     }
