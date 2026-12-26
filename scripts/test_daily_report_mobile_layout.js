@@ -8,7 +8,7 @@ assert.ok(start>=0&&end>start,'combined review renderer must exist');
 const renderer=html.slice(start,end);
 assert.match(renderer,/report-batch-row-card/,'each trip must render as a vertical card');
 assert.doesNotMatch(renderer,/min-width:\s*1080px|overflow-x:\s*auto/,'combined trip review must not require horizontal scrolling');
-for(const label of ['乗車時刻','降車時刻','乗車場所','降車場所','現収','券','カード','印字小計','手書き金額','配車区分','reportBatchFareCompare']){
+for(const label of ['乗車時刻','降車時刻','乗車場所','降車場所','現収','チケット','カード','印字小計','手書き金額','配車区分','reportBatchFareCompare']){
  assert.ok(renderer.includes(label),'missing mobile row field: '+label);
 }
 const brainStart=html.indexOf('function renderReportBatchBrainStatus(){');
