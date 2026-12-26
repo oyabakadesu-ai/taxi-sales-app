@@ -23,6 +23,11 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.content.ClipData;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import jp.co.tsubame.taxi.ppocr.PpOcrv5Engine;
+import jp.co.tsubame.taxi.ppocr.PpOcrv5Result;
+import jp.co.tsubame.taxi.ppocr.PpOcrv5Word;
 import android.view.*;
 import android.widget.Toast;
 import java.io.*;
@@ -31,6 +36,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private PpOcrv5Bridge ppOcrv5Bridge;
   private WebViewAssetLoader assetLoader;
   private boolean webPageReady=false;
   private final Handler mainHandler=new Handler(Looper.getMainLooper());
@@ -83,6 +89,8 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new BackupBridge(), "AndroidBackupBridge");
     web.addJavascriptInterface(new CloudBackupBridge(), "AndroidCloudBackupBridge");
     web.addJavascriptInterface(new JapaneseOcrBridge(), "AndroidJapaneseOcrBridge");
+    ppOcrv5Bridge = new PpOcrv5Bridge();
+    web.addJavascriptInterface(ppOcrv5Bridge, "AndroidPpOcrv5Bridge");
     web.addJavascriptInterface(new DocumentAnalysisBridge(), "AndroidDocumentAnalysisBridge");
     web.addJavascriptInterface(new LocationBridge(), "AndroidLocationBridge");
     web.addJavascriptInterface(new VenueEventsBridge(), "AndroidVenueEventsBridge");
@@ -1820,6 +1828,94 @@ public class MainActivity extends Activity {
   }
 
 
+  // PP-OCRv5 Mobile + ONNX Runtime。モデルだけを取得し、日報写真は端末内で処理する。
+  private class PpOcrv5Bridge {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private PpOcrv5Engine engine;
+
+    private synchronized PpOcrv5Engine getEngine() {
+      if(engine==null) engine=new PpOcrv5Engine(MainActivity.this);
+      return engine;
+    }
+
+    @JavascriptInterface public void prepareModels(String callbackId) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,20}")) return;
+      executor.execute(() -> {
+        try {
+          String version=getEngine().prepare();
+          org.json.JSONObject payload=new org.json.JSONObject();
+          payload.put("ready",true);
+          payload.put("modelVersion",version);
+          deliver(callbackId,payload.toString(),"");
+        } catch(Exception error) {
+          deliver(callbackId,"",error.getMessage()==null?"PP-OCRv5モデルを準備できませんでした":error.getMessage());
+        }
+      });
+    }
+
+    @JavascriptInterface public void recognizeWithGeometry(String base64,String callbackId) {
+      if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
+        deliver(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
+      }
+      executor.execute(() -> {
+        Bitmap bitmap=null;
+        try {
+          byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+          bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+          if(bitmap==null) throw new IllegalArgumentException("画像を開けませんでした");
+          if((long)bitmap.getWidth()*bitmap.getHeight()>12000000L)
+            throw new IllegalArgumentException("画像サイズが上限を超えています");
+          PpOcrv5Engine current=getEngine();
+          if(!current.isReady()) current.prepare();
+          PpOcrv5Result result=current.recognize(bitmap);
+          org.json.JSONObject payload=new org.json.JSONObject();
+          payload.put("text",result.getText());
+          payload.put("imageWidth",result.getImageWidth());
+          payload.put("imageHeight",result.getImageHeight());
+          payload.put("modelVersion",result.getModelVersion());
+          org.json.JSONArray words=new org.json.JSONArray();
+          for(PpOcrv5Word item:result.getWords()) {
+            org.json.JSONObject word=new org.json.JSONObject();
+            word.put("text",item.getText());
+            word.put("confidence",Math.round(item.getConfidence()*100f));
+            word.put("bbox",new org.json.JSONObject()
+              .put("x0",item.getX0()).put("y0",item.getY0())
+              .put("x1",item.getX1()).put("y1",item.getY1()));
+            words.put(word);
+          }
+          payload.put("words",words);
+          deliver(callbackId,payload.toString(),"");
+        } catch(Exception error) {
+          deliver(callbackId,"",error.getMessage()==null?"PP-OCRv5の画像認識に失敗しました":error.getMessage());
+        } finally {
+          if(bitmap!=null && !bitmap.isRecycled()) bitmap.recycle();
+        }
+      });
+    }
+
+    private void deliver(String callbackId,String payload,String error) {
+      if(callbackId==null || !callbackId.matches("[0-9]{1,20}")) return;
+      String value=payload==null?"":payload;
+      String err=error==null?"":error;
+      String script="if(window.__nativePpOcrCallbacks&&window.__nativePpOcrCallbacks['"+callbackId+"']){"
+        +"var f=window.__nativePpOcrCallbacks['"+callbackId+"'];delete window.__nativePpOcrCallbacks['"+callbackId+"'];"
+        +"f("+org.json.JSONObject.quote(value)+","+org.json.JSONObject.quote(err)+");}";
+      runOnUiThread(() -> { if(web!=null) web.evaluateJavascript(script,null); });
+    }
+
+    void shutdown() {
+      executor.execute(() -> {
+        synchronized(PpOcrv5Bridge.this) {
+          if(engine!=null) {
+            engine.close();
+            engine=null;
+          }
+        }
+      });
+      executor.shutdown();
+    }
+  }
+
   // OpenCVによる帳票画像解析。文字認識とは分離し、罫線・表領域の座標だけを端末内で返す。
   private class DocumentAnalysisBridge {
     @JavascriptInterface public void analyze(String base64,String callbackId) {
@@ -2007,6 +2103,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onDestroy(){
     activityResumed=false;
+    if(ppOcrv5Bridge!=null) ppOcrv5Bridge.shutdown();
     stopOneShotLocation();
     super.onDestroy();
   }
