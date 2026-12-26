@@ -1617,7 +1617,7 @@ function renderReportBatchCombinedReview(){
   const pickupMark=d.dispatchMarkStatus==='present'?'あり':d.dispatchMarkStatus==='none'?'なし':'未確認';
   const paymentParts=[['現収',d.cash],['チケット',d.ticket],['カード',d.card]].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!==''&&Number(x[1])!==0).map(x=>x[0]);
   const payment=paymentParts.length?paymentParts.join('・'):'未確認';
-  const aiStatus=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
+  const aiStatusLabel=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
   const aiAmount=ai&&Number.isSafeInteger(ai.handwrittenAmountYen)?yen(ai.handwrittenAmountYen):ai?.handwrittenCandidatesYen?.length?ai.handwrittenCandidatesYen.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':'未確認';
   const statusText=comparison.status==='match'?'照合済み':comparison.status==='mismatch'?'金額不一致':'確認待ち';
   const statusClass=comparison.status==='match'?'is-ok':comparison.status==='mismatch'?'is-error':'is-wait';
@@ -1637,10 +1637,10 @@ function renderReportBatchCombinedReview(){
    fieldCell('伝票No.',textInput('detail',no,'voucherNo',d.voucherNo))+fieldCell('プリペイド',numInput('detail',no,'prepaid',d.prepaid))+
    fieldCell('現収',numInput('detail',no,'cash',d.cash))+fieldCell('チケット',numInput('detail',no,'ticket',d.ticket))+fieldCell('カード',numInput('detail',no,'card',d.card))+
    fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
-   fieldCell('配車会社（手書きレ点）','<select onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
-   fieldCell('迎マーク（印字）','<select onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)"><option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option><option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり</option><option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本確認）</option></select>')+
+   fieldCell('手書き裏面の配車区分（レ点を確認して選択）','<select onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+   fieldCell('印字日報の迎マーク','<select onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)"><option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option><option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり</option><option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本確認）</option></select>')+
    '</div>'+dispatchEvidenceControls+
-   '<div class="report-batch-preview-ai"><span>AI整理金額：'+esc(aiAmount)+'（'+esc(aiStatus)+'）</span><span>印字小計：'+esc(subtotal)+'</span></div>'+
+   '<div class="report-batch-preview-ai">'+fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmount)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'">')+'<span>配車の判定結果：'+esc(dispatchLabel)+'</span><span>印字小計：'+esc(subtotal)+'</span></div>'+
    '<div class="report-batch-preview-warning">読み取れていない項目は空欄のままです。0円として扱いません。迎マークもOCRで見つからないだけでは「なし」にしません。</div>'+
    '</details></article>';
  }
