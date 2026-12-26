@@ -168,6 +168,8 @@ details.analysis-inline-detail:not([open]){display:none!important}
 @media(max-width:380px){.detail-review-summary{gap:5px}.detail-review-stat{padding:8px}.detail-review-stat strong{font-size:16px}.detail-ride-card{padding:10px}}
 
 /* 日報一括確認：プレビューに合わせた縦型カード */
+.report-batch-dispatch-review{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:center}
+
 .report-batch-preview-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;margin:0 0 10px;border-radius:13px;background:linear-gradient(110deg,#dceeff,#f4f9ff);border:1px solid #c7def4;color:#123b68}
 .report-batch-preview-title>div{display:flex;align-items:center;gap:9px;min-width:0}.report-batch-preview-title b{font-size:21px}.report-batch-preview-title-icon{font-size:24px;color:#1261c4}
 .report-batch-preview-date{font-size:13px;font-weight:750;white-space:nowrap;padding:7px 9px;border:1px solid #9fc7f1;border-radius:99px;background:#fff}
@@ -1619,7 +1621,7 @@ function renderReportBatchCombinedReview(){
   const payment=paymentParts.length?paymentParts.join('・'):'未確認';
   const aiStatusLabel=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
   const aiAmount=ai&&Number.isSafeInteger(ai.handwrittenAmountYen)?yen(ai.handwrittenAmountYen):ai?.handwrittenCandidatesYen?.length?ai.handwrittenCandidatesYen.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':'未確認';
-  const statusText=comparison.status==='match'?'照合済み':comparison.status==='mismatch'?'金額不一致':'確認待ち';
+  const statusText=comparison.status==='match'?'照合済み':comparison.status==='mismatch'?'印字・手書きの不一致':'確認待ち';
   const statusClass=comparison.status==='match'?'is-ok':comparison.status==='mismatch'?'is-error':'is-wait';
   const dispatchEvidenceControls='<div class="report-batch-preview-evidence">'+
    '<label><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
@@ -1627,7 +1629,7 @@ function renderReportBatchCombinedReview(){
   rowsHtml+='<article class="report-batch-preview-card report-batch-row-card">'+
    '<div class="report-batch-preview-card-head"><span class="report-batch-preview-no">No.'+no+'</span><span class="report-batch-preview-state '+statusClass+'">'+esc(statusText)+'</span></div>'+
    '<div class="report-batch-preview-main"><div class="report-batch-preview-route"><strong>'+esc(route)+'</strong><span>'+esc(places)+'</span></div>'+
-   '<div class="report-batch-preview-dispatch"><small>配車区分</small><b>'+esc(provider)+'</b><span>判定：'+esc(dispatchLabel)+'</span><span>迎マーク：'+esc(pickupMark)+'</span></div>'+
+   '<div class="report-batch-preview-dispatch report-batch-dispatch-review"><small>配車区分</small><b>'+esc(provider)+'</b><span>判定：'+esc(dispatchLabel)+'</span><span>迎マーク：'+esc(pickupMark)+'</span></div>'+
    '<div class="report-batch-preview-fare"><small>支払方法</small><b>'+esc(payment)+'</b><span>印字小計</span><strong>'+esc(subtotal)+'</strong></div></div>'+
    '<details class="report-batch-preview-details"><summary>詳細・修正</summary>'+
    '<div class="report-batch-preview-edit-grid">'+
