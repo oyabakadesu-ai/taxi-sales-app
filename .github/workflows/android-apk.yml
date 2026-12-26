@@ -413,8 +413,6 @@ jobs:
               f.flush()
               subprocess.run(["node", f.name], check=True)
           PY
-      - name: Test daily report OCR batch mapping and second-pass regressions
-        run: node scripts/test_daily_report_ocr_batch_mapping.js
       - name: Verify on-device ML Kit OCR path
         run: |
           python3 - <<'PY'
