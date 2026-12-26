@@ -3406,10 +3406,14 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    // 配車区分として読むのはレ点・レ点状の斜線だけ。
    // サービス名のOCR文字、英字コード、丸印、四角印、数字は判定に使わない。
    // 特にS.RIDE欄の数字は乗車人数なので必ず無視する。
-   const isCheckMark=['✓','✔','☑','レ','/'].includes(raw);
-   if(isCheckMark&&providerHeaders.length){
+   const isExplicitCheckMark=['✓','✔','☑','レ'].includes(raw);
+   const isSlashLikeMark=raw==='/'; // NFKC converts the full-width slash ／ to /.
+   if((isExplicitCheckMark||isSlashLikeMark)&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
-    if(nearest&&Math.abs(nearest.x-x)<=.035)
+    // S.RIDE欄の単独スラッシュは人数の「1」などの誤読と区別できないため、配車印にしない。
+    // 他4列では従来どおり、列位置が一致する斜線をレ点候補として扱う。
+    const acceptedMark=isExplicitCheckMark||(isSlashLikeMark&&nearest?.provider!=='S.RIDE');
+    if(acceptedMark&&nearest&&Math.abs(nearest.x-x)<=.035)
      dispatchCandidates.push({provider:nearest.provider,evidence:'check_mark:'+w.text});
    }
   }
