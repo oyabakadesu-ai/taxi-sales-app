@@ -1576,7 +1576,7 @@ function renderReportBatchCombinedReview(){
    const paymentLabel=ai?.paymentMethod||'未確認';
    const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
    const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
-    '<label style="display:flex;gap:9px;align-items:center;font-size:14px;line-height:1.5;font-weight:700;color:#344b5a"><input type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin:0" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き配車欄にレ点がないことを原本で確認</label>'+
+    '<label style="display:flex;gap:9px;align-items:center;font-size:14px;line-height:1.5;font-weight:700;color:#344b5a"><input type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin:0" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
     '<small style="color:#64748b">手書きのレ点がないことと、上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
