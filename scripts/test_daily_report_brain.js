@@ -18,6 +18,16 @@ assert.equal(good.status,'conflict','real row mismatch must never be hidden');
 assert.equal(good.comparison.conflicts[0].rowNo,5,'row mismatch must retain the exact row number');
 assert.equal(good.frontArithmetic.match,true,'front arithmetic must be checked independently');
 assert.equal(good.autoCorrected,false,'brain must never silently rewrite a fare');
+assert.equal(good.structuredRows.length,6,'brain must return one structured decision per row number');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).status,'matched','brain must expose a matching row decision');
+assert.equal(good.structuredRows.find(row=>row.rowNo===5).status,'conflict','brain must expose the conflicting row decision');
+assert.equal(good.inputSummary.documents.length,3,'brain must report all three actual document inputs');
+assert.equal(good.inputSummary.front.totalRevenue,1500,'brain input summary must include front-page totals');
+assert.ok(good.reasoning.length>=3,'brain must explain its reconciliation rules');
+const cancelled=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:100,ticket:0,card:0,isCancelled:true}]},{type:'handwritten',date:'2026-01-15',handwrittenRows:[{rowNo:1,amountCandidates:['7000','1000'],amountText:'7,000 / 1,000'}]}]);
+assert.equal(cancelled.structuredRows[0].status,'cancelled','cancelled rows must be explicitly excluded from AI reconciliation');
+assert.equal(cancelled.structuredRows[0].handwrittenAmountYen,null,'ambiguous cancelled amounts must not become a value');
+
 const matching=brain.analyze([sales,{...detail,rows:detail.rows.map((row,index)=>({...row,card:[101,202,303,404,404,606][index],ticket:0,cash:0}))},hand]);
 assert.equal(matching.status,'confirmed','matching, complete documents with valid front arithmetic should confirm');
 const partial=brain.printedAmount({cash:100,ticket:null,card:null});
