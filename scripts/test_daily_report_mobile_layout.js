@@ -8,9 +8,12 @@ assert.ok(start>=0&&end>start,'combined review renderer must exist');
 const renderer=html.slice(start,end);
 assert.match(renderer,/report-batch-row-card/,'each trip must render as a vertical card');
 assert.doesNotMatch(renderer,/min-width:\s*1080px|overflow-x:\s*auto/,'combined trip review must not require horizontal scrolling');
-for(const label of ['乗車時刻','降車時刻','乗車場所','降車場所','現収','チケット','カード','印字小計','手書き金額','配車区分','reportBatchFareCompare']){
+for(const label of ['乗車時刻','降車時刻','乗車場所','降車場所','現収','チケット','カード','印字小計','手書き金額','手書きチェック印の配車会社','判定結果（迎マークは別判定）','reportBatchFareCompare']){
  assert.ok(renderer.includes(label),'missing mobile row field: '+label);
 }
+assert.ok(renderer.includes('手書き日報の配車欄にレ点がないことを原本で確認'),'handwritten no-check evidence must be available in the combined review');
+assert.ok(renderer.includes('印字日報に迎マークがないことを原本で確認'),'printed no-迎 evidence must be available in the combined review');
+assert.ok(renderer.includes('2つとも確認できた場合だけ「手上げ」'),'hand-up classification must require both original-document confirmations');
 const brainStart=html.indexOf('function renderReportBatchBrainStatus(){');
 const brainEnd=html.indexOf('function updateReportBatchCombinedCell',brainStart);
 assert.ok(brainStart>=0&&brainEnd>brainStart,'combined AI summary renderer must exist');
