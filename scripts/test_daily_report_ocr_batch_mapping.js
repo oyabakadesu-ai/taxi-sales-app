@@ -387,7 +387,7 @@ assert.equal(noHeader[0]?.dispatchStatus,'unconfirmed');
 }
 assert.match(html,/for\(const mode of \['contrast','binary'\]\)/,'handwritten crop OCR must compare both local image enhancements');
 assert.match(html,/scale=3/,'handwritten row crops must be enlarged for small handwriting');
-assert.match(html,/amountLeft=\.47/,'handwritten amount detection must exclude the name column');
+assert.match(html,/amountLeft=\.435,amountRight=\.645/,'handwritten amount detection must cover the full confirmed fare cell and exclude the name column');
 assert.match(html,/enhanceDetailPaymentOcr\(paymentWorker,detailCanvas,currentDocumentData\)/,'three-photo batch review must run the focused payment OCR when needed');
 
 // Batch review must execute fixed-coordinate OCR before parsing the sales form.
