@@ -1395,7 +1395,7 @@ async function readHandwrittenRowsByCrop(item){
   for(const mode of ['contrast','binary'])sources.push({mode,canvas:await makeOcrCanvas(reportPhotoUrl,mode)});
   worker=await createNativeMlKitWorker();
   const targetW=Number(item.imageWidth)||sources[0].canvas.width,targetH=Number(item.imageHeight)||sources[0].canvas.height;
-  const first=.1207,step=.02025;
+  const first=.1296,step=.02025;
   for(let row=1;row<=24;row++){
    const center=(first+(row-1)*step)*sources[0].canvas.height;
    const top=Math.max(0,Math.floor(center-step*.47*sources[0].canvas.height));
