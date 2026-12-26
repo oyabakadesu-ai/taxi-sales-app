@@ -1434,7 +1434,7 @@ async function readHandwrittenRowsByCrop(item){
   const targetW=Number(item.imageWidth)||sources[0].canvas.width,targetH=Number(item.imageHeight)||sources[0].canvas.height;
   const rowGrid=resolveHandwrittenRowGrid(item.openCvGeometry);
   const step=rowGrid.step;
-  for(let row=1;row<=24;row++){
+  for(let row=1;row<=rowGrid.centers.length;row++){
    const center=rowGrid.centers[row-1]*sources[0].canvas.height;
    const top=Math.max(0,Math.floor(center-step*.47*sources[0].canvas.height));
    const bottom=Math.min(sources[0].canvas.height,Math.ceil(center+step*.47*sources[0].canvas.height));
@@ -1539,7 +1539,7 @@ async function openReportBatchCombinedReview(){
     }
    }
    if(type==='handwritten'){
-    if(panel)panel.textContent='手書き裏面を24行に分けて追加OCRしています…';
+    if(panel)panel.textContent='手書き裏面の35行の表を基準に追加OCRしています…';
     const extraWords=await readHandwrittenRowsByCrop(item);
     if(extraWords.length){
      currentOcrGeometryData=currentOcrGeometryData||{text:'',words:[]};
