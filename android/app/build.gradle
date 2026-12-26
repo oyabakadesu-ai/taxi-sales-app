@@ -1,13 +1,13 @@
 // Release build marker: Android 1.9.277 (ARM-only APK for legacy updater compatibility)
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
 // ML Kit pulls Kotlin stdlib compatibility artifacts transitively. Keep the
-// stdlib family aligned so older jdk7/jdk8 artifacts cannot duplicate classes.
+// stdlib family aligned with the Kotlin compiler to avoid duplicate classes.
 configurations.configureEach {
     resolutionStrategy.eachDependency { details ->
         if (details.requested.group == 'org.jetbrains.kotlin' &&
                 details.requested.name in ['kotlin-stdlib', 'kotlin-stdlib-jdk7', 'kotlin-stdlib-jdk8']) {
-            details.useVersion '1.8.22'
+            details.useVersion '2.1.0'
             details.because 'Avoid duplicate Kotlin stdlib classes from mixed transitive versions'
         }
     }
@@ -20,6 +20,9 @@ dependencies {
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     // OpenCV image analysis runs locally; it detects table rules and row/column geometry, not text.
     implementation 'org.opencv:opencv:4.13.0'
+    // PP-OCRv5 Mobile inference runs locally through ONNX Runtime; model weights download once and are SHA-256 verified.
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
 }
 
 def signingStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
