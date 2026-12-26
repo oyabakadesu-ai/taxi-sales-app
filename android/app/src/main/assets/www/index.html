@@ -671,7 +671,7 @@ function renderPerformanceDayDetail(date,monthRecords,targetElement){
    const rowNumber=Number(row.rowNo??row.lineNo??i+1);
    const handRow=pairedHand&&Array.isArray(pairedHand.handwrittenRows)?pairedHand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNumber):null;
    const handMark=handRow?.dispatchProvider||row.dispatchProvider||'';
-   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row)||handMark||row.dispatchMark||'つばめ';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row,handRow)||handMark||'未確認';
    html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(dispatchLabel)}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
   });
   html+='</tbody></table></div>';
@@ -716,14 +716,10 @@ function analysisFare(row){
 function analysisDistanceText(value){const raw=String(value??'').trim();if(!raw)return '—';return /km$/i.test(raw)?raw:raw+'km';}
 function analysisCompanyLabel(row,handRow){
  const mark=String(handRow?.dispatchProvider||'').trim();
- if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,row);
- const raw=String(mark||row.dispatchProvider||row.dispatchMark||row.dispatch||row.company||'').trim();
- if(/uber/i.test(raw))return 'Uber';
- if(/s\.?ride/i.test(raw))return 'S.RIDE';
- if(/didi/i.test(raw))return 'DiDi';
- if(/\bgo\b/i.test(raw)||raw==='GO')return 'GO';
- if(/迎/.test(raw))return '迎';
- return 'つばめ';
+ if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,row,handRow)||'未確認';
+ const raw=mark||String(row?.dispatchProvider||'').trim();
+ if(raw==='つばめ'||raw==='Uber'||raw==='GO'||raw==='DiDi'||raw==='S.RIDE')return raw;
+ return '未確認';
 }
 function analysisRideRows(rs,p){
  const byDate=new Map(rs.map(r=>[r.date,r]));
@@ -762,7 +758,7 @@ function renderRideRanking(rides,shift){
     '<div><small>営業Km</small><b>'+escapeHtml(r.distance===undefined||r.distance===null?'—':analysisDistanceText(r.distance))+'</b></div>'+
     '<div><small>乗車場所</small><b>'+escapeHtml(r.boardPlace||'—')+'</b></div>'+
     '<div><small>降車場所</small><b>'+escapeHtml(r.alightPlace||'—')+'</b></div>'+
-    '<div><small>配車会社</small><b>'+escapeHtml(ride.company)+'</b></div>'+
+    '<div><small>配車区分</small><b>'+escapeHtml(ride.company)+'</b></div>'+
     '<div><small>乗車売上</small><b>'+yen(ride.fare)+'</b></div>'+
    '</div>'+componentText+'</article>';
  }).join('');
@@ -1574,10 +1570,13 @@ function renderReportBatchCombinedReview(){
    const allRead=observed.length===3,partial=observed.length>0&&!allRead;
    const candidate=observed.reduce((n,v)=>n+Number(v),0);
    const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
-   const dispatchLabel=ai?.dispatchStatus==='read'?(ai.dispatchService||'確認済み'):ai?.dispatchStatus==='ambiguous'?'複数の印あり':'未確認';
-   const dispatchEvidence=(ai?.dispatchEvidence||[]).map(v=>String(v).replace(/^check_mark:/,'印 ')).join('・');
    const routeSummary=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認')+'　｜　'+(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
    const paymentLabel=ai?.paymentMethod||'未確認';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
+   const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(d.dispatchMarkStatus==='none'?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.checked)">印字日報に迎マークがないことを原本で確認</label>'+
+    '<small style="color:#64748b">2つとも確認できた場合だけ「手上げ」。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
@@ -1589,10 +1588,10 @@ function renderReportBatchCombinedReview(){
     '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
     '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
-    fieldCell('営業区分（印字）',readOnlyValue(ai?.businessCategory||d.dispatchMark||'未読'))+
     fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
-    fieldCell('配車区分（手書き印・サービス）',providerSelect(no,h.dispatchProvider||''))+
-    fieldCell('AIの配車判定',readOnlyValue(dispatchLabel+(dispatchEvidence?' ／ '+dispatchEvidence:'')))+
+    fieldCell('手書きチェック印の配車会社',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('判定結果（迎マークは別判定）',readOnlyValue(dispatchLabel))+
+    dispatchEvidenceControls+
     fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
     fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
     (ai?.reason?'<p style="font-size:12px;line-height:1.55;color:#52636d;margin:8px 0 0">'+esc(ai.reason)+'</p>':'')+'</div>'+
@@ -1667,6 +1666,7 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
   if(type==='detail'){
    const numeric=['cash','ticket','card','distance','rowNo'];
    row[field]=numeric.includes(field)?(value===''?null:Number(value)):value;
+   if(field==='dispatchMarkStatus')row.dispatchMarkStatus=value===true?'none':(String(row.dispatchMark||'').trim()==='迎'?'present':'unconfirmed');
    if(['cash','ticket','card'].includes(field)){
     const vals=[row.cash,row.ticket,row.card];
     row.fare=vals.every(v=>v!==null&&v!==undefined&&v!=='')?vals.reduce((n,v)=>n+Number(v),0):null;
@@ -1675,7 +1675,8 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
   }else{
    row[field]=value;
    if(field==='amountText'){row.amountCandidates=value?[value]:[];row.amounts=row.amountCandidates;}
-   if(field==='dispatchProvider'){row.dispatchStatus=value?'manual':'unconfirmed';row.dispatchEvidence=value?['manual']:[];}
+   if(field==='dispatchProvider'){row.dispatchStatus=value?'manual':'unconfirmed';row.dispatchEvidence=value?['manual']:[];row.dispatchAbsenceConfirmed=false;}
+   if(field==='dispatchAbsenceConfirmed'){row.dispatchAbsenceConfirmed=value===true;row.dispatchStatus=value===true&&!row.dispatchProvider?'no_check_mark':(row.dispatchProvider?'manual':'unconfirmed');}
   }
  }
  const detailDoc=docs.find(x=>x&&x.type==='detail'),handDoc=docs.find(x=>x&&x.type==='handwritten');
@@ -1690,6 +1691,10 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
  const results=window.reportBatchClassification||[];
  results.forEach((item,i)=>{if(item.type===type){item.confirmed=false;updateReportBatchReviewState(i,'内容が変更されました（再確認が必要）')}});
  document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ if(['dispatchProvider','dispatchAbsenceConfirmed','dispatchMarkStatus'].includes(field)){
+  renderReportBatchCombinedReview();
+  return;
+ }
  renderReportBatchBrainStatus();
 }
 function confirmReportBatchCombinedResult(){
@@ -3600,9 +3605,9 @@ function renderDocumentPreview(d){
    const field=(key,label,value,type='text',wide=false)=>'<div class="'+(wide?'wide':'')+'"><label>'+label+'</label>'+cell(i,key,value,type).replace('<td>','').replace('</td>','')+'</div>';
    html+='<section class="detail-ride-card"><div class="detail-ride-head"><span class="detail-ride-no">乗車 '+escapeHtml(x.rowNo||x.lineNo||i+1)+'</span><span class="detail-ride-state '+(paymentComplete?'complete':'')+'">'+(x.isCancelled?'取消':paymentComplete?'金額確認済み':'金額未確認')+'</span></div>';
    html+='<div class="detail-ride-times">'+field('boardTime','乗車時刻',x.boardTime,'time')+field('alightTime','降車時刻',x.alightTime,'time')+'</div>';
-   html+='<div class="detail-ride-fields">'+field('boardPlace','乗車地',x.boardPlace||'', 'text',true)+field('alightPlace','降車地',x.alightPlace||'', 'text',true)+field('dispatchMark','迎車・配車',x.dispatchMark||'')+field('distance','営業km',x.distance,'number')+'</div>';
+   html+='<div class="detail-ride-fields">'+field('boardPlace','乗車場所',x.boardPlace||'', 'text',true)+field('alightPlace','降車場所',x.alightPlace||'', 'text',true)+'</div>';
    html+='<div class="detail-ride-payment"><div class="detail-ride-payment-title">支払い内訳</div><div class="detail-ride-fields">'+field('cash','現収',x.cash,'number')+field('ticket','チケット',x.ticket,'number')+field('card','カード／プリペイド',x.card,'number')+'</div><div class="detail-ride-total"><span>1回売上合計</span><strong>'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</strong></div></div>';
-   html+='<div class="detail-ride-fields" style="margin-top:9px">'+field('rowNo','行番号',x.rowNo||x.lineNo||i+1,'number')+field('duration','乗車時間',x.duration)+'</div>';
+   html+='<div class="detail-ride-fields" style="margin-top:9px">'+field('rowNo','No.',x.rowNo||x.lineNo||i+1,'number')+'</div>';
    html+='<label class="detail-ride-cancel"><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"> この乗車を取消扱いにする</label>';
    html+='<details class="detail-ride-original"><summary>OCR原文を確認</summary><p>'+escapeHtml(x.rawLine||'原文なし')+'</p></details></section>';
   });
@@ -3628,7 +3633,7 @@ function renderDocumentPreview(d){
   html+='<tr><td colspan="2"><button type="button" onclick="addHandwrittenRow()">手書き裏面の行を手入力で追加</button></td></tr>';
   if(handwrittenRows.length){
    html+='<tr><td colspan="2"><div style="overflow-x:auto"><table style="min-width:620px;border-collapse:collapse"><thead><tr><th>No.</th><th>OCR原文</th><th>金額候補（確認用）</th><th>配車区分</th></tr></thead><tbody>';
-   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎'];const selected=String(x.dispatchProvider||'');const dispatchHint=x.dispatchStatus==='ambiguous'?'複数候補あり・手動確認':x.dispatchStatus==='manual'?'手入力・原本確認':selected?'OCR候補・原本確認':'未読・選択してください';html+='<tr><td><input type="number" min="1" max="35" value="'+escapeHtml(x.rowNo??x.lineNo??i+1)+'" aria-label="手書き行番号" onchange="updateHandwrittenRow('+i+',\'rowNo\',this.value)" style="width:64px;padding:6px"></td><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select><small>'+dispatchHint+'</small></td></tr>';});
+   handwrittenRows.forEach((x,i)=>{const providers=['','つばめ','Uber','GO','DiDi','S.RIDE'];const selected=String(x.dispatchProvider||'');const dispatchHint=x.dispatchStatus==='ambiguous'?'複数候補あり・手動確認':x.dispatchStatus==='manual'?'手入力・原本確認':selected?'OCR候補・原本確認':'未読・選択してください';html+='<tr><td><input type="number" min="1" max="35" value="'+escapeHtml(x.rowNo??x.lineNo??i+1)+'" aria-label="手書き行番号" onchange="updateHandwrittenRow('+i+',\'rowNo\',this.value)" style="width:64px;padding:6px"></td><td>'+escapeHtml(x.rawLine)+'</td><td><input type="text" value="'+escapeHtml(x.amountText||'')+'" placeholder="未読なら空欄" onchange="updateHandwrittenRow('+i+',\'amountText\',this.value)" style="width:100%;min-width:110px;padding:7px"></td><td><select aria-label="明細'+escapeHtml(x.lineNo)+'の配車区分" onchange="updateHandwrittenRow('+i+',\'dispatchProvider\',this.value)" style="min-width:100px;padding:7px">'+providers.map(v=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+(v||'未選択')+'</option>').join('')+'</select><small>'+dispatchHint+'</small></td></tr>';});
    html+='</tbody></table></div></td></tr>';
   }
   html+='<tr><th>OCR全文（確認・修正用）</th><td><textarea oninput="updateParsedField(\'rawText\',this.value)" style="width:100%;min-height:180px">'+escapeHtml(d.rawText||'')+'</textarea></td></tr>';
@@ -6804,8 +6809,7 @@ function editSavedDetailRows(id){
  let html='<div class="detail-editor-backdrop" onclick="if(event.target===this)closeDetailRowEditor()"><section class="detail-editor-card" role="dialog" aria-modal="true" aria-label="営業明細の修正"><div class="row" style="align-items:center;justify-content:space-between"><h2 style="margin:0">営業明細の修正</h2><button type="button" class="secondary" onclick="closeDetailRowEditor()">閉じる</button></div><p class="muted">'+esc(doc.date||'営業日不明')+'・'+rows.length+'件。修正した行だけ保存できます。</p><div class="detail-editor-list">';
  rows.forEach((r,i)=>{
   const fare=r.fare??(r.cash!==null&&r.cash!==undefined&&r.ticket!==null&&r.ticket!==undefined&&r.card!==null&&r.card!==undefined?Number(r.cash)+Number(r.ticket)+Number(r.card):'');
-  const dispatch=r.dispatchLabel||r.dispatchMark||'';
-  html+='<article class="detail-editor-row"><b>明細 '+esc(r.lineNo??r.rowNo??i+1)+'</b><div class="formgrid"><div><label>乗車時刻</label><input data-row="'+i+'" data-field="boardTime" type="time" value="'+esc(r.boardTime||'')+'"></div><div><label>降車時刻</label><input data-row="'+i+'" data-field="alightTime" type="time" value="'+esc(r.alightTime||'')+'"></div><div><label>乗車場所</label><input data-row="'+i+'" data-field="boardPlace" value="'+esc(r.boardPlace||'')+'" placeholder="乗車場所"></div><div><label>降車場所</label><input data-row="'+i+'" data-field="alightPlace" value="'+esc(r.alightPlace||'')+'" placeholder="降車場所"></div><div><label>営Km</label><input data-row="'+i+'" data-field="distance" type="number" min="0" step="0.1" value="'+esc(r.distance??'')+'"></div><div><label>配車区分</label><select data-row="'+i+'" data-field="dispatchLabel">'+['','つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(dispatch===v?'selected':'')+'>'+(v||'未設定')+'</option>').join('')+'</select></div><div><label>売上（円）</label><input data-row="'+i+'" data-field="fare" type="number" min="0" step="1" value="'+esc(fare)+'"></div></div></article>';
+  html+='<article class="detail-editor-row"><b>明細 '+esc(r.lineNo??r.rowNo??i+1)+'</b><div class="formgrid"><div><label>乗車時刻</label><input data-row="'+i+'" data-field="boardTime" type="time" value="'+esc(r.boardTime||'')+'"></div><div><label>降車時刻</label><input data-row="'+i+'" data-field="alightTime" type="time" value="'+esc(r.alightTime||'')+'"></div><div><label>乗車場所</label><input data-row="'+i+'" data-field="boardPlace" value="'+esc(r.boardPlace||'')+'" placeholder="乗車場所"></div><div><label>降車場所</label><input data-row="'+i+'" data-field="alightPlace" value="'+esc(r.alightPlace||'')+'" placeholder="降車場所"></div><div><label>売上（円）</label><input data-row="'+i+'" data-field="fare" type="number" min="0" step="1" value="'+esc(fare)+'"></div></div></article>';
  });
  html+='</div><div class="row" style="margin-top:12px"><button type="button" onclick="saveDetailRowEdits('+Number(id)+')">修正内容を保存</button><button type="button" class="secondary" onclick="closeDetailRowEditor()">キャンセル</button></div><p class="muted" id="detailRowEditorStatus" role="status"></p></section></div>';
  host.innerHTML=html;
@@ -6819,11 +6823,10 @@ function saveDetailRowEdits(id){
  for(const el of inputs){
   const i=Number(el.dataset.row),field=el.dataset.field;
   if(!updated[i])continue;
-  if(field==='fare'||field==='distance'){
-   if(el.value!==''&&(!Number.isFinite(Number(el.value))||Number(el.value)<0)){const st=document.getElementById('detailRowEditorStatus');if(st)st.textContent='営Km・売上は0以上の数値で入力してください。';el.focus();return}
+  if(field==='fare'){
+   if(el.value!==''&&(!Number.isFinite(Number(el.value))||Number(el.value)<0)){const st=document.getElementById('detailRowEditorStatus');if(st)st.textContent='売上は0以上の数値で入力してください。';el.focus();return}
    updated[i][field]=el.value===''?null:Number(el.value);
   }else updated[i][field]=el.value.trim();
-  if(field==='dispatchLabel')updated[i].dispatchMark=el.value.trim();
  }
  doc.rows=updated;doc.savedAt=new Date().toISOString();doc.verificationStatus='needs_review';doc.verificationIssues=['営業明細を手動修正しました。修正内容を確認してください。'];
  setSavedDocuments(docs);

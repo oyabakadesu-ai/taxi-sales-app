@@ -28,7 +28,7 @@ assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchProvider,'Uber
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).boardTime,'06:00','integrated AI row must retain printed boarding time');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).alightPlace,'地点B','integrated AI row must retain printed destination');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).printedDispatchMark,'迎','printed pickup mark must remain separate from dispatch service');
-assert.equal(good.structuredRows.find(row=>row.rowNo===1).businessCategory,'迎','business category must remain distinct from dispatch provider');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).businessCategory,undefined,'unrequested business category must not be emitted');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).paymentMethod,'カード/プリペイド','payment method must be summarized separately from dispatch provider');
 assert.equal(good.structuredRows.find(row=>row.rowNo===2).paymentMethod,'一部確認（カード/プリペイド）','partially read payment columns must not be presented as complete');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchService,'Uber');
@@ -37,7 +37,7 @@ assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence.lengt
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence[0],'check_mark:✓');
 assert.equal(good.structuredRows.find(row=>row.rowNo===2).dispatchProvider,'','S.RIDE passenger counts are not dispatch evidence');
 assert.ok(good.reasoning.some(line=>line.includes('S.RIDE欄の数字')),'brain must explain that S.RIDE digits are passenger counts');
-assert.ok(good.reasoning.some(line=>line.includes('営業区分')),'brain must keep business category, dispatch service, and payment method separate');
+assert.ok(good.reasoning.some(line=>line.includes('手上げは手書きのレ点なしと印字の迎マークなしを両方確認')),'hand-up classification must require confirmed absence in both source documents');
 
 const cancelled=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:100,ticket:0,card:0,isCancelled:true}]},{type:'handwritten',date:'2026-01-15',handwrittenRows:[{rowNo:1,amountCandidates:['7000','1000'],amountText:'7,000 / 1,000'}]}]);
 assert.equal(cancelled.structuredRows[0].status,'cancelled','cancelled rows must be explicitly excluded from AI reconciliation');
