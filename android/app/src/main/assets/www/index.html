@@ -1643,7 +1643,7 @@ function renderReportBatchCombinedReview(){
    fieldCell('印字日報の迎マーク','<select onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)"><option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option><option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり</option><option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本確認）</option></select>')+
    '</div>'+dispatchEvidenceControls+
    '<div class="report-batch-preview-ai">'+fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmount)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'">')+'<span>配車の判定結果：'+esc(dispatchLabel)+'</span><span>印字小計：'+esc(subtotal)+'</span></div>'+
-   '<div class="report-batch-preview-warning">読み取れていない項目は空欄のままです。0円として扱いません。迎マークはOCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。</div>'+
+   '<div class="report-batch-preview-warning">読み取れていない項目は空欄のままです。0円として扱いません。迎マーク：OCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。</div>'+
    '</details></article>';
  }
  const dateLabel=sales.date?String(sales.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1年$2月$3日'):'営業日未確認';
