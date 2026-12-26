@@ -37,7 +37,7 @@ function showResults(){const host=el('dailyAccuracyResults');if(!host)return;if(
 }
 function addPanel(){const host=el('appPage-reports');if(!host||el(PANEL))return;
  const p=root.document.createElement('section');p.className='panel';p.id=PANEL;
- p.innerHTML='<h2>日報OCR精度評価</h2><p class="muted">先に上の「端末内OCR評価（ML Kit）」で表面・印字明細・手書き裏面の3枚を読み取ってください。確定ラベル48行だけを採点し、取消1行・不明値は除外します。写真・文字・売上・正解ラベルは端末内だけで扱います。</p>'+
+ p.innerHTML='<h2>日報OCR精度評価</h2><p class="muted">日報画面の「3枚まとめて選択」で読み取った同じ写真を使います。評価用に写真を選び直す必要はありません。確定ラベル48行だけを採点し、取消1行・不明値は除外します。写真・文字・売上・正解ラベルは端末内だけで扱います。</p>'+
  '<label>① 個人Libraryから保存した確定ラベルJSON<input id="dailyAccuracyLabels" type="file" accept="application/json,.json" style="display:block;width:100%;margin-top:5px"></label><div id="dailyAccuracyPackStatus" class="muted">正解データを取り込んでください。</div>'+
  '<label>② 営業日<select id="dailyAccuracyDate" style="display:block;width:100%;padding:8px"><option value="2026-11-27">2026年11月27日</option><option value="2026-11-28">2026年11月28日</option></select></label>'+
  '<button id="dailyAccuracyRun" type="button" disabled>3枚を照合して端末内採点</button><div id="dailyAccuracyStatus" class="muted" role="status" aria-live="polite">3枚のML Kit読み取りと正解データの取り込みを待っています。</div>'+
@@ -52,23 +52,19 @@ function ready(){const b=el('dailyAccuracyRun'),v=validate(getPack()),api=root.T
 function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>resolve({img,url});img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('写真を開けません。'));};img.src=url;});}
 function nativeRead(base64,rowNo){return new Promise((resolve,reject)=>{if(!root.AndroidJapaneseOcrBridge||typeof root.AndroidJapaneseOcrBridge.recognizeWithGeometry!=='function'){reject(Error('Android ML Kitブリッジを利用できません。'));return;}root.__nativeOcrCallbacks=root.__nativeOcrCallbacks||{};const id='accuracy-'+Date.now()+'-'+rowNo,timer=setTimeout(()=>{delete root.__nativeOcrCallbacks[id];reject(Error('No.'+rowNo+' の読み取りが時間切れです。'));},90000);root.__nativeOcrCallbacks[id]=(raw,error)=>{clearTimeout(timer);delete root.__nativeOcrCallbacks[id];if(error){reject(Error(String(error)));return;}try{resolve(JSON.parse(raw));}catch(e){reject(Error('ML Kit結果の形式が不正です。'));}};try{root.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,id)}catch(e){clearTimeout(timer);delete root.__nativeOcrCallbacks[id];reject(e);}});}
 function fileData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result||''));r.onerror=()=>reject(Error('写真を読み込めません。'));r.readAsDataURL(file);});}
-function buildBrainContext(results){
- const front=results.find(x=>x.documentType==='表面'),printed=results.find(x=>x.documentType==='印字明細'),hand=results.find(x=>x.documentType==='手書き裏面');
- const frontDate=dateFromText(front.text),printedDate=dateFromText(printed.text);
- if(frontDate!==workDate||printedDate!==workDate)return {rows:[],summary:{status:'review',decision:'表面・印字明細の日付を確認できないか、選択した営業日と一致しません。',comparison:null},handRows:[]};
- let detail=null,handRows=[];
- try{if(typeof root.buildDetailRowsFromGeometry==='function')detail=root.buildDetailRowsFromGeometry([{data:printed,imageWidth:printed.imageWidth,imageHeight:printed.imageHeight,label:'ML Kit'}]);}catch(e){}
- try{if(typeof root.buildHandwrittenRowsFromGeometry==='function')handRows=root.buildHandwrittenRowsFromGeometry(hand,[{data:hand,imageWidth:hand.imageWidth,imageHeight:hand.imageHeight}])||[];}catch(e){}
+function buildBrainContext(){
+ const docs=Array.isArray(root.reportBatchParsedDocuments)?root.reportBatchParsedDocuments:[];
+ const front=docs.find(x=>x&&x.type==='sales'),printed=docs.find(x=>x&&x.type==='detail'),hand=docs.find(x=>x&&x.type==='handwritten');
+ if(!front||!printed||!hand)return {rows:[],summary:{status:'review',decision:'日報の3枚まとめ読み取り結果がそろっていません。',comparison:null},handRows:[],detailRows:[]};
+ const frontDate=String(front.date||''),printedDate=String(printed.date||'');
+ if(frontDate!==workDate||printedDate!==workDate)return {rows:[],summary:{status:'review',decision:'表面・印字明細の日付が選択した営業日と一致しません。',comparison:null},handRows:hand.handwrittenRows||[],detailRows:printed.rows||[]};
  const brain=root.TSUBAME_DAILY_REPORT_BRAIN;
- if(!brain||!detail||!Array.isArray(detail.rows)||!handRows.length)return {rows:handRows,summary:{status:'review',decision:'3枚の日付は一致しましたが、印字明細または手書き行の抽出が不足しています。',comparison:null},handRows};
- const docs=[
-  {type:'sales',date:frontDate},
-  {type:'detail',date:printedDate,layout:detail.layout||'compact',rows:detail.rows},
-  {type:'handwritten',date:workDate,handwrittenRows:handRows}
- ];
- let analysis;try{analysis=brain.analyze(docs)}catch(e){analysis={status:'review',decision:'日報専用AIの3枚照合でエラーが発生しました。',comparison:null,issues:[String(e)]};}
- return {rows:handRows,summary:analysis,handRows,detailRows:detail.rows};
+ if(!brain||typeof brain.analyze!=='function')return {rows:[],summary:{status:'review',decision:'日報専用AIを読み込めません。',comparison:null},handRows:hand.handwrittenRows||[],detailRows:printed.rows||[]};
+ let analysis;
+ try{analysis=brain.analyze(docs)}catch(error){analysis={status:'review',decision:'日報専用AIの照合でエラーが発生しました。',comparison:null,issues:[String(error)]};}
+ return {rows:Array.isArray(analysis.structuredRows)?analysis.structuredRows:[],summary:analysis,handRows:hand.handwrittenRows||[],detailRows:printed.rows||[]};
 }
+
 async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){say('正解データを先に取り込んでください。');return;}
  const api=root.TSUBAME_MLKIT_EVALUATION,results=api&&api.getResults?api.getResults():[];
  const byType=new Map(results.map(x=>[x.documentType,x]));const front=byType.get('表面'),printed=byType.get('印字明細'),hand=byType.get('手書き裏面');
@@ -78,7 +74,7 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
  if(hand.imageWidth!==spec.width||hand.imageHeight!==spec.height){say('手書き裏面の画像サイズが正解ラベル台帳と一致しません。原本写真を選び直してください。');return;}
  busy=true;ready();rows=[];let loaded;
  try{
-  const brain=buildBrainContext(results);brainSummary=brain.summary;
+  const brain=buildBrainContext();brainSummary=brain.summary;
   const crossMatches=new Map((brain.summary.comparison&&brain.summary.comparison.matches||[]).map(x=>[Number(x.rowNo),x]));
   const crossConflicts=new Map((brain.summary.comparison&&brain.summary.comparison.conflicts||[]).map(x=>[Number(x.rowNo),x]));
   loaded=await loadImage(hand.sourceFile);const img=loaded.img;
@@ -90,8 +86,8 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
    const scale=3,c=root.document.createElement('canvas');c.width=(x1-x0)*scale;c.height=(y1-y0)*scale;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
    const data=c.toDataURL('image/jpeg',.96),raw=data.slice(data.indexOf(',')+1);if(raw.length>12000000)throw Error('No.'+x.rowNo+' の画像データが上限超過です。');
    const ocr=await nativeRead(raw,x.rowNo),found=tokens(ocr.text||'');
-   const handRow=brain.handRows.find(r=>Number(r.rowNo??r.lineNo)===x.rowNo);
-   const brainPrediction=handRow?brainValue(handRow):null;
+   const brainRow=brain.rows.find(r=>Number(r.rowNo)===x.rowNo);
+   const brainPrediction=brainRow&&Number.isSafeInteger(brainRow.handwrittenAmountYen)?brainRow.handwrittenAmountYen:null;
    const crossCheck=crossConflicts.has(x.rowNo)?'印字と矛盾':crossMatches.has(x.rowNo)?'印字と一致':'未照合';
    rows.push({workDate,rowNo:x.rowNo,amountYen:x.amountYen,status:x.status,mlkitText:String(ocr.text||''),mlkitPrediction:found.length===1?found[0]:null,brainPrediction:Number.isSafeInteger(brainPrediction)?brainPrediction:null,crossCheck});showResults();
   }
@@ -99,7 +95,7 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
  }catch(e){say('採点停止：'+(e.message||e));}finally{if(loaded)URL.revokeObjectURL(loaded.url);busy=false;ready();}
 }
 function exportLocal(){if(!rows.length)return;const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',mlkit:score(rows,'mlkitPrediction'),dailyBrain:score(rows,'brainPrediction'),threeDocumentAnalysis:brainSummary,rows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
-function init(){if(!el('appPage-reports')||!el('localMlKitEvaluationPanel')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date)workDate=date.value;ready();}
+function init(){if(!el('appPage-reports')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date)workDate=date.value;ready();}
 if(root.document){root.addEventListener('tsubame:mlkit-results-changed',ready);if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init();}
 root.TSUBAME_DAILY_REPORT_ACCURACY=Object.freeze({validate,tokens,score,brainValue,storageKey:KEY,dateFromText});
 })(typeof window!=='undefined'?window:globalThis);
