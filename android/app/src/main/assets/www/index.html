@@ -1341,8 +1341,9 @@ async function classifyReportBatchFiles(){
     const headerDate=await readNativeDetailHeaderDate(file,status);
     if(headerDate)detectedDate=headerDate;
    }
-   const geometryRows=nativeGeometry&&detected.type==='handwritten'
-    ?buildHandwrittenRowsFromGeometry(nativeGeometry.data,[{data:nativeGeometry.data,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
+   const geometryData=nativeGeometry?{...nativeGeometry.data,openCvGeometry}:null;
+   const geometryRows=geometryData&&detected.type==='handwritten'
+    ?buildHandwrittenRowsFromGeometry(geometryData,[{data:geometryData,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
    results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,engine,date:detectedDate||'',geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
@@ -1391,9 +1392,10 @@ async function readHandwrittenRowsByCrop(item){
   for(const mode of ['contrast','binary'])sources.push({mode,canvas:await makeOcrCanvas(reportPhotoUrl,mode)});
   worker=await createNativeMlKitWorker();
   const targetW=Number(item.imageWidth)||sources[0].canvas.width,targetH=Number(item.imageHeight)||sources[0].canvas.height;
-  const first=.1296,step=.02025;
+  const rowGrid=resolveHandwrittenRowGrid(item.openCvGeometry);
+  const step=rowGrid.step;
   for(let row=1;row<=24;row++){
-   const center=(first+(row-1)*step)*sources[0].canvas.height;
+   const center=rowGrid.centers[row-1]*sources[0].canvas.height;
    const top=Math.max(0,Math.floor(center-step*.47*sources[0].canvas.height));
    const bottom=Math.min(sources[0].canvas.height,Math.ceil(center+step*.47*sources[0].canvas.height));
    const rowCandidates=[];
@@ -1466,8 +1468,8 @@ async function openReportBatchCombinedReview(){
    document.getElementById('documentType').value=type;
    document.getElementById('ocrText').value=raw;
    document.getElementById('documentDate').value=item.date||'';
-   currentOcrGeometryData=item.geometry?.data||null;
-   ocrCandidateResults=item.geometry?.data?[{label:'端末内ML Kit',text:raw,data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+   currentOcrGeometryData=item.geometry?.data?{...item.geometry.data,openCvGeometry:item.openCvGeometry||null}:null;
+   ocrCandidateResults=currentOcrGeometryData?[{label:'端末内ML Kit',text:raw,data:currentOcrGeometryData,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
    currentOcrDetailDate=type==='detail'?(item.date||''):'';
    currentOcrDetailTimes=[];
    currentOcrDetailFirstRowCenterRatio=.0788;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.03155;currentOcrDetailLayoutProfile='compact';
@@ -1574,9 +1576,8 @@ function renderReportBatchCombinedReview(){
    const paymentLabel=ai?.paymentMethod||'未確認';
    const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
    const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
-    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
-    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(d.dispatchMarkStatus==='none'?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.checked)">印字日報に迎マークがないことを原本で確認</label>'+
-    '<small style="color:#64748b">2つとも確認できた場合だけ「手上げ」。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
+    '<label style="display:flex;gap:9px;align-items:center;font-size:14px;line-height:1.5;font-weight:700;color:#344b5a"><input type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin:0" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+    '<small style="color:#64748b">手書きのレ点がないことと、上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
@@ -1587,10 +1588,22 @@ function renderReportBatchCombinedReview(){
     fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
     '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
     '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+    '<div class="report-batch-dispatch-review" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0">'+
     fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
-    fieldCell('手書きチェック印の配車会社',providerSelect(no,h.dispatchProvider||''))+
-    fieldCell('判定結果（迎マークは別判定）',readOnlyValue(dispatchLabel))+
+    '<section style="grid-column:1/-1;border:2px solid #8aa6b8;border-radius:10px;padding:10px;background:#f8fbfd">'+
+    '<div style="font-size:13px;font-weight:800;color:#183447;margin-bottom:6px">手書き裏面の配車区分（レ点を確認して選択）</div>'+
+    '<select aria-label="手書き裏面の配車区分" onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)" style="width:100%;min-height:44px;padding:9px;border:1px solid #8aa6b8;border-radius:7px;background:#fff;font-size:16px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
+    '<small style="display:block;margin-top:6px;color:#52636d">手書き裏面の該当行にあるレ点を見て入力。印字の迎マークとは別々に記録します。</small></section>'+
+    '<section style="grid-column:1/-1;border:2px solid #d6b98a;border-radius:10px;padding:10px;background:#fffdf8">'+
+    '<div style="font-size:13px;font-weight:800;color:#5b4323;margin-bottom:6px">印字日報の迎マーク</div>'+
+    '<select aria-label="印字日報の迎マーク" onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)" style="width:100%;min-height:44px;padding:9px;border:1px solid #c8ad82;border-radius:7px;background:#fff;font-size:16px;box-sizing:border-box">'+
+    '<option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option>'+
+    '<option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり（迎マークあり）</option>'+
+    '<option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本で確認）</option></select>'+
+    '<small style="display:block;margin-top:6px;color:#725b3b">OCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。</small></section>'+
+    '<section style="padding:10px;border:1px solid #dbe3e8;border-radius:9px;background:#fff;min-width:0">'+
+    '<div style="font-size:13px;font-weight:800;color:#344b5a;margin-bottom:5px">配車の判定結果</div>'+
+    '<div style="font-size:15px;font-weight:800;line-height:1.5;color:#243746;overflow-wrap:anywhere">'+esc(dispatchLabel)+'</div></section>'+
     dispatchEvidenceControls+
     fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
     fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
@@ -3295,6 +3308,23 @@ function assistantReviewDetailOcr(parsed){
  if(missing.cash||missing.ticket||missing.card)issues.push('支払3欄（現収・チケット・カード等）に未確認項目あり');
  return {checkedAt:new Date().toISOString(),mlkitPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
+function resolveHandwrittenRowGrid(openCvGeometry){
+ const raw=Array.isArray(openCvGeometry?.rowBoundaries)?openCvGeometry.rowBoundaries:
+  (Array.isArray(openCvGeometry?.horizontalLines)?openCvGeometry.horizontalLines:[]);
+ const boundaries=[...new Set(raw.map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=1))].sort((a,b)=>a-b);
+ if(boundaries.length>=2){
+  const top=boundaries[0],bottom=boundaries[boundaries.length-1],span=bottom-top;
+  // 手書き裏面は24行。OpenCVの横罫線が一部しか取れない場合も、
+  // 表全体の上下端を基準に24等分し、写真の余白・上下位置の差を吸収する。
+  if(span>=.30&&span<=.80){
+   const step=span/24;
+   return {centers:Array.from({length:24},(_,i)=>top+step*(i+.5)),step,source:'opencv_row_boundaries',boundaryCount:boundaries.length,top,bottom};
+  }
+ }
+ // OpenCVが使えない端末・罫線検出失敗時だけ従来位置へ戻す。未確認扱いは維持する。
+ const first=.1296,step=.02025;
+ return {centers:Array.from({length:35},(_,i)=>first+i*step),step,source:'fixed_fallback',boundaryCount:boundaries.length};
+}
 function buildHandwrittenRowsFromGeometry(data,candidates){
  const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
  if(!words.length)return [];
@@ -3302,14 +3332,9 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const width=Number(source?.imageWidth)||Math.max(...words.map(w=>w.bbox.x1));
  const height=Number(source?.imageHeight)||Math.max(...words.map(w=>w.bbox.y1));
  if(!(width>0&&height>0))return [];
- // 2026-11-27の実帳票で列位置を再計測。
- // 写真全幅に対して現金列は約0.455～0.535、未収列は約0.535～0.615。
- // 右側のGO/Uber/QR/カード等の欄を金額として誤取得しない。
- // Keep row grouping aligned with readHandwrittenRowsByCrop(). OpenCV measured the first
- // ride-row center at about 0.1299 (between horizontal rules at 0.1198 and 0.1400).
- // A 0.1207 center is near the upper rule and leaves almost no OCR bbox tolerance.
- const first=.1296,step=.02025;
- const half=step*.46;
+ // 現金・未収の列範囲は維持し、行位置だけOpenCVの横罫線から補正する。
+ const rowGrid=resolveHandwrittenRowGrid(data?.openCvGeometry);
+ const step=rowGrid.step,half=step*.46;
 
  const cashRight=.535,amountLeft=.47,amountRight=.615;
  const normalizeProvider=(value)=>{
@@ -3323,7 +3348,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const detectedProviderHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<first-half&&x>=.245&&x<=.415&&normalizeProvider(w.text);
+  return y<(rowGrid.centers[0]-half)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  // 2026-11-27の手書き帳票で実測した配車列中心。見出しOCRが欠けても、
  // チェック記号の横位置が列中心に一致した場合だけ配車会社候補にする。
@@ -3335,7 +3360,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const providerHeaders=[...knownProviderHeaders,...detectedProviderHeaders];
  const result=[];
  for(let row=1;row<=35;row++){
-  const cy=(first+(row-1)*step)*height;
+  const cy=(rowGrid.centers[row-1]??(.1296+(row-1)*.02025))*height;
   const rowWords=words.filter(w=>{
    const y=(w.bbox.y0+w.bbox.y1)/2;
    return Math.abs(y-cy)<=half*height;
