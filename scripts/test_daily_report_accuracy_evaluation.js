@@ -1,8 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 globalThis.TSUBAME_DAILY_REPORT_BRAIN={handwrittenAmount(row){const a=[...new Set((row.amountCandidates||[]).map(x=>Number(String(x).replace(/,/g,''))).filter(Number.isSafeInteger))];return a.length===1?a[0]:null;}};
 require('../android/app/src/main/assets/www/daily-report-accuracy-evaluation.js');
 const api=globalThis.TSUBAME_DAILY_REPORT_ACCURACY;assert.ok(api);
+const source=fs.readFileSync(require.resolve('../android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'),'utf8');
+for(const forbidden of ['fetch(','XMLHttpRequest','sendBeacon','WebSocket'])assert.equal(source.includes(forbidden),false,'accuracy evaluator must not use external network APIs: '+forbidden);
 const entries=[];for(let n=1;n<=24;n++)entries.push({workDate:'2026-11-27',rowNo:n,amountYen:1000+n,status:'confirmed',cropBoxXYXY:[10,10,100,40]});
 for(let n=1;n<=25;n++)entries.push({workDate:'2026-11-28',rowNo:n,amountYen:n===20?null:1000+n,status:n===20?'cancelled':'confirmed',cropBoxXYXY:[10,10,100,40]});
 const pack={format:'tsubame-daily-report-ground-truth',schemaVersion:1,entries};
