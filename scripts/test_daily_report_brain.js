@@ -37,7 +37,7 @@ assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence.lengt
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence[0],'check_mark:✓');
 assert.equal(good.structuredRows.find(row=>row.rowNo===2).dispatchProvider,'','S.RIDE passenger counts are not dispatch evidence');
 assert.ok(good.reasoning.some(line=>line.includes('S.RIDE欄の数字')),'brain must explain that S.RIDE digits are passenger counts');
-assert.ok(good.reasoning.some(line=>line.includes('迎車回数は集計値')),'front dispatch count must remain separate from per-ride handwritten provider marks');
+assert.ok(good.reasoning.some(line=>line.includes('手上げは手書きのレ点なしと印字の迎マークなしを両方確認')),'hand-up classification must require confirmed absence in both source documents');
 
 const cancelled=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:100,ticket:0,card:0,isCancelled:true}]},{type:'handwritten',date:'2026-01-15',handwrittenRows:[{rowNo:1,amountCandidates:['7000','1000'],amountText:'7,000 / 1,000'}]}]);
 assert.equal(cancelled.structuredRows[0].status,'cancelled','cancelled rows must be explicitly excluded from AI reconciliation');
