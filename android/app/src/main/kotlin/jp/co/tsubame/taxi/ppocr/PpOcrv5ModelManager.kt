@@ -26,7 +26,7 @@ class PpOcrv5ModelManager(context: Context) {
         const val MODEL_VERSION = "pp-ocrv5-202410"
         private const val BASE_URL = "https://models.ente.io/PP-OCRv5/"
         private const val CONNECT_TIMEOUT_MS = 15_000
-        private const val READ_TIMEOUT_MS = 120_000
+        private const val READ_TIMEOUT_MS = 180_000
         private const val BUFFER_SIZE = 8 * 1024
         private val ASSETS = listOf(
             PpOcrv5Asset("det.onnx", "d7fe3ea74652890722c0f4d02458b7261d9f5ae6c92904d05707c9eb155c7924", 4_748_769),
