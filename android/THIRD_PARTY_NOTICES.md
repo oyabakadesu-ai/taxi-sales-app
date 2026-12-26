@@ -38,3 +38,8 @@ The PP-OCRv5 Mobile detection and recognition model weights are PaddleOCR model
 artifacts. PaddleOCR is distributed under Apache License 2.0. Model weights are
 downloaded on demand, SHA-256 verified, and stored in the app's private files
 directory. No user photos, OCR text, or sales data are uploaded.
+
+## ONNX Runtime
+
+ONNX Runtime is distributed by Microsoft under the MIT License. The license text is reproduced in `LICENSE-ONNXRUNTIME.txt`.
+
