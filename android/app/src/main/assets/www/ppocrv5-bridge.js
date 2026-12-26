@@ -26,7 +26,7 @@
   });
  }
  root.TSUBAME_PPOCRV5=Object.freeze({
-  prepareModels:()=>invoke('prepareModels',[],300000),
+  prepareModels:()=>invoke('prepareModels',[],600000),
   recognizeWithGeometry:base64=>invoke('recognizeWithGeometry',[String(base64||'')],180000),
   isAvailable:()=>!!root.AndroidPpOcrv5Bridge
  });
