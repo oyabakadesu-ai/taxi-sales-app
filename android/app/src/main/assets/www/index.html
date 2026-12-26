@@ -1524,6 +1524,8 @@ function renderReportBatchCombinedReview(){
    const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
    const dispatchLabel=ai?.dispatchStatus==='read'?(ai.dispatchService||'確認済み'):ai?.dispatchStatus==='ambiguous'?'複数の印あり':'未確認';
    const dispatchEvidence=(ai?.dispatchEvidence||[]).map(v=>String(v).replace(/^check_mark:/,'印 ')).join('・');
+   const routeSummary=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認')+'　｜　'+(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
+   const paymentLabel=ai?.paymentMethod||'未確認';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
@@ -1532,10 +1534,12 @@ function renderReportBatchCombinedReview(){
     fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
     fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+
     fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
-    '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIの読み取り・照合</div>'+
+    '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
+    '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
-    fieldCell('印字の営業区分',readOnlyValue(d.dispatchMark||'未読'))+
-    fieldCell('配車サービス',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('営業区分（印字）',readOnlyValue(ai?.businessCategory||d.dispatchMark||'未読'))+
+    fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
+    fieldCell('配車サービス（手書き印）',providerSelect(no,h.dispatchProvider||''))+
     fieldCell('AIの配車判定',readOnlyValue(dispatchLabel+(dispatchEvidence?' ／ '+dispatchEvidence:'')))+
     fieldCell('金額のAI判定',readOnlyValue(aiAmountValue+'（'+aiStatusLabel+'）'))+'</div>'+
     (ai?.reason?'<p style="font-size:12px;line-height:1.55;color:#52636d;margin:8px 0 0">'+esc(ai.reason)+'</p>':'')+'</div>'+
