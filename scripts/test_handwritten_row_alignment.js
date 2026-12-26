@@ -22,10 +22,10 @@ const cropEnd=html.indexOf('\nasync function ',cropStart+10);
 assert.ok(cropStart>=0&&cropEnd>cropStart,'handwritten crop OCR function must exist');
 const cropSource=html.slice(cropStart,cropEnd);
 assert.ok(cropSource.includes('const first=.1296,step=.02025;'),'crop OCR center must remain 0.1296');
-assert.ok(parserSource.includes('const first=.1296,step=.02025,half=step*.46;'),'row parser center must match crop OCR center');
+assert.ok(parserSource.includes('const first=.1296,step=.02025;')&&parserSource.includes('const half=step*.46;'),'row parser center must match crop OCR center');
 const make=(source)=>new Function('normalizeOcrDigits','return ('+source+')')(normalize);
 const after=make(parserSource);
-const before=make(parserSource.replace('const first=.1296,step=.02025,half=step*.46;','const first=.1207,step=.02025,half=step*.46;'));
+const before=make(parserSource.replace('const first=.1296,step=.02025;','const first=.1207,step=.02025,half=step*.46;'));
 const W=1033,H=1536,step=.02025,measuredCenter=.129883;
 function fixture(jitter){
  const words=[];
