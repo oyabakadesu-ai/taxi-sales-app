@@ -3282,16 +3282,14 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
    if(x<.255||x>.415)continue;
    const raw=String(w.text||'').normalize('NFKC').trim();
-   const provider=normalizeProvider(raw);
-   const isShortMark=/^(?:u|g|d|s|ツ|本)$/i.test(raw);
-   if(provider&&!isShortMark)dispatchCandidates.push({provider,evidence:'row_text:'+w.text});
-   else if(provider&&isShortMark){
-    const header=providerHeaders.find(h=>h.provider===provider&&Math.abs(h.x-x)<=.04);
-    if(header)dispatchCandidates.push({provider,evidence:'header_code:'+w.text});
-   }
-   else if((/^[✓✔☑■レ●／vV]$/.test(raw)||raw==='/')&&providerHeaders.length){
+   // 配車区分として読むのはレ点・レ点状の斜線だけ。
+   // サービス名のOCR文字、英字コード、丸印、四角印、数字は判定に使わない。
+   // 特にS.RIDE欄の数字は乗車人数なので必ず無視する。
+   const isCheckMark=/^(?:✓|✔|☑|レ|\\/|／|\\\\)$/.test(raw);
+   if(isCheckMark&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
-    if(nearest&&Math.abs(nearest.x-x)<=.035)dispatchCandidates.push({provider:nearest.provider,evidence:'header_mark:'+w.text});
+    if(nearest&&Math.abs(nearest.x-x)<=.035)
+     dispatchCandidates.push({provider:nearest.provider,evidence:'check_mark:'+w.text});
    }
   }
   const uniqueDispatch=[...new Map(dispatchCandidates.map(x=>[x.provider,x])).values()];
