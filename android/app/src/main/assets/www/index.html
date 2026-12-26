@@ -166,6 +166,44 @@ details.analysis-inline-detail:not([open]){display:none!important}
 .detail-ride-original p{overflow-wrap:anywhere;white-space:pre-wrap;margin:5px 0}
 .detail-ride-cancel{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:9px}
 @media(max-width:380px){.detail-review-summary{gap:5px}.detail-review-stat{padding:8px}.detail-review-stat strong{font-size:16px}.detail-ride-card{padding:10px}}
+
+/* 日報一括確認：プレビューに合わせた縦型カード */
+.report-batch-preview-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;margin:0 0 10px;border-radius:13px;background:linear-gradient(110deg,#dceeff,#f4f9ff);border:1px solid #c7def4;color:#123b68}
+.report-batch-preview-title>div{display:flex;align-items:center;gap:9px;min-width:0}.report-batch-preview-title b{font-size:21px}.report-batch-preview-title-icon{font-size:24px;color:#1261c4}
+.report-batch-preview-date{font-size:13px;font-weight:750;white-space:nowrap;padding:7px 9px;border:1px solid #9fc7f1;border-radius:99px;background:#fff}
+.report-batch-preview-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 8px;margin:0 0 10px;border:1px solid #d4dfe8;border-radius:13px;background:#fff}
+.report-batch-preview-metric{min-width:0;padding:3px 5px;border-right:1px solid #dce4eb}.report-batch-preview-metric:last-child{border:0}
+.report-batch-preview-metric span{display:block;font-size:11px;font-weight:750;color:#315b87}.report-batch-preview-metric strong{display:block;margin-top:4px;font-size:17px;line-height:1.25;overflow-wrap:anywhere;color:#1c2938}
+.report-batch-preview-status{padding:11px 13px;margin:0 0 11px;border:1px solid;border-radius:11px;font-size:14px;font-weight:800}
+.report-batch-preview-status.is-ok{background:#e9f9ec;border-color:#b8e5c1;color:#147333}.report-batch-preview-status.is-error{background:#fff0ed;border-color:#f0c1b8;color:#a42d20}.report-batch-preview-status.is-wait{background:#fff8e7;border-color:#efdba5;color:#81580b}
+.report-batch-preview-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:12px 2px 6px}.report-batch-preview-section-head b{font-size:16px}.report-batch-preview-section-head span{font-size:11px;color:#62717b;text-align:right}
+.report-batch-preview-row-list{display:grid;gap:8px;width:100%;min-width:0}
+.report-batch-preview-card{min-width:0;padding:10px;border:1px solid #cfdbe5;border-radius:13px;background:#fff;box-shadow:0 1px 3px #102b4510}
+.report-batch-preview-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.report-batch-preview-no{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:4px 10px;border-radius:99px;background:#1976d2;color:#fff;font-size:14px;font-weight:850}
+.report-batch-preview-state{font-size:11px;font-weight:800;padding:5px 8px;border-radius:99px}.report-batch-preview-state.is-ok{background:#e7f6eb;color:#16733a}.report-batch-preview-state.is-error{background:#fff0ed;color:#ad3024}.report-batch-preview-state.is-wait{background:#fff6df;color:#80590d}
+.report-batch-preview-main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(84px,.72fr) minmax(90px,.8fr);gap:8px;align-items:stretch}
+.report-batch-preview-route{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:4px}.report-batch-preview-route strong{font-size:16px;color:#1d2939;overflow-wrap:anywhere}.report-batch-preview-route span{font-size:12px;line-height:1.4;color:#394b5a;overflow-wrap:anywhere}
+.report-batch-preview-dispatch,.report-batch-preview-fare{min-width:0;border-left:1px solid #d7e0e8;padding-left:8px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.report-batch-preview-dispatch small,.report-batch-preview-fare small,.report-batch-preview-fare span{font-size:11px;color:#657580}
+.report-batch-preview-dispatch b,.report-batch-preview-fare b{font-size:14px;overflow-wrap:anywhere;color:#1e3d59}
+.report-batch-preview-dispatch span{font-size:11px;overflow-wrap:anywhere;color:#3f5667}
+.report-batch-preview-fare strong{font-size:16px;color:#1c2938;overflow-wrap:anywhere}
+.report-batch-preview-details{margin-top:8px;border-top:1px solid #e2e9ee;padding-top:6px}
+.report-batch-preview-details summary,.report-batch-preview-sales-edit summary{cursor:pointer;color:#145eb4;font-weight:800;font-size:13px;padding:5px 0}
+.report-batch-preview-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.report-batch-preview-edit-field{display:block;min-width:0;font-size:11px;color:#586a75}
+.report-batch-preview-edit-field input,.report-batch-preview-edit-field select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:4px;padding:9px 7px;border:1px solid #cbd6dd;border-radius:8px;background:#fff;font-size:14px}
+.report-batch-preview-evidence{display:grid;gap:5px;margin-top:9px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#f8fafc}
+.report-batch-preview-evidence label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750}.report-batch-preview-evidence input{width:19px;height:19px;flex:0 0 19px}
+.report-batch-preview-evidence small,.report-batch-preview-warning{font-size:11px;line-height:1.5;color:#64748b}
+.report-batch-preview-ai{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:12px;font-weight:750;color:#344b5a}
+.report-batch-preview-warning{margin-top:7px;padding:8px;background:#fff8e7;border-radius:8px;color:#76520d}
+.report-batch-preview-caution{margin-top:10px;padding:10px;border:1px solid #f0d99e;border-radius:10px;background:#fff7df;color:#674b12;font-size:12px;line-height:1.55}
+.report-batch-preview-sales-edit{margin-top:10px;padding:10px;border:1px solid #d8e2e9;border-radius:10px;background:#f8fafc}
+@media(max-width:480px){.report-batch-preview-title b{font-size:18px}.report-batch-preview-date{font-size:11px;padding:6px 7px}.report-batch-preview-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.report-batch-preview-metric:nth-child(2){border-right:0}.report-batch-preview-metric:nth-child(-n+2){border-bottom:1px solid #dce4eb;padding-bottom:8px}.report-batch-preview-main{grid-template-columns:minmax(0,1fr) minmax(80px,.72fr);gap:7px}.report-batch-preview-fare{grid-column:1/-1;border-left:0;border-top:1px solid #e1e8ee;padding:7px 0 0;display:grid;grid-template-columns:1fr 1fr;align-items:center}.report-batch-preview-fare small{grid-column:1/-1}.report-batch-preview-fare span{margin-top:3px}.report-batch-preview-edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){.report-batch-preview-main{grid-template-columns:1fr}.report-batch-preview-dispatch,.report-batch-preview-fare{border-left:0;border-top:1px solid #e1e8ee;padding:7px 0 0}.report-batch-preview-fare{grid-column:auto}}
+
 </style>
 <!-- CI trigger: final Android 1.9.91 release build -->
 <!-- CI trigger: compact/offset detail row geometry validation -->
@@ -1536,7 +1574,6 @@ function compareReportBatchFare(detailRow,handRow){
  return {status:'mismatch',printed,hand,label:'不一致（印字 '+printed.toLocaleString('ja-JP')+'円／手書き '+hand.toLocaleString('ja-JP')+'円）'};
 }
 function renderReportBatchCombinedReview(){
- // 一括結果を表示する間は、個別帳票の確認パネルを同時に出さない。
  document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
  const panel=document.getElementById('reportBatchCombinedReview');
  if(!panel)return;
@@ -1545,8 +1582,9 @@ function renderReportBatchCombinedReview(){
  const sales=find('sales'),detail=find('detail'),hand=find('handwritten');
  if(!sales||!detail||!hand){panel.textContent='3種類の解析結果がそろっていません。';return}
  const esc=escapeHtml;
- const yen=v=>v===null||v===undefined||v===''?'未読':Number(v).toLocaleString('ja-JP')+'円';
- const editSales=(field,label)=>{const type=field==='date'?'date':(['startTime','endTime'].includes(field)?'time':'number');return '<label style="display:block;font-size:12px;margin:4px 0">'+label+'<input type="'+type+'" '+(type==='number'?'inputmode="numeric" ':'')+'value="'+esc(sales[field]??'')+'" placeholder="未読・手入力可" onchange="updateReportBatchCombinedCell(\'sales\',0,\''+field+'\',this.value)" style="width:100%;box-sizing:border-box;padding:7px"></label>';};
+ const yen=v=>v===null||v===undefined||v===''?'—':Number(v).toLocaleString('ja-JP')+'円';
+ const show=v=>v===null||v===undefined||v===''?'—':String(v);
+ const editSales=(field,label)=>{const type=field==='date'?'date':(['startTime','endTime'].includes(field)?'time':'number');return '<label class="report-batch-preview-edit-field">'+label+'<input type="'+type+'" '+(type==='number'?'inputmode="numeric" ':'')+'value="'+esc(sales[field]??'')+'" placeholder="未記載" onchange="updateReportBatchCombinedCell(\'sales\',0,\''+field+'\',this.value)"></label>';};
  const salesFields=['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'];
  const salesLabels={date:'営業日',startTime:'始業',endTime:'終業',operatingCount:'営業回数',dispatch:'迎車回数',uncollectedRevenue:'未収',cashRevenue:'現収',totalRevenue:'総営収',sales:'給与対象営収'};
  const handRows=Array.isArray(hand.handwrittenRows)?hand.handwrittenRows:[];
@@ -1555,79 +1593,72 @@ function renderReportBatchCombinedReview(){
  const handByNo=new Map(handRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
- const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
- const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
- const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
- const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
- const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d;line-height:1.45">'+label+control+'</label>';
- const readOnlyValue=(value)=>'<div style="min-height:36px;display:flex;align-items:center;padding:7px 9px;border:1px solid #dbe3e8;border-radius:7px;background:#f7f9fb;color:#243746;font-size:14px;box-sizing:border-box">'+esc(value||'未読')+'</div>';
- let rowsHtml='',fareMismatches=0;
- for(let no=1;no<=maxNo;no++){
-   const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
-   const ai=brainRowsByNo.get(no)||null;
-   const aiStatusLabel=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
-   const aiAmountValue=ai&&Number.isSafeInteger(ai.handwrittenAmountYen)?yen(ai.handwrittenAmountYen):ai?.handwrittenCandidatesYen?.length?ai.handwrittenCandidatesYen.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':ai?.status==='cancelled'?'取消・対象外':'未確認';
-   const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
-   const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
-   const allRead=observed.length===3,partial=observed.length>0&&!allRead;
-   const candidate=observed.reduce((n,v)=>n+Number(v),0);
-   const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
-   const routeSummary=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認')+'　｜　'+(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
-   const paymentLabel=ai?.paymentMethod||'未確認';
-   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
-   const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
-    '<label style="display:flex;gap:9px;align-items:center;font-size:14px;line-height:1.5;font-weight:700;color:#344b5a"><input type="checkbox" style="width:20px;height:20px;flex:0 0 20px;margin:0" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
-    '<small style="color:#64748b">手書きのレ点がないことと、上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
-   const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
-   rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
-    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px">'+
-    fieldCell('乗車時刻',textInput('detail',no,'boardTime',d.boardTime))+
-    fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
-    fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+
-    fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
-    '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
-    '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
-    '<div class="report-batch-dispatch-review" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0">'+
-    fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
-    '<section style="grid-column:1/-1;border:2px solid #8aa6b8;border-radius:10px;padding:10px;background:#f8fbfd">'+
-    '<div style="font-size:13px;font-weight:800;color:#183447;margin-bottom:6px">手書き裏面の配車区分（レ点を確認して選択）</div>'+
-    '<select aria-label="手書き裏面の配車区分" onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)" style="width:100%;min-height:44px;padding:9px;border:1px solid #8aa6b8;border-radius:7px;background:#fff;font-size:16px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>'+
-    '<small style="display:block;margin-top:6px;color:#52636d">手書き裏面の該当行にあるレ点を見て入力。印字の迎マークとは別々に記録します。</small></section>'+
-    '<section style="grid-column:1/-1;border:2px solid #d6b98a;border-radius:10px;padding:10px;background:#fffdf8">'+
-    '<div style="font-size:13px;font-weight:800;color:#5b4323;margin-bottom:6px">印字日報の迎マーク</div>'+
-    '<select aria-label="印字日報の迎マーク" onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)" style="width:100%;min-height:44px;padding:9px;border:1px solid #c8ad82;border-radius:7px;background:#fff;font-size:16px;box-sizing:border-box">'+
-    '<option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option>'+
-    '<option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり（迎マークあり）</option>'+
-    '<option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本で確認）</option></select>'+
-    '<small style="display:block;margin-top:6px;color:#725b3b">OCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。</small></section>'+
-    '<section style="padding:10px;border:1px solid #dbe3e8;border-radius:9px;background:#fff;min-width:0">'+
-    '<div style="font-size:13px;font-weight:800;color:#344b5a;margin-bottom:5px">配車の判定結果</div>'+
-    '<div style="font-size:15px;font-weight:800;line-height:1.5;color:#243746;overflow-wrap:anywhere">'+esc(dispatchLabel)+'</div></section>'+
-    dispatchEvidenceControls+
-    fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
-    fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
-    (ai?.reason?'<p style="font-size:12px;line-height:1.55;color:#52636d;margin:8px 0 0">'+esc(ai.reason)+'</p>':'')+'</div>'+
-    '<div style="margin-top:11px;font-size:12px;font-weight:800;color:#344b5a">支払内訳（印字）</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:6px">'+
-    fieldCell('現収',numInput('detail',no,'cash',d.cash))+
-    fieldCell('チケット',numInput('detail',no,'ticket',d.ticket))+
-    fieldCell('カード',numInput('detail',no,'card',d.card))+'</div>'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #e5ebef"><span style="font-size:12px;color:#52636d">印字小計（読み取り候補）</span><b style="font-size:17px;color:#183447">'+esc(fareLabel)+'</b></div>'+
-    '</article>';
-  }
+ const maxNo=Math.max(0,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
  const active=detailRows.filter(r=>!r.isCancelled);
- const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
- const partiallyReadRows=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
- panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px;color:#183447">3枚まとめて読み取り結果</b><span class="muted">1画面で確認・修正</span></div>'+
-  '<section class="panel" id="reportBatchBrainStatus" style="margin:9px 0;border-left:4px solid #64748b;background:#f7fafc;padding:12px">日報専用AI：内容を照合しています。</section>'+
-  '<p class="muted">表面・印字明細・手書き裏面を同じ営業日の1画面にまとめています。未読欄は0円にせず空欄のままです。</p>'+
-  '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
-  (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
-  '<section class="panel" style="margin-top:9px"><b>② 印字明細 ＋ ③ 手書き裏面（行番号で統合）</b>'+
-  '<p class="muted">明細 '+detailRows.length+'行 / 金額3欄すべて確認 '+complete.length+'行 / 一部読み取り '+partiallyReadRows.length+'行 / 印字・手書きの不一致 <span id="reportBatchFareMismatchCount">'+fareMismatches+'</span>行。未読欄は0円とみなさず、照合待ちとして残します。</p>'+
-   '<div class="report-batch-row-list" style="display:block;width:100%;min-width:0">'+rowsHtml+'</div></section>'+
-  '<p class="muted">印字と手書きの金額が違う行は「不一致」と表示します。読み取り不足や複数候補は照合待ちです。原本と照合して修正してください。</p>'+
+ const completed=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
+ const partiallyRead=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
+ const sum=completed.reduce((n,r)=>n+Number(r.cash)+Number(r.ticket)+Number(r.card),0);
+ const metric=(label,value,unit='')=>'<div class="report-batch-preview-metric"><span>'+label+'</span><strong>'+esc(show(value))+esc(unit)+'</strong></div>';
+ const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未記載" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)">';
+ const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未記載" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)">';
+ const fieldCell=(label,control)=>'<label class="report-batch-preview-edit-field">'+label+control+'</label>';
+ let rowsHtml='',fareMismatches=0,confirmedCount=0;
+ for(let no=1;no<=maxNo;no++){
+  const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no},ai=brainRowsByNo.get(no)||null;
+  const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
+  if(comparison.status==='match')confirmedCount++;
+  const values=[d.cash,d.ticket,d.card],observed=values.filter(v=>v!==null&&v!==undefined&&v!=='');
+  const allRead=observed.length===3,partial=observed.length>0&&!allRead;
+  const subtotal=allRead?yen(observed.reduce((n,v)=>n+Number(v),0)):partial?'一部のみ（照合待ち）':'未確認';
+  const route=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認');
+  const places=(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
+  const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認';
+  const provider=h.dispatchProvider||'未確認';
+  const pickupMark=d.dispatchMarkStatus==='present'?'あり':d.dispatchMarkStatus==='none'?'なし':'未確認';
+  const paymentParts=[['現収',d.cash],['チケット',d.ticket],['カード',d.card]].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!==''&&Number(x[1])!==0).map(x=>x[0]);
+  const payment=paymentParts.length?paymentParts.join('・'):'未確認';
+  const aiStatusLabel=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
+  const aiAmount=ai&&Number.isSafeInteger(ai.handwrittenAmountYen)?yen(ai.handwrittenAmountYen):ai?.handwrittenCandidatesYen?.length?ai.handwrittenCandidatesYen.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':'未確認';
+  const statusText=comparison.status==='match'?'照合済み':comparison.status==='mismatch'?'金額不一致':'確認待ち';
+  const statusClass=comparison.status==='match'?'is-ok':comparison.status==='mismatch'?'is-error':'is-wait';
+  const dispatchEvidenceControls='<div class="report-batch-preview-evidence">'+
+   '<label><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+   '<small>手書きのレ点と印字の迎マークは別々に確認します。両方の不在を原本で確認した場合だけ「手上げ」です。</small></div>';
+  rowsHtml+='<article class="report-batch-preview-card">'+
+   '<div class="report-batch-preview-card-head"><span class="report-batch-preview-no">No.'+no+'</span><span class="report-batch-preview-state '+statusClass+'">'+esc(statusText)+'</span></div>'+
+   '<div class="report-batch-preview-main"><div class="report-batch-preview-route"><strong>'+esc(route)+'</strong><span>'+esc(places)+'</span></div>'+
+   '<div class="report-batch-preview-dispatch"><small>配車区分</small><b>'+esc(provider)+'</b><span>判定：'+esc(dispatchLabel)+'</span><span>迎マーク：'+esc(pickupMark)+'</span></div>'+
+   '<div class="report-batch-preview-fare"><small>支払方法</small><b>'+esc(payment)+'</b><span>印字小計</span><strong>'+esc(subtotal)+'</strong></div></div>'+
+   '<details class="report-batch-preview-details"><summary>詳細・修正</summary>'+
+   '<div class="report-batch-preview-edit-grid">'+
+   fieldCell('乗車時刻',textInput('detail',no,'boardTime',d.boardTime))+fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
+   fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+
+   fieldCell('営業Km',numInput('detail',no,'operatingKm',d.operatingKm))+fieldCell('乗客数',numInput('detail',no,'passengerCount',d.passengerCount))+
+   fieldCell('伝票No.',textInput('detail',no,'voucherNo',d.voucherNo))+fieldCell('プリペイド',numInput('detail',no,'prepaid',d.prepaid))+
+   fieldCell('現収',numInput('detail',no,'cash',d.cash))+fieldCell('チケット',numInput('detail',no,'ticket',d.ticket))+fieldCell('カード',numInput('detail',no,'card',d.card))+
+   fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
+   fieldCell('手書き裏面の配車区分（レ点を確認して選択）','<select onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+   fieldCell('印字日報の迎マーク','<select onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)"><option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option><option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり</option><option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本確認）</option></select>')+
+   '</div>'+dispatchEvidenceControls+
+   '<div class="report-batch-preview-ai">'+fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmount)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'">')+'<span>配車の判定結果：'+esc(dispatchLabel)+'</span><span>印字小計：'+esc(subtotal)+'</span></div>'+
+   '<div class="report-batch-preview-warning">読み取れていない項目は空欄のままです。0円として扱いません。迎マークもOCRで見つからないだけでは「なし」にしません。</div>'+
+   '</details></article>';
+ }
+ const dateLabel=sales.date?String(sales.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1年$2月$3日'):'営業日未確認';
+ const totalRows=active.length;
+ const summary='<section class="report-batch-preview-summary">'+
+  metric('営業実績',totalRows,'行')+metric('営業キロ',sales.operatingKm??sales.operatingKmTotal,' km')+
+  metric('乗客数',sales.passengerCount??sales.totalPassengers,' 人')+metric('売上合計',sales.totalRevenue,' 円')+
+  '</section>';
+ const statusBanner='<div class="report-batch-preview-status '+(fareMismatches?'is-error':completed.length===active.length&&active.length?'is-ok':'is-wait')+'">'+
+  (fareMismatches?'金額の不一致があります':completed.length===active.length&&active.length?'金額欄の確認済み':'未確認の項目があります')+
+  ' ・ '+completed.length+'/'+active.length+'行の印字金額3項目を確認</div>';
+ panel.innerHTML='<div class="report-batch-preview-title"><div><span class="report-batch-preview-title-icon">▤</span><b>日報 一括確認</b></div><span class="report-batch-preview-date">'+esc(dateLabel)+'</span></div>'+
+  summary+statusBanner+
+  '<div class="report-batch-preview-section-head"><b>乗車ごとの内容</b><span>'+active.length+'行 / 金額一致 '+confirmedCount+'行 / 不一致 '+fareMismatches+'行</span></div>'+
+  '<div class="report-batch-preview-row-list">'+rowsHtml+'</div>'+
+  '<div class="report-batch-preview-caution">⚠ OCR結果は必ず原本と照合してください。金額や配車区分に不明な点がある場合は、原本で確認してください。</div>'+
+  '<details class="report-batch-preview-sales-edit"><summary>表面集計・日報全体の内容を確認／修正</summary><div class="report-batch-preview-edit-grid">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div></details>'+
   '<div class="row" style="margin-top:10px"><button type="button" onclick="confirmReportBatchCombinedResult()">3枚まとめて確認済みにする</button><button type="button" class="secondary" onclick="closeReportBatchCombinedReview()">閉じる</button></div>';
  renderReportBatchBrainStatus();
 }
