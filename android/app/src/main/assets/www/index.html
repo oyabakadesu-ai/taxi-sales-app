@@ -3342,32 +3342,43 @@ function assistantReviewDetailOcr(parsed){
  return {checkedAt:new Date().toISOString(),mlkitPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function resolveHandwrittenRowGrid(openCvGeometry){
- // 手書き帳票は35行の用紙。乗車件数が24件でも、表の上下端を24等分してはいけない。
- // 専用の弱い罫線検出結果から、ほぼ一定間隔で並ぶ35区間（36本の境界線）を探す。
  const preferred=Array.isArray(openCvGeometry?.handwrittenGridBoundaries)?openCvGeometry.handwrittenGridBoundaries:
   (Array.isArray(openCvGeometry?.rowBoundaries)?openCvGeometry.rowBoundaries:
    (Array.isArray(openCvGeometry?.horizontalLines)?openCvGeometry.horizontalLines:[]));
  const boundaries=[...new Set(preferred.map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=1))].sort((a,b)=>a-b);
  let best=null;
+ // 取消線や手書きの横線が罫線候補に混ざるため、隣り合う線だけで35行を決めない。
+ // 画像全体から「35区間・36境界」の等間隔グリッドに最も合う並びを探す。
  for(let start=0;start<boundaries.length-1;start++){
-  let end=start+1;
-  while(end<boundaries.length){
-   const gap=boundaries[end]-boundaries[end-1];
-   if(gap<.012||gap>.028)break;
-   end++;
+  for(let finish=start+1;finish<boundaries.length;finish++){
+   const top=boundaries[start],bottom=boundaries[finish],step=(bottom-top)/35;
+   if(step<.015||step>.025)continue;
+   const matches=[];
+   for(let index=0;index<=35;index++){
+    const target=top+index*step;
+    let nearest=null,distance=Infinity;
+    for(const candidate of boundaries){
+     const d=Math.abs(candidate-target);
+     if(d<distance){distance=d;nearest=candidate;}
+    }
+    if(distance<=step*.30)matches.push({index,value:nearest});
+   }
+   if(matches.length<30)continue;
+   const meanIndex=matches.reduce((n,m)=>n+m.index,0)/matches.length;
+   const meanValue=matches.reduce((n,m)=>n+m.value,0)/matches.length;
+   const denominator=matches.reduce((n,m)=>n+(m.index-meanIndex)**2,0);
+   if(denominator<=0)continue;
+   const fittedStep=matches.reduce((n,m)=>n+(m.index-meanIndex)*(m.value-meanValue),0)/denominator;
+   const fittedTop=meanValue-fittedStep*meanIndex;
+   const residual=matches.reduce((n,m)=>n+Math.abs(m.value-(fittedTop+m.index*fittedStep))/fittedStep,0)/matches.length;
+   const score=matches.length*100-residual*40-Math.abs(fittedStep-step)*1000;
+   if(!best||score>best.score)best={top:fittedTop,step:fittedStep,score,matches:matches.length};
   }
-  const sequence=boundaries.slice(start,end);
-  if(sequence.length<26)continue;
-  const gaps=sequence.slice(1).map((v,i)=>v-sequence[i]).sort((a,b)=>a-b);
-  const step=gaps[Math.floor(gaps.length/2)];
-  const inliers=gaps.filter(v=>Math.abs(v-step)<=step*.28).length;
-  const score=sequence.length*100+inliers*2-gaps.reduce((n,v)=>n+Math.abs(v-step)/step,0);
-  if(!best||score>best.score)best={sequence,step,score};
  }
  if(best){
-  const centers=best.sequence.slice(1).map((v,i)=>(best.sequence[i]+v)/2);
-  return {centers,step:best.step,source:'opencv_handwritten_grid',boundaryCount:best.sequence.length,
-   rowCount:centers.length,top:best.sequence[0],bottom:best.sequence[best.sequence.length-1]};
+  const centers=Array.from({length:35},(_,i)=>best.top+(i+.5)*best.step);
+  return {centers,step:best.step,source:'opencv_handwritten_grid',boundaryCount:best.matches,rowCount:35,
+   top:best.top,bottom:best.top+35*best.step};
  }
  // 35行の罫線を十分に確認できないときは、校正済み35行位置を使う。
  // 不完全な線から行間を推測して24行へ引き伸ばす処理はしない。
