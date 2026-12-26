@@ -44,7 +44,7 @@ for(const day of days){
 assert.equal(total,48,'two synthetic photo layouts must cover 48 labelled rows');
 {
  const f=fixture(.06,.86,[1200]);
- assert.deepEqual(build(f.result,{...f.geometry,tableRegion:null},f.W,f.H),[]);
- assert.deepEqual(build(f.result,{...f.geometry,handwrittenGridBoundaries:[]},f.W,f.H),[]);
+ assert.equal(build(f.result,{...f.geometry,tableRegion:null},f.W,f.H).length,0);
+ assert.equal(build(f.result,{...f.geometry,handwrittenGridBoundaries:[]},f.W,f.H).length,0);
 }
 console.log('PP-OCRv5 geometry tests passed: 48 synthetic rows across two photo margins; relative amount columns; missing geometry stays unconfirmed.');
