@@ -28,6 +28,7 @@ function extractFunction(source, name) {
 
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const handwrittenGrid = extractFunction(html, 'resolveHandwrittenRowGrid');
+const handwrittenRowCenters = extractFunction(html, 'resolveHandwrittenRowCenters');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
 const handwrittenParser = extractFunction(html, 'buildHandwrittenRowsFromGeometry');
 const fareComparator = extractFunction(html, 'compareReportBatchFare');
@@ -54,6 +55,7 @@ const runtime = new Function(`
   ${salesParser}
   ${detailParser}
   ${handwrittenGrid}
+  ${handwrittenRowCenters}
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
