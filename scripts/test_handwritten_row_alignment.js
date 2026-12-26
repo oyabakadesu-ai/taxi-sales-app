@@ -56,6 +56,14 @@ for(const jitter of [0,2,5,8,12]){
  const fallback=gridFn({handwrittenGridBoundaries:[]});
  assert.equal(fallback.source,'fixed_fallback');
  assert.equal(fallback.centers.length,35);
+ // Real 2026-11-28 image contains cancellation-stroke lines that create extra horizontal candidates.
+ // The fitter must ignore those extra lines and still recover the 35-row form.
+ const noisy28=[117,163,193,223,252,283,313,345,375,406,436,467,497,527,557,587,617,648,678,709,739,749,756,769,800,831,861,892,923,954,986,1017,1048,1079,1111,1143,1175,1207,1239,1276];
+ const grid28=gridFn({handwrittenGridBoundaries:noisy28.map(v=>v/1536)});
+ assert.equal(grid28.source,'opencv_handwritten_grid','cancellation-line noise must not force fixed fallback');
+ assert.equal(grid28.centers.length,35);
+ assert.equal(grid28.boundaryCount,36);
+ assert.ok(Math.abs(grid28.step*1536-30.7)<1,'11/28 row pitch must be recovered from the photo');
 }
 assert.ok(cropSource.includes('source.canvas.width*.66'),'crop must include the full fare-cell right edge');
 assert.match(cropSource,/x>=\.435&&x<=\.645/);
