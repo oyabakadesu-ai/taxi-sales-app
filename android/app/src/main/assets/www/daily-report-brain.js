@@ -140,6 +140,11 @@
    else if(candidates.length>1){status='ambiguous';reason='手書き欄に複数の金額候補があります。取消線などを原本で確認してください。'}
    else if(candidates[0]===printed.value){status='matched';reason='同じ行番号で、印字3欄の合計と手書き金額が一致しました。'}
    else{status='conflict';reason='同じ行番号の印字合計と手書き金額が一致しません。どちらも自動修正しません。'}
+   const paymentMethod=printedRow?[
+    amount(printedRow.cash)>0?'現金':'',
+    amount(printedRow.ticket)>0?'チケット':'',
+    amount(printedRow.card)>0?'カード/プリペイド':''
+   ].filter(Boolean).join('・')||'記載なし':'未確認';
    return {
     rowNo:no,status,reason,
     boardTime:printedRow?text(printedRow.boardTime):'',
@@ -147,6 +152,8 @@
     boardPlace:printedRow?text(printedRow.boardPlace):'',
     alightPlace:printedRow?text(printedRow.alightPlace):'',
     printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
+    businessCategory:printedRow?text(printedRow.dispatchMark):'',
+    paymentMethod,
     printedComponents:printedRow?{cash:amount(printedRow.cash),ticket:amount(printedRow.ticket),card:amount(printedRow.card)}:null,
     printedAmountYen:printed.complete?printed.value:null,
     handwrittenCandidatesYen:candidates,
