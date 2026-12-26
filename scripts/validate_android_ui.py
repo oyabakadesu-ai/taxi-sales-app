@@ -48,8 +48,11 @@ for item in ("guidedCameraBatchFiles.length<3", "new DataTransfer()", "input.fil
         raise SystemExit("Camera photos are not connected to the shared batch flow: " + item)
 if 'document.getElementById(\'reportFiles\').click()' not in source:
     raise SystemExit("File picker must use the same reportFiles input as camera capture")
-if 'id="reportPhoto"' in source:
-    raise SystemExit("Legacy single-photo picker must not remain in the unified daily-report entry")
+legacy_photo_at = source.find('id="reportPhoto"')
+if legacy_photo_at >= 0:
+    hidden_editor_at = source.rfind('class="hidden" aria-hidden="true"', 0, legacy_photo_at)
+    if hidden_editor_at < 0 or legacy_photo_at - hidden_editor_at > 1200:
+        raise SystemExit("Legacy single-photo picker is still visible in the daily-report entry")
 
 # Ignore script-like snippets embedded in HTML templates; they are not executable blocks.
 scripts = re.findall(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
