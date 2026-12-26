@@ -143,4 +143,23 @@ for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.
   assert(preview.includes('updateParsedField')&&preview.includes('updateHandwrittenRow'),
     'sales and handwritten manual correction controls must remain');
 }
+
+{
+  const reviewStart=html.indexOf('function renderReportBatchCombinedReview(){');
+  const reviewEnd=html.indexOf('\nfunction renderReportBatchBrainStatus(){',reviewStart+1);
+  assert(reviewStart>=0&&reviewEnd>reviewStart,'combined daily-report review must remain');
+  const review=html.slice(reviewStart,reviewEnd);
+  assert(review.includes("const brainPreview=window.TSUBAME_DAILY_REPORT_BRAIN?.analyze?.(docs)||null;"),
+    'the AI must analyze the exact parsed three-photo batch before rendering the row inputs');
+  assert(review.includes("fieldCell('AI整理金額（'+aiStatusLabel+'）'"),
+    'the AI result must appear beside the existing editable handwritten amount field');
+  assert(review.includes('id="reportBatchAiAmount\'+no+\'" type="text" readonly'),
+    'AI amount must be shown as a separate read-only field, not overwrite user-entered data');
+  const brainStart=reviewEnd,brainEnd=html.indexOf('\nfunction updateReportBatchCombinedCell(',brainStart+1);
+  const brainUi=html.slice(brainStart,brainEnd);
+  assert(brainUi.includes("field.value=Number.isSafeInteger(row.handwrittenAmountYen)"),
+    'the AI result field must refresh from the brain output after row edits');
+  assert(brainUi.includes('field.title=row.reason||'),
+    'the AI result field must expose its decision reason on the field');
+}
 console.log('Daily-report/OCR/ChatGPT-removal/Drive-backup contract tests passed.');

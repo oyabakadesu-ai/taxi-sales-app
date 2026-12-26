@@ -1500,6 +1500,8 @@ function renderReportBatchCombinedReview(){
  const salesFields=['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'];
  const salesLabels={date:'営業日',startTime:'始業',endTime:'終業',operatingCount:'営業回数',dispatch:'迎車回数',uncollectedRevenue:'未収',cashRevenue:'現収',totalRevenue:'総営収',sales:'給与対象営収'};
  const handRows=Array.isArray(hand.handwrittenRows)?hand.handwrittenRows:[];
+ const brainPreview=window.TSUBAME_DAILY_REPORT_BRAIN?.analyze?.(docs)||null;
+ const brainRowsByNo=new Map((brainPreview?.structuredRows||[]).map(r=>[Number(r.rowNo),r]));
  const handByNo=new Map(handRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
@@ -1511,6 +1513,9 @@ function renderReportBatchCombinedReview(){
  let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
    const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
+   const ai=brainRowsByNo.get(no)||null;
+   const aiStatusLabel=({matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'})[ai?.status]||'未確認';
+   const aiAmountValue=ai&&Number.isSafeInteger(ai.handwrittenAmountYen)?yen(ai.handwrittenAmountYen):ai?.handwrittenCandidatesYen?.length?ai.handwrittenCandidatesYen.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':ai?.status==='cancelled'?'取消・対象外':'未確認';
    const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
    const vals=[d.cash,d.ticket,d.card],observed=vals.filter(v=>v!==null&&v!==undefined&&v!=='');
    const allRead=observed.length===3,partial=observed.length>0&&!allRead;
@@ -1531,6 +1536,7 @@ function renderReportBatchCombinedReview(){
     '<div style="margin-top:9px;font-size:12px">印字小計：<b>'+esc(fareLabel)+'</b></div>'+
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+
     fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
+    fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:7px;box-sizing:border-box;background:#f1f5f9;color:#334155">')+
     fieldCell('配車区分',providerSelect(no,h.dispatchProvider||''))+'</div></article>';
   }
  const active=detailRows.filter(r=>!r.isCancelled);
@@ -1553,6 +1559,14 @@ function renderReportBatchBrainStatus(){
  const brain=window.TSUBAME_DAILY_REPORT_BRAIN,docs=window.reportBatchParsedDocuments||[];
  if(!brain||typeof brain.analyze!=='function'){target.textContent='日報専用AIを読み込めません。保存前に原本を確認してください。';return;}
  const result=brain.analyze(docs),esc=escapeHtml;
+ const aiFieldLabels={matched:'一致',conflict:'不一致',pending:'未確認',ambiguous:'複数候補',cancelled:'取消・対象外'};
+ (result.structuredRows||[]).forEach(row=>{
+  const field=document.getElementById('reportBatchAiAmount'+Number(row.rowNo));if(!field)return;
+  const candidates=Array.isArray(row.handwrittenCandidatesYen)?row.handwrittenCandidatesYen:[];
+  field.value=Number.isSafeInteger(row.handwrittenAmountYen)?row.handwrittenAmountYen.toLocaleString('ja-JP')+'円':candidates.length?candidates.map(v=>Number(v).toLocaleString('ja-JP')+'円').join(' / ')+'（複数候補）':row.status==='cancelled'?'取消・対象外':'未確認';
+  field.title=row.reason||'AIの判断理由は未確認です。';
+  const label=field.closest('label');if(label)label.firstChild.textContent='AI整理金額（'+(aiFieldLabels[row.status]||'未確認')+'）';
+ });
  const names={WORK_DATE_CONFLICT:'表面と印字明細の日付が不一致',WORK_DATE_UNCONFIRMED:'営業日が未確認',FARE_ROW_CONFLICT:'印字と手書きの金額が不一致',FARE_ROW_PENDING:'金額欄に未確認の行がある',FARE_PAIRING_WEAK:'印字と手書きの照合材料が不足',ROW_COUNT_DIFFERENCE:'印字と手書きの行数が不一致',SUSPICIOUS_AMOUNT:'不自然に小さい金額がある',FRONT_REVENUE_ARITHMETIC_CONFLICT:'表面の未収＋現収と総営収が不一致',FRONT_REVENUE_ARITHMETIC_PENDING:'表面の金額計算に未確認欄がある',MISSING_DOCUMENT:'必要な帳票が不足',DUPLICATE_DOCUMENT:'同じ種類の帳票が複数ある',DOCUMENT_TYPE_UNKNOWN:'帳票の種類を判定できない'};
  const warnings=(result.issues||[]).map(issue=>names[issue.code]||issue.code);
  const counts=result.rowDecisionCounts||{};
