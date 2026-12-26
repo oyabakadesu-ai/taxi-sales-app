@@ -716,7 +716,7 @@ function analysisFare(row){
 function analysisDistanceText(value){const raw=String(value??'').trim();if(!raw)return '—';return /km$/i.test(raw)?raw:raw+'km';}
 function analysisCompanyLabel(row,handRow){
  const mark=String(handRow?.dispatchProvider||'').trim();
- if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,{dispatchProvider:row?.dispatchProvider})||'未確認';
+ if(window.TSUBAME_DISPATCH_ANALYSIS?.classify)return window.TSUBAME_DISPATCH_ANALYSIS.classify(mark,row,handRow)||'未確認';
  const raw=mark||String(row?.dispatchProvider||'').trim();
  if(raw==='つばめ'||raw==='Uber'||raw==='GO'||raw==='DiDi'||raw==='S.RIDE')return raw;
  return '未確認';
@@ -1574,8 +1574,8 @@ function renderReportBatchCombinedReview(){
    const paymentLabel=ai?.paymentMethod||'未確認';
    const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
    const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
-    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(\\'handwritten\\','+no+',\\'dispatchAbsenceConfirmed\\',this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
-    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(d.dispatchMarkStatus==='none'?'checked':'')+' onchange="updateReportBatchCombinedCell(\\'detail\\','+no+',\\'dispatchMarkStatus\\',this.checked)">印字日報に迎マークがないことを原本で確認</label>'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(d.dispatchMarkStatus==='none'?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.checked)">印字日報に迎マークがないことを原本で確認</label>'+
     '<small style="color:#64748b">2つとも確認できた場合だけ「手上げ」。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
@@ -1691,6 +1691,10 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
  const results=window.reportBatchClassification||[];
  results.forEach((item,i)=>{if(item.type===type){item.confirmed=false;updateReportBatchReviewState(i,'内容が変更されました（再確認が必要）')}});
  document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ if(['dispatchProvider','dispatchAbsenceConfirmed','dispatchMarkStatus'].includes(field)){
+  renderReportBatchCombinedReview();
+  return;
+ }
  renderReportBatchBrainStatus();
 }
 function confirmReportBatchCombinedResult(){
