@@ -85,7 +85,7 @@ async function run(){
   });
   const rows=labels.map(label=>({rowNo:label.rowNo,amountYen:label.amountYen,prediction:predictions.has(label.rowNo)?predictions.get(label.rowNo):null}));
   const ppScore=metric(labels,predictions);
-  const parsed=Array.isArray(root.reportBatchParsedDocuments)?root.reportBatchParsedDocuments:[];
+  const parsed=docs.items.map(item=>item.parsedDocument).filter(Boolean);
   const ppDocs=parsed.map(doc=>doc&&doc.type==='handwritten'?{...doc,handwrittenRows:ppHandRows,rawText:ppResults[2].text}:doc);
   let ppBrain=null;
   if(typeof brain.analyze==='function'){
@@ -99,7 +99,7 @@ async function run(){
   const documents=selected.map((item,i)=>{
    const words=Array.isArray(ppResults[i].words)?ppResults[i].words:[];
    const confidence=words.map(x=>Number(x.confidence)).filter(Number.isFinite);
-   return {name:types[i],mlkitWords:Array.isArray(item.words)?item.words.length:0,ppWords:words.length,avgConfidence:confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:0};
+   return {name:types[i],mlkitWords:Number(item.wordCount)||0,ppWords:words.length,avgConfidence:confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:0};
   });
   runResult={workDate:date,modelVersion:prepared.modelVersion||ppResults[0].modelVersion||'PP-OCRv5 Mobile',ppScore,mlkitScore,rows,documents,ppBrain};
   lastRun=runResult;display(runResult);
