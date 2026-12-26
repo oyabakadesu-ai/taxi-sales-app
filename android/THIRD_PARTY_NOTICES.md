@@ -41,5 +41,5 @@ directory. No user photos, OCR text, or sales data are uploaded.
 
 ## ONNX Runtime
 
-ONNX Runtime Android 1.27.0 is distributed by Microsoft under the MIT License. The license text is reproduced in `LICENSE-ONNXRUNTIME.txt`.
+ONNX Runtime Android 1.23.0 is distributed by Microsoft under the MIT License. The license text is reproduced in `LICENSE-ONNXRUNTIME.txt`.
 
