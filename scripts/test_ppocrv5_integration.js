@@ -22,7 +22,7 @@ assert.match(manager,/https:\/\/models\.ente\.io\/PP-OCRv5\//);
 assert.match(manager,/requestMethod = "GET"/);
 assert.doesNotMatch(manager,/requestMethod\s*=\s*"(?:POST|PUT|PATCH)"/);
 assert.doesNotMatch(manager,/setDoOutput|outputStream|doOutput\s*=\s*true/);
-const assets=[...manager.matchAll(/PpOcrv5Asset\("([^"]+)",\s*"([a-f0-9]{64})",\s*(\d+)\)/g)];
+const assets=[...manager.matchAll(/PpOcrv5Asset\("([^"]+)",\s*"([a-f0-9]{64})",\s*([0-9_]+)\)/g)];
 assert.equal(assets.length,3,'detector, recognizer and dictionary must be pinned');
 assert.deepEqual(assets.map(x=>x[1]),['det.onnx','rec.onnx','ppocrv5_dict.txt']);
 assert.ok(assets.every(x=>Number(x[3].replace(/_/g,''))>1000));
