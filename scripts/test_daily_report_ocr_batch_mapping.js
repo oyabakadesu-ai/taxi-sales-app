@@ -195,7 +195,7 @@ const partialCropGuardTest=(async()=>{
   const prior=word('1800',.757*sourceCanvas.width,first*sourceCanvas.height,30,12);
   runtime.setGeometry({words:[prior]});
   const left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02));
-  const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=2.4;
+  const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=3;
   const p={x:(.757*sourceCanvas.width-left)*scale,y:(first*sourceCanvas.height-top)*scale};
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
   const make=(text,q)=>({text,confidence:98,bbox:{x0:q.x-5,x1:q.x+5,y0:q.y-6,y1:q.y+6}});
@@ -219,7 +219,7 @@ const partialCropGuardTest=(async()=>{
   const placeWord=word('地点A',.32*sourceCanvas.width,first*sourceCanvas.height);
   const existingCard=word('2468',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
   runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
-  const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
+  const scale=3,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
   const cash=local(.617,first),ticket=local(.686,first),card=local(.757,first),next=local(.617,first+step);
   const make=(text,p)=>({text,confidence:95,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}});
