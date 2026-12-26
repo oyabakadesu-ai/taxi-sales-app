@@ -11,4 +11,12 @@ assert.doesNotMatch(renderer,/min-width:\s*1080px|overflow-x:\s*auto/,'combined 
 for(const label of ['乗車時刻','降車時刻','乗車場所','降車場所','現収','券','カード','印字小計','手書き金額','配車区分','reportBatchFareCompare']){
  assert.ok(renderer.includes(label),'missing mobile row field: '+label);
 }
-console.log('Daily report combined review mobile row-card layout passed');
+const brainStart=html.indexOf('function renderReportBatchBrainStatus(){');
+const brainEnd=html.indexOf('function updateReportBatchCombinedCell',brainStart);
+assert.ok(brainStart>=0&&brainEnd>brainStart,'combined AI summary renderer must exist');
+const brain=html.slice(brainStart,brainEnd);
+assert.match(brain,/行ごとの金額・判定は下の乗車カードにまとめています/,'AI summary must point to the single row-card display');
+assert.doesNotMatch(brain,/<details open/,'AI evidence details must be collapsed by default');
+assert.doesNotMatch(brain,/AIが整理した行ごとの結果|印字OCR：|手書きOCR：/,'duplicate per-row OCR/AI output must not be rendered in the AI summary');
+assert.match(brain,/判定の根拠・読み取り情報を見る/,'detailed evidence must remain available on demand');
+console.log('Daily report combined review mobile layout and single-source row display passed');
