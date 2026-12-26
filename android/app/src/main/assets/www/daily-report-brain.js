@@ -155,8 +155,6 @@
     alightTime:printedRow?text(printedRow.alightTime):'',
     boardPlace:printedRow?text(printedRow.boardPlace):'',
     alightPlace:printedRow?text(printedRow.alightPlace):'',
-    printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
-    businessCategory:printedRow?text(printedRow.dispatchMark):'',
     paymentMethod,
     printedComponents:printedRow?{cash:amount(printedRow.cash),ticket:amount(printedRow.ticket),card:amount(printedRow.card)}:null,
     printedAmountYen:printed.complete?printed.value:null,
@@ -187,7 +185,7 @@
    '印字明細と手書き裏面は、金額だけでなく行番号を対応づけて照合。',
    '配車サービスは手書き裏面のレ点・レ点状の斜線だけで判定し、サービス名のOCR文字や数字は判定根拠にしない。',
    'S.RIDE欄の数字は乗車人数として扱い、配車サービスのチェック印とは区別して無視する。',
-   '迎車・定額などの営業区分、つばめ/GO/Uber/DiDi/S.RIDEの配車サービス、現金/チケット/カードの支払方法は別項目として扱う。',
+   '表面の迎車回数は集計値として扱い、乗車ごとの配車サービスは手書き裏面のチェック印だけで判定。支払方法は印字3欄から別に確認。',
    '印字の支払3欄がそろわない行、手書きに複数候補がある行は確定せず保留。',
    '取消行は売上照合の対象外。読み取れない欄を0円で補完せず、自動修正もしない。'
   ];
