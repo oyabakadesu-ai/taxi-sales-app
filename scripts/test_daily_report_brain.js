@@ -5,7 +5,7 @@ const brain=globalThis.TSUBAME_DAILY_REPORT_BRAIN;
 assert.ok(brain,'daily report brain must be exposed');
 const sales={type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500,sales:1200};
 const detail={type:'detail',date:'2026-01-15',layout:'compact',rows:[
- {rowNo:1,cash:0,ticket:0,card:101},{rowNo:2,cash:0,ticket:0,card:202},
+ {rowNo:1,cash:0,ticket:0,card:101,boardTime:'06:00',alightTime:'06:10',boardPlace:'地点A',alightPlace:'地点B',dispatchMark:'迎'},{rowNo:2,cash:0,ticket:0,card:202},
  {rowNo:3,cash:0,ticket:120,card:183},{rowNo:4,cash:0,ticket:0,card:404},
  {rowNo:5,cash:0,ticket:0,card:505},{rowNo:6,cash:0,ticket:0,card:606}
 ]};
@@ -25,6 +25,11 @@ assert.equal(good.inputSummary.documents.length,3,'brain must report all three a
 assert.equal(good.inputSummary.front.totalRevenue,1500,'brain input summary must include front-page totals');
 assert.ok(good.reasoning.length>=3,'brain must explain its reconciliation rules');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchProvider,'Uber','integrated row must retain the checkmark-mapped dispatch service');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).boardTime,'06:00','integrated AI row must retain printed boarding time');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).alightPlace,'地点B','integrated AI row must retain printed destination');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).printedDispatchMark,'迎','printed pickup mark must remain separate from dispatch service');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchService,'Uber');
+
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence.length,1,'only check-mark evidence may be carried into the brain result');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence[0],'check_mark:✓');
 assert.equal(good.structuredRows.find(row=>row.rowNo===2).dispatchProvider,'','S.RIDE passenger counts are not dispatch evidence');
