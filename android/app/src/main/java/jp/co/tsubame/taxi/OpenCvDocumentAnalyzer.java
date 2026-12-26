@@ -38,9 +38,12 @@ final class OpenCvDocumentAnalyzer {
       Imgproc.morphologyEx(binary, horizontal, Imgproc.MORPH_OPEN, horizontalKernel);
       Imgproc.morphologyEx(binary, vertical, Imgproc.MORPH_OPEN, verticalKernel);
 
-      // Projection profiles merge fragmented line segments into stable grid boundaries.
+      // Keep the conservative grid lines used by existing document parsing.
       JSONArray rows = collectProjectionLines(horizontal, true, width, height, 0.18, 3);
       JSONArray columns = collectProjectionLines(vertical, false, width, height, 0.12, 4);
+      // Handwritten sheets need weaker horizontal-line detection: their 35-row grid
+      // is thin and interrupted by pen strokes. Keep this separate from compatibility fields.
+      JSONArray handwrittenGrid = collectProjectionLines(horizontal, true, width, height, 0.05, 2);
 
       JSONObject out = new JSONObject();
       out.put("available", true);
@@ -50,6 +53,8 @@ final class OpenCvDocumentAnalyzer {
       out.put("horizontalLines", rows);
       out.put("verticalLines", columns);
       out.put("rowBoundaries", rows);
+      out.put("handwrittenGridBoundaries", handwrittenGrid);
+      out.put("handwrittenGridBoundaryCount", handwrittenGrid.length());
       out.put("columnBoundaries", columns);
       out.put("horizontalLineCount", rows.length());
       out.put("verticalLineCount", columns.length());
