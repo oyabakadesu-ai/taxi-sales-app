@@ -10,7 +10,7 @@ const detail={type:'detail',date:'2026-01-15',layout:'compact',rows:[
  {rowNo:5,cash:0,ticket:0,card:505},{rowNo:6,cash:0,ticket:0,card:606}
 ]};
 const hand={type:'handwritten',handwrittenRows:[
- {rowNo:1,amountText:'101'},{rowNo:2,amountText:'202'},{rowNo:3,amountText:'303'},
+ {rowNo:1,amountText:'101',dispatchProvider:'Uber',dispatchStatus:'read',dispatchEvidence:['check_mark:✓','row_text:GO']},{rowNo:2,amountText:'202',sRidePassengerCount:3},{rowNo:3,amountText:'303'},
  {rowNo:4,amountText:'404'},{rowNo:5,amountText:'404'},{rowNo:6,amountText:'606'}
 ]};
 const good=brain.analyze([sales,detail,hand]);
@@ -24,6 +24,13 @@ assert.equal(good.structuredRows.find(row=>row.rowNo===5).status,'conflict','bra
 assert.equal(good.inputSummary.documents.length,3,'brain must report all three actual document inputs');
 assert.equal(good.inputSummary.front.totalRevenue,1500,'brain input summary must include front-page totals');
 assert.ok(good.reasoning.length>=3,'brain must explain its reconciliation rules');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchProvider,'Uber','integrated row must retain the checkmark-mapped dispatch service');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence.length,1,'only check-mark evidence may be carried into the brain result');
+assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence[0],'check_mark:✓');
+assert.equal(good.structuredRows.find(row=>row.rowNo===2).dispatchProvider,'','S.RIDE passenger counts are not dispatch evidence');
+assert.ok(good.reasoning.some(line=>line.includes('S.RIDE欄の数字')),'brain must explain that S.RIDE digits are passenger counts');
+assert.ok(good.reasoning.some(line=>line.includes('営業区分')),'brain must keep business category, dispatch service, and payment method separate');
+
 const cancelled=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:100,ticket:0,card:0,isCancelled:true}]},{type:'handwritten',date:'2026-01-15',handwrittenRows:[{rowNo:1,amountCandidates:['7000','1000'],amountText:'7,000 / 1,000'}]}]);
 assert.equal(cancelled.structuredRows[0].status,'cancelled','cancelled rows must be explicitly excluded from AI reconciliation');
 assert.equal(cancelled.structuredRows[0].handwrittenAmountYen,null,'ambiguous cancelled amounts must not become a value');
