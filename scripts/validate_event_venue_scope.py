@@ -491,10 +491,16 @@ console.log('Strict venue evidence tests passed');
 # handle the production page's actual card markup and English weekday date labels.
 official_url = "https://www.aichiskyexpo.com/ase-event/?ym=202612"
 request = Request(official_url, headers={"User-Agent": "TsubameTaxiEventDOMTest/1.0"})
-with urlopen(request, timeout=25) as response:
-    official_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
-if "M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in official_html:
-    raise SystemExit("Official Aichi Sky Expo HTML did not contain the expected current event fixture")
+official_html = None
+try:
+    with urlopen(request, timeout=25) as response:
+        official_html = response.read().decode(response.headers.get_content_charset() or "utf-8", errors="replace")
+except Exception as exc:
+    # Live official sites can be temporarily unreachable from CI. Never treat
+    # a timeout as verified data, but keep offline parser regressions runnable.
+    print("UNVERIFIED live Aichi Sky Expo DOM check skipped: " + repr(exc))
+if official_html is not None and ("M!LK ARENA TOUR 2026-2027" not in official_html or "2026.12.12" not in official_html):
+    raise SystemExit("Reachable official Aichi Sky Expo HTML did not contain the expected current event fixture")
 
 live_dom_tests = r"""
 const fs = require('fs');
@@ -518,13 +524,17 @@ const skyFailurePage = {venue:'Aichi Sky Expo',detailPageFailures:[{url:'/detail
 assert.strictEqual(skyFailurePage.detailPageFailures.length,2,'two detail failures must remain a separate count from one event date');
 console.log('Live Aichi Sky Expo official DOM extraction passed');
 """
-with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
-    fixture.write(official_html)
-    fixture.flush()
-    test_env = os.environ.copy()
-    test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
-    subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
-print("9-venue source registry, synthetic regressions, and live official DOM extraction validated")
+if official_html is not None:
+    with tempfile.NamedTemporaryFile("w", suffix=".html", encoding="utf-8") as fixture:
+        fixture.write(official_html)
+        fixture.flush()
+        test_env = os.environ.copy()
+        test_env["OFFICIAL_EVENT_HTML_FIXTURE"] = fixture.name
+        subprocess.run(["node", "-e", helpers + "\n" + tests + "\n" + live_dom_tests], check=True, env=test_env)
+    print("Live Aichi Sky Expo official DOM extraction validated")
+else:
+    subprocess.run(["node", "-e", helpers + "\n" + tests], check=True)
+print("9-venue source registry and offline synthetic regressions validated; live evidence remains unverified when unreachable")
 
 # Keep this event-scope validation in the main-branch release build trigger.
 

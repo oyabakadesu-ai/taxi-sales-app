@@ -1508,8 +1508,9 @@ function renderReportBatchCombinedReview(){
  const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
  const numInput=(type,no,field,value)=>'<input type="number" inputmode="numeric" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
  const textInput=(type,no,field,value)=>'<input type="text" value="'+esc(value??'')+'" placeholder="未読" onchange="updateReportBatchCombinedCell(\''+type+'\','+no+',\''+field+'\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box">';
- const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE','迎'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
- const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d">'+label+control+'</label>';
+ const providerSelect=(no,value)=>'<select onchange="updateReportBatchCombinedCell(\'handwritten\','+no+',\'dispatchProvider\',this.value)" style="width:100%;min-width:0;padding:7px;box-sizing:border-box"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+v+'</option>').join('')+'</select>';
+ const fieldCell=(label,control)=>'<label style="display:block;min-width:0;font-size:12px;color:#52636d;line-height:1.45">'+label+control+'</label>';
+ const readOnlyValue=(value)=>'<div style="min-height:36px;display:flex;align-items:center;padding:7px 9px;border:1px solid #dbe3e8;border-radius:7px;background:#f7f9fb;color:#243746;font-size:14px;box-sizing:border-box">'+esc(value||'未読')+'</div>';
  let rowsHtml='',fareMismatches=0;
  for(let no=1;no<=maxNo;no++){
    const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no};
@@ -1521,29 +1522,41 @@ function renderReportBatchCombinedReview(){
    const allRead=observed.length===3,partial=observed.length>0&&!allRead;
    const candidate=observed.reduce((n,v)=>n+Number(v),0);
    const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
-   rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:10px;padding:10px;margin:9px 0;background:#fff;min-width:0">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px"><b>No.'+no+'</b><strong id="reportBatchFareCompare'+no+'" style="font-size:13px;text-align:right">'+esc(comparison.label)+'</strong></div>'+
-    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+   const dispatchLabel=ai?.dispatchStatus==='read'?(ai.dispatchService||'確認済み'):ai?.dispatchStatus==='ambiguous'?'複数の印あり':'未確認';
+   const dispatchEvidence=(ai?.dispatchEvidence||[]).map(v=>String(v).replace(/^check_mark:/,'印 ')).join('・');
+   const routeSummary=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認')+'　｜　'+(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
+   const paymentLabel=ai?.paymentMethod||'未確認';
+   const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
+   rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px">'+
     fieldCell('乗車時刻',textInput('detail',no,'boardTime',d.boardTime))+
     fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
     fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+
     fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+'</div>'+
-    '<div style="margin-top:9px;font-size:12px;font-weight:600">印字の支払欄</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:5px">'+
+    '<div style="margin-top:11px;padding:10px;border-radius:9px;background:#f5f8fa"><div style="font-size:12px;font-weight:800;color:#344b5a;margin-bottom:7px">AIが整理した乗車内容</div>'+
+    '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+    fieldCell('営業区分（印字）',readOnlyValue(ai?.businessCategory||d.dispatchMark||'未読'))+
+    fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
+    fieldCell('配車区分（手書き印・サービス）',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('AIの配車判定',readOnlyValue(dispatchLabel+(dispatchEvidence?' ／ '+dispatchEvidence:'')))+
+    fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
+    fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
+    (ai?.reason?'<p style="font-size:12px;line-height:1.55;color:#52636d;margin:8px 0 0">'+esc(ai.reason)+'</p>':'')+'</div>'+
+    '<div style="margin-top:11px;font-size:12px;font-weight:800;color:#344b5a">支払内訳（印字）</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:6px">'+
     fieldCell('現収',numInput('detail',no,'cash',d.cash))+
-    fieldCell('券',numInput('detail',no,'ticket',d.ticket))+
+    fieldCell('チケット',numInput('detail',no,'ticket',d.ticket))+
     fieldCell('カード',numInput('detail',no,'card',d.card))+'</div>'+
-    '<div style="margin-top:9px;font-size:12px">印字小計：<b>'+esc(fareLabel)+'</b></div>'+
-    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+
-    fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
-    fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:7px;box-sizing:border-box;background:#f1f5f9;color:#334155">')+
-    fieldCell('配車区分',providerSelect(no,h.dispatchProvider||''))+'</div></article>';
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #e5ebef"><span style="font-size:12px;color:#52636d">印字小計（読み取り候補）</span><b style="font-size:17px;color:#183447">'+esc(fareLabel)+'</b></div>'+
+    '</article>';
   }
  const active=detailRows.filter(r=>!r.isCancelled);
  const complete=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  const partiallyReadRows=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
- panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>3枚まとめて読み取り結果</b><span class="muted">個別画面への切替なし</span></div>'+
-  '<section class="panel" id="reportBatchBrainStatus" style="margin:8px 0;border-left:4px solid #64748b">日報専用AI：内容を照合しています。</section>'+
+ panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px;color:#183447">3枚まとめて読み取り結果</b><span class="muted">1画面で確認・修正</span></div>'+
+  '<section class="panel" id="reportBatchBrainStatus" style="margin:9px 0;border-left:4px solid #64748b;background:#f7fafc;padding:12px">日報専用AI：内容を照合しています。</section>'+
   '<p class="muted">表面・印字明細・手書き裏面を同じ営業日の1画面にまとめています。未読欄は0円にせず空欄のままです。</p>'+
   '<section class="panel"><b>① 営業日報・表面</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px">'+salesFields.map(k=>editSales(k,salesLabels[k])).join('')+'</div>'+
   (sales.totalRevenueReadNote?'<p class="muted">'+esc(sales.totalRevenueReadNote)+'</p>':'')+'</section>'+
@@ -3255,7 +3268,6 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
   if(/s\s*[.．]?\s*ride/i.test(raw)||/^s$/i.test(raw))return 'S.RIDE';
   if(/(?:^|[^a-z])go(?:$|[^a-z])/i.test(raw)||/^g$/i.test(raw))return 'GO';
   if(/つばめ|ツバメ/.test(raw)||/^(?:ツ|本)$/.test(raw))return 'つばめ';
-  if(/迎車|迎/.test(raw))return '迎';
   return '';
  };
  const detectedProviderHeaders=words.filter(w=>{
@@ -3282,16 +3294,14 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
    if(x<.255||x>.415)continue;
    const raw=String(w.text||'').normalize('NFKC').trim();
-   const provider=normalizeProvider(raw);
-   const isShortMark=/^(?:u|g|d|s|ツ|本)$/i.test(raw);
-   if(provider&&!isShortMark)dispatchCandidates.push({provider,evidence:'row_text:'+w.text});
-   else if(provider&&isShortMark){
-    const header=providerHeaders.find(h=>h.provider===provider&&Math.abs(h.x-x)<=.04);
-    if(header)dispatchCandidates.push({provider,evidence:'header_code:'+w.text});
-   }
-   else if((/^[✓✔☑■レ●／vV]$/.test(raw)||raw==='/')&&providerHeaders.length){
+   // 配車区分として読むのはレ点・レ点状の斜線だけ。
+   // サービス名のOCR文字、英字コード、丸印、四角印、数字は判定に使わない。
+   // 特にS.RIDE欄の数字は乗車人数なので必ず無視する。
+   const isCheckMark=['✓','✔','☑','レ','/'].includes(raw);
+   if(isCheckMark&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
-    if(nearest&&Math.abs(nearest.x-x)<=.035)dispatchCandidates.push({provider:nearest.provider,evidence:'header_mark:'+w.text});
+    if(nearest&&Math.abs(nearest.x-x)<=.035)
+     dispatchCandidates.push({provider:nearest.provider,evidence:'check_mark:'+w.text});
    }
   }
   const uniqueDispatch=[...new Map(dispatchCandidates.map(x=>[x.provider,x])).values()];
