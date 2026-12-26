@@ -1627,7 +1627,7 @@ function renderReportBatchCombinedReview(){
    '<label><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchAbsenceConfirmed&quot;,this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
    '<small>手書きのレ点と印字の迎マークは別々に確認します。上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。</small></div>';
   rowsHtml+='<article class="report-batch-preview-card report-batch-row-card">'+
-   '<div class="report-batch-preview-card-head"><span class="report-batch-preview-no">No.'+no+'</span><span class="report-batch-preview-state '+statusClass+'">'+esc(statusText)+'</span></div>'+
+   '<div class="report-batch-preview-card-head"><span class="report-batch-preview-no">No.'+no+'</span><span id="reportBatchFareCompare'+no+'" class="report-batch-preview-state '+statusClass+'">'+esc(statusText)+'</span></div>'+
    '<div class="report-batch-preview-main"><div class="report-batch-preview-route"><strong>'+esc(route)+'</strong><span>'+esc(places)+'</span></div>'+
    '<div class="report-batch-preview-dispatch report-batch-dispatch-review"><small>配車区分</small><b>'+esc(provider)+'</b><span>判定：'+esc(dispatchLabel)+'</span><span>迎マーク：'+esc(pickupMark)+'</span></div>'+
    '<div class="report-batch-preview-fare"><small>支払方法</small><b>'+esc(payment)+'</b><span>印字小計</span><strong>'+esc(subtotal)+'</strong></div></div>'+
