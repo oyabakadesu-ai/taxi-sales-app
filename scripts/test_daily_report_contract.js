@@ -162,4 +162,23 @@ for (const test of ['test_daily_report_contract.js','test_cloud_backup_contract.
   assert(brainUi.includes('field.title=row.reason||'),
     'the AI result field must expose its decision reason on the field');
 }
-console.log('Daily-report/OCR/ChatGPT-removal/Drive-backup contract tests passed.');
+
+ 
+// The daily-report input contract must not invent an independent business-category field.
+// Per-ride fields are No., boarding/alighting time and place, dispatch provider, and fare.
+assert(!html.includes('営業区分（印字）'), 'invented printed business-category field must be absent');
+assert(!html.includes("const providers=['','つばめ','Uber','GO','DiDi','S.RIDE','迎']"),
+  'printed 迎 must not be offered as a dispatch provider');
+assert(html.includes("field('boardPlace','乗車場所'")&&html.includes("field('alightPlace','降車場所'"),
+  'official boarding/alighting place labels must be used');
+assert(html.includes("field('rowNo','No.'"), 'official ride number label must be used');
+assert(!html.includes("field('dispatchMark','迎車・配車'"), 'printed dispatch/business label must not be an input');
+assert(!html.includes("data-field=\"distance\""), 'distance is not part of the official per-ride input contract');
+const dispatch = fs.readFileSync('android/app/src/main/assets/www/dispatch-analysis.js', 'utf8');
+assert(!dispatch.includes("'迎'"), 'printed 迎 must not be a dispatch provider');
+assert(dispatch.includes("return '';"), 'unconfirmed dispatch marks must remain unclassified');
+const brain = fs.readFileSync('android/app/src/main/assets/www/daily-report-brain.js', 'utf8');
+assert(!brain.includes('businessCategory:'), 'daily-report brain must not emit a business-category field');
+assert(brain.includes('表面の迎車回数は集計値として扱い'), 'front-page dispatch count must be distinguished from per-ride provider marks');
+
+console.log('Daily-report/OCR/official-fields/ChatGPT-removal/Drive-backup contract tests passed.');
