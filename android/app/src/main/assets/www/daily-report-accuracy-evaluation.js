@@ -68,7 +68,7 @@ function buildBrainContext(){
 async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){say('正解データを先に取り込んでください。');return;}
  const api=root.TSUBAME_MLKIT_EVALUATION,results=api&&api.getResults?api.getResults():[];
  const byType=new Map(results.map(x=>[x.documentType,x]));const front=byType.get('表面'),printed=byType.get('印字明細'),hand=byType.get('手書き裏面');
- if(!front||!printed||!hand){say('先に3枚すべてをML Kitで読み取ってください。');return;}
+ if(!front||!printed||!hand){say('先に日報の「3枚まとめて選択・読み取り」を完了してください。');return;}
  const spec=pack.imageSpecs[workDate],targets=pack.entries.filter(x=>x.workDate===workDate&&x.status==='confirmed').sort((a,b)=>a.rowNo-b.rowNo);
  if(!spec||!targets.length){say('この営業日の確定ラベルがありません。');return;}
  if(hand.imageWidth!==spec.width||hand.imageHeight!==spec.height){say('手書き裏面の画像サイズが正解ラベル台帳と一致しません。原本写真を選び直してください。');return;}
