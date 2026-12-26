@@ -671,7 +671,7 @@ function renderPerformanceDayDetail(date,monthRecords,targetElement){
    const rowNumber=Number(row.rowNo??row.lineNo??i+1);
    const handRow=pairedHand&&Array.isArray(pairedHand.handwrittenRows)?pairedHand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNumber):null;
    const handMark=handRow?.dispatchProvider||row.dispatchProvider||'';
-   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row)||handMark||'未確認';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(handMark,row,handRow)||handMark||'未確認';
    html+=`<tr><td>${escapeHtml(row.lineNo??row.rowNo??i+1)}</td><td>${escapeHtml(row.boardTime||'—')}</td><td>${escapeHtml(row.alightTime||'—')}</td><td>${escapeHtml(dispatchLabel)}</td><td>${escapeHtml(row.boardPlace||'—')}</td><td>${escapeHtml(row.alightPlace||'—')}</td><td>${fare===null?'—':yen(fare)}</td></tr>`;
   });
   html+='</tbody></table></div>';
@@ -1572,6 +1572,11 @@ function renderReportBatchCombinedReview(){
    const fareLabel=allRead?yen(candidate):partial?'候補 '+yen(candidate)+'（未読欄あり）':'未読';
    const routeSummary=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認')+'　｜　'+(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
    const paymentLabel=ai?.paymentMethod||'未確認';
+   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認（原本確認待ち）';
+   const dispatchEvidenceControls='<div style="grid-column:1/-1;display:grid;gap:7px;padding:9px;border:1px solid #dbe3e8;border-radius:8px;background:#fff">'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(h.dispatchAbsenceConfirmed===true?'checked':'')+' onchange="updateReportBatchCombinedCell(\\'handwritten\\','+no+',\\'dispatchAbsenceConfirmed\\',this.checked)">手書き日報の配車欄にレ点がないことを原本で確認</label>'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#344b5a"><input type="checkbox" '+(d.dispatchMarkStatus==='none'?'checked':'')+' onchange="updateReportBatchCombinedCell(\\'detail\\','+no+',\\'dispatchMarkStatus\\',this.checked)">印字日報に迎マークがないことを原本で確認</label>'+
+    '<small style="color:#64748b">2つとも確認できた場合だけ「手上げ」。つばめ欄などにレ点があれば、その配車会社を優先します。</small></div>';
    const statusColor=ai?.status==='matched'?'#166534':ai?.status==='conflict'?'#b42318':'#8a5a00';
    rowsHtml+='<article class="report-batch-row-card" style="border:1px solid #cbd6dd;border-radius:12px;padding:12px;margin:10px 0;background:#fff;min-width:0;box-shadow:0 1px 3px rgba(15,23,42,.06)">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px"><div style="font-size:16px;font-weight:800;color:#183447">乗車 No.'+no+'</div><strong id="reportBatchFareCompare'+no+'" style="font-size:12px;text-align:right;color:'+statusColor+';background:#f3f6f8;border-radius:20px;padding:6px 9px">'+esc(comparison.label)+'</strong></div>'+
@@ -1584,7 +1589,9 @@ function renderReportBatchCombinedReview(){
     '<div style="font-size:13px;line-height:1.65;font-weight:700;color:#243746;padding:8px 9px;background:#fff;border:1px solid #e1e8ed;border-radius:7px;margin-bottom:8px">'+esc(routeSummary)+'</div>'+
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
     fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
-    fieldCell('配車区分（手書きチェック印）',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('手書きチェック印の配車会社',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('判定結果（迎マークは別判定）',readOnlyValue(dispatchLabel))+
+    dispatchEvidenceControls+
     fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
     fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
     (ai?.reason?'<p style="font-size:12px;line-height:1.55;color:#52636d;margin:8px 0 0">'+esc(ai.reason)+'</p>':'')+'</div>'+
@@ -1659,6 +1666,7 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
   if(type==='detail'){
    const numeric=['cash','ticket','card','distance','rowNo'];
    row[field]=numeric.includes(field)?(value===''?null:Number(value)):value;
+   if(field==='dispatchMarkStatus')row.dispatchMarkStatus=value===true?'none':(String(row.dispatchMark||'').trim()==='迎'?'present':'unconfirmed');
    if(['cash','ticket','card'].includes(field)){
     const vals=[row.cash,row.ticket,row.card];
     row.fare=vals.every(v=>v!==null&&v!==undefined&&v!=='')?vals.reduce((n,v)=>n+Number(v),0):null;
@@ -1667,7 +1675,8 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
   }else{
    row[field]=value;
    if(field==='amountText'){row.amountCandidates=value?[value]:[];row.amounts=row.amountCandidates;}
-   if(field==='dispatchProvider'){row.dispatchStatus=value?'manual':'unconfirmed';row.dispatchEvidence=value?['manual']:[];}
+   if(field==='dispatchProvider'){row.dispatchStatus=value?'manual':'unconfirmed';row.dispatchEvidence=value?['manual']:[];row.dispatchAbsenceConfirmed=false;}
+   if(field==='dispatchAbsenceConfirmed'){row.dispatchAbsenceConfirmed=value===true;row.dispatchStatus=value===true&&!row.dispatchProvider?'no_check_mark':(row.dispatchProvider?'manual':'unconfirmed');}
   }
  }
  const detailDoc=docs.find(x=>x&&x.type==='detail'),handDoc=docs.find(x=>x&&x.type==='handwritten');
