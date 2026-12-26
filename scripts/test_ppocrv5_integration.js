@@ -21,6 +21,7 @@ assert.match(gradle,/org\.jetbrains\.kotlin\.android/);
 assert.match(gradle,/com\.microsoft\.onnxruntime:onnxruntime-android:1\.27\.0/);
 assert.match(gradle,/kotlinOptions\.jvmTarget = '1\.8'/);
 assert.match(gradle,/minSdk 23/);
+assert.match(activity,/import android\.os\.Build;/);
 assert.match(activity,/Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.N/);
 assert.match(read('android/app/src/main/AndroidManifest.xml'),/tools:overrideLibrary="ai\.onnxruntime"/);
 assert.match(manager,/https:\/\/models\.ente\.io\/PP-OCRv5\//);
