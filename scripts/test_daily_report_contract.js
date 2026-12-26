@@ -201,7 +201,7 @@ assert(!brain.includes('businessCategory:'), 'daily-report brain must not emit a
 assert(brain.includes('迎車料金なしのつばめ配車'), 'brain must explain Tsubame without printed pickup mark');
 assert(brain.includes('dispatchAbsenceConfirmed'), 'brain must preserve explicit handwritten no-check confirmation');
 assert(html.includes('手書き日報の配車欄にレ点がないことを原本で確認'), 'combined review must allow explicit handwritten no-check confirmation');
-assert(html.includes('印字日報に迎マークがないことを原本で確認'), 'combined review must allow explicit printed no-迎 confirmation');
+assert(html.includes('<option value="none"') && html.includes('OCRで見つからなかっただけでは「なし」にしません。原本を見て選択してください。'), 'combined review must allow explicit printed no-迎 confirmation through the original-image-confirmed select option');
 assert(html.includes('classify(handMark,row,handRow)'), 'performance display must classify using both source documents');
 
 console.log('Daily-report/OCR/dispatch-evidence/official-fields/ChatGPT-removal/Drive-backup contract tests passed.');
