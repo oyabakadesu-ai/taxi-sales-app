@@ -5,6 +5,7 @@ html = (ROOT / "android/app/src/main/assets/www/index.html").read_text(encoding=
 activity = (ROOT / "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java").read_text(encoding="utf-8")
 gradle = (ROOT / "android/app/build.gradle").read_text(encoding="utf-8")
 manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+model_manager = (ROOT / "android/app/src/main/kotlin/jp/co/tsubame/taxi/ppocr/PpOcrv5ModelManager.kt").read_text(encoding="utf-8")
 
 for value in (
     "Content-Security-Policy",
@@ -67,4 +68,25 @@ if "CloudBackupBridge" not in activity or "saveJson" not in activity or "saveBac
 if 'android:usesCleartextTraffic="false"' not in manifest:
     raise SystemExit("Cleartext network traffic is not disabled")
 
-print("WebView origin, CSP, local-only OCR, updater and backup security checks passed")
+# PP-OCRv5 downloads immutable, checksum-pinned model assets only. The selected
+# report photos and OCR output never enter this HTTP download path.
+if 'https://models.ente.io/PP-OCRv5/' not in model_manager or 'requestMethod = "GET"' not in model_manager:
+    raise SystemExit("PP-OCRv5 model download must use the pinned HTTPS model host and GET")
+if 'MessageDigest.getInstance("SHA-256")' not in model_manager or 'verifySha256' not in model_manager:
+    raise SystemExit("PP-OCRv5 model files must be SHA-256 verified before use")
+if any(value in model_manager for value in ('requestMethod = "POST"', 'setDoOutput', 'outputStream', 'doOutput = true')):
+    raise SystemExit("PP-OCRv5 model manager must never upload request bodies")
+bridge_start = activity.find("private class PpOcrv5Bridge")
+bridge_end = activity.find("// OpenCVによる帳票画像解析", bridge_start)
+if bridge_start < 0 or bridge_end < 0:
+    raise SystemExit("Local PP-OCRv5 Android bridge is missing")
+pp_bridge = activity[bridge_start:bridge_end]
+for value in ("Base64.decode", "BitmapFactory.decodeByteArray", "current.recognize(bitmap)", "AndroidPpOcrv5Bridge"):
+    if value not in activity:
+        raise SystemExit(f"PP-OCRv5 image processing path is missing: {value}")
+if "HttpURLConnection" in pp_bridge or "new URL(" in pp_bridge:
+    raise SystemExit("Report images must not be sent from the PP-OCRv5 bridge")
+if "com.microsoft.onnxruntime:onnxruntime-android" not in gradle:
+    raise SystemExit("ONNX Runtime Android dependency is missing")
+
+print("WebView origin, CSP, ML Kit, local PP-OCRv5/ONNX model-only download, updater and backup security checks passed")
