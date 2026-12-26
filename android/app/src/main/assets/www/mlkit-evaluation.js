@@ -19,6 +19,7 @@
    '<div class="row" style="gap:8px;flex-wrap:wrap"><button id="mlkitEvalExport" type="button" class="secondary" disabled>読み取り結果を端末へ保存</button><button id="mlkitEvalClear" type="button" class="secondary">結果を消去</button></div>'+
    '<div id="mlkitEvalResults" style="display:grid;gap:10px"></div></div>';
   reports.appendChild(p);
+  ['mlkitEvalFront','mlkitEvalPrinted','mlkitEvalHand'].forEach(id=>byId(id).addEventListener('change',()=>{results=[];render();status('写真が変更されました。3枚を読み取り直してください。');window.dispatchEvent(new Event('tsubame:mlkit-results-changed'));}));
   byId('mlkitEvalRun').addEventListener('click',runSelected);
   byId('mlkitEvalExport').addEventListener('click',exportResults);
   byId('mlkitEvalClear').addEventListener('click',()=>{results=[];render();status('画面上の読み取り結果を消去しました。');window.dispatchEvent(new Event('tsubame:mlkit-results-changed'));});
@@ -71,6 +72,6 @@
   status('結果を端末のダウンロードへ保存しました。写真データは含めていません。');
  }
  function init(){addPanel();if(!byId(panelId)){setTimeout(init,300);return;}if(!window.AndroidJapaneseOcrBridge)status('この機能はAndroidアプリ内で利用できます。ブラウザーでは実行できません。');}
- window.TSUBAME_MLKIT_EVALUATION=Object.freeze({getResults:()=>results.slice(),clear:()=>{results=[];render();status('画面上の読み取り結果を消去しました。');}});
+ window.TSUBAME_MLKIT_EVALUATION=Object.freeze({getResults:()=>results.slice(),clear:()=>{results=[];render();status('画面上の読み取り結果を消去しました。');window.dispatchEvent(new Event('tsubame:mlkit-results-changed'));}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
