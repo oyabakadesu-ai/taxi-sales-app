@@ -194,6 +194,8 @@ assert.equal(classifyDispatch('', {dispatchMarkStatus:'none'}, {dispatchStatus:'
   'missing handwritten evidence must not be classified as 手上げ');
 assert.equal(classifyDispatch('', {dispatchMarkStatus:'present',dispatchMark:'迎'}, {dispatchStatus:'no_check_mark',dispatchAbsenceConfirmed:true}), '迎マークあり（配車会社未確認）',
   'printed 迎 must not be mistaken for a provider or 手上げ');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'none',dispatchMark:'迎'}, {dispatchProvider:'つばめ'}), 'つばめ（迎マークあり）',
+  'a positive printed 迎 mark must override a contradictory no-mark confirmation');
 const brain = fs.readFileSync('android/app/src/main/assets/www/daily-report-brain.js', 'utf8');
 assert(!brain.includes('businessCategory:'), 'daily-report brain must not emit a business-category field');
 assert(brain.includes('迎車料金なしのつばめ配車'), 'brain must explain Tsubame without printed pickup mark');
