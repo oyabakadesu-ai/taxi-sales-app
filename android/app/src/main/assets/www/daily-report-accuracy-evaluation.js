@@ -6,14 +6,16 @@ const el=id=>root.document&&root.document.getElementById(id);
 function tokens(text){const a=String(text||'').normalize('NFKC').match(/[0-9][0-9,，]*/g)||[];return [...new Set(a.map(x=>Number(x.replace(/[，,]/g,''))).filter(n=>Number.isSafeInteger(n)&&n>=100&&n<=99999))];}
 function validate(pack){
  if(!pack||pack.format!=='tsubame-daily-report-ground-truth'||pack.schemaVersion!==1||!Array.isArray(pack.entries))return {ok:false,error:'正解データの形式が違います。'};
- const seen=new Set();let confirmed=0,cancelled=0;
+ const seen=new Set(),byDate={'2026-11-27':new Map(),'2026-11-28':new Map()};let confirmed=0,cancelled=0;
  for(const x of pack.entries){
   if(!['2026-11-27','2026-11-28'].includes(x.workDate)||!Number.isInteger(x.rowNo)||x.rowNo<1||x.rowNo>35||!Array.isArray(x.cropBoxXYXY)||x.cropBoxXYXY.length!==4||!x.cropBoxXYXY.every(Number.isFinite))return {ok:false,error:'日付・行番号・切り抜き位置が不正です。'};
-  const k=x.workDate+'#'+x.rowNo;if(seen.has(k))return {ok:false,error:'行番号が重複しています。'};seen.add(k);
+  const k=x.workDate+'#'+x.rowNo;if(seen.has(k))return {ok:false,error:'行番号が重複しています。'};seen.add(k);byDate[x.workDate].set(x.rowNo,x);
   if(x.status==='confirmed'){if(!Number.isSafeInteger(x.amountYen)||x.amountYen<0)return {ok:false,error:'確定金額が不正です。'};confirmed++;}
   else if(x.status==='cancelled'){if(x.amountYen!==null)return {ok:false,error:'取消行は金額なしにしてください。'};cancelled++;}
   else if(!['unknown','unlabeled'].includes(x.status))return {ok:false,error:'不明なラベル状態です。'};
  }
+ const rows27=byDate['2026-11-27'],rows28=byDate['2026-11-28'];
+ if(rows27.size!==24||rows28.size!==25||Array.from({length:24},(_,i)=>i+1).some(n=>rows27.get(n)?.status!=='confirmed')||Array.from({length:25},(_,i)=>i+1).some(n=>!rows28.has(n))||rows28.get(20)?.status!=='cancelled'||Array.from({length:24},(_,i)=>i+1).some(n=>n!==20&&rows28.get(n)?.status!=='confirmed'))return {ok:false,error:'営業日ごとの行数または取消行の位置が正解台帳と一致しません。'};
  return confirmed===48&&cancelled===1?{ok:true,confirmed,cancelled}:{ok:false,error:'確定48件・取消1件のデータではありません。'};
 }
 function getPack(){try{return JSON.parse(root.localStorage.getItem(KEY)||'null')}catch(e){return null;}}
