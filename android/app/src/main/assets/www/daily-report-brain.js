@@ -142,6 +142,11 @@
    else{status='conflict';reason='同じ行番号の印字合計と手書き金額が一致しません。どちらも自動修正しません。'}
    return {
     rowNo:no,status,reason,
+    boardTime:printedRow?text(printedRow.boardTime):'',
+    alightTime:printedRow?text(printedRow.alightTime):'',
+    boardPlace:printedRow?text(printedRow.boardPlace):'',
+    alightPlace:printedRow?text(printedRow.alightPlace):'',
+    printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
     printedComponents:printedRow?{cash:amount(printedRow.cash),ticket:amount(printedRow.ticket),card:amount(printedRow.card)}:null,
     printedAmountYen:printed.complete?printed.value:null,
     handwrittenCandidatesYen:candidates,
@@ -150,7 +155,9 @@
     printedEvidence:printedRow?String(printedRow.rawLine||''):'',
     handwrittenEvidence:handRow?String(handRow.rawLine||handRow.amountText||''):'',
     dispatchProvider:handRow&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?handRow.dispatchProvider:'',
+    dispatchService:handRow&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?handRow.dispatchProvider:'',
     dispatchStatus:handRow&&handRow.dispatchStatus==='read'&&['つばめ','GO','Uber','DiDi','S.RIDE'].includes(handRow.dispatchProvider)?'read':handRow&&handRow.dispatchStatus==='ambiguous'?'ambiguous':'unconfirmed',
+    dispatchEvidenceType:'handwritten_check_mark_only',
     dispatchEvidence:handRow&&Array.isArray(handRow.dispatchEvidence)?handRow.dispatchEvidence.filter(value=>String(value).startsWith('check_mark:')):[]
    };
   });
