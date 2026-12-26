@@ -99,7 +99,7 @@ async function run(){
   const documents=selected.map((item,i)=>{
    const words=Array.isArray(ppResults[i].words)?ppResults[i].words:[];
    const confidence=words.map(x=>Number(x.confidence)).filter(Number.isFinite);
-   return {name:types[i],mlkitWords:Number(item.wordCount)||0,ppWords:words.length,avgConfidence:confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:0};
+   return {name:types[i],mlkitWords:Array.isArray(item.words)?item.words.length:0,ppWords:words.length,avgConfidence:confidence.length?confidence.reduce((a,b)=>a+b,0)/confidence.length:0};
   });
   runResult={workDate:date,modelVersion:prepared.modelVersion||ppResults[0].modelVersion||'PP-OCRv5 Mobile',ppScore,mlkitScore,rows,documents,ppBrain};
   lastRun=runResult;display(runResult);
