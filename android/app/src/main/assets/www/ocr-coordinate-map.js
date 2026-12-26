@@ -6,7 +6,7 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "width": 1053,
     "height": 1536,
     "coordinateSystem": "normalized_0_to_1",
-    "alignment": "guided_camera_frame_crop; fixed_normalized_coordinates"
+    "alignment": "guided_camera_frame_crop; fixed_normalized_coordinates; tolerate_minor_aspect_ratio_variation"
   },
   "fields": {
     "date": {
@@ -279,6 +279,7 @@ window.TSUBAME_OCR_COORDINATE_MAP = {
     "card"
   ]
 };
+
 
 
 async function readFixedCoordinateField(worker, canvas, fieldName) {
