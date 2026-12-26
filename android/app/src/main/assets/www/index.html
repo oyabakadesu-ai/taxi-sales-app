@@ -1483,6 +1483,23 @@ async function openReportBatchCombinedReview(){
     if(coordinate.status!=='read')console.warn('Combined sales coordinate OCR incomplete',coordinate.status);
    }
    analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
+   // Batch review must use the same focused payment-column OCR as the single-photo flow.
+   // The full-page result is parsed first so the additional crop is aligned to detected row positions.
+   if(type==='detail'&&Array.isArray(currentDocumentData?.rows)){
+    const rows=currentDocumentData.rows;
+    const completePayments=rows.filter(r=>r.paymentReadComplete).length;
+    if(rows.length>=3&&completePayments<rows.length*.75){
+     let paymentWorker=null;
+     try{
+      if(panel)panel.textContent='印字明細の支払欄を拡大して追加読み取りしています（端末内）…';
+      paymentWorker=await createNativeMlKitWorker();
+      const detailCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
+      const added=await enhanceDetailPaymentOcr(paymentWorker,detailCanvas,currentDocumentData);
+      if(added)analyzeDocumentText({allowEmptyDetailReview:true});
+     }catch(paymentCropError){console.warn('Batch focused payment OCR failed; keeping full-page result',paymentCropError)}
+     finally{if(paymentWorker)try{await paymentWorker.terminate()}catch(error){console.warn('Batch payment OCR worker cleanup failed',error)}}
+    }
+   }
    if(type==='handwritten'){
     if(panel)panel.textContent='手書き裏面を24行に分けて追加OCRしています…';
     const extraWords=await readHandwrittenRowsByCrop(item);
