@@ -52,7 +52,7 @@ for(const jitter of [0,2,5,8,12]){
  assert.equal(grid.source,'opencv_handwritten_grid');
  assert.equal(grid.centers.length,35,'36 boundaries must produce 35 row centers');
  assert.ok(Math.abs(grid.centers[0]-(179+((1250-179)/35)/2)/H)<1e-9);
- assert.ok(Math.abs(grid.centers[34]-(1219-((1250-179)/35)/2)/H)<1e-9);
+ assert.ok(Math.abs(grid.centers[34]-(1250-((1250-179)/35)/2)/H)<1e-9);
  const fallback=gridFn({handwrittenGridBoundaries:[]});
  assert.equal(fallback.source,'fixed_fallback');
  assert.equal(fallback.centers.length,35);
