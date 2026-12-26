@@ -102,6 +102,6 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
 }
 function exportLocal(){if(!rows.length)return;const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',mlkit:score(rows,'mlkitPrediction'),dailyBrain:score(rows,'brainPrediction'),threeDocumentAnalysis:brainSummary,rows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
 function init(){if(!el('appPage-reports')||!el('localMlKitEvaluationPanel')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date)workDate=date.value;ready();}
-if(root.document){if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init();}
+if(root.document){root.addEventListener('tsubame:mlkit-results-changed',ready);if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init();}
 root.TSUBAME_DAILY_REPORT_ACCURACY=Object.freeze({validate,tokens,score,brainValue,storageKey:KEY,dateFromText});
 })(typeof window!=='undefined'?window:globalThis);
