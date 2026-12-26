@@ -195,7 +195,7 @@ const partialCropGuardTest=(async()=>{
   const prior=word('1800',.757*sourceCanvas.width,first*sourceCanvas.height,30,12);
   runtime.setGeometry({words:[prior]});
   const left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02));
-  const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=2.4;
+  const top=Math.floor((first-step*.56)*sourceCanvas.height),scale=3;
   const p={x:(.757*sourceCanvas.width-left)*scale,y:(first*sourceCanvas.height-top)*scale};
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
   const make=(text,q)=>({text,confidence:98,bbox:{x0:q.x-5,x1:q.x+5,y0:q.y-6,y1:q.y+6}});
@@ -219,7 +219,7 @@ const partialCropGuardTest=(async()=>{
   const placeWord=word('地点A',.32*sourceCanvas.width,first*sourceCanvas.height);
   const existingCard=word('2468',.757*sourceCanvas.width,(first+step)*sourceCanvas.height);
   runtime.setGeometry({words:[oldPayment,placeWord,existingCard]});
-  const scale=2.4,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
+  const scale=3,left=Math.floor(sourceCanvas.width*(mapJson.detailProfiles.compact.columns.cash[0]-.02)),top=Math.floor((first-step*.56)*sourceCanvas.height);
   const local=(x,y)=>({x:(x*sourceCanvas.width-left)*scale,y:(y*sourceCanvas.height-top)*scale});
   const cash=local(.617,first),ticket=local(.686,first),card=local(.757,first),next=local(.617,first+step);
   const make=(text,p)=>({text,confidence:95,bbox:{x0:p.x-5,x1:p.x+5,y0:p.y-6,y1:p.y+6}});
@@ -389,6 +389,7 @@ assert.match(html,/for\(const mode of \['contrast','binary'\]\)/,'handwritten cr
 assert.match(html,/scale=3/,'handwritten row crops must be enlarged for small handwriting');
 assert.match(html,/amountLeft=\.435,amountRight=\.645/,'handwritten amount detection must cover the full confirmed fare cell and exclude the name column');
 assert.match(html,/enhanceDetailPaymentOcr\(paymentWorker,detailCanvas,currentDocumentData\)/,'three-photo batch review must run the focused payment OCR when needed');
+assert.match(html,/const scale=3;/,'printed payment cells must be enlarged to 3x for small zero glyphs');
 
 // Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
