@@ -289,7 +289,8 @@ assert.equal(byNo.get(5)?.dispatchProvider,'S.RIDE','a slash-like check mark in 
 assert.equal(byNo.get(6)?.dispatchProvider,'');
 assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
-assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');\nassert.equal(byNo.get(7)?.dispatchProvider,'','S.RIDE passenger-count digits must never be treated as a dispatch mark');
+assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
+assert.equal(byNo.get(7)?.dispatchProvider,'','S.RIDE passenger-count digits must never be treated as a dispatch mark');
 assert.equal(byNo.get(1)?.amountText,'1234');
 // Full 24-row handwritten synthetic fixture: retain row numbers and dispatch columns.
 {
@@ -314,7 +315,8 @@ assert.equal(byNo.get(1)?.amountText,'1234');
 const noHeaderWords=[word('500',500,121),word('U',319,121)];
 const noHeaderData={words:noHeaderWords};
 const noHeader=runtime.buildHandwrittenRowsFromGeometry(noHeaderData,[{data:noHeaderData,imageWidth:W,imageHeight:H}]);
-assert.equal(noHeader[0]?.dispatchProvider,'','provider letters without a check mark must remain unconfirmed');\nassert.equal(noHeader[0]?.dispatchStatus,'unconfirmed');
+assert.equal(noHeader[0]?.dispatchProvider,'','provider letters without a check mark must remain unconfirmed');
+assert.equal(noHeader[0]?.dispatchStatus,'unconfirmed');
 
 
 {
@@ -333,7 +335,8 @@ assert.equal(noHeader[0]?.dispatchProvider,'','provider letters without a check 
  assert.equal(byRow.get(1)?.dispatchProvider,'','multiple check marks in one row must remain ambiguous');
  assert.equal(byRow.get(1)?.dispatchStatus,'ambiguous');
 }
-\n// Batch review must execute fixed-coordinate OCR before parsing the sales form.
+
+// Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/const candidates=await readFixedCoordinateField\(worker,canvas,fieldName\)/);
