@@ -79,7 +79,9 @@ jobs:
         run: |
           python3 scripts/build_station_data.py
           test -s android/app/src/main/assets/www/station-data.js
-      - name: Compile Android release sources
+      - name: Compile Android Kotlin release sources
+        run: gradle -p android compileReleaseKotlin
+      - name: Compile Android Java release sources
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
         run: npm install --prefix "$RUNNER_TEMP/jsdom" --no-save --no-package-lock jsdom@26.1.0
@@ -102,6 +104,8 @@ jobs:
           node --check android/app/src/main/assets/www/information-reading-core.js
           node --check android/app/src/main/assets/www/mlkit-evaluation.js
           node --check android/app/src/main/assets/www/daily-report-accuracy-evaluation.js
+          node --check android/app/src/main/assets/www/ppocrv5-bridge.js
+          node --check android/app/src/main/assets/www/ppocrv5-evaluation.js
           node --check android/app/src/main/assets/www/daily-report-brain.js
           node scripts/test_daily_report_brain.js
           node scripts/test_mlkit_local_evaluation.js
@@ -112,6 +116,7 @@ jobs:
           node scripts/test_daily_report_contract.js
           node scripts/test_daily_report_ocr_batch_mapping.js
           node scripts/test_handwritten_row_alignment.js
+          node scripts/test_ppocrv5_integration.js
           node scripts/test_daily_report_mobile_layout.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
