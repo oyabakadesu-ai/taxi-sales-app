@@ -23,7 +23,6 @@ dependencies {
     // PP-OCRv5 Mobile inference runs locally through ONNX Runtime; model weights download once and are SHA-256 verified.
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.0'
 }
 
 def signingStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
@@ -49,6 +48,13 @@ android {
     }
     namespace 'jp.co.tsubame.taxi'
     compileSdk 35
+
+    // Compress ONNX Runtime native libraries in the downloaded APK while preserving both ARM ABIs.
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+        }
+    }
 
     // This is a sideloaded standalone APK, not a Google Play release.
     // targetSdk 28 is retained for the current Android 10-era installed base; this is not treated as a Play Protect fix.
