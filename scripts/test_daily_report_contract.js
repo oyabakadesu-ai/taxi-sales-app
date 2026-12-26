@@ -175,10 +175,31 @@ assert(html.includes("field('rowNo','No.'"), 'official ride number label must be
 assert(!html.includes("field('dispatchMark','迎車・配車'"), 'printed dispatch/business label must not be an input');
 assert(!html.includes("data-field=\"distance\""), 'distance is not part of the official per-ride input contract');
 const dispatch = fs.readFileSync('android/app/src/main/assets/www/dispatch-analysis.js', 'utf8');
-assert(!dispatch.includes("'迎'"), 'printed 迎 must not be a dispatch provider');
-assert(dispatch.includes("return '';"), 'unconfirmed dispatch marks must remain unclassified');
+assert(!dispatch.includes("PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE','迎']"), 'printed 迎 must not be a dispatch provider');
+assert(dispatch.includes("row.dispatchMarkStatus==='none'"), 'no-pickup-mark status must be represented separately');
+assert(dispatch.includes("handRow.dispatchStatus==='no_check_mark'"), 'verified absence of handwritten check marks must be represented');
+const vm = require('vm');
+const dispatchContext = {window:{}};
+vm.runInNewContext(dispatch, dispatchContext);
+const classifyDispatch = dispatchContext.window.TSUBAME_DISPATCH_ANALYSIS.classify;
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'none'}, {dispatchProvider:'つばめ'}), 'つばめ（迎車料金なし）',
+  'Tsubame check mark plus no printed 迎 must mean Tsubame dispatch without pickup fee');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'present',dispatchMark:'迎'}, {dispatchProvider:'つばめ'}), 'つばめ（迎マークあり）',
+  'Tsubame provider mark must remain Tsubame when printed 迎 exists');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'none'}, {dispatchStatus:'no_check_mark',dispatchAbsenceConfirmed:true}), '手上げ',
+  '手上げ requires confirmed absence in both handwritten and printed reports');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'unconfirmed'}, {dispatchStatus:'no_check_mark',dispatchAbsenceConfirmed:true}), '',
+  'missing printed evidence must not be classified as 手上げ');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'none'}, {dispatchStatus:'unconfirmed'}), '',
+  'missing handwritten evidence must not be classified as 手上げ');
+assert.equal(classifyDispatch('', {dispatchMarkStatus:'present',dispatchMark:'迎'}, {dispatchStatus:'no_check_mark',dispatchAbsenceConfirmed:true}), '迎マークあり（配車会社未確認）',
+  'printed 迎 must not be mistaken for a provider or 手上げ');
 const brain = fs.readFileSync('android/app/src/main/assets/www/daily-report-brain.js', 'utf8');
 assert(!brain.includes('businessCategory:'), 'daily-report brain must not emit a business-category field');
-assert(brain.includes('表面の迎車回数は集計値として扱い'), 'front-page dispatch count must be distinguished from per-ride provider marks');
+assert(brain.includes('迎車料金なしのつばめ配車'), 'brain must explain Tsubame without printed pickup mark');
+assert(brain.includes('dispatchAbsenceConfirmed'), 'brain must preserve explicit handwritten no-check confirmation');
+assert(html.includes('手書き日報の配車欄にレ点がないことを原本で確認'), 'combined review must allow explicit handwritten no-check confirmation');
+assert(html.includes('印字日報に迎マークがないことを原本で確認'), 'combined review must allow explicit printed no-迎 confirmation');
+assert(html.includes('classify(handMark,row,handRow)'), 'performance display must classify using both source documents');
 
-console.log('Daily-report/OCR/official-fields/ChatGPT-removal/Drive-backup contract tests passed.');
+console.log('Daily-report/OCR/dispatch-evidence/official-fields/ChatGPT-removal/Drive-backup contract tests passed.');
