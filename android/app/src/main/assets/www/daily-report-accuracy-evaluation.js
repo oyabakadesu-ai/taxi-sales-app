@@ -27,7 +27,7 @@ function showResults(){const host=el('dailyAccuracyResults');if(!host)return;if(
  const card=(title,s)=>'<section class="panel"><b>'+title+'</b><p>正解 '+s.correct+'/'+s.decided+' ／ 誤読 '+s.wrong+' ／ 未判定 '+s.unresolved+'<br>正解率 '+(s.accuracy===null?'—':(s.accuracy*100).toFixed(1)+'%')+' ／ 判定率 '+(s.coverage*100).toFixed(1)+'%</p></section>';
  host.innerHTML=card('ML Kit単独（OCR文字から直接抽出）',score(rows,'mlkitPrediction'))+card('日報専用AI（数字候補の整理・曖昧値保留）',score(rows,'brainPrediction'))+
  '<div style="overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>No.</th><th>正解</th><th>ML Kit</th><th>日報AI</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.rowNo+'</td><td>'+x.amountYen.toLocaleString('ja-JP')+'</td><td>'+(x.mlkitPrediction??'未判定')+'</td><td>'+(x.brainPrediction??'未判定')+'</td></tr>').join('')+'</tbody></table></div>'+
- '<p class="muted">同じML Kitの文字結果を2通りに整理した比較です。日報専用AIの3枚間照合そのものではなく、数字候補抽出・曖昧値保留の部分を評価します。自動修正はしません。</p>';
+ '<p class="muted">ML Kit単独は各行cropのOCR文字を直接判定。日報専用AIは文字位置から行を組み直し、既存の金額候補整理で判定します。3枚間の売上照合とは別の数字読み取り評価です。自動修正はしません。</p>';
  const b=el('dailyAccuracyExport');if(b)b.disabled=false;
 }
 function addPanel(){const host=el('localMlKitEvaluationPanel');if(!host||el(PANEL))return;
@@ -50,12 +50,20 @@ function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.cre
 function nativeRead(base64,rowNo){return new Promise((resolve,reject)=>{if(!root.AndroidJapaneseOcrBridge||typeof root.AndroidJapaneseOcrBridge.recognizeWithGeometry!=='function'){reject(Error('Android ML Kitブリッジを利用できません。'));return;}root.__nativeOcrCallbacks=root.__nativeOcrCallbacks||{};const id='accuracy-'+Date.now()+'-'+rowNo,timer=setTimeout(()=>{delete root.__nativeOcrCallbacks[id];reject(Error('No.'+rowNo+' の読み取りが時間切れです。'));},90000);root.__nativeOcrCallbacks[id]=(raw,error)=>{clearTimeout(timer);delete root.__nativeOcrCallbacks[id];if(error){reject(Error(String(error)));return;}try{resolve(JSON.parse(raw));}catch(e){reject(Error('ML Kit結果の形式が不正です。'));}};try{root.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,id)}catch(e){clearTimeout(timer);delete root.__nativeOcrCallbacks[id];reject(e);}});}
 async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){say('正解データを先に取り込んでください。');return;}
  const targets=pack.entries.filter(x=>x.workDate===workDate&&x.status==='confirmed').sort((a,b)=>a.rowNo-b.rowNo);if(!targets.length){say('この日の確定ラベルがありません。');return;}
- busy=true;ready();rows=[];let loaded;
+ busy=true;ready();rows=[];let loaded;const brainWords=[];
  try{say('写真を端末内で開いています…');loaded=await loadImage(imageFile);const img=loaded.img;
   for(let i=0;i<targets.length;i++){const x=targets[i],[x0,y0,x1,y1]=x.cropBoxXYXY.map(Math.round);if(x0<0||y0<0||x1>img.naturalWidth||y1>img.naturalHeight||x1<=x0||y1<=y0)throw Error('No.'+x.rowNo+' の切り抜き位置が写真の範囲外です。日付と写真を確認してください。');
    say('No.'+x.rowNo+' を読み取り中…（'+(i+1)+'/'+targets.length+'）');const c=root.document.createElement('canvas');c.width=x1-x0;c.height=y1-y0;c.getContext('2d').drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.96),raw=data.slice(data.indexOf(',')+1);if(raw.length>12000000)throw Error('No.'+x.rowNo+' の画像データが上限超過です。');
-   const result=await nativeRead(raw,x.rowNo),text=String(result.text||''),found=tokens(text),brain=brainValue(text,found);rows.push({workDate,rowNo:x.rowNo,amountYen:x.amountYen,status:x.status,mlkitText:text,mlkitPrediction:found.length===1?found[0]:null,brainPrediction:Number.isSafeInteger(brain)?brain:null});showResults();
-  }say('完了：'+rows.length+'行を端末内で採点しました。画像は保存していません。');
+   const result=await nativeRead(raw,x.rowNo),text=String(result.text||''),found=tokens(text);
+   (Array.isArray(result.words)?result.words:[]).forEach(w=>{if(!w||!w.bbox)return;brainWords.push({...w,bbox:{x0:Number(w.bbox.x0)+x0,x1:Number(w.bbox.x1)+x0,y0:Number(w.bbox.y0)+y0,y1:Number(w.bbox.y1)+y0}});});
+   rows.push({workDate,rowNo:x.rowNo,amountYen:x.amountYen,status:x.status,mlkitText:text,mlkitPrediction:found.length===1?found[0]:null,brainPrediction:null});showResults();
+  }
+  say('日報専用AIの行位置・金額候補を整理しています…');
+  const parser=root.buildHandwrittenRowsFromGeometry,geometry={words:brainWords};
+  const parsed=typeof parser==='function'?parser(geometry,[{data:geometry,imageWidth:img.naturalWidth,imageHeight:img.naturalHeight}]):[];
+  const byRow=new Map((Array.isArray(parsed)?parsed:[]).map(x=>[Number(x.rowNo??x.lineNo),x]));
+  rows.forEach(row=>{const candidate=byRow.get(row.rowNo);const value=candidate?brainValue(candidate.amountText,candidate.amountCandidates||candidate.amounts||[]):null;row.brainPrediction=Number.isSafeInteger(value)?value:null;});
+  showResults();say('完了：'+rows.length+'行を端末内で採点しました。画像は保存していません。');
  }catch(e){say('採点停止：'+(e.message||e));}finally{if(loaded)URL.revokeObjectURL(loaded.url);busy=false;ready();}
 }
 function exportLocal(){if(!rows.length)return;const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',mlkit:score(rows,'mlkitPrediction'),dailyBrain:score(rows,'brainPrediction'),rows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
