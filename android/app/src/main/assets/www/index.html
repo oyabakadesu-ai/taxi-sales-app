@@ -3342,21 +3342,37 @@ function assistantReviewDetailOcr(parsed){
  return {checkedAt:new Date().toISOString(),mlkitPasses,mlKitUsed,geometryUsed,incompletePaymentRows,detectedRows:activeRows.length,cancelledRows,candidateRideCounts,missing,issues,needsReview:issues.length>0};
 }
 function resolveHandwrittenRowGrid(openCvGeometry){
- const raw=Array.isArray(openCvGeometry?.rowBoundaries)?openCvGeometry.rowBoundaries:
-  (Array.isArray(openCvGeometry?.horizontalLines)?openCvGeometry.horizontalLines:[]);
- const boundaries=[...new Set(raw.map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=1))].sort((a,b)=>a-b);
- if(boundaries.length>=2){
-  const top=boundaries[0],bottom=boundaries[boundaries.length-1],span=bottom-top;
-  // 手書き裏面は24行。OpenCVの横罫線が一部しか取れない場合も、
-  // 表全体の上下端を基準に24等分し、写真の余白・上下位置の差を吸収する。
-  if(span>=.30&&span<=.80){
-   const step=span/24;
-   return {centers:Array.from({length:24},(_,i)=>top+step*(i+.5)),step,source:'opencv_row_boundaries',boundaryCount:boundaries.length,top,bottom};
+ // 手書き帳票は35行の用紙。乗車件数が24件でも、表の上下端を24等分してはいけない。
+ // 専用の弱い罫線検出結果から、ほぼ一定間隔で並ぶ35区間（36本の境界線）を探す。
+ const preferred=Array.isArray(openCvGeometry?.handwrittenGridBoundaries)?openCvGeometry.handwrittenGridBoundaries:
+  (Array.isArray(openCvGeometry?.rowBoundaries)?openCvGeometry.rowBoundaries:
+   (Array.isArray(openCvGeometry?.horizontalLines)?openCvGeometry.horizontalLines:[]));
+ const boundaries=[...new Set(preferred.map(Number).filter(v=>Number.isFinite(v)&&v>=0&&v<=1))].sort((a,b)=>a-b);
+ let best=null;
+ for(let start=0;start<boundaries.length-1;start++){
+  let end=start+1;
+  while(end<boundaries.length){
+   const gap=boundaries[end]-boundaries[end-1];
+   if(gap<.012||gap>.028)break;
+   end++;
   }
+  const sequence=boundaries.slice(start,end);
+  if(sequence.length<26)continue;
+  const gaps=sequence.slice(1).map((v,i)=>v-sequence[i]).sort((a,b)=>a-b);
+  const step=gaps[Math.floor(gaps.length/2)];
+  const inliers=gaps.filter(v=>Math.abs(v-step)<=step*.28).length;
+  const score=sequence.length*100+inliers*2-gaps.reduce((n,v)=>n+Math.abs(v-step)/step,0);
+  if(!best||score>best.score)best={sequence,step,score};
  }
- // OpenCVが使えない端末・罫線検出失敗時だけ従来位置へ戻す。未確認扱いは維持する。
+ if(best){
+  const centers=best.sequence.slice(1).map((v,i)=>(best.sequence[i]+v)/2);
+  return {centers,step:best.step,source:'opencv_handwritten_grid',boundaryCount:best.sequence.length,
+   rowCount:centers.length,top:best.sequence[0],bottom:best.sequence[best.sequence.length-1]};
+ }
+ // 35行の罫線を十分に確認できないときは、校正済み35行位置を使う。
+ // 不完全な線から行間を推測して24行へ引き伸ばす処理はしない。
  const first=.1296,step=.02025;
- return {centers:Array.from({length:35},(_,i)=>first+i*step),step,source:'fixed_fallback',boundaryCount:boundaries.length};
+ return {centers:Array.from({length:35},(_,i)=>first+i*step),step,source:'fixed_fallback',boundaryCount:boundaries.length,rowCount:35};
 }
 function buildHandwrittenRowsFromGeometry(data,candidates){
  const words=(data?.words||[]).filter(w=>w?.text&&w?.bbox&&[w.bbox.x0,w.bbox.x1,w.bbox.y0,w.bbox.y1].every(Number.isFinite));
