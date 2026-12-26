@@ -14,6 +14,8 @@ function validate(pack){
   else if(x.status==='cancelled'){if(x.amountYen!==null)return {ok:false,error:'取消行は金額なしにしてください。'};cancelled++;}
   else if(!['unknown','unlabeled'].includes(x.status))return {ok:false,error:'不明なラベル状態です。'};
  }
+ const specs=pack.imageSpecs||{};
+ if(!['2026-11-27','2026-11-28'].every(d=>specs[d]&&typeof specs[d].filename==='string'&&Number.isInteger(specs[d].width)&&Number.isInteger(specs[d].height)))return {ok:false,error:'原本写真の確認情報がありません。'};
  const rows27=byDate['2026-11-27'],rows28=byDate['2026-11-28'];
  if(rows27.size!==24||rows28.size!==25||Array.from({length:24},(_,i)=>i+1).some(n=>rows27.get(n)?.status!=='confirmed')||Array.from({length:25},(_,i)=>i+1).some(n=>!rows28.has(n))||rows28.get(20)?.status!=='cancelled'||Array.from({length:24},(_,i)=>i+1).some(n=>n!==20&&rows28.get(n)?.status!=='confirmed'))return {ok:false,error:'営業日ごとの行数または取消行の位置が正解台帳と一致しません。'};
  return confirmed===48&&cancelled===1?{ok:true,confirmed,cancelled}:{ok:false,error:'確定48件・取消1件のデータではありません。'};
@@ -51,7 +53,7 @@ function nativeRead(base64,rowNo){return new Promise((resolve,reject)=>{if(!root
 async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){say('正解データを先に取り込んでください。');return;}
  const targets=pack.entries.filter(x=>x.workDate===workDate&&x.status==='confirmed').sort((a,b)=>a.rowNo-b.rowNo);if(!targets.length){say('この日の確定ラベルがありません。');return;}
  busy=true;ready();rows=[];let loaded;const brainWords=[];
- try{say('写真を端末内で開いています…');loaded=await loadImage(imageFile);const img=loaded.img;
+ try{say('写真を端末内で開いています…');loaded=await loadImage(imageFile);const img=loaded.img;const spec=pack.imageSpecs[workDate];if(img.naturalWidth!==spec.width||img.naturalHeight!==spec.height)throw Error('選んだ写真のサイズがこの営業日の原本と違います。'+spec.filename+'（'+spec.width+'×'+spec.height+'px）を選んでください。');
   for(let i=0;i<targets.length;i++){const x=targets[i],[x0,y0,x1,y1]=x.cropBoxXYXY.map(Math.round);if(x0<0||y0<0||x1>img.naturalWidth||y1>img.naturalHeight||x1<=x0||y1<=y0)throw Error('No.'+x.rowNo+' の切り抜き位置が写真の範囲外です。日付と写真を確認してください。');
    say('No.'+x.rowNo+' を読み取り中…（'+(i+1)+'/'+targets.length+'）');const c=root.document.createElement('canvas');c.width=x1-x0;c.height=y1-y0;c.getContext('2d').drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.96),raw=data.slice(data.indexOf(',')+1);if(raw.length>12000000)throw Error('No.'+x.rowNo+' の画像データが上限超過です。');
    const result=await nativeRead(raw,x.rowNo),text=String(result.text||''),found=tokens(text);
