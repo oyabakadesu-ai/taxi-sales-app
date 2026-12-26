@@ -5,7 +5,7 @@ const brain=globalThis.TSUBAME_DAILY_REPORT_BRAIN;
 assert.ok(brain,'daily report brain must be exposed');
 const sales={type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500,sales:1200};
 const detail={type:'detail',date:'2026-01-15',layout:'compact',rows:[
- {rowNo:1,cash:0,ticket:0,card:101,boardTime:'06:00',alightTime:'06:10',boardPlace:'地点A',alightPlace:'地点B',dispatchMark:'迎'},{rowNo:2,cash:0,ticket:0,card:202},
+ {rowNo:1,cash:0,ticket:0,card:101,boardTime:'06:00',alightTime:'06:10',boardPlace:'地点A',alightPlace:'地点B',dispatchMark:'迎'},{rowNo:2,cash:null,ticket:0,card:202},
  {rowNo:3,cash:0,ticket:120,card:183},{rowNo:4,cash:0,ticket:0,card:404},
  {rowNo:5,cash:0,ticket:0,card:505},{rowNo:6,cash:0,ticket:0,card:606}
 ]};
