@@ -12,6 +12,7 @@
     documentType:typeNames[doc.type],fileName:item.name||'',sourceFile:item.file||null,
     processedAt:item.processedAt||null,imageWidth:Number(item.imageWidth||item.geometry?.imageWidth)||null,
     imageHeight:Number(item.imageHeight||item.geometry?.imageHeight)||null,
+    openCvGeometry:item.openCvGeometry||null,
     text:String(doc.rawText||item.rawText||''),words:Array.isArray(geometry?.words)?geometry.words:[],
     geometryData:geometry,parsedDocument:doc
    };
