@@ -19,6 +19,7 @@ const html=read('android/app/src/main/assets/www/index.html');
 assert.match(rootGradle,/org\.jetbrains\.kotlin\.android.*2\.1\.0/);
 assert.match(gradle,/org\.jetbrains\.kotlin\.android/);
 assert.match(gradle,/com\.microsoft\.onnxruntime:onnxruntime-android:1\.27\.0/);
+assert.match(gradle,/kotlinOptions\.jvmTarget = '1\.8'/);
 assert.match(gradle,/minSdk 23/);
 assert.match(activity,/Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.N/);
 assert.match(read('android/app/src/main/AndroidManifest.xml'),/tools:overrideLibrary="ai\.onnxruntime"/);
