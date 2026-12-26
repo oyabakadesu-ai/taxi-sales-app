@@ -8,7 +8,7 @@
   const explicit=String(handRow.dispatchProvider||row.dispatchProvider||'').trim();
   if(PROVIDERS.includes(explicit)){
    if(explicit==='つばめ'){
-    if(row.dispatchMarkStatus==='none')return 'つばめ（迎車料金なし）';
+    if(row.dispatchMarkStatus==='none'&&String(row.dispatchMark||'').trim()!=='迎')return 'つばめ（迎車料金なし）';
     if(row.dispatchMarkStatus==='present'||String(row.dispatchMark||'').trim()==='迎')return 'つばめ（迎マークあり）';
     return 'つばめ（迎マーク未確認）';
    }
@@ -16,7 +16,7 @@
   }
   if(handRow.dispatchStatus==='ambiguous')return '未確認（レ点が複数）';
   const handwrittenNoMark=handRow.dispatchStatus==='no_check_mark'&&handRow.dispatchAbsenceConfirmed===true;
-  const printedNoMark=row.dispatchMarkStatus==='none';
+  const printedNoMark=row.dispatchMarkStatus==='none'&&String(row.dispatchMark||'').trim()!=='迎';
   if(handwrittenNoMark&&printedNoMark)return '手上げ';
   if(row.dispatchMarkStatus==='present'||String(row.dispatchMark||'').trim()==='迎')return '迎マークあり（配車会社未確認）';
   return '';
