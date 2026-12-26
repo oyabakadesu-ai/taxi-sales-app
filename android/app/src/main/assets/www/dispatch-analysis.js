@@ -1,9 +1,9 @@
 // Conservative offline dispatch-provider aggregation. No network or paid AI service is used.
 (function(){
  'use strict';
- const PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE','迎'];
+ const PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE'];
  function classify(mark,row){
-  const explicit=String(row&&(row.dispatchProvider||row.provider||row.dispatchLabel)||'').trim();
+  const explicit=String(row&&row.dispatchProvider||'').trim();
   if(PROVIDERS.includes(explicit))return explicit;
   const token=String(mark||'').trim().replace(/[\\s　]/g,'');
   const exact={
@@ -14,12 +14,9 @@
    'つばめ':'つばめ','ツバメ':'つばめ','ツ':'つばめ','ス':'つばめ','本':'つばめ'
   };
   if(exact[token])return exact[token];
-  if(row&&row.providerChecked===false)return 'つばめ';
-  const printedDispatch=String(row&&(row.dispatchStatus||row.dispatchMark||row.dispatchLabel)||'').trim();
-  if(/^(迎|迎車|あり|有)$/.test(printedDispatch))return '迎';
-  // 外部配車会社のチェックがなければ、下車マークの有無に関係なく「つばめ」。
-  // 数字や〇だけの記入はDiDi/S.RIDEの配車記号として扱わない。
-  return 'つばめ';
+  // 印字の「迎」やチェック未確認を配車サービスに読み替えない。
+  // 手書きチェック印からサービスを特定できない場合は未確認のまま返す。
+  return '';
  }
  function analyze(documents,from,to){
   const docs=Array.isArray(documents)?documents:[];
@@ -38,13 +35,13 @@
     const legacyMarks=hand&&Array.isArray(hand.dispatchMarks)&&hand.dispatchMarks.length===(detail.rows||[]).length?hand.dispatchMarks[index]:'';
     const mark=handRow?.dispatchProvider||legacyMarks||'';
     const provider=classify(mark,row);
-    counts[provider]=(counts[provider]||0)+1;
-    if(provider==='迎')unclassified++;
+    if(provider)counts[provider]=(counts[provider]||0)+1;
+    else unclassified++;
     const dispatchText=String(row.dispatchStatus||row.dispatchMark||'').trim();
     if(/^(迎|迎車|あり|有)$/.test(dispatchText))dispatchYes++;
     else if(/^(なし|迎なし|無)$/.test(dispatchText))dispatchNo++;
     const paymentComplete=['cash','ticket','card'].every(k=>row[k]!==null&&row[k]!==undefined&&row[k]!=='');
-    rows.push({date:detail.date,index:index+1,provider,providerSource:handRow?.dispatchProvider?'手書き裏面の行番号一致':row.dispatchProvider||row.provider?'明細の明示値':row.providerChecked===false?'外部配車チェックなし':'チェック情報から特定できず',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
+    rows.push({date:detail.date,index:index+1,provider,providerSource:handRow?.dispatchProvider?'手書き裏面の行番号一致':row.dispatchProvider?'明細の手動確認値':'手書きチェック印未確認',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
    });
   });
   return {counts,rides,dispatchYes,dispatchNo,unclassified,rows,details:details.length};
