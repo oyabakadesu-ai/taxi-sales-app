@@ -32,7 +32,7 @@ function showResults(){const host=el('dailyAccuracyResults');if(!host)return;if(
  const state=brainSummary?'<section class="panel"><b>3枚照合の判定</b><p>'+escapeHtml(brainSummary.status)+'：'+escapeHtml(brainSummary.decision||'')+'<br>印字明細と手書きの一致 '+Number(brainSummary.comparison&&brainSummary.comparison.matched||0)+' / '+Number(brainSummary.comparison&&brainSummary.comparison.compared||0)+' 行<br>矛盾 '+Number(brainSummary.comparison&&brainSummary.comparison.conflicts&&brainSummary.comparison.conflicts.length||0)+' 行 ／ 未確認 '+Number(brainSummary.comparison&&brainSummary.comparison.pending&&brainSummary.comparison.pending.length||0)+' 行</p></section>':'';
  host.innerHTML=card('ML Kit単独（行ごとの切り抜きOCR）',score(rows,'mlkitPrediction'))+card('日報専用AI（手書き行の抽出・候補整理）',score(rows,'brainPrediction'))+state+
  '<div style="overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>No.</th><th>正解</th><th>ML Kit</th><th>日報AI</th><th>印字照合</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.rowNo+'</td><td>'+x.amountYen.toLocaleString('ja-JP')+'</td><td>'+(x.mlkitPrediction??'未判定')+'</td><td>'+(x.brainPrediction??'未判定')+'</td><td>'+escapeHtml(x.crossCheck||'未照合')+'</td></tr>').join('')+'</tbody></table></div>'+
- '<p class="muted">ML Kit単独は各行cropを直接OCR。日報専用AIは手書き裏面全体の文字位置から行を組み立て、印字明細との3枚照合も別に実行します。表面・印字明細の日付が一致しない場合は、日報AIの照合を確定しません。自動修正はしません。</p>';
+ '<p class="muted">ML Kit単独は各行cropを直接OCR。日報専用AIは手書き裏面全体の文字位置から行を組み立て、印字明細と行ごとに照合します。表面は営業日一致の確認に使います。表面・印字明細の日付が一致しない場合は、日報AIの照合を確定しません。自動修正はしません。</p>';
  const b=el('dailyAccuracyExport');if(b)b.disabled=false;
 }
 function addPanel(){const host=el('appPage-reports');if(!host||el(PANEL))return;
@@ -61,10 +61,8 @@ function buildBrainContext(results){
  try{if(typeof root.buildHandwrittenRowsFromGeometry==='function')handRows=root.buildHandwrittenRowsFromGeometry(hand,[{data:hand,imageWidth:hand.imageWidth,imageHeight:hand.imageHeight}])||[];}catch(e){}
  const brain=root.TSUBAME_DAILY_REPORT_BRAIN;
  if(!brain||!detail||!Array.isArray(detail.rows)||!handRows.length)return {rows:handRows,summary:{status:'review',decision:'3枚の日付は一致しましたが、印字明細または手書き行の抽出が不足しています。',comparison:null},handRows};
- let salesSummary={};
- try{if(typeof root.extractSalesSummary==='function')salesSummary=root.extractSalesSummary(front.text.split(/\r?\n/),front)||{};}catch(e){}
  const docs=[
-  {type:'sales',date:frontDate,uncollectedRevenue:salesSummary.uncollectedRevenue??null,cashRevenue:salesSummary.cashRevenue??null,totalRevenue:salesSummary.totalRevenue??null,sales:salesSummary.sales??null},
+  {type:'sales',date:frontDate},
   {type:'detail',date:printedDate,layout:detail.layout||'compact',rows:detail.rows},
   {type:'handwritten',date:workDate,handwrittenRows:handRows}
  ];
@@ -89,7 +87,7 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
    const x=targets[i],[x0,y0,x1,y1]=x.cropBoxXYXY.map(Math.round);
    if(x0<0||y0<0||x1>img.naturalWidth||y1>img.naturalHeight||x1<=x0||y1<=y0)throw Error('No.'+x.rowNo+' の切り抜き位置が写真の範囲外です。');
    say('ML Kit単独のNo.'+x.rowNo+' を採点中…（'+(i+1)+'/'+targets.length+'）');
-   const c=root.document.createElement('canvas');c.width=x1-x0;c.height=y1-y0;c.getContext('2d').drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
+   const scale=3,c=root.document.createElement('canvas');c.width=(x1-x0)*scale;c.height=(y1-y0)*scale;const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);
    const data=c.toDataURL('image/jpeg',.96),raw=data.slice(data.indexOf(',')+1);if(raw.length>12000000)throw Error('No.'+x.rowNo+' の画像データが上限超過です。');
    const ocr=await nativeRead(raw,x.rowNo),found=tokens(ocr.text||'');
    const handRow=brain.handRows.find(r=>Number(r.rowNo??r.lineNo)===x.rowNo);
