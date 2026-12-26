@@ -3251,7 +3251,7 @@ async function enhanceDetailPaymentOcr(worker,sourceCanvas,parsed){
  const bottom=Math.min(H,Math.ceil((first+(rowCount-1)*step+step*.56)*H));
  const cropWidth=right-left,cropHeight=bottom-top;
  if(cropWidth<40||cropHeight<40)return 0;
- const scale=2.4;
+ const scale=3;
  const crop=document.createElement('canvas');
  crop.width=Math.round(cropWidth*scale);crop.height=Math.round(cropHeight*scale);
  const ctx=crop.getContext('2d');

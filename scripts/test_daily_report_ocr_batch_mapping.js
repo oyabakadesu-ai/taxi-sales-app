@@ -389,6 +389,7 @@ assert.match(html,/for\(const mode of \['contrast','binary'\]\)/,'handwritten cr
 assert.match(html,/scale=3/,'handwritten row crops must be enlarged for small handwriting');
 assert.match(html,/amountLeft=\.435,amountRight=\.645/,'handwritten amount detection must cover the full confirmed fare cell and exclude the name column');
 assert.match(html,/enhanceDetailPaymentOcr\(paymentWorker,detailCanvas,currentDocumentData\)/,'three-photo batch review must run the focused payment OCR when needed');
+assert.match(html,/const scale=3;/,'printed payment cells must be enlarged to 3x for small zero glyphs');
 
 // Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
