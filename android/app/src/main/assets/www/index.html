@@ -1539,7 +1539,7 @@ function renderReportBatchCombinedReview(){
     '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
     fieldCell('営業区分（印字）',readOnlyValue(ai?.businessCategory||d.dispatchMark||'未読'))+
     fieldCell('支払方法（印字）',readOnlyValue(paymentLabel))+
-    fieldCell('配車サービス（手書き印）',providerSelect(no,h.dispatchProvider||''))+
+    fieldCell('配車区分（手書き印・サービス）',providerSelect(no,h.dispatchProvider||''))+
     fieldCell('AIの配車判定',readOnlyValue(dispatchLabel+(dispatchEvidence?' ／ '+dispatchEvidence:'')))+
     fieldCell('手書き金額（確認・修正）',textInput('handwritten',no,'amountText',h.amountText))+
     fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmountValue)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'" style="width:100%;min-width:0;padding:9px;box-sizing:border-box;background:#eef3f7;color:#243746;border:1px solid #d5e0e7;border-radius:7px;font-size:14px;font-weight:700">')+'</div>'+
