@@ -46,7 +46,7 @@ function display(run){
  const summary=run.ppBrain?'<section class="panel"><b>3枚照合（表面・印字は現在のML Kit、手書きはPP-OCRv5）</b><p>印字と手書きの一致 '+Number(run.ppBrain.comparison?.matched||0)+' / '+Number(run.ppBrain.comparison?.compared||0)+' 行<br>矛盾 '+Number(run.ppBrain.comparison?.conflicts?.length||0)+' 行 ／ 未確認 '+Number(run.ppBrain.comparison?.pending?.length||0)+' 行<br>'+esc(run.ppBrain.status)+'：'+esc(run.ppBrain.decision||'')+'</p></section>':'';
  const docs=run.documents.map(d=>'<tr><td>'+esc(d.name)+'</td><td>'+d.mlkitWords+'</td><td>'+d.ppWords+'</td><td>'+d.avgConfidence.toFixed(1)+'%</td></tr>').join('');
  const rows=run.rows.map(x=>'<tr><td>'+x.rowNo+'</td><td>'+x.amountYen.toLocaleString('ja-JP')+'</td><td>'+(x.prediction==null?'未判定':x.prediction.toLocaleString('ja-JP'))+'</td><td>'+(x.prediction==null?'未判定':x.prediction===x.amountYen?'一致':'不一致')+'</td></tr>').join('');
- host.innerHTML='<p><b>モデル：</b>'+esc(run.modelVersion)+' ／ 3枚すべてを端末内で認識</p>'+baseline+card('PP-OCRv5 Mobile（手書き48件の正解ラベル）',m)+summary+
+ host.innerHTML='<p><b>モデル：</b>'+esc(run.modelVersion)+' ／ 3枚すべてを端末内で認識</p>'+baseline+card('PP-OCRv5 Mobile（選択した営業日の確定ラベル）',m)+summary+
  '<section class="panel"><b>3枚の読み取り比較</b><div style="overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>写真</th><th>ML Kit単語数</th><th>PP-OCRv5単語数</th><th>PP平均信頼度</th></tr></thead><tbody>'+docs+'</tbody></table></div></section>'+
  '<section class="panel"><b>手書き金額の行別比較</b><div style="overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>No.</th><th>正解</th><th>PP-OCRv5</th><th>結果</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'+
  '<p class="muted">PP-OCRv5はML Kitと並行評価中。正解率・判定率を確認するまで既存OCRの置き換えはしません。写真・OCR文字・売上データは外部送信せず、モデルファイルだけを初回に取得します。</p>';
@@ -73,9 +73,11 @@ async function run(){
    if(raw.length>12000000)throw new Error(types[i]+'の画像データが上限を超えています。');
    ppResults.push(await root.TSUBAME_PPOCRV5.recognizeWithGeometry(raw));
   }
-  const ppHand={...ppResults[2],openCvGeometry:docs.hand.geometryData};
-  if(typeof root.buildHandwrittenRowsFromGeometry!=='function')throw new Error('日報の行認識機能を読み込めません。');
-  const ppHandRows=root.buildHandwrittenRowsFromGeometry(ppHand,[{data:ppHand,imageWidth:docs.hand.imageWidth,imageHeight:docs.hand.imageHeight}]);
+  if(!docs.hand.openCvGeometry?.tableRegion||!Array.isArray(docs.hand.openCvGeometry?.handwrittenGridBoundaries))
+   throw new Error('手書き裏面のOpenCV表位置・35行情報を取得できません。写真を再解析してください。');
+  const ppHandRows=root.TSUBAME_PPOCRV5_ROW_GEOMETRY&&typeof root.TSUBAME_PPOCRV5_ROW_GEOMETRY.buildRows==='function'
+   ?root.TSUBAME_PPOCRV5_ROW_GEOMETRY.buildRows(ppResults[2],docs.hand.openCvGeometry,ppResults[2].imageWidth||docs.hand.imageWidth,ppResults[2].imageHeight||docs.hand.imageHeight)
+   :[];
   const brain=root.TSUBAME_DAILY_REPORT_BRAIN;
   if(!brain||typeof brain.handwrittenAmount!=='function')throw new Error('日報専用AIの金額判定機能を読み込めません。');
   const predictions=new Map();

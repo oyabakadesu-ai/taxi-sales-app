@@ -108,6 +108,7 @@ jobs:
           node --check android/app/src/main/assets/www/daily-report-accuracy-evaluation.js
           node --check android/app/src/main/assets/www/ppocrv5-bridge.js
           node --check android/app/src/main/assets/www/ppocrv5-evaluation.js
+          node --check android/app/src/main/assets/www/ppocrv5-row-geometry.js
           node --check android/app/src/main/assets/www/daily-report-brain.js
           node scripts/test_daily_report_brain.js
           node scripts/test_mlkit_local_evaluation.js
@@ -119,6 +120,7 @@ jobs:
           node scripts/test_daily_report_ocr_batch_mapping.js
           node scripts/test_handwritten_row_alignment.js
           node scripts/test_ppocrv5_integration.js
+          node scripts/test_ppocrv5_row_geometry.js
           node scripts/test_daily_report_mobile_layout.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
