@@ -8,7 +8,7 @@ function extractFunction(source,name){
  let brace=source.indexOf('{',start),depth=0,quote=null,escaped=false;
  for(let i=brace;i<source.length;i++){
   const ch=source[i];
-  if(quote){if(escaped)escaped=false;else if(ch==='\\\\')escaped=true;else if(ch===quote)quote=null;continue;}
+  if(quote){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch===quote)quote=null;continue;}
   if(ch==='"'||ch==="'"||ch==='`'){quote=ch;continue;}
   if(ch==='{')depth++;
   else if(ch==='}'&&--depth===0)return source.slice(start,i+1);
