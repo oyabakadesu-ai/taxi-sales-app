@@ -240,6 +240,24 @@ const partialCropGuardTest=(async()=>{
   assert.ok(Math.abs(centers[1].x-.686)<.003&&Math.abs(centers[1].y-first)<.003,'ticket amount must map to its original cell');
   assert.ok(Math.abs(centers[2].x-.757)<.003&&Math.abs(centers[2].y-first)<.003,'card amount must map to its original cell');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+// Adjacent time fields can be concatenated by ML Kit (e.g. 06:110:12).
+// Keep the first two clock values and do not mistake duration for the alighting time.
+{
+ const W=1059,H=1536,words=[],first=.118,step=.0283;
+ const add=(t,x,y,width=18)=>words.push(word(t,x*W,y*H,width,12));
+ const combined=['05:59 06:110:12','07:5007:56 0:06','08:08 08:13 0:05','08:24 08:29 0:05'];
+ for(let i=0;i<4;i++){
+  const y=first+i*step;
+  add(combined[i],.14,y,95);
+  add('迎',.245,y);add('場所A'+i,.32,y);add('場所B'+i,.445,y);
+  add('1200',.617,y);add('0',.686,y);add('0',.757,y);
+ }
+ const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'concatenated-time-fields',imageWidth:W,imageHeight:H,data:{words}}]);
+ assert.ok(parsed&&parsed.rows.length===4,'concatenated-time fixture must preserve four rows');
+ assert.deepEqual([parsed.rows[0].boardTime,parsed.rows[0].alightTime],['05:59','06:11']);
+ assert.deepEqual([parsed.rows[1].boardTime,parsed.rows[1].alightTime],['07:50','07:56']);
+ assert.deepEqual([parsed.rows[2].boardTime,parsed.rows[2].alightTime],['08:08','08:13']);
+}
 // Synthetic row-5 mismatch fixture: preserve the disagreement without real sales data.
 {
  const mismatch=runtime.compareReportBatchFare({cash:0,ticket:0,card:505},{amountText:'500'});
