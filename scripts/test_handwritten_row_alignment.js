@@ -18,7 +18,7 @@ function extractFunction(source,name){
 const normalize=extractFunction(html,'normalizeOcrDigits');
 const parserSource=extractFunction(html,'buildHandwrittenRowsFromGeometry');
 const cropStart=html.indexOf('async function readHandwrittenRowsByCrop(');
-const cropEnd=html.indexOf('\\nasync function ',cropStart+10);
+const cropEnd=html.indexOf('\nasync function ',cropStart+10);
 assert.ok(cropStart>=0&&cropEnd>cropStart,'handwritten crop OCR function must exist');
 const cropSource=html.slice(cropStart,cropEnd);
 assert.match(cropSource,/const first=\\.1296,step=\\.02025;/,'crop OCR center must remain 0.1296');
