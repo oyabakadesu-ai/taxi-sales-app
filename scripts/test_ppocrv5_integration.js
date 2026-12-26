@@ -25,7 +25,7 @@ assert.doesNotMatch(manager,/setDoOutput|outputStream|doOutput\s*=\s*true/);
 const assets=[...manager.matchAll(/PpOcrv5Asset\("([^"]+)",\s*"([a-f0-9]{64})",\s*(\d+)\)/g)];
 assert.equal(assets.length,3,'detector, recognizer and dictionary must be pinned');
 assert.deepEqual(assets.map(x=>x[1]),['det.onnx','rec.onnx','ppocrv5_dict.txt']);
-assert.ok(assets.every(x=>Number(x[3])>1000));
+assert.ok(assets.every(x=>Number(x[3].replace(/_/g,''))>1000));
 assert.match(manager,/MessageDigest\.getInstance\("SHA-256"\)/);
 assert.match(manager,/temp\.renameTo\(target\)/);
 assert.match(engine,/OrtEnvironment\.getEnvironment\(\)/);
