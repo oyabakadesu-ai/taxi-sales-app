@@ -295,9 +295,12 @@ add('1234',.50,first); add('✓',.265,first);
 add('2345',.50,first+step); add('✓',.319,first+step);
 add('3456',.50,first+2*step); add('レ',.287,first+2*step);
 add('✓',.370,first+3*step); // provider-only row must not be discarded because its amount is blank.
-add('4567',.50,first+4*step); add('/',.376,first+4*step);
+add('4567',.50,first+4*step); add('/',.376,first+4*step); // S.RIDE単独スラッシュは未確認。
 add('5678',.50,first+5*step); add('✓',.319,first+5*step); add('／',.287,first+5*step); // ambiguous row stays unassigned.
 add('6789',.50,first+6*step); add('□',.265,first+6*step); add('3',.376,first+6*step); // empty box and S.RIDE passenger count are not dispatch marks.
+add('7890',.50,first+7*step); add('✓',.376,first+7*step); // explicit S.RIDE check mark remains valid.
+add('8901',.50,first+8*step); add('1',.376,first+8*step); // S.RIDE passenger digit is not a check mark.
+add('9012',.50,first+9*step); add('／',.376,first+9*step); // full-width slash remains unconfirmed.
 const handData={words};
 const hand=runtime.buildHandwrittenRowsFromGeometry(handData,[{data:handData,imageWidth:W,imageHeight:H}]);
 const byNo=new Map(hand.map(x=>[x.rowNo,x]));
@@ -306,12 +309,16 @@ assert.equal(byNo.get(2)?.dispatchProvider,'Uber');
 assert.equal(byNo.get(3)?.dispatchProvider,'GO');
 assert.equal(byNo.get(4)?.dispatchProvider,'DiDi');
 assert.equal(byNo.get(4)?.amountText,'');
-assert.equal(byNo.get(5)?.dispatchProvider,'S.RIDE','a slash-like check mark in the S.RIDE column is a provider mark');
+assert.equal(byNo.get(5)?.dispatchProvider,'','a bare slash in S.RIDE must remain unconfirmed');
+assert.equal(byNo.get(5)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(6)?.dispatchProvider,'');
 assert.equal(byNo.get(6)?.dispatchStatus,'ambiguous');
 assert.equal(byNo.get(7)?.dispatchProvider,'');
 assert.equal(byNo.get(7)?.dispatchStatus,'unconfirmed');
 assert.equal(byNo.get(7)?.dispatchProvider,'','S.RIDE passenger-count digits must never be treated as a dispatch mark');
+assert.equal(byNo.get(8)?.dispatchProvider,'S.RIDE','an explicit S.RIDE check mark must still be accepted');
+assert.equal(byNo.get(9)?.dispatchProvider,'','S.RIDE digit 1 must remain unconfirmed');
+assert.equal(byNo.get(10)?.dispatchProvider,'','full-width slash in S.RIDE must remain unconfirmed after NFKC normalization');
 assert.equal(byNo.get(1)?.amountText,'1234');
 // Full 24-row handwritten synthetic fixture: retain row numbers and dispatch columns.
 {
@@ -321,7 +328,8 @@ assert.equal(byNo.get(1)?.amountText,'1234');
     const y=first+i*step; add(String(2000+i*31),.50,y);
     if(i===0)add('✓',.295,y);
     if(i===1)add('✓',.319,y);
-    if(i===23)add('/',.376,y);
+    if(i===2)add('✓',.376,y); // explicit S.RIDE check mark.
+    if(i===23)add('/',.376,y); // bare slash is not a confirmed S.RIDE mark.
   }
   const longData={words:longWords};
   const longRows=runtime.buildHandwrittenRowsFromGeometry(longData,[{data:longData,imageWidth:W,imageHeight:H}]);
@@ -331,7 +339,10 @@ assert.equal(byNo.get(1)?.amountText,'1234');
   assert.equal(longByNo.get(24)?.amountText,'2713');
   assert.equal(longByNo.get(1)?.dispatchProvider,'GO');
   assert.equal(longByNo.get(2)?.dispatchProvider,'Uber');
-  assert.equal(longByNo.get(24)?.dispatchProvider,'S.RIDE');
+  assert.equal(longByNo.get(3)?.dispatchProvider,'S.RIDE');
+  assert.equal(longByNo.get(3)?.dispatchStatus,'read');
+  assert.equal(longByNo.get(24)?.dispatchProvider,'','24th-row S.RIDE slash must not become a dispatch provider');
+  assert.equal(longByNo.get(24)?.dispatchStatus,'unconfirmed');
 }
 const noHeaderWords=[word('500',500,121),word('U',319,121)];
 const noHeaderData={words:noHeaderWords};
