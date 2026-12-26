@@ -1391,32 +1391,54 @@ async function readHandwrittenRowsByCrop(item){
  if(!reportPhotoUrl||!item?.file)return [];
  let worker=null;const extra=[];
  try{
-  const source=await makeOcrCanvas(reportPhotoUrl,'contrast');
+  const sources=[];
+  for(const mode of ['contrast','binary'])sources.push({mode,canvas:await makeOcrCanvas(reportPhotoUrl,mode)});
   worker=await createNativeMlKitWorker();
-  const targetW=Number(item.imageWidth)||source.width,targetH=Number(item.imageHeight)||source.height;
-  const left=Math.floor(source.width*.245),right=Math.ceil(source.width*.62);
+  const targetW=Number(item.imageWidth)||sources[0].canvas.width,targetH=Number(item.imageHeight)||sources[0].canvas.height;
   const first=.1207,step=.02025;
   for(let row=1;row<=24;row++){
-   const center=(first+(row-1)*step)*source.height;
-   const top=Math.max(0,Math.floor(center-step*.47*source.height));
-   const bottom=Math.min(source.height,Math.ceil(center+step*.47*source.height));
-   const crop=document.createElement('canvas'),scale=1.5;
-   crop.width=Math.max(1,Math.round((right-left)*scale));
-   crop.height=Math.max(1,Math.round((bottom-top)*scale));
-   const ctx=crop.getContext('2d',{willReadFrequently:true});
-   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
-   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-   ctx.drawImage(source,left,top,right-left,bottom-top,0,0,crop.width,crop.height);
-   const result=await worker.recognize(crop);
-   const words=result?.data?.words||[];
-   for(const w of words){
-    const b=w?.bbox;
-    if(!b||![b.x0,b.x1,b.y0,b.y1].every(Number.isFinite))continue;
-    const xScale=targetW/source.width,yScale=targetH/source.height;
-    extra.push({...w,bbox:{
-     x0:(left+b.x0/scale)*xScale,x1:(left+b.x1/scale)*xScale,
-     y0:(top+b.y0/scale)*yScale,y1:(top+b.y1/scale)*yScale
-    }});
+   const center=(first+(row-1)*step)*sources[0].canvas.height;
+   const top=Math.max(0,Math.floor(center-step*.47*sources[0].canvas.height));
+   const bottom=Math.min(sources[0].canvas.height,Math.ceil(center+step*.47*sources[0].canvas.height));
+   const rowCandidates=[];
+   for(const source of sources){
+    const left=Math.floor(source.canvas.width*.245),right=Math.ceil(source.canvas.width*.62),scale=3;
+    const crop=document.createElement('canvas');
+    crop.width=Math.max(1,Math.round((right-left)*scale));
+    crop.height=Math.max(1,Math.round((bottom-top)*scale));
+    const ctx=crop.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(source.canvas,left,top,right-left,bottom-top,0,0,crop.width,crop.height);
+    const result=await worker.recognize(crop);
+    const xScale=targetW/source.canvas.width,yScale=targetH/source.canvas.height;
+    const mapped=(result?.data?.words||[]).filter(w=>{
+     const b=w?.bbox;
+     return b&&[b.x0,b.x1,b.y0,b.y1].every(Number.isFinite);
+    }).map(w=>({...w,bbox:{
+     x0:(left+w.bbox.x0/scale)*xScale,x1:(left+w.bbox.x1/scale)*xScale,
+     y0:(top+w.bbox.y0/scale)*yScale,y1:(top+w.bbox.y1/scale)*yScale
+    }}));
+    const numeric=mapped.filter(w=>{
+     const x=(w.bbox.x0+w.bbox.x1)/2/targetW;
+     return x>=.47&&x<=.615&&/[0-9０-９]/.test(w.text||'');
+    });
+    const marks=mapped.filter(w=>{
+     const x=(w.bbox.x0+w.bbox.x1)/2/targetW,raw=String(w.text||'').normalize('NFKC').trim();
+     return x>=.255&&x<=.415&&['✓','✔','☑','レ','/','／'].includes(raw);
+    });
+    const numericScore=numeric.reduce((n,w)=>n+(/[0-9０-９]{3,}/.test(String(w.text||''))?100:10)+Number(w.confidence||0),0);
+    const markScore=marks.reduce((n,w)=>n+10+Number(w.confidence||0),0);
+    rowCandidates.push({numeric,marks,numericScore,markScore});
+   }
+   const bestNumeric=rowCandidates.slice().sort((a,b)=>b.numericScore-a.numericScore)[0];
+   const bestMarks=rowCandidates.slice().sort((a,b)=>b.markScore-a.markScore)[0];
+   const selected=[...(bestNumeric?.numeric||[]),...(bestMarks?.marks||[])];
+   const seen=new Set();
+   for(const w of selected){
+    const x=Math.round((w.bbox.x0+w.bbox.x1)/2/targetW*1000),y=Math.round((w.bbox.y0+w.bbox.y1)/2/targetH*1000);
+    const key=String(w.text||'')+'@'+x+':'+y;
+    if(seen.has(key))continue;seen.add(key);extra.push(w);
    }
   }
  }catch(error){console.warn('Handwritten row-crop OCR failed',error)}
@@ -1461,6 +1483,23 @@ async function openReportBatchCombinedReview(){
     if(coordinate.status!=='read')console.warn('Combined sales coordinate OCR incomplete',coordinate.status);
    }
    analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
+   // Batch review must use the same focused payment-column OCR as the single-photo flow.
+   // The full-page result is parsed first so the additional crop is aligned to detected row positions.
+   if(type==='detail'&&Array.isArray(currentDocumentData?.rows)){
+    const rows=currentDocumentData.rows;
+    const completePayments=rows.filter(r=>r.paymentReadComplete).length;
+    if(rows.length>=3&&completePayments<rows.length*.75){
+     let paymentWorker=null;
+     try{
+      if(panel)panel.textContent='印字明細の支払欄を拡大して追加読み取りしています（端末内）…';
+      paymentWorker=await createNativeMlKitWorker();
+      const detailCanvas=await makeOcrCanvas(reportPhotoUrl,'contrast');
+      const added=await enhanceDetailPaymentOcr(paymentWorker,detailCanvas,currentDocumentData);
+      if(added)analyzeDocumentText({allowEmptyDetailReview:true});
+     }catch(paymentCropError){console.warn('Batch focused payment OCR failed; keeping full-page result',paymentCropError)}
+     finally{if(paymentWorker)try{await paymentWorker.terminate()}catch(error){console.warn('Batch payment OCR worker cleanup failed',error)}}
+    }
+   }
    if(type==='handwritten'){
     if(panel)panel.textContent='手書き裏面を24行に分けて追加OCRしています…';
     const extraWords=await readHandwrittenRowsByCrop(item);
@@ -3109,7 +3148,7 @@ function buildDetailRowsFromGeometry(candidates){
   });
   return join(inside.concat(edgeFragments));
  };
- const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
+ const parseTime=value=>{const raw=normalizeOcrDigits(value).replace(/[：．]/g,':'),m=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)/);return m?String(Number(m[1])).padStart(2,'0')+':'+m[2]:'';};
  const parseNumber=value=>{const raw=normalizeOcrDigits(value).replace(/[，]/g,',').replace(/(\d)\.(\d{3})(?!\d)/g,'$1,$2').replace(/\s/g,''),m=raw.match(/(?:^|[^0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?![0-9])/);if(!m)return null;const n=Number(m[1].replace(/,/g,''));return Number.isFinite(n)?n:null;};
  const rows=[];
  for(let i=0;i<rowsByNo.length;i++){
@@ -3118,7 +3157,7 @@ function buildDetailRowsFromGeometry(candidates){
   // 乗車・降車時刻の連結は時刻2列だけに限定する。営業時間（例: 0:12）は絶対に時刻候補へ混ぜない。
   // OCRが時刻の数字・コロンを列境界で分割した場合も拾う。営業時間欄（duration列）は含めない。
   const rowTimeText=join(rowWords.filter(w=>w.xNorm>=Math.min(.09,cols.boardTime[0])&&w.xNorm<cols.duration[0]));
-  const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?![0-9])/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
+  const rowTimes=[...normalizeOcrDigits(rowTimeText).replace(/[：．]/g,':').matchAll(/([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)/g)].map(m=>String(Number(m[1])).padStart(2,'0')+':'+m[2]);
   const boardTime=rowTimes[0]||parseTime(pick('boardTime')),alightTime=rowTimes[1]||parseTime(pick('alightTime'));
   const boardPlace=pick('boardPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
   const alightPlace=pick('alightPlace').replace(/\s+/g,'').replace(/[|丨]/g,'');
@@ -3273,7 +3312,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const first=.1207,step=.02025;
  const half=step*.46;
 
- const cashRight=.535,amountLeft=.455,amountRight=.615;
+ const cashRight=.535,amountLeft=.47,amountRight=.615;
  const normalizeProvider=(value)=>{
   const raw=String(value||'').normalize('NFKC').trim();
   if(/uber/i.test(raw)||/^u$/i.test(raw))return 'Uber';
