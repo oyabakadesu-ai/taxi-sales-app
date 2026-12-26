@@ -23,7 +23,8 @@ assert.ok(cropStart>=0&&cropEnd>cropStart,'handwritten crop OCR function must ex
 const cropSource=html.slice(cropStart,cropEnd);
 assert.ok(cropSource.includes('const first=.1296,step=.02025;'),'crop OCR center must remain 0.1296');
 assert.ok(parserSource.includes('const first=.1296,step=.02025;')&&parserSource.includes('const half=step*.46;'),'row parser center must match crop OCR center');
-const make=(source)=>new Function('normalizeOcrDigits','return ('+source+')')(normalize);
+const normalizeFn=new Function('return ('+normalize+')')();
+const make=(source)=>new Function('normalizeOcrDigits','return ('+source+')')(normalizeFn);
 const after=make(parserSource);
 function before(data){
  const words=data.words||[],found=[];
