@@ -355,6 +355,23 @@ assert.equal(noHeader[0]?.dispatchStatus,'unconfirmed');
  assert.equal(byRow.get(1)?.dispatchStatus,'ambiguous');
 }
 
+// 2026-11-27 confirmed label geometry: row centers start at y=199px and advance ~31px.
+{
+ const W=1033,H=1536,first=.1296,step=.02025,words=[];
+ for(let i=0;i<24;i++){
+  const y=(199+i*31.1);
+  words.push(word(String(2500+i*10),.50*W,y,34,14));
+  if(i%2===1)words.push(word(String(2100+i*10),.57*W,y,34,14));
+ }
+ const data={words};
+ const rows=runtime.buildHandwrittenRowsFromGeometry(data,[{data,imageWidth:W,imageHeight:H}]);
+ const byRow=new Map(rows.map(row=>[row.rowNo,row]));
+ assert.equal(byRow.size,24,'2026-11-27 handwritten layout must retain all 24 rows');
+ for(let row=1;row<=24;row++)assert.ok(byRow.has(row),'handwritten row '+row+' must align to confirmed y-coordinate');
+ assert.equal(byRow.get(1).cashText,'2500');
+ assert.equal(byRow.get(24).cashText,'2730');
+}
+
 // Handwritten amounts can appear in either of the two adjacent cash/uncollected columns.
 {
  const words=[word('2500',.50*W,first*H),word('2100',.57*W,(first+step)*H)];
