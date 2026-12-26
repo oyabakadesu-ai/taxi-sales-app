@@ -30,6 +30,7 @@ assert.equal(good.structuredRows.find(row=>row.rowNo===1).alightPlace,'地点B',
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).printedDispatchMark,'迎','printed pickup mark must remain separate from dispatch service');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).businessCategory,'迎','business category must remain distinct from dispatch provider');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).paymentMethod,'カード/プリペイド','payment method must be summarized separately from dispatch provider');
+assert.equal(good.structuredRows.find(row=>row.rowNo===2).paymentMethod,'一部確認（カード/プリペイド）','partially read payment columns must not be presented as complete');
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchService,'Uber');
 
 assert.equal(good.structuredRows.find(row=>row.rowNo===1).dispatchEvidence.length,1,'only check-mark evidence may be carried into the brain result');
