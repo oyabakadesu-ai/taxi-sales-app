@@ -20,6 +20,7 @@ assert.match(rootGradle,/org\.jetbrains\.kotlin\.android.*2\.1\.0/);
 assert.match(gradle,/org\.jetbrains\.kotlin\.android/);
 assert.match(gradle,/com\.microsoft\.onnxruntime:onnxruntime-android:1\.27\.0/);
 assert.match(gradle,/kotlinOptions\.jvmTarget = '1\.8'/);
+assert.match(gradle,/useLegacyPackaging true/);
 assert.match(gradle,/minSdk 23/);
 assert.match(activity,/import android\.os\.Build;/);
 assert.match(activity,/Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.N/);
