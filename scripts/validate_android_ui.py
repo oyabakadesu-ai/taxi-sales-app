@@ -35,6 +35,25 @@ for field in ("boardTime", "alightTime", "boardPlace", "alightPlace", "distance"
     if not ride_fn or field not in ride_fn.group(1):
         raise SystemExit(f"Ride ranking is missing inline detail field: {field}")
 
+# Camera and file selection must feed one shared three-photo batch flow.
+camera_fn = re.search(r"async function openGuidedCamera\(\)\s*\{(.*?)\n\}", source, re.S)
+capture_fn = re.search(r"async function captureGuidedPhoto\(\)\s*\{(.*?)\n\}", source, re.S)
+if not camera_fn or not capture_fn:
+    raise SystemExit("Guided three-photo camera functions are missing")
+for item in ("sales-front", "printed-detail", "handwritten-back"):
+    if item not in capture_fn.group(1):
+        raise SystemExit("Camera capture is missing required report photo: " + item)
+for item in ("guidedCameraBatchFiles.length<3", "new DataTransfer()", "input.files=transfer.files", "persistReportBatchSelection(guidedCameraBatchFiles)", "renderReportFilesPreview()", "classifyReportBatchFiles"):
+    if item not in capture_fn.group(1) + source[source.find("function classifyReportBatchFiles"):source.find("function classifyReportBatchFiles") + 12000]:
+        raise SystemExit("Camera photos are not connected to the shared batch flow: " + item)
+if 'document.getElementById(\'reportFiles\').click()' not in source:
+    raise SystemExit("File picker must use the same reportFiles input as camera capture")
+legacy_photo_at = source.find('id="reportPhoto"')
+if legacy_photo_at >= 0:
+    hidden_editor_at = source.rfind('class="hidden" aria-hidden="true"', 0, legacy_photo_at)
+    if hidden_editor_at < 0 or legacy_photo_at - hidden_editor_at > 1200:
+        raise SystemExit("Legacy single-photo picker is still visible in the daily-report entry")
+
 # Ignore script-like snippets embedded in HTML templates; they are not executable blocks.
 scripts = re.findall(r"<script\b([^>]*)>(.*?)</script\s*>", source, re.I | re.S)
 checked = 0
