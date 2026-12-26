@@ -21,7 +21,7 @@
   reports.appendChild(p);
   byId('mlkitEvalRun').addEventListener('click',runSelected);
   byId('mlkitEvalExport').addEventListener('click',exportResults);
-  byId('mlkitEvalClear').addEventListener('click',()=>{results=[];render();status('画面上の読み取り結果を消去しました。');});
+  byId('mlkitEvalClear').addEventListener('click',()=>{results=[];render();status('画面上の読み取り結果を消去しました。');window.dispatchEvent(new Event('tsubame:mlkit-results-changed'));});
  }
  function nativeRead(base64){
   return new Promise((resolve,reject)=>{
@@ -56,7 +56,7 @@
    }
    status('完了：'+results.length+'枚を現行アプリと同じML Kitで読み取りました。結果は端末内メモリーにあります。');
   }catch(e){status('読み取り停止：'+(e&&e.message?e.message:String(e)));}
-  finally{busy=false;byId('mlkitEvalRun').disabled=false;}
+  finally{busy=false;byId('mlkitEvalRun').disabled=false;window.dispatchEvent(new Event('tsubame:mlkit-results-changed'));}
  }
  function render(){
   const root=byId('mlkitEvalResults');if(!root)return;
