@@ -354,6 +354,21 @@ assert.equal(noHeader[0]?.dispatchStatus,'unconfirmed');
  assert.equal(byRow.get(1)?.dispatchStatus,'ambiguous');
 }
 
+// Handwritten amounts can appear in either of the two adjacent cash/uncollected columns.
+{
+ const words=[word('2500',.50*W,first*H),word('2100',.57*W,(first+step)*H)];
+ const data={words};
+ const rows=runtime.buildHandwrittenRowsFromGeometry(data,[{data,imageWidth:W,imageHeight:H}]);
+ const byRow=new Map(rows.map(row=>[row.rowNo,row]));
+ assert.equal(byRow.get(1)?.cashText,'2500','left handwritten amount column must remain separate');
+ assert.equal(byRow.get(1)?.uncollectedText,'');
+ assert.equal(byRow.get(2)?.cashText,'');
+ assert.equal(byRow.get(2)?.uncollectedText,'2100','right handwritten amount column must remain separate');
+}
+assert.match(html,/for\(const mode of \['contrast','binary'\]\)/,'handwritten crop OCR must compare both local image enhancements');
+assert.match(html,/scale=3/,'handwritten row crops must be enlarged for small handwriting');
+assert.match(html,/amountLeft=\.47/,'handwritten amount detection must exclude the name column');
+
 // Batch review must execute fixed-coordinate OCR before parsing the sales form.
 assert.match(html,/async function readBatchSalesCoordinateFields\(item\)/);
 assert.match(html,/await readBatchSalesCoordinateFields\(item\)/);
