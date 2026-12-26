@@ -36,8 +36,8 @@ for field in ("boardTime", "alightTime", "boardPlace", "alightPlace", "distance"
         raise SystemExit(f"Ride ranking is missing inline detail field: {field}")
 
 # Camera and file selection must feed one shared three-photo batch flow.
-camera_fn = re.search(r"async function openGuidedCamera\\(\\)\\s*\\{(.*?)\\n\\}", source, re.S)
-capture_fn = re.search(r"async function captureGuidedPhoto\\(\\)\\s*\\{(.*?)\\n\\}", source, re.S)
+camera_fn = re.search(r"async function openGuidedCamera\(\)\s*\{(.*?)\n\}", source, re.S)
+capture_fn = re.search(r"async function captureGuidedPhoto\(\)\s*\{(.*?)\n\}", source, re.S)
 if not camera_fn or not capture_fn:
     raise SystemExit("Guided three-photo camera functions are missing")
 for item in ("sales-front", "printed-detail", "handwritten-back"):
