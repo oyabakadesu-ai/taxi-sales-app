@@ -3285,7 +3285,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
    // 配車区分として読むのはレ点・レ点状の斜線だけ。
    // サービス名のOCR文字、英字コード、丸印、四角印、数字は判定に使わない。
    // 特にS.RIDE欄の数字は乗車人数なので必ず無視する。
-   const isCheckMark=/^(?:✓|✔|☑|レ|\\/|／|\\\\)$/.test(raw);
+   const isCheckMark=['✓','✔','☑','レ','/'].includes(raw);
    if(isCheckMark&&providerHeaders.length){
     const nearest=providerHeaders.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
     if(nearest&&Math.abs(nearest.x-x)<=.035)
