@@ -394,25 +394,19 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <b>📷 日報を撮影・写真を選択</b>
   <p class="muted">アプリ内カメラで日報を撮影できます。緑のガイド枠に合わせて撮影するか、端末の写真一覧から選んでください。</p>
   <div class="row" style="margin-top:9px">
-   <button type="button" onclick="openGuidedCamera()">📷 カメラで撮影</button>
-   <button type="button" class="secondary" onclick="document.getElementById('reportPhoto').click()">🖼️ 写真を選ぶ</button>
+   <button type="button" onclick="openGuidedCamera()">📷 カメラで3枚撮影</button>
+   <button type="button" class="secondary" onclick="document.getElementById('reportFiles').click()">🖼️ 写真・ファイルを選ぶ</button>
   </div>
-  <p class="muted">読み取り対象は次の3枚です。①営業日報・表面 ②営業日報・裏面（印字） ③手書き日報・裏面。運転日報と手書き表面は対象外です。</p>
- </div>
- <div id="photoPreviewWrap" class="hidden" style="margin:10px 0;padding:10px;border:1px solid #b8cbd8;border-radius:10px;background:#fff">
-  <b>選択・撮影した写真</b>
-  <img id="photoPreview" alt="選択した日報写真のプレビュー" style="display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px;border-radius:8px;background:#eef2f5">
-  <button type="button" class="secondary" style="margin-top:9px;width:100%" onclick="clearReportPhotoSelection()">この写真をクリア</button>
+  <p class="muted">どちらの方法でも同じ3枚一括読み取りを使います。①営業日報・表面 ②営業日報・裏面（印字）③手書き日報・裏面。撮影は3枚を順番に撮ります。</p>
  </div>
  <p id="ocrStatus" class="muted" role="status" style="margin:8px 0"></p>
  <div class="panel" style="margin:10px 0;background:#f5f9fc">
-  <b>ファイルを選んでそのまま保存</b>
-  <p class="muted">画像・PDF・CSV・Excel・テキストに対応。複数ファイルを一度に選択できます。</p>
-  <label for="reportFiles">日報ファイルを選択</label>
+  <b>選択した3枚を確認</b>
+  <p class="muted">写真選択でもカメラ撮影でも、ここに3枚をまとめて表示します。</p>
   <input id="reportFiles" type="file" accept="image/*,.pdf,.csv,.xls,.xlsx,.txt,.json" multiple>
-  <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだファイルは選択されていません。</span></div>
+  <div id="reportFilesPreview" style="margin-top:10px;padding:9px;border:1px dashed #b8cbd8;border-radius:8px"><span class="muted">まだ写真はありません。</span></div>
   <div class="row" style="margin-top:9px">
-   <button type="button" onclick="classifyReportBatchFiles()">3枚を自動判定</button>
+   <button type="button" onclick="classifyReportBatchFiles()">選んだ3枚をまとめて読み取り</button>
   </div>
   <p id="reportBatchClassifyStatus" class="muted" role="status" style="margin:8px 0">選択した写真を帳票の種類ごとに判定します。判定が曖昧な写真は保留にします。</p>
   <div id="reportBatchClassifyResults" style="margin-top:8px"></div>
@@ -950,17 +944,19 @@ function cameraFrameRect(){
  frame.style.width=fw+'px';frame.style.height=fh+'px';frame.style.left=fl+'px';frame.style.top=ft+'px';
  return {x:(fl-left)/scale,y:(ft-top)/scale,width:fw/scale,height:fh/scale};
 }
+let guidedCameraBatchFiles=[];
 async function openGuidedCamera(){
  const guide=document.getElementById('cameraGuide'),video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),capture=document.getElementById('captureGuidedPhoto');
- guide.classList.remove('hidden');capture.disabled=true;status.textContent='カメラを起動しています…';
+ guidedCameraBatchFiles=[];
+ guide.classList.remove('hidden');capture.disabled=true;capture.textContent='1枚目を撮影';status.textContent='カメラを起動しています…';
  try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('この端末環境ではカメラ映像を利用できません');
   guidedCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:2560}}});
   video.srcObject=guidedCameraStream;
   await new Promise((resolve,reject)=>{if(video.readyState>=1)return resolve();video.onloadedmetadata=resolve;video.onerror=reject});
   await video.play();cameraFrameRect();capture.disabled=false;
-  status.textContent='緑の枠に日報の四隅を合わせて撮影してください。枠の外側は自動で切り取ります。';
- }catch(e){status.textContent='カメラを起動できませんでした：'+(e.message||e)+'。カメラ権限を確認するか、ギャラリーから写真を選んでください。';capture.disabled=true}
+  status.textContent='1枚目：営業日報・表面を撮影してください。3枚を順番に撮影します。';
+ }catch(e){status.textContent='カメラを起動できませんでした：'+(e.message||e)+'。写真・ファイルを選ぶ方法を使ってください。';capture.disabled=true}
 }
 function closeGuidedCamera(){
  if(guidedCameraStream){guidedCameraStream.getTracks().forEach(t=>t.stop());guidedCameraStream=null}
@@ -971,7 +967,7 @@ async function captureGuidedPhoto(){
  const video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),button=document.getElementById('captureGuidedPhoto');
  if(!guidedCameraStream||!video.videoWidth)return;
  const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
- button.disabled=true;status.textContent='写真を整えています…';
+ button.disabled=true;status.textContent=(guidedCameraBatchFiles.length+1)+'枚目の写真を整えています…';
  try{
   const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/currentReportAspectRatio());
   canvas.width=outW;canvas.height=outH;
@@ -979,9 +975,26 @@ async function captureGuidedPhoto(){
   ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
   if(!blob)throw new Error('画像を作成できませんでした');
-  const file=new File([blob],'taxi-report-camera-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
-  closeGuidedCamera();handleReportPhotoFile(file);
-  document.getElementById('ocrStatus').textContent='ガイド枠で撮影した写真を読み込みました。写真を確認してからOCRを実行してください。';
+  const index=guidedCameraBatchFiles.length;
+  const labels=['sales-front','printed-detail','handwritten-back'];
+  guidedCameraBatchFiles.push(new File([blob],'taxi-report-'+labels[index]+'-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()}));
+  if(guidedCameraBatchFiles.length<3){
+   const next=guidedCameraBatchFiles.length+1;
+   const names=['営業日報・表面','営業日報・裏面（印字）','手書き日報・裏面'];
+   status.textContent=next+'枚目：'+names[next-1]+'を撮影してください。撮影済み '+guidedCameraBatchFiles.length+'/3枚';
+   button.textContent=next+'枚目を撮影';button.disabled=false;
+   return;
+  }
+  const transfer=new DataTransfer();
+  guidedCameraBatchFiles.forEach(file=>transfer.items.add(file));
+  const input=document.getElementById('reportFiles');
+  input.files=transfer.files;
+  closeGuidedCamera();
+  await persistReportBatchSelection(guidedCameraBatchFiles);
+  renderReportFilesPreview();
+  const rawStatus=document.getElementById('rawFileSaveStatus');if(rawStatus)rawStatus.textContent='カメラ撮影した3枚を、写真選択と同じ一括読み取りに渡しました。';
+  const ocrStatus=document.getElementById('ocrStatus');if(ocrStatus)ocrStatus.textContent='カメラ撮影3枚をセットしました。「選んだ3枚をまとめて読み取り」を押してください。';
+  guidedCameraBatchFiles=[];
  }catch(e){status.textContent='撮影画像の処理に失敗しました：'+(e.message||e);button.disabled=false}
 }
 window.addEventListener('resize',()=>{if(!document.getElementById('cameraGuide').classList.contains('hidden'))cameraFrameRect()});
