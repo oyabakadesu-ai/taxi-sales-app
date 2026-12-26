@@ -73,7 +73,7 @@ object ImageUtils {
             val rotationMatrix = Matrix().apply {
                 postRotate(90f)
             }
-            return Bitmap.createBitmap(
+            val rotatedBitmap = Bitmap.createBitmap(
                 croppedBitmap,
                 0,
                 0,
@@ -82,6 +82,8 @@ object ImageUtils {
                 rotationMatrix,
                 true
             )
+            if (!croppedBitmap.isRecycled) croppedBitmap.recycle()
+            return rotatedBitmap
         }
 
         return croppedBitmap
