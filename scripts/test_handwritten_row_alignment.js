@@ -79,4 +79,31 @@ for(const jitter of [0,2,5,8,12]){
  assert.equal(fallback.centers.length,35);
 }
 
-console.log('Handwritten row alignment regression passed: baseline .1207 vs corrected .1296; 24 rows stable under 0–12px bbox jitter.');
+// The confirmed 2026-11-27 handwritten fare cell spans x=450..660 on a 1033px image.
+// A .615 cutoff clipped the right side of the actual amount column.
+assert.ok(cropSource.includes('source.canvas.width*.66'),'crop must include the full fare-cell right edge');
+assert.match(cropSource,/x>=\.435&&x<=\.645/,'crop OCR must retain words across the confirmed fare cell');
+assert.match(parserSource,/amountLeft=\.435,amountRight=\.645/,'geometry parser must use the full handwritten fare cell');
+
+// 24-row synthetic fixture validates row numbering, right-edge amounts, and all five dispatch columns.
+{
+ const top=.119475,bottom=.605475;
+ const data={openCvGeometry:{rowBoundaries:Array.from({length:13},(_,i)=>top+i*(bottom-top)/12)},words:[]};
+ const expectedProviders=['つばめ','GO','Uber','DiDi','S.RIDE'],providerX=[.257,.287,.319,.349,.376];
+ for(let i=0;i<24;i++){
+  const cy=(top+(bottom-top)/48+i*(bottom-top)/24)*H;
+  data.words.push({text:'1250',confidence:98,bbox:{x0:.625*W,y0:cy-6,x1:.635*W,y1:cy+6}});
+  const p=i%expectedProviders.length;
+  data.words.push({text:'✓',confidence:95,bbox:{x0:(providerX[p]-.004)*W,y0:cy-7,x1:(providerX[p]+.004)*W,y1:cy+7}});
+ }
+ const rows=after(data,[{data,imageWidth:W,imageHeight:H}]);
+ assert.equal(rows.length,24,'fixture must retain all 24 rows');
+ for(let i=0;i<24;i++){
+  assert.equal(rows[i].rowNo,i+1,'row number must remain aligned');
+  assert.deepEqual(rows[i].amountCandidates,['1250'],'right-edge fare token must be retained');
+  assert.equal(rows[i].dispatchProvider,expectedProviders[i%expectedProviders.length],'check mark must map to its provider column');
+  assert.equal(rows[i].dispatchStatus,'read','single check mark must be readable');
+ }
+}
+
+console.log('Handwritten OCR regression passed: 24 rows, full fare-cell width, five dispatch columns.');

@@ -1440,7 +1440,7 @@ async function readHandwrittenRowsByCrop(item){
    const bottom=Math.min(sources[0].canvas.height,Math.ceil(center+step*.47*sources[0].canvas.height));
    const rowCandidates=[];
    for(const source of sources){
-    const left=Math.floor(source.canvas.width*.245),right=Math.ceil(source.canvas.width*.62),scale=3;
+    const left=Math.floor(source.canvas.width*.245),right=Math.ceil(source.canvas.width*.66),scale=3;
     const crop=document.createElement('canvas');
     crop.width=Math.max(1,Math.round((right-left)*scale));
     crop.height=Math.max(1,Math.round((bottom-top)*scale));
@@ -1459,7 +1459,7 @@ async function readHandwrittenRowsByCrop(item){
     }}));
     const numeric=mapped.filter(w=>{
      const x=(w.bbox.x0+w.bbox.x1)/2/targetW;
-     return x>=.47&&x<=.615&&/[0-9０-９]/.test(w.text||'');
+     return x>=.435&&x<=.645&&/[0-9０-９]/.test(w.text||'');
     });
     const marks=mapped.filter(w=>{
      const x=(w.bbox.x0+w.bbox.x1)/2/targetW,raw=String(w.text||'').normalize('NFKC').trim();
@@ -3369,7 +3369,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const rowGrid=resolveHandwrittenRowGrid(data?.openCvGeometry);
  const step=rowGrid.step,half=step*.46;
 
- const cashRight=.535,amountLeft=.47,amountRight=.615;
+ const cashRight=.535,amountLeft=.435,amountRight=.645;
  const normalizeProvider=(value)=>{
   const raw=String(value||'').normalize('NFKC').trim();
   if(/uber/i.test(raw)||/^u$/i.test(raw))return 'Uber';
