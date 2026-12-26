@@ -3439,7 +3439,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  };
  const detectedProviderHeaders=words.filter(w=>{
   const y=(w.bbox.y0+w.bbox.y1)/2/height,x=(w.bbox.x0+w.bbox.x1)/2/width;
-  return y<(rowGrid.centers[0]-half)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
+  return y<(rowGrid.centers[0]-step*.46)&&x>=.245&&x<=.415&&normalizeProvider(w.text);
  }).map(w=>({provider:normalizeProvider(w.text),x:(w.bbox.x0+w.bbox.x1)/2/width}));
  // 2026-11-27の手書き帳票で実測した配車列中心。見出しOCRが欠けても、
  // チェック記号の横位置が列中心に一致した場合だけ配車会社候補にする。
