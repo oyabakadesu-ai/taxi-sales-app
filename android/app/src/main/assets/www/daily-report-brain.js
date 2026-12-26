@@ -155,6 +155,7 @@
     alightTime:printedRow?text(printedRow.alightTime):'',
     boardPlace:printedRow?text(printedRow.boardPlace):'',
     alightPlace:printedRow?text(printedRow.alightPlace):'',
+    printedDispatchMark:printedRow?text(printedRow.dispatchMark):'',
     paymentMethod,
     printedComponents:printedRow?{cash:amount(printedRow.cash),ticket:amount(printedRow.ticket),card:amount(printedRow.card)}:null,
     printedAmountYen:printed.complete?printed.value:null,
