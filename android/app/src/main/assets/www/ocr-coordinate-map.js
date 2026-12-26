@@ -293,7 +293,7 @@ async function readFixedCoordinateField(worker, canvas, fieldName) {
   const expectedRatio = Number(reference?.width) / Number(reference?.height);
   const actualRatio = Number(canvas.width) / Number(canvas.height);
   if (!Number.isFinite(expectedRatio) || !Number.isFinite(actualRatio) ||
-      Math.abs(actualRatio / expectedRatio - 1) > 0.015) return [];
+      Math.abs(actualRatio / expectedRatio - 1) > 0.025) return [];
   const r = field.rect;
   const left = Math.max(0, Math.floor(r.x * canvas.width));
   const top = Math.max(0, Math.floor(r.y * canvas.height));
