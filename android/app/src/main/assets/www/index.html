@@ -3413,7 +3413,19 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  if(!(width>0&&height>0))return [];
  // 現金・未収の列範囲は維持し、行位置だけOpenCVの横罫線から補正する。
  const rowGrid=resolveHandwrittenRowCenters(data?.openCvGeometry,words,width,height);
- const step=rowGrid.step,half=step*.46;
+ const step=rowGrid.step,maxDistance=step*height*.65;
+ // Assign every OCR word to exactly one nearest row. A wide per-row tolerance alone
+ // can duplicate a word across adjacent rows when handwriting touches a separator.
+ const rowWordsByRow=Array.from({length:35},()=>[]);
+ for(const word of words){
+  const y=(word.bbox.y0+word.bbox.y1)/2;
+  let nearestRow=-1,nearestDistance=Infinity;
+  for(let index=0;index<35;index++){
+   const center=rowGrid.centers[index]*height,distance=Math.abs(y-center);
+   if(distance<nearestDistance){nearestDistance=distance;nearestRow=index;}
+  }
+  if(nearestRow>=0&&nearestDistance<=maxDistance)rowWordsByRow[nearestRow].push(word);
+ }
 
  const cashRight=.535,amountLeft=.435,amountRight=.645;
  const normalizeProvider=(value)=>{
@@ -3440,10 +3452,7 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
  const result=[];
  for(let row=1;row<=35;row++){
   const cy=(rowGrid.centers[row-1]??(.1296+(row-1)*.02025))*height;
-  const rowWords=words.filter(w=>{
-   const y=(w.bbox.y0+w.bbox.y1)/2;
-   return Math.abs(y-cy)<=half*height;
-  });
+  const rowWords=rowWordsByRow[row-1]||[];
   const dispatchCandidates=[];
   for(const w of rowWords){
    const x=(w.bbox.x0+w.bbox.x1)/2/width;
