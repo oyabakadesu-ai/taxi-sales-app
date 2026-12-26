@@ -101,9 +101,11 @@ jobs:
           node --check android/app/src/main/assets/www/event-diagnostics.js
           node --check android/app/src/main/assets/www/information-reading-core.js
           node --check android/app/src/main/assets/www/mlkit-evaluation.js
+          node --check android/app/src/main/assets/www/daily-report-accuracy-evaluation.js
           node --check android/app/src/main/assets/www/daily-report-brain.js
           node scripts/test_daily_report_brain.js
           node scripts/test_mlkit_local_evaluation.js
+          node scripts/test_daily_report_accuracy_evaluation.js
           node scripts/test_information_reader_v2.js
           node scripts/test_phone_migration_backup.js
           node scripts/test_monthly_goals.js
