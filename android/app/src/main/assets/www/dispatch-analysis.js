@@ -1,21 +1,24 @@
-// Conservative offline dispatch-provider aggregation. No network or paid AI service is used.
+// Conservative offline dispatch classification. No network or paid AI service is used.
 (function(){
  'use strict';
  const PROVIDERS=['つばめ','Uber','GO','DiDi','S.RIDE'];
- function classify(mark,row){
-  const explicit=String(row&&row.dispatchProvider||'').trim();
-  if(PROVIDERS.includes(explicit))return explicit;
-  const token=String(mark||'').trim().replace(/[\\s　]/g,'');
-  const exact={
-   'Uber':'Uber','ウーバー':'Uber','Ｕｂｅｒ':'Uber','U':'Uber','Ｕ':'Uber',
-   'GO':'GO','ＧＯ':'GO','ゴー':'GO','G':'GO','Ｇ':'GO',
-   'DiDi':'DiDi','ＤｉＤｉ':'DiDi','ディディ':'DiDi','D':'DiDi','Ｄ':'DiDi',
-   'S.RIDE':'S.RIDE','Ｓ．ＲＩＤＥ':'S.RIDE','エスライド':'S.RIDE','S':'S.RIDE','Ｓ':'S.RIDE',
-   'つばめ':'つばめ','ツバメ':'つばめ','ツ':'つばめ','ス':'つばめ','本':'つばめ'
-  };
-  if(exact[token])return exact[token];
-  // 印字の「迎」やチェック未確認を配車サービスに読み替えない。
-  // 手書きチェック印からサービスを特定できない場合は未確認のまま返す。
+ function classify(mark,row,handRow){
+  row=row&&typeof row==='object'?row:{};
+  handRow=handRow&&typeof handRow==='object'?handRow:{};
+  const explicit=String(handRow.dispatchProvider||row.dispatchProvider||'').trim();
+  if(PROVIDERS.includes(explicit)){
+   if(explicit==='つばめ'){
+    if(row.dispatchMarkStatus==='none')return 'つばめ（迎車料金なし）';
+    if(row.dispatchMarkStatus==='present'||String(row.dispatchMark||'').trim()==='迎')return 'つばめ（迎マークあり）';
+    return 'つばめ（迎マーク未確認）';
+   }
+   return explicit;
+  }
+  if(handRow.dispatchStatus==='ambiguous')return '未確認（レ点が複数）';
+  const handwrittenNoMark=handRow.dispatchStatus==='no_check_mark'&&handRow.dispatchAbsenceConfirmed===true;
+  const printedNoMark=row.dispatchMarkStatus==='none';
+  if(handwrittenNoMark&&printedNoMark)return '手上げ';
+  if(row.dispatchMarkStatus==='present'||String(row.dispatchMark||'').trim()==='迎')return '迎マークあり（配車会社未確認）';
   return '';
  }
  function analyze(documents,from,to){
@@ -23,7 +26,7 @@
   const details=docs.filter(d=>d.type==='detail'&&d.date&&(!from||d.date>=from)&&(!to||d.date<=to));
   const hands=docs.filter(d=>d.type==='handwritten');
   const counts=Object.fromEntries(PROVIDERS.map(x=>[x,0]));
-  let rides=0,dispatchYes=0,dispatchNo=0,unclassified=0;
+  let rides=0,dispatchYes=0,dispatchNo=0,unclassified=0,handUps=0;
   const rows=[];
   details.forEach(detail=>{
    const hand=hands.find(h=>h.pairedDetailId===detail.id)||
@@ -34,17 +37,18 @@
     const handRow=hand&&Array.isArray(hand.handwrittenRows)?hand.handwrittenRows.find(x=>Number(x.rowNo??x.lineNo)===rowNo):null;
     const legacyMarks=hand&&Array.isArray(hand.dispatchMarks)&&hand.dispatchMarks.length===(detail.rows||[]).length?hand.dispatchMarks[index]:'';
     const mark=handRow?.dispatchProvider||legacyMarks||'';
-    const provider=classify(mark,row);
+    const label=classify(mark,row,handRow);
+    const provider=PROVIDERS.includes(String(handRow?.dispatchProvider||row.dispatchProvider||''))?String(handRow?.dispatchProvider||row.dispatchProvider):'';
     if(provider)counts[provider]=(counts[provider]||0)+1;
-    else unclassified++;
+    if(label==='手上げ')handUps++;
+    if(label)dispatchYes++;else unclassified++;
     const dispatchText=String(row.dispatchStatus||row.dispatchMark||'').trim();
-    if(/^(迎|迎車|あり|有)$/.test(dispatchText))dispatchYes++;
-    else if(/^(なし|迎なし|無)$/.test(dispatchText))dispatchNo++;
+    if(/^(迎|迎車|あり|有)$/.test(dispatchText))dispatchNo++;
     const paymentComplete=['cash','ticket','card'].every(k=>row[k]!==null&&row[k]!==undefined&&row[k]!=='');
-    rows.push({date:detail.date,index:index+1,provider,providerSource:handRow?.dispatchProvider?'手書き裏面の行番号一致':row.dispatchProvider?'明細の手動確認値':'手書きチェック印未確認',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
+    rows.push({date:detail.date,index:rowNo,provider,dispatchLabel:label||'未確認',providerSource:handRow?.dispatchEvidence?.length?'手書き裏面のレ点':provider?'手動確認':'未確認',handwrittenNoMarkConfirmed:handRow?.dispatchAbsenceConfirmed===true,printedNoMarkConfirmed:row.dispatchMarkStatus==='none',printedDispatchMark:row.dispatchMark||'',boardTime:row.boardTime||'',alightTime:row.alightTime||'',boardPlace:row.boardPlace||'',alightPlace:row.alightPlace||'',cash:row.cash,ticket:row.ticket,card:row.card,total:paymentComplete?['cash','ticket','card'].reduce((a,k)=>a+Number(row[k]),0):null});
    });
   });
-  return {counts,rides,dispatchYes,dispatchNo,unclassified,rows,details:details.length};
+  return {counts,rides,dispatchYes,dispatchNo,handUps,unclassified,rows,details:details.length};
  }
  window.TSUBAME_DISPATCH_ANALYSIS={analyze,classify,providers:PROVIDERS};
 })();
