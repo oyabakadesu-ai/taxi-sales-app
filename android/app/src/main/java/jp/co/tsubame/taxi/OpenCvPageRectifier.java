@@ -1,0 +1,125 @@
+package jp.co.tsubame.taxi;
+
+import android.graphics.Bitmap;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.opencv.android.OpenCVLoader;
+import org.opencv.android.Utils;
+import org.opencv.core.Core;
+import org.opencv.core.Mat;
+import org.opencv.core.MatOfPoint;
+import org.opencv.core.MatOfPoint2f;
+import org.opencv.core.Point;
+import org.opencv.core.Size;
+import org.opencv.imgproc.Imgproc;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
+/** Conservative on-device page quadrilateral detection and perspective rectification. */
+final class OpenCvPageRectifier {
+  static final class Result {
+    final Bitmap bitmap;
+    final JSONObject evidence;
+    Result(Bitmap bitmap, JSONObject evidence) { this.bitmap=bitmap; this.evidence=evidence; }
+  }
+  private OpenCvPageRectifier() {}
+
+  static Result rectify(Bitmap source) throws Exception {
+    if(source==null)throw new IllegalArgumentException("bitmap is null");
+    if(!OpenCVLoader.initLocal())throw new IllegalStateException("OpenCV native library could not be loaded");
+    Mat rgba=new Mat(),gray=new Mat(),blur=new Mat(),edges=new Mat(),closed=new Mat(),hierarchy=new Mat();
+    Mat kernel=null,transform=null,warped=null;
+    List<MatOfPoint> contours=new ArrayList<>();
+    try{
+      Utils.bitmapToMat(source,rgba);
+      Imgproc.cvtColor(rgba,gray,Imgproc.COLOR_RGBA2GRAY);
+      Imgproc.GaussianBlur(gray,blur,new Size(5,5),0);
+      Imgproc.Canny(blur,edges,35,110);
+      kernel=Imgproc.getStructuringElement(Imgproc.MORPH_RECT,new Size(5,5));
+      Imgproc.morphologyEx(edges,closed,Imgproc.MORPH_CLOSE,kernel);
+      Imgproc.findContours(closed,contours,hierarchy,Imgproc.RETR_LIST,Imgproc.CHAIN_APPROX_SIMPLE);
+      final double imageArea=(double)gray.cols()*gray.rows();
+      Point[] best=null; double bestScore=0;
+      for(MatOfPoint contour:contours){
+        double area=Math.abs(Imgproc.contourArea(contour));
+        if(area<imageArea*.16||area>imageArea*.985)continue;
+        MatOfPoint2f curve=new MatOfPoint2f(contour.toArray());
+        MatOfPoint2f approx=new MatOfPoint2f();
+        try{
+          double perimeter=Imgproc.arcLength(curve,true);
+          Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
+          Point[] points=approx.toArray();
+          if(points.length!=4||!Imgproc.isContourConvex(new MatOfPoint(points)))continue;
+          Point[] ordered=order(points);
+          if(!valid(ordered,gray.cols(),gray.rows()))continue;
+          double score=area*rectangularity(ordered);
+          if(score>bestScore){bestScore=score;best=ordered;}
+        }finally{curve.release();approx.release();}
+      }
+      if(best==null)return null;
+      double top=distance(best[0],best[1]),bottom=distance(best[3],best[2]);
+      double left=distance(best[0],best[3]),right=distance(best[1],best[2]);
+      int outW=(int)Math.round(Math.max(top,bottom));
+      int outH=(int)Math.round(Math.max(left,right));
+      if(outW<300||outH<300)return null;
+      double scale=Math.min(1d,2400d/Math.max(outW,outH));
+      outW=Math.max(1,(int)Math.round(outW*scale));outH=Math.max(1,(int)Math.round(outH*scale));
+      Point[] dst={new Point(0,0),new Point(outW-1,0),new Point(outW-1,outH-1),new Point(0,outH-1)};
+      MatOfPoint2f srcPts=new MatOfPoint2f(best),dstPts=new MatOfPoint2f(dst);
+      try{
+        transform=Imgproc.getPerspectiveTransform(srcPts,dstPts);
+      }finally{srcPts.release();dstPts.release();}
+      warped=new Mat();
+      Imgproc.warpPerspective(rgba,warped,transform,new Size(outW,outH),Imgproc.INTER_CUBIC,
+          Core.BORDER_REPLICATE);
+      Bitmap result=Bitmap.createBitmap(outW,outH,Bitmap.Config.ARGB_8888);
+      Utils.matToBitmap(warped,result);
+      JSONObject evidence=new JSONObject();
+      evidence.put("status","rectified");
+      evidence.put("confidence",Math.min(1d,bestScore/imageArea));
+      evidence.put("sourceWidth",gray.cols());evidence.put("sourceHeight",gray.rows());
+      evidence.put("outputWidth",outW);evidence.put("outputHeight",outH);
+      JSONArray corners=new JSONArray();
+      for(Point p:best)corners.put(new JSONObject().put("x",p.x/gray.cols()).put("y",p.y/gray.rows()));
+      evidence.put("corners",corners);
+      return new Result(result,evidence);
+    }finally{
+      rgba.release();gray.release();blur.release();edges.release();closed.release();hierarchy.release();
+      if(kernel!=null)kernel.release();if(transform!=null)transform.release();if(warped!=null)warped.release();
+      for(MatOfPoint contour:contours)contour.release();
+    }
+  }
+
+  private static Point[] order(Point[] input){
+    Point[] out=new Point[4];double[] sums=new double[4],diffs=new double[4];
+    for(int i=0;i<4;i++){sums[i]=input[i].x+input[i].y;diffs[i]=input[i].x-input[i].y;}
+    out[0]=input[indexOf(sums,true)];out[2]=input[indexOf(sums,false)];
+    out[1]=input[indexOf(diffs,false)];out[3]=input[indexOf(diffs,true)];
+    return out;
+  }
+  private static int indexOf(double[] values,boolean min){
+    int at=0;for(int i=1;i<values.length;i++)if(min?values[i]<values[at]:values[i]>values[at])at=i;return at;
+  }
+  private static boolean valid(Point[] p,int w,int h){
+    double minEdge=Math.min(w,h)*.12;
+    for(int i=0;i<4;i++){
+      Point a=p[i],b=p[(i+1)%4];
+      if(a.x<1||a.y<1||a.x>=w-1||a.y>=h-1||distance(a,b)<minEdge)return false;
+    }
+    double top=distance(p[0],p[1]),bottom=distance(p[3],p[2]);
+    double left=distance(p[0],p[3]),right=distance(p[1],p[2]);
+    double ratio=Math.max(top,bottom)/Math.max(1,Math.min(top,bottom));
+    double sideRatio=Math.max(left,right)/Math.max(1,Math.min(left,right));
+    return ratio<2.8&&sideRatio<2.8;
+  }
+  private static double rectangularity(Point[] p){
+    double area=Math.abs((p[0].x*p[1].y-p[1].x*p[0].y)+(p[1].x*p[2].y-p[2].x*p[1].y)
+      +(p[2].x*p[3].y-p[3].x*p[2].y)+(p[3].x*p[0].y-p[0].x*p[3].y))*.5;
+    double perimeter=distance(p[0],p[1])+distance(p[1],p[2])+distance(p[2],p[3])+distance(p[3],p[0]);
+    double ideal=perimeter*perimeter/16d;
+    return ideal<=0?0:Math.min(1d,area/ideal);
+  }
+  private static double distance(Point a,Point b){return Math.hypot(a.x-b.x,a.y-b.y);}
+}
