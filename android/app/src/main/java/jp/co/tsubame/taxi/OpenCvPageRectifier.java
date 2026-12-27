@@ -9,6 +9,7 @@ import org.opencv.core.Core;
 import org.opencv.core.Mat;
 import org.opencv.core.MatOfPoint;
 import org.opencv.core.MatOfPoint2f;
+import org.opencv.core.MatOfInt;
 import org.opencv.core.Point;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
@@ -47,22 +48,30 @@ final class OpenCvPageRectifier {
           for(MatOfPoint contour:contours){
             double area=Math.abs(Imgproc.contourArea(contour));
             if(area<imageArea*.16||area>imageArea*.985)continue;
-            MatOfPoint2f curve=new MatOfPoint2f(contour.toArray());
-            MatOfPoint2f approx=new MatOfPoint2f();
+            MatOfInt hullIndices=new MatOfInt();
             try{
-              double perimeter=Imgproc.arcLength(curve,true);
-              Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
-              Point[] points=approx.toArray();
-              if(points.length!=4)continue;
-              MatOfPoint polygon=new MatOfPoint(points);
-              boolean convex;
-              try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
-              if(!convex)continue;
-              Point[] ordered=order(points);
-              if(!valid(ordered,gray.cols(),gray.rows()))continue;
-              double score=area*rectangularity(ordered);
-              if(score>bestScore){bestScore=score;best=ordered;}
-            }finally{curve.release();approx.release();}
+              Imgproc.convexHull(contour,hullIndices);
+              int[] indexes=hullIndices.toArray();
+              Point[] contourPoints=contour.toArray();
+              Point[] hullPoints=new Point[indexes.length];
+              for(int n=0;n<indexes.length;n++)hullPoints[n]=contourPoints[indexes[n]];
+              MatOfPoint2f curve=new MatOfPoint2f(hullPoints);
+              MatOfPoint2f approx=new MatOfPoint2f();
+              try{
+                double perimeter=Imgproc.arcLength(curve,true);
+                Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
+                Point[] points=approx.toArray();
+                if(points.length!=4)continue;
+                MatOfPoint polygon=new MatOfPoint(points);
+                boolean convex;
+                try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
+                if(!convex)continue;
+                Point[] ordered=order(points);
+                if(!valid(ordered,gray.cols(),gray.rows()))continue;
+                double score=area*rectangularity(ordered);
+                if(score>bestScore){bestScore=score;best=ordered;}
+              }finally{curve.release();approx.release();}
+            }finally{hullIndices.release();}
           }
         }finally{
           closed.release();hierarchy.release();kernel.release();
