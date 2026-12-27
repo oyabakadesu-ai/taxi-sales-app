@@ -1,11 +1,16 @@
 'use strict';
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
-const start=html.indexOf('function normalizeReportDateCandidate(value){');
+const start=html.indexOf('function parseNativeReportDateText(value){');
 const end=html.indexOf('async function classifyReportBatchFiles(){',start);
 assert(start>=0&&end>start,'date consensus and order-independent composition helpers must exist');
-const scope={};
+const scope={normalizeOcrDigits:value=>String(value||'')};
 vm.runInNewContext(html.slice(start,end),scope,{filename:'report-batch-date-helpers.js'});
+const parseHeaderDate=scope.parseNativeReportDateText;
+assert.strictEqual(typeof parseHeaderDate,'function');
+assert.strictEqual(parseHeaderDate('26/11/28'),'2026-11-28','printed date OCR must parse the complete 26/11/28 form');
+assert.strictEqual(parseHeaderDate('26/1/28'),'2026-01-28','single-digit month candidates remain explicit');
+assert.strictEqual(parseHeaderDate('26/13/28'),'','invalid month must be rejected');
 const reconcile=scope.reconcileReportDateCandidates;
 assert.strictEqual(typeof reconcile,'function');
 let result=reconcile('2026-11-28','2026-11-28');
