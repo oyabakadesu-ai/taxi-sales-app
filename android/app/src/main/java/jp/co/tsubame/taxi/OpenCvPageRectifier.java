@@ -13,8 +13,6 @@ import org.opencv.core.Point;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 
 /** Conservative on-device page quadrilateral detection and perspective rectification. */
@@ -51,7 +49,11 @@ final class OpenCvPageRectifier {
           double perimeter=Imgproc.arcLength(curve,true);
           Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
           Point[] points=approx.toArray();
-          if(points.length!=4||!Imgproc.isContourConvex(new MatOfPoint(points)))continue;
+          if(points.length!=4)continue;
+          MatOfPoint polygon=new MatOfPoint(points);
+          boolean convex;
+          try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
+          if(!convex)continue;
           Point[] ordered=order(points);
           if(!valid(ordered,gray.cols(),gray.rows()))continue;
           double score=area*rectangularity(ordered);
