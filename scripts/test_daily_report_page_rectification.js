@@ -35,5 +35,5 @@ assert.match(java,/Imgproc\.findContours/);
 assert.match(java,/Imgproc\.approxPolyDP/);
 assert.match(java,/Imgproc\.getPerspectiveTransform/);
 assert.match(java,/Imgproc\.warpPerspective/);
-assert.match(java,/area<imageArea\\*\.16/,'low-confidence/small page candidates must be rejected');
+assert.ok(java.includes('area<imageArea*.16'),'low-confidence/small page candidates must be rejected');
 console.log('Daily report page quadrilateral validation, perspective rectification wiring, and safe fallback tests passed');
