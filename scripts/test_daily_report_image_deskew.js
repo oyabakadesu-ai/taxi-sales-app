@@ -18,7 +18,7 @@ function extract(name){
 }
 const names=['getReportDeskewPlan','getDeskewedCanvasSize','mapNormalizedRectAfterDeskew','estimateOcrTextSkewDegrees'];
 const scope={};
-vm.runInNewContext(names.map(extract).join('\n')+';this.api={getReportDeskewPlan,getDeskewedCanvasSize,estimateOcrTextSkewDegrees};',scope);
+vm.runInNewContext(names.map(extract).join('\n')+';this.api={getReportDeskewPlan,getDeskewedCanvasSize,mapNormalizedRectAfterDeskew,estimateOcrTextSkewDegrees};',scope);
 const {getReportDeskewPlan,getDeskewedCanvasSize,mapNormalizedRectAfterDeskew,estimateOcrTextSkewDegrees}=scope.api;
 assert.deepEqual(JSON.parse(JSON.stringify(getReportDeskewPlan(null))),{status:'unavailable',angleDegrees:null});
 assert.equal(getReportDeskewPlan(.1).status,'not_needed');
@@ -32,7 +32,11 @@ for(const [width,height] of [[1033,1536],[1099,1536],[1500,2200]]){
   assert.ok(Number.isFinite(size.radians));
  }
 }
-for(const angle of [-6.5,-3,3,6.5]){\n const mapped=mapNormalizedRectAfterDeskew(1033,1536,angle,{x:.64,y:0,w:.23,h:.055});\n assert.ok(mapped.x>=0&&mapped.y>=0&&mapped.x+mapped.w<=1.000001&&mapped.y+mapped.h<=1.000001,'date crop must stay within the expanded deskewed image');\n}\nfor(const expected of [-5,-2,0,2,5]){
+for(const angle of [-6.5,-3,3,6.5]){
+ const mapped=mapNormalizedRectAfterDeskew(1033,1536,angle,{x:.64,y:0,w:.23,h:.055});
+ assert.ok(mapped.x>=0&&mapped.y>=0&&mapped.x+mapped.w<=1.000001&&mapped.y+mapped.h<=1.000001,'date crop must stay within the expanded deskewed image');
+}
+for(const expected of [-5,-2,0,2,5]){
  const words=[];
  for(let line=0;line<6;line++){
   for(let n=0;n<4;n++){
