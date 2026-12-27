@@ -1947,6 +1947,49 @@ public class MainActivity extends Activity {
         }
       }).start();
     }
+    @JavascriptInterface public void rectifyPage(String base64,String callbackId) {
+      if(base64==null || base64.length()>12000000 || callbackId==null || !callbackId.matches("[0-9]{1,20}")) {
+        deliverAnalysis(callbackId,"","画像データが大きすぎるか、形式が不正です"); return;
+      }
+      new Thread(() -> {
+        Bitmap bitmap=null,rectified=null;
+        try {
+          byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+          Bitmap decoded=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+          if(decoded==null)throw new IOException("画像を開けませんでした");
+          int maxSide=1800;
+          float scale=Math.min(1f,(float)maxSide/Math.max(decoded.getWidth(),decoded.getHeight()));
+          if(scale<1f) {
+            bitmap=Bitmap.createScaledBitmap(decoded,Math.max(1,Math.round(decoded.getWidth()*scale)),
+                Math.max(1,Math.round(decoded.getHeight()*scale)),true);
+            decoded.recycle();
+          } else bitmap=decoded;
+          OpenCvPageRectifier.Result result=OpenCvPageRectifier.rectify(bitmap);
+          org.json.JSONObject payload=new org.json.JSONObject();
+          if(result==null) {
+            payload.put("status","not_confident");
+            payload.put("reason","用紙の四隅を十分な確度で検出できませんでした");
+          } else {
+            rectified=result.bitmap;
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            if(!rectified.compress(Bitmap.CompressFormat.JPEG,94,out))
+              throw new IOException("補正画像を書き出せませんでした");
+            String encoded=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+            if(encoded.length()>12000000)throw new IOException("補正画像が大きすぎます");
+            payload.put("status","rectified");
+            payload.put("evidence",result.evidence);
+            payload.put("imageBase64",encoded);
+          }
+          deliverAnalysis(callbackId,payload.toString(),"");
+        } catch(Exception e) {
+          android.util.Log.e("TsubameDocumentCV","用紙の遠近補正に失敗しました",e);
+          deliverAnalysis(callbackId,"","用紙の遠近補正に失敗しました: "+e.getClass().getSimpleName());
+        } finally {
+          if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
+          if(rectified!=null&&!rectified.isRecycled())rectified.recycle();
+        }
+      }).start();
+    }
     private void deliverAnalysis(String callbackId,String value,String error) {
       if(callbackId==null || !callbackId.matches("[0-9]{1,20}"))return;
       String script="if(window.__documentAnalysisCallbacks&&window.__documentAnalysisCallbacks['"+callbackId+"']){"
