@@ -36,6 +36,17 @@ assert.match(html,/AndroidDocumentAnalysisBridge\.rectifyPage\(base64,callbackId
 assert.match(html,/const analysisInputFile=pageResult\.file\|\|file/,'OCR must use corrected analysis image when available');
 assert.match(html,/file,analysisFile,deskewDegrees,deskewStatus,pageStatus,pageEvidence/,'original file and corrected analysis file must remain separately tracked');
 assert.match(html,/ctx\.drawImage\(video,0,0,outW,outH\)/,'camera must preserve the full frame for the shared pipeline');
+
+assert.match(html,/function renderReportBatchImageComparisons\(results\)/,'batch review must render the correction comparison locally');
+assert.match(html,/renderReportBatchImageComparisons\(results\)/,'each classified photo must receive a comparison preview');
+assert.match(html,/reportBatchOriginalImage/,'review must show the original photo');
+assert.match(html,/reportBatchCorrectedImage/,'review must show the OCR analysis image');
+assert.match(html,/evidence\.corners/,'review must expose detected page corner coordinates');
+assert.match(html,/evidence\.confidence/,'review must expose the page detection confidence score');
+assert.match(html,/evidence\.reason\|\|evidence\.validationReason/,'review must explain correction failures');
+assert.match(html,/URL\.createObjectURL\(original\)/,'original preview must use a local object URL');
+assert.match(html,/URL\.createObjectURL\(analysis\)/,'corrected preview must use a local object URL');
+
 const java=fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/OpenCvPageRectifier.java','utf8');
 assert.match(java,/Imgproc\.findContours/);
 assert.match(java,/Imgproc\.convexHull/,'broken page-edge contours must be reduced to their outer hull');
