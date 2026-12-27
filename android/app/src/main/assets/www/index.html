@@ -1309,7 +1309,7 @@ function parseNativeReportDateText(value){
  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day
   ?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
 }
-async function readNativeDetailHeaderDate(file,status){
+async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
  if(!window.AndroidJapaneseOcrBridge||!file)return '';
  const url=URL.createObjectURL(file);
  try{
@@ -1318,7 +1318,7 @@ async function readNativeDetailHeaderDate(file,status){
   const regions=[
    {x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
    {x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
-  ];
+  ].map(region=>({...mapNormalizedRectAfterDeskew(source.width,source.height,rotationDegrees,region),scale:region.scale,filter:region.filter}));
   for(const region of regions){
    const x=Math.floor(source.width*region.x),y=Math.floor(source.height*region.y);
    const width=Math.max(1,Math.floor(source.width*region.w)),height=Math.max(1,Math.floor(source.height*region.h));
@@ -1443,7 +1443,7 @@ async function classifyReportBatchFiles(){
    if(detected.type==='detail'){
     if(status)status.textContent='印字明細の日付をページ全体と右上の両方から確認しています…';
     // 右上だけを正解扱いしない。2つの独立した読み取り結果が一致した場合だけ日付を採用する。
-    const headerDate=await readNativeDetailHeaderDate(analysisFile,status);
+    const headerDate=await readNativeDetailHeaderDate(analysisFile,status,deskewDegrees);
     dateEvidence=reconcileReportDateCandidates(detectedDate,headerDate);
     detectedDate=dateEvidence.date;
    }
@@ -2304,6 +2304,21 @@ function getReportDeskewPlan(angleDegrees){
 function getDeskewedCanvasSize(width,height,angleDegrees){
  const radians=-angleDegrees*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
  return {width:Math.ceil(width*cos+height*sin),height:Math.ceil(width*sin+height*cos),radians};
+}
+function mapNormalizedRectAfterDeskew(width,height,angleDegrees,rect){
+ if(!Number.isFinite(angleDegrees)||Math.abs(angleDegrees)<.01)return {...rect};
+ const size=getDeskewedCanvasSize(width,height,angleDegrees),cx=width/2,cy=height/2;
+ const radians=size.radians,cos=Math.cos(radians),sin=Math.sin(radians);
+ const points=[
+  [rect.x*width,rect.y*height],
+  [(rect.x+rect.w)*width,rect.y*height],
+  [rect.x*width,(rect.y+rect.h)*height],
+  [(rect.x+rect.w)*width,(rect.y+rect.h)*height]
+ ].map(([x,y])=>{const dx=x-cx,dy=y-cy;return [size.width/2+dx*cos-dy*sin,size.height/2+dx*sin+dy*cos]});
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const left=Math.max(0,Math.min(...xs)),top=Math.max(0,Math.min(...ys));
+ const right=Math.min(size.width,Math.max(...xs)),bottom=Math.min(size.height,Math.max(...ys));
+ return {x:left/size.width,y:top/size.height,w:(right-left)/size.width,h:(bottom-top)/size.height};
 }
 function createDeskewedOcrCanvas(sourceCanvas,angleDegrees){
  if(!sourceCanvas||!Number.isFinite(angleDegrees)||Math.abs(angleDegrees)<.05)return sourceCanvas;
