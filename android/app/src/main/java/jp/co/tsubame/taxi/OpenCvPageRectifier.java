@@ -27,38 +27,47 @@ final class OpenCvPageRectifier {
   static Result rectify(Bitmap source) throws Exception {
     if(source==null)throw new IllegalArgumentException("bitmap is null");
     if(!OpenCVLoader.initLocal())throw new IllegalStateException("OpenCV native library could not be loaded");
-    Mat rgba=new Mat(),gray=new Mat(),blur=new Mat(),edges=new Mat(),closed=new Mat(),hierarchy=new Mat();
-    Mat kernel=null,transform=null,warped=null;
-    List<MatOfPoint> contours=new ArrayList<>();
+    Mat rgba=new Mat(),gray=new Mat(),blur=new Mat(),edges=new Mat(),transform=null,warped=null;
     try{
       Utils.bitmapToMat(source,rgba);
       Imgproc.cvtColor(rgba,gray,Imgproc.COLOR_RGBA2GRAY);
       Imgproc.GaussianBlur(gray,blur,new Size(5,5),0);
       Imgproc.Canny(blur,edges,35,110);
-      kernel=Imgproc.getStructuringElement(Imgproc.MORPH_RECT,new Size(5,5));
-      Imgproc.morphologyEx(edges,closed,Imgproc.MORPH_CLOSE,kernel);
-      Imgproc.findContours(closed,contours,hierarchy,Imgproc.RETR_LIST,Imgproc.CHAIN_APPROX_SIMPLE);
       final double imageArea=(double)gray.cols()*gray.rows();
       Point[] best=null; double bestScore=0;
-      for(MatOfPoint contour:contours){
-        double area=Math.abs(Imgproc.contourArea(contour));
-        if(area<imageArea*.16||area>imageArea*.985)continue;
-        MatOfPoint2f curve=new MatOfPoint2f(contour.toArray());
-        MatOfPoint2f approx=new MatOfPoint2f();
+      // Page edges can be continuous on one photo and broken by shadows on another.
+      // Try several local closing strengths, then choose the strongest valid full-page quad.
+      for(int kernelSize:new int[]{5,11,21}){
+        Mat closed=new Mat(),hierarchy=new Mat();
+        Mat kernel=Imgproc.getStructuringElement(Imgproc.MORPH_RECT,new Size(kernelSize,kernelSize));
+        List<MatOfPoint> contours=new ArrayList<>();
         try{
-          double perimeter=Imgproc.arcLength(curve,true);
-          Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
-          Point[] points=approx.toArray();
-          if(points.length!=4)continue;
-          MatOfPoint polygon=new MatOfPoint(points);
-          boolean convex;
-          try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
-          if(!convex)continue;
-          Point[] ordered=order(points);
-          if(!valid(ordered,gray.cols(),gray.rows()))continue;
-          double score=area*rectangularity(ordered);
-          if(score>bestScore){bestScore=score;best=ordered;}
-        }finally{curve.release();approx.release();}
+          Imgproc.morphologyEx(edges,closed,Imgproc.MORPH_CLOSE,kernel);
+          Imgproc.findContours(closed,contours,hierarchy,Imgproc.RETR_LIST,Imgproc.CHAIN_APPROX_SIMPLE);
+          for(MatOfPoint contour:contours){
+            double area=Math.abs(Imgproc.contourArea(contour));
+            if(area<imageArea*.16||area>imageArea*.985)continue;
+            MatOfPoint2f curve=new MatOfPoint2f(contour.toArray());
+            MatOfPoint2f approx=new MatOfPoint2f();
+            try{
+              double perimeter=Imgproc.arcLength(curve,true);
+              Imgproc.approxPolyDP(curve,approx,Math.max(2,perimeter*.018),true);
+              Point[] points=approx.toArray();
+              if(points.length!=4)continue;
+              MatOfPoint polygon=new MatOfPoint(points);
+              boolean convex;
+              try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
+              if(!convex)continue;
+              Point[] ordered=order(points);
+              if(!valid(ordered,gray.cols(),gray.rows()))continue;
+              double score=area*rectangularity(ordered);
+              if(score>bestScore){bestScore=score;best=ordered;}
+            }finally{curve.release();approx.release();}
+          }
+        }finally{
+          closed.release();hierarchy.release();kernel.release();
+          for(MatOfPoint contour:contours)contour.release();
+        }
       }
       if(best==null)return null;
       double top=distance(best[0],best[1]),bottom=distance(best[3],best[2]);
@@ -70,9 +79,8 @@ final class OpenCvPageRectifier {
       outW=Math.max(1,(int)Math.round(outW*scale));outH=Math.max(1,(int)Math.round(outH*scale));
       Point[] dst={new Point(0,0),new Point(outW-1,0),new Point(outW-1,outH-1),new Point(0,outH-1)};
       MatOfPoint2f srcPts=new MatOfPoint2f(best),dstPts=new MatOfPoint2f(dst);
-      try{
-        transform=Imgproc.getPerspectiveTransform(srcPts,dstPts);
-      }finally{srcPts.release();dstPts.release();}
+      try{transform=Imgproc.getPerspectiveTransform(srcPts,dstPts);}
+      finally{srcPts.release();dstPts.release();}
       warped=new Mat();
       Imgproc.warpPerspective(rgba,warped,transform,new Size(outW,outH),Imgproc.INTER_CUBIC,
           Core.BORDER_REPLICATE);
@@ -88,9 +96,8 @@ final class OpenCvPageRectifier {
       evidence.put("corners",corners);
       return new Result(result,evidence);
     }finally{
-      rgba.release();gray.release();blur.release();edges.release();closed.release();hierarchy.release();
-      if(kernel!=null)kernel.release();if(transform!=null)transform.release();if(warped!=null)warped.release();
-      for(MatOfPoint contour:contours)contour.release();
+      rgba.release();gray.release();blur.release();edges.release();
+      if(transform!=null)transform.release();if(warped!=null)warped.release();
     }
   }
 
@@ -108,7 +115,7 @@ final class OpenCvPageRectifier {
     double minEdge=Math.min(w,h)*.12;
     for(int i=0;i<4;i++){
       Point a=p[i],b=p[(i+1)%4];
-      if(a.x<1||a.y<1||a.x>=w-1||a.y>=h-1||distance(a,b)<minEdge)return false;
+      if(a.x<0||a.y<0||a.x>w-1||a.y>h-1||distance(a,b)<minEdge)return false;
     }
     double top=distance(p[0],p[1]),bottom=distance(p[3],p[2]);
     double left=distance(p[0],p[3]),right=distance(p[1],p[2]);
