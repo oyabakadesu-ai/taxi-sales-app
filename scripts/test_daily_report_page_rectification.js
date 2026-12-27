@@ -19,8 +19,14 @@ function extract(name){
 const scope={};
 vm.runInNewContext(extract('validateReportPageEvidence')+';this.validate=validateReportPageEvidence;',scope);
 const validate=scope.validate;
-const valid={corners:[{x:.16,y:.12},{x:.83,y:.18},{x:.88,y:.89},{x:.10,y:.84}]};
+const valid={confidence:.72,corners:[{x:.16,y:.12},{x:.83,y:.18},{x:.88,y:.89},{x:.10,y:.84}]};
 assert.equal(validate(valid).valid,true,'perspective trapezoid with four in-frame corners should pass');
+for(const corners of [
+ [{x:.12,y:.10},{x:.90,y:.17},{x:.84,y:.91},{x:.08,y:.86}],
+ [{x:.25,y:.05},{x:.85,y:.25},{x:.75,y:.96},{x:.10,y:.75}],
+ [{x:.08,y:.20},{x:.92,y:.10},{x:.95,y:.80},{x:.10,y:.90}]
+])assert.equal(validate({confidence:.65,corners}).valid,true,'different page positions and perspective angles should be accepted when geometry is sound');
+assert.equal(validate({...valid,confidence:.1}).valid,false,'low-confidence page detections must fall back to the original image');
 assert.equal(validate({corners:valid.corners.slice(0,3)}).valid,false,'three corners must be rejected');
 assert.equal(validate({corners:[{x:-.1,y:.1},...valid.corners.slice(1)]}).valid,false,'out-of-frame corners must be rejected');
 assert.equal(validate({corners:[{x:.40,y:.4},{x:.55,y:.4},{x:.55,y:.55},{x:.4,y:.55}]}).valid,false,'tiny page candidate must be rejected');
