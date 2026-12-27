@@ -1273,20 +1273,36 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
   return {text:geometry?.data?.text||result.text,geometry,error:result.error,imageWidth:canvas.width,imageHeight:canvas.height};
  }finally{URL.revokeObjectURL(url)}
 }
+function parseNativeReportDateText(value){
+ const raw=normalizeOcrDigits(String(value||''));
+ const match=raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
+ if(!match)return '';
+ const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy,month=Number(match[2]),day=Number(match[3]);
+ const date=new Date(year,month-1,day);
+ return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day
+  ?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
+}
 async function readNativeDetailHeaderDate(file,status){
  if(!window.AndroidJapaneseOcrBridge||!file)return '';
  const url=URL.createObjectURL(file);
  try{
   const source=await makeOcrCanvas(url,'original');
-  const x=Math.floor(source.width*.58),width=Math.max(1,Math.floor(source.width*.41));
-  for(const band of [[0,.07],[.035,.10]]){
-   const y=Math.floor(source.height*band[0]),height=Math.max(1,Math.floor(source.height*(band[1]-band[0])));
-   const crop=document.createElement('canvas'),scale=4;
-   crop.width=width*scale;crop.height=height*scale;
+  // 日付はページ最上部の右寄りにある。隣の伝票番号・金額を混ぜないよう、日付欄を先に狭く切り出す。
+  const regions=[
+   {x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
+   {x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
+  ];
+  for(const region of regions){
+   const x=Math.floor(source.width*region.x),y=Math.floor(source.height*region.y);
+   const width=Math.max(1,Math.floor(source.width*region.w)),height=Math.max(1,Math.floor(source.height*region.h));
+   const crop=document.createElement('canvas');
+   crop.width=width*region.scale;crop.height=height*region.scale;
    const ctx=crop.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+   ctx.filter=region.filter;
    ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
-   const base64=crop.toDataURL('image/jpeg',0.92).split(',')[1]||'';
+   ctx.filter='none';
+   const base64=crop.toDataURL('image/png').split(',')[1]||'';
    if(!base64)continue;
    const result=await new Promise(resolve=>{
     const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
@@ -1302,12 +1318,8 @@ async function readNativeDetailHeaderDate(file,status){
     timer=window.setTimeout(()=>finish('','日付欄OCRがタイムアウトしました'),15000);
     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
    });
-   const raw=normalizeOcrDigits(result.text);
-   const match=raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
-   if(!match)continue;
-   const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy,month=Number(match[2]),day=Number(match[3]);
-   const date=new Date(year,month-1,day);
-   if(date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day)return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+   const date=parseNativeReportDateText(result.text);
+   if(date)return date;
   }
  }catch(e){console.warn('Native detail header date OCR failed',e)}
  finally{URL.revokeObjectURL(url)}
