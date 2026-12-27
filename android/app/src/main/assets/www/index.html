@@ -4928,8 +4928,8 @@ function venueParseMultiDayHtml(html,existing,venue,sourceUrl){
  const result=Array.isArray(existing)?existing.slice():[],seen=new Set(result.map(x=>x.dateKey+'|'+x.title));
  const doc=new DOMParser().parseFromString(String(html||''),'text/html');
  const nodes=Array.from(doc.querySelectorAll('article,li,tr,[class*="event"],[class*="Event"],[class*="schedule"],[class*="Schedule"]'));
- const token='((?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\\s*[（(](?:[日月火水木金土祝]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[)）])?)';
- const dayOnly='([0-3]?\d)日?(?:\\s*[（(](?:[日月火水木金土祝]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[)）])?';
+ const token=/((?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(](?:[日月火水木金土祝]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[)）])?)/.source;
+ const dayOnly=/([0-3]?\d)日?(?:\s*[（(](?:[日月火水木金土祝]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[)）])?/.source;
  const rangeRe=new RegExp(token+'\\s*(?:～|〜|~|－|–|—|-|から)\\s*(?:'+token+'|'+dayOnly+')','g');
  const parseToken=(value,yearHint)=>{
   const m=String(value||'').match(/^(?:(20\d{2})[./年-])?([01]?\d)[./月-]([0-3]?\d)日?(?:\s*[（(](?:[日月火水木金土祝]|Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day)?[)）])?$/);
