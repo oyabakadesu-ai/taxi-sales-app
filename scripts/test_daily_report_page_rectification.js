@@ -38,6 +38,8 @@ assert.match(html,/file,analysisFile,deskewDegrees,deskewStatus,pageStatus,pageE
 assert.match(html,/ctx\.drawImage\(video,0,0,outW,outH\)/,'camera must preserve the full frame for the shared pipeline');
 const java=fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/OpenCvPageRectifier.java','utf8');
 assert.match(java,/Imgproc\.findContours/);
+assert.match(java,/Imgproc\.convexHull/,'broken page-edge contours must be reduced to their outer hull');
+assert.match(java,/new int\[\]\{5,11,21\}/,'multiple edge-closing strengths must be evaluated');
 assert.match(java,/Imgproc\.approxPolyDP/);
 assert.match(java,/Imgproc\.getPerspectiveTransform/);
 assert.match(java,/Imgproc\.warpPerspective/);
