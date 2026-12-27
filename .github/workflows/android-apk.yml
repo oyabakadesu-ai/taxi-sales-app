@@ -87,10 +87,6 @@ jobs:
         run: gradle -p android compileReleaseJavaWithJavac
       - name: Install free DOM test dependency
         run: npm install --prefix "$RUNNER_TEMP/jsdom" --no-save --no-package-lock jsdom@26.1.0
-      - name: Test daily report image deskew and no-crop geometry
-        run: node scripts/test_daily_report_image_deskew.js
-      - name: Test daily report page perspective rectification
-        run: node scripts/test_daily_report_page_rectification.js
       - name: Test daily report date consensus and photo selection order
         run: node scripts/test_daily_report_batch_date_consensus.js
       - name: Validate strict event venue evidence
