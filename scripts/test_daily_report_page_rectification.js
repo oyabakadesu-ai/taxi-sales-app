@@ -44,6 +44,7 @@ assert.match(html,/reportBatchCorrectedImage/,'review must show the OCR analysis
 assert.match(html,/evidence\.corners/,'review must expose detected page corner coordinates');
 assert.match(html,/evidence\.confidence/,'review must expose the page detection confidence score');
 assert.match(html,/evidence\.reason\|\|evidence\.validationReason/,'review must explain correction failures');
+assert.match(html,/createElementNS\('http:\/\/www\.w3\.org\/2000\/svg','polygon'\)/,'review must draw the detected quadrilateral over the original photo');
 assert.match(html,/URL\.createObjectURL\(original\)/,'original preview must use a local object URL');
 assert.match(html,/URL\.createObjectURL\(analysis\)/,'corrected preview must use a local object URL');
 
@@ -55,4 +56,5 @@ assert.match(java,/Imgproc\.approxPolyDP/);
 assert.match(java,/Imgproc\.getPerspectiveTransform/);
 assert.match(java,/Imgproc\.warpPerspective/);
 assert.ok(java.includes('area<imageArea*.16'),'low-confidence/small page candidates must be rejected');
+assert.match(java,/evidence\.put\("confidence",Math\.min\(1d,rectangularity\(best\)\)\)/,'reported confidence must be a normalized page-shape score');
 console.log('Daily report page quadrilateral validation, perspective rectification wiring, and safe fallback tests passed');
