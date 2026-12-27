@@ -1206,6 +1206,27 @@ function classifyReportOcrText(text){
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
+function validateReportPageEvidence(evidence){
+ const corners=Array.isArray(evidence?.corners)?evidence.corners:[];
+ if(corners.length!==4)return {valid:false,reason:'四隅の数が4点ではありません'};
+ const points=corners.map(p=>({x:Number(p?.x),y:Number(p?.y)}));
+ if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))
+  return {valid:false,reason:'四隅の座標が画像範囲外です'};
+ let twiceArea=0;
+ for(let i=0;i<4;i++){const a=points[i],b=points[(i+1)%4];twiceArea+=a.x*b.y-b.x*a.y;}
+ const area=Math.abs(twiceArea)/2;
+ if(area<.16)return {valid:false,reason:'用紙の検出範囲が小さすぎます'};
+ const lengths=points.map((p,i)=>Math.hypot(p.x-points[(i+1)%4].x,p.y-points[(i+1)%4].y));
+ if(lengths.some(v=>v<.12))return {valid:false,reason:'用紙の辺を十分に検出できません'};
+ const cross=[];
+ for(let i=0;i<4;i++){
+  const a=points[i],b=points[(i+1)%4],d=points[(i+2)%4];
+  cross.push((b.x-a.x)*(d.y-b.y)-(b.y-a.y)*(d.x-b.x));
+ }
+ if(cross.some(v=>Math.abs(v)<.0005)||!(cross.every(v=>v>0)||cross.every(v=>v<0)))
+  return {valid:false,reason:'用紙の四隅が凸四角形ではありません'};
+ return {valid:true,area,points};
+}
 async function rectifyReportPageWithOpenCV(file){
  if(!window.AndroidDocumentAnalysisBridge||!file)return {file,status:'unavailable',evidence:null};
  const url=URL.createObjectURL(file);
@@ -1229,7 +1250,9 @@ async function rectifyReportPageWithOpenCV(file){
   });
   if(!raw.value)return {file,status:'failed',evidence:{reason:raw.error||'補正結果なし'}};
   let parsed;try{parsed=JSON.parse(raw.value)}catch(e){return {file,status:'failed',evidence:{reason:'補正結果の形式が不正'}}}
-  if(parsed.status!=='rectified'||!parsed.imageBase64)return {file,status:parsed.status||'not_confident',evidence:parsed};
+  const validation=validateReportPageEvidence(parsed.evidence);
+  if(parsed.status!=='rectified'||!parsed.imageBase64||!validation.valid)
+   return {file,status:'not_confident',evidence:{...(parsed.evidence||{}),validationReason:validation.reason||'補正画像がありません'}};
   const binary=atob(parsed.imageBase64),bytes=new Uint8Array(binary.length);
   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   const blob=new Blob([bytes],{type:'image/jpeg'});
@@ -1274,7 +1297,9 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
  try{
   const pageResult=await rectifyReportPageWithOpenCV(file);
   const analysisInputFile=pageResult.file||file;
-  const source=await makeOcrCanvas(URL.createObjectURL(analysisInputFile),'original');
+  const analysisUrl=URL.createObjectURL(analysisInputFile);
+  let source;
+  try{source=await makeOcrCanvas(analysisUrl,'original')}finally{URL.revokeObjectURL(analysisUrl)}
   const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(source.width*scale));
@@ -1351,7 +1376,7 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
   const regions=[
    {x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
    {x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
-  ].map(region=>({...mapNormalizedRectAfterDeskew(source.width,source.height,rotationDegrees,region),scale:region.scale,filter:region.filter}));
+  ];
   for(const region of regions){
    const x=Math.floor(source.width*region.x),y=Math.floor(source.height*region.y);
    const width=Math.max(1,Math.floor(source.width*region.w)),height=Math.max(1,Math.floor(source.height*region.h));
