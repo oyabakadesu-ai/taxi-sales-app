@@ -43,7 +43,7 @@ for(const angle of [-6.5,-3,3,6.5]){\n const mapped=mapNormalizedRectAfterDeskew
  const actual=estimateOcrTextSkewDegrees({words});
  assert.ok(Math.abs(actual-expected)<.15,'estimated skew '+actual+' should match '+expected);
 }
-assert.match(html,/analysisFile=nativeResult\\.analysisFile\\|\\|file/);
+assert.match(html,/analysisFile=nativeResult\.analysisFile\|\|file/);
 assert.match(html,/URL\.createObjectURL\(item\.analysisFile\|\|item\.file\)/);
 assert.match(html,/ctx\.drawImage\(video,0,0,outW,outH\)/,'camera capture must retain the full frame instead of cropping to the guide');
 assert.match(html,/元写真は保持し、読み取り用だけ傾き補正した画像へ切り替える/);
