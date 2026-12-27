@@ -97,7 +97,7 @@ final class OpenCvPageRectifier {
       Utils.matToBitmap(warped,result);
       JSONObject evidence=new JSONObject();
       evidence.put("status","rectified");
-      evidence.put("confidence",Math.min(1d,bestScore/imageArea));
+      evidence.put("confidence",Math.min(1d,rectangularity(best)));
       evidence.put("sourceWidth",gray.cols());evidence.put("sourceHeight",gray.rows());
       evidence.put("outputWidth",outW);evidence.put("outputHeight",outH);
       JSONArray corners=new JSONArray();
