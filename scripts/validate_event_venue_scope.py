@@ -168,13 +168,7 @@ const igFixture = new (require('jsdom').JSDOM)(
 const igEvents = parseVenueFixture(igFixture.serialize(),'IGアリーナ','https://www.ig-arena.jp/events/2011/');
 const igBodyText = igFixture.window.document.body.textContent.replace(/\s+/g,' ').trim();
 const igDirectTimes = venueEventStructuredTimes(igBodyText,{title:'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis',dateKey:'2026-12-19',venue:'IGアリーナ'});
-console.log('IG DEBUG',JSON.stringify({
- text:igBodyText,
- dateMatch:venueEventDateMatches(igBodyText,'2026-12-19',true),
- explicitDate:venueTextHasExplicitDate(igBodyText),
- titleScore:venueEventTitleMatchScore(igBodyText,'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'),
- times:igDirectTimes
-}));
+console.log('IG DEBUG',JSON.stringify({text:igBodyText,dateMatch:venueEventDateMatches(igBodyText,'2026-12-19',true),titleScore:venueEventTitleMatchScore(igBodyText,'BUMP OF CHICKEN TOUR 2026-2027 Ratio Clavis'),direct:venueTimeCapture('START：17:00','START|STARTS'),open:venueTimeCapture('OPEN / START：17:00 / 18:00','OPEN'),normalized:normalizeVenueClock('17:00'),times:igDirectTimes}));
 assert.deepStrictEqual([igDirectTimes.open,igDirectTimes.start],['17:00','18:00'],
   'IG Arena official OPEN/START pair must be parsed from its detail page text');
 assert.strictEqual(igEvents.length,1,'IG Arena detail page must yield its dated event');
