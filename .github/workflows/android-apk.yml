@@ -114,6 +114,7 @@ jobs:
           node scripts/test_mlkit_local_evaluation.js
           node scripts/test_daily_report_accuracy_evaluation.js
           node scripts/test_information_reader_v2.js
+          node scripts/test_daily_report_batch_date_consensus.js
           node scripts/test_phone_migration_backup.js
           node scripts/test_monthly_goals.js
           node scripts/test_daily_report_contract.js
