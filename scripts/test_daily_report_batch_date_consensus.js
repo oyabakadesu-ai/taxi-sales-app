@@ -1,10 +1,10 @@
 'use strict';
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
-const start=html.indexOf('function normalizeReportDateCandidate(value){');
+const start=html.indexOf('function parseNativeReportDateText(value){');
 const end=html.indexOf('async function classifyReportBatchFiles(){',start);
 assert(start>=0&&end>start,'date consensus and order-independent composition helpers must exist');
-const scope={};
+const scope={normalizeOcrDigits:value=>String(value||'')};
 vm.runInNewContext(html.slice(start,end),scope,{filename:'report-batch-date-helpers.js'});
 const parseHeaderDate=scope.parseNativeReportDateText;
 assert.strictEqual(typeof parseHeaderDate,'function');
