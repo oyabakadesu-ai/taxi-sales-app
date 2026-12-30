@@ -124,7 +124,7 @@ final class OpenCvPageRectifier {
     if(input==null||input.length!=4)return null;
     Point[] sorted=input.clone();
     double cx=0,cy=0;
-    for(Point p:sorted){if(p==null||!Double.isFinite(p.x)||!Double.isFinite(p.y))return null;cx+=p.x/4d;cy+=p.y/4d;}
+    for(Point p:sorted){if(p==null||Double.isNaN(p.x)||Double.isInfinite(p.x)||Double.isNaN(p.y)||Double.isInfinite(p.y))return null;cx+=p.x/4d;cy+=p.y/4d;}
     for(int i=0;i<4;i++)for(int j=i+1;j<4;j++)if(distance(sorted[i],sorted[j])<1e-3)return null;
     final double centerX=cx,centerY=cy;
     Arrays.sort(sorted,(a,b)->Double.compare(
