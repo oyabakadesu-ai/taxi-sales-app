@@ -1,10 +1,6 @@
 name: Source snapshot transfer
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/source-snapshot-transfer.yml"
   workflow_dispatch:
     inputs:
       source_ref:
