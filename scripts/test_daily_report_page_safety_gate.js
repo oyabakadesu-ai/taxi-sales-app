@@ -58,5 +58,7 @@ assert.ok(bridge.includes('payload.put("status","unconfirmed"'));
 assert.ok(bridge.includes('payload.put("status","failed"'));
 assert.ok(bridge.includes('payload.put("qualityScore"'));
 assert.ok(workflow.includes('test_daily_report_page_safety_gate.js'));
-assert.ok(workflow.includes('connectedDebugAndroidTest'));
+assert.ok(workflow.includes('test_daily_report_opencv_synthetic.py'));
+assert.ok(workflow.includes('testDebugUnitTest'));
+assert.ok(!workflow.includes('connectedDebugAndroidTest'),'CI must not build/install a debug APK in this no-APK phase');
 console.log('Daily report page-state safety gates and canonical bridge contract passed');
