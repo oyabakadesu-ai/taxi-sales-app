@@ -24,7 +24,7 @@ def order_corners(points):
     crosses = []
     for i in range(4):
         a, b, c = pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]
-        crosses.append(float(np.cross(b - a, c - b)))
+        crosses.append(float((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])))
     if min(abs(v) for v in crosses) < 1e-3 or not (all(v > 0 for v in crosses) or all(v < 0 for v in crosses)):
         return None
     edges = [distance(pts[i], pts[(i + 1) % 4]) for i in range(4)]
@@ -48,7 +48,7 @@ def order_corners(points):
     final_cross = []
     for i in range(4):
         a, b, c = result[i], result[(i + 1) % 4], result[(i + 2) % 4]
-        final_cross.append(float(np.cross(b - a, c - b)))
+        final_cross.append(float((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])))
     if not (all(v > 0 for v in final_cross) or all(v < 0 for v in final_cross)):
         return None
     return result
@@ -134,6 +134,6 @@ for angle in (-46, -45, -44, 0, 44, 45, 46, 50, 60):
         raise SystemExit(f"rectified image unexpectedly small at {angle} degrees")
     print(f"OpenCV synthetic rectification {angle:>3}° passed; max corner error={error.max():.1f}px; output={warped.shape[1]}x{warped.shape[0]}")
 
+assert order_corners([[100, 100], [900, 120], [500, 600], [150, 1280]]) is None
 assert order_corners([[100, 100], [900, 120], [850, 1300], [100, 100]]) is None
-assert order_corners([[100, 100], [850, 1300], [900, 120], [150, 1280]]) is None
 print("OpenCV synthetic page detection, four-corner ordering, and perspective warp passed")
