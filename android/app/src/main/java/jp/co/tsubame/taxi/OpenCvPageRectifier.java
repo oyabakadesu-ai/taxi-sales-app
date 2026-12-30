@@ -70,7 +70,9 @@ final class OpenCvPageRectifier {
                 Point[] ordered=orderCorners(points);
                 if(ordered==null)continue;
                 if(!valid(ordered,gray.cols(),gray.rows()))continue;
-                double score=area*rectangularity(ordered);
+                double edgeContinuity=edgeContinuityScore(edges,ordered);
+                double shape=rectangularity(ordered);
+                double score=area*(.65d*shape+.35d*edgeContinuity);
                 if(score>bestScore){bestScore=score;best=ordered;}
               }finally{curve.release();approx.release();}
             }finally{hullIndices.release();}
@@ -97,14 +99,32 @@ final class OpenCvPageRectifier {
           Core.BORDER_REPLICATE);
       Bitmap result=Bitmap.createBitmap(outW,outH,Bitmap.Config.ARGB_8888);
       Utils.matToBitmap(warped,result);
+      Mat correctedGray=new Mat(),mean=new Mat(),stddev=new Mat();
+      double meanBrightness,contrast;
+      try{
+        Imgproc.cvtColor(warped,correctedGray,Imgproc.COLOR_RGBA2GRAY);
+        Core.meanStdDev(correctedGray,mean,stddev);
+        meanBrightness=mean.get(0,0)[0];
+        contrast=stddev.get(0,0)[0];
+      }finally{correctedGray.release();mean.release();stddev.release();}
+      double shapeScore=Math.min(1d,rectangularity(best));
+      double areaRatio=Math.min(1d,(Math.abs(bestScore)/imageArea)/.45d);
+      double edgeContinuity=edgeContinuityScore(edges,best);
+      double brightnessScore=brightnessScore(meanBrightness);
+      double contrastScore=contrastScore(contrast);
+      double qualityScore=Math.max(0d,Math.min(1d,
+          shapeScore*.40d+areaRatio*.15d+edgeContinuity*.25d+
+          brightnessScore*.10d+contrastScore*.10d));
       JSONObject evidence=new JSONObject();
       evidence.put("status","confirmed");
-      double shapeScore=Math.min(1d,rectangularity(best));
-      double areaRatio=Math.min(1d,(bestScore/imageArea)/.45d);
-      double qualityScore=Math.max(0d,Math.min(1d,shapeScore*.75d+areaRatio*.25d));
       evidence.put("qualityScore",qualityScore);
       evidence.put("rectangularity",shapeScore);
-      evidence.put("confidence",Math.min(1d,rectangularity(best)));
+      evidence.put("edgeContinuity",edgeContinuity);
+      evidence.put("meanBrightness",meanBrightness);
+      evidence.put("contrast",contrast);
+      evidence.put("brightnessScore",brightnessScore);
+      evidence.put("contrastScore",contrastScore);
+      evidence.put("confidence",qualityScore);
       evidence.put("sourceWidth",gray.cols());evidence.put("sourceHeight",gray.rows());
       evidence.put("outputWidth",outW);evidence.put("outputHeight",outH);
       JSONArray corners=new JSONArray();
@@ -180,6 +200,34 @@ final class OpenCvPageRectifier {
     double ratio=Math.max(top,bottom)/Math.max(1,Math.min(top,bottom));
     double sideRatio=Math.max(left,right)/Math.max(1,Math.min(left,right));
     return ratio<2.8&&sideRatio<2.8;
+  }
+  static double edgeContinuityScore(Mat edges,Point[] corners){
+    if(edges==null||edges.empty()||corners==null||corners.length!=4)return 0d;
+    int samplesPerEdge=40,found=0,total=samplesPerEdge*4;
+    int width=edges.cols(),height=edges.rows();
+    for(int edge=0;edge<4;edge++){
+      Point a=corners[edge],b=corners[(edge+1)%4];
+      for(int i=0;i<samplesPerEdge;i++){
+        double t=(i+.5d)/samplesPerEdge;
+        int x=(int)Math.round(a.x+(b.x-a.x)*t);
+        int y=(int)Math.round(a.y+(b.y-a.y)*t);
+        boolean hit=false;
+        for(int dy=-4;dy<=4&&!hit;dy++)for(int dx=-4;dx<=4;dx++){
+          int px=x+dx,py=y+dy;
+          if(px>=0&&py>=0&&px<width&&py<height&&edges.get(py,px)[0]>0){hit=true;break;}
+        }
+        if(hit)found++;
+      }
+    }
+    return (double)found/total;
+  }
+  static double brightnessScore(double mean){
+    if(Double.isNaN(mean)||Double.isInfinite(mean))return 0d;
+    return Math.max(0d,Math.min(1d,1d-Math.abs(mean-180d)/180d));
+  }
+  static double contrastScore(double deviation){
+    if(Double.isNaN(deviation)||Double.isInfinite(deviation))return 0d;
+    return Math.max(0d,Math.min(1d,deviation/48d));
   }
   private static double rectangularity(Point[] p){
     double area=Math.abs((p[0].x*p[1].y-p[1].x*p[0].y)+(p[1].x*p[2].y-p[2].x*p[1].y)
