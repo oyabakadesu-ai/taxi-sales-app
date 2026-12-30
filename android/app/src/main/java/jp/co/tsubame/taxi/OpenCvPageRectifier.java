@@ -206,7 +206,8 @@ final class OpenCvPageRectifier {
   }
   static double edgeContinuityScore(Mat edges,Point[] corners){
     if(edges==null||edges.empty()||corners==null||corners.length!=4)return 0d;
-    int samplesPerEdge=40,found=0,total=samplesPerEdge*4;
+    int samplesPerEdge=40,total=samplesPerEdge*4;
+    boolean[] hits=new boolean[total];
     int width=edges.cols(),height=edges.rows();
     for(int edge=0;edge<4;edge++){
       Point a=corners[edge],b=corners[(edge+1)%4];
@@ -219,10 +220,16 @@ final class OpenCvPageRectifier {
           int px=x+dx,py=y+dy;
           if(px>=0&&py>=0&&px<width&&py<height&&edges.get(py,px)[0]>0){hit=true;break;}
         }
-        if(hit)found++;
+        hits[edge*samplesPerEdge+i]=hit;
       }
     }
-    return (double)found/total;
+    return edgeContinuityScoreFromSamples(hits);
+  }
+  static double edgeContinuityScoreFromSamples(boolean[] hits){
+    if(hits==null||hits.length==0)return 0d;
+    int found=0;
+    for(boolean hit:hits)if(hit)found++;
+    return (double)found/hits.length;
   }
   static double brightnessScore(double mean){
     if(Double.isNaN(mean)||Double.isInfinite(mean))return 0d;
@@ -230,14 +237,21 @@ final class OpenCvPageRectifier {
   }
   static double illuminationUniformity(Mat gray){
     if(gray==null||gray.empty())return 0d;
-    double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
-    int rows=gray.rows(),cols=gray.cols();
+    double[] tileMeans=new double[16];
+    int rows=gray.rows(),cols=gray.cols(),index=0;
     for(int row=0;row<4;row++)for(int col=0;col<4;col++){
       int y0=row*rows/4,y1=Math.max(y0+1,(row+1)*rows/4);
       int x0=col*cols/4,x1=Math.max(x0+1,(col+1)*cols/4);
       Mat tile=gray.submat(y0,Math.min(rows,y1),x0,Math.min(cols,x1));
-      double value;
-      try{value=Core.mean(tile).val[0];}finally{tile.release();}
+      try{tileMeans[index++]=Core.mean(tile).val[0];}finally{tile.release();}
+    }
+    return illuminationUniformityFromTileMeans(tileMeans);
+  }
+  static double illuminationUniformityFromTileMeans(double[] tileMeans){
+    if(tileMeans==null||tileMeans.length==0)return 0d;
+    double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+    for(double value:tileMeans){
+      if(Double.isNaN(value)||Double.isInfinite(value))return 0d;
       min=Math.min(min,value);max=Math.max(max,value);
     }
     return Math.max(0d,Math.min(1d,1d-(max-min)/100d));
