@@ -1545,7 +1545,7 @@ async function classifyReportBatchFiles(){
    const geometryRows=canUseReportPageCoordinates(pageStatus)&&geometryData&&detected.type==='handwritten'
     ?buildHandwrittenRowsFromGeometry(geometryData,[{data:geometryData,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,analysisFile,deskewDegrees,deskewStatus,pageStatus,pageReason,pageEvidence,engine,date:detectedDate||'',dateEvidence,geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,analysisFile,deskewDegrees,deskewStatus,pageStatus,pageEvidence,pageReason,engine,date:detectedDate||'',dateEvidence,geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const composition=resolveReportBatchComposition(results);
