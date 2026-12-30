@@ -1,0 +1,34 @@
+package jp.co.tsubame.taxi;
+
+import org.junit.Test;
+import org.opencv.core.Point;
+import static org.junit.Assert.*;
+
+public class OpenCvPageRectifierGeometryTest {
+  private static Point rotate(double x,double y,double degrees) {
+    double radians=Math.toRadians(degrees),cos=Math.cos(radians),sin=Math.sin(radians);
+    return new Point(750+x*cos-y*sin,750+x*sin+y*cos);
+  }
+
+  @Test public void cornerOrderingRemainsUniqueAroundFortyFiveDegrees() {
+    double[] angles={-60,-50,-46,-45,-44,-40,0,40,44,45,46,50,60,75};
+    for(double angle:angles) {
+      Point[] source={rotate(-300,-475,angle),rotate(300,-475,angle),
+          rotate(300,475,angle),rotate(-300,475,angle)};
+      Point[] ordered=OpenCvPageRectifier.orderCorners(source);
+      assertNotNull("corner order rejected at "+angle+" degrees",ordered);
+      for(int i=0;i<4;i++)for(int j=i+1;j<4;j++)
+        assertTrue("duplicate corner at "+angle+" degrees",
+            Math.hypot(ordered[i].x-ordered[j].x,ordered[i].y-ordered[j].y)>1d);
+      assertTrue("top edge must run left-to-right at "+angle,ordered[0].x<ordered[1].x);
+      assertTrue("top/bottom swapped at "+angle,
+          (ordered[0].y+ordered[1].y)<(ordered[2].y+ordered[3].y));
+    }
+  }
+
+  @Test public void duplicateAndCrossedCornersAreRejected() {
+    Point a=new Point(100,100),b=new Point(900,120),c=new Point(850,1300),d=new Point(150,1280);
+    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,b,c,a}));
+    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,c,b,d}));
+  }
+}
