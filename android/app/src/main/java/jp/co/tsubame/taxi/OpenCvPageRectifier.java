@@ -214,7 +214,7 @@ final class OpenCvPageRectifier {
         int x=(int)Math.round(a.x+(b.x-a.x)*t);
         int y=(int)Math.round(a.y+(b.y-a.y)*t);
         boolean hit=false;
-        for(int dy=-4;dy<=4&&!hit;dy++)for(int dx=-4;dx<=4;dx++){
+        for(int dy=-12;dy<=12&&!hit;dy++)for(int dx=-12;dx<=12;dx++){
           int px=x+dx,py=y+dy;
           if(px>=0&&py>=0&&px<width&&py<height&&edges.get(py,px)[0]>0){hit=true;break;}
         }
