@@ -47,6 +47,13 @@ assert.ok(reread.includes('if(activeReportBatchIndex===null){currentOcrPageStatu
 assert.ok(reread.includes('if(type===\'detail\'&&canUseReportPageCoordinates(currentOcrPageStatus))'));
 assert.ok(reread.includes('canUseReportPageCoordinates(currentOcrPageStatus)?x.data:null'));
 assert.ok(reread.includes('if(type===\'sales\'&&canUseReportPageCoordinates(currentOcrPageStatus)'));
+const closeReview=extract('function closeReportBatchReview()');
+assert.ok(closeReview.includes('activeReportBatchIndex=null'));
+assert.ok(closeReview.includes("currentOcrPageStatus='not_applicable'"));
+const closeCombined=extract('function closeReportBatchCombinedReview()');
+assert.ok(closeCombined.includes('activeReportBatchIndex=null'));
+const clearSelection=extract('function clearReportFilesSelection()');
+assert.ok(clearSelection.includes('activeReportBatchIndex=null'));
 const confirm=extract('function confirmReportBatchResult()');
 assert.ok(confirm.includes('原本写真と全文OCRを照合'));
 const combinedConfirm=extract('function confirmReportBatchCombinedResult()');
