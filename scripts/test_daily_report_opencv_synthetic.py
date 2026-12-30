@@ -185,9 +185,9 @@ if not dark_brightness < base_brightness:
     raise SystemExit("dark synthetic capture was not penalized by brightness score")
 
 shadow = quality_base.copy()
-shadow_overlay = np.zeros_like(shadow)
-cv2.rectangle(shadow_overlay, (600, 520), (900, 1050), (0, 0, 0), -1)
-shadow = cv2.addWeighted(shadow, 1.0, shadow_overlay, .48, 0)
+# Darken only an interior patch so the page remains geometrically unchanged
+# while the 4x4 tile illumination metric can detect the cast shadow.
+cv2.rectangle(shadow, (600, 520), (900, 1050), (112, 112, 112), -1)
 shadow_brightness, shadow_contrast, shadow_uniformity = illumination_scores(shadow, expected)
 if not shadow_brightness < base_brightness and not shadow_uniformity < base_uniformity:
     raise SystemExit("cast shadow was not reflected in brightness or illumination uniformity")
