@@ -10,6 +10,7 @@ on:
     branches:
       - main
       - security/play-protect-hardening-1.9.280
+      - fix/daily-report-photo-deskew-common
     paths:
       - 'android/**'
       - 'scripts/**'
