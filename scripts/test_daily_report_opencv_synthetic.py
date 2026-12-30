@@ -174,6 +174,7 @@ def illumination_scores(image, corners):
 
 
 # Quality regressions: low light, cast shadow, broken edges, and weak page/background contrast.
+# Keep these synthetic cases independent of private daily-report photos.
 quality_base, expected = synthetic_page(0)
 base_edge = edge_continuity_score(quality_base, expected)
 base_brightness, base_contrast, base_uniformity = illumination_scores(quality_base, expected)
