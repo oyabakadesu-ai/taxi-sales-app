@@ -10,6 +10,7 @@ import org.opencv.core.Mat;
 import org.opencv.core.MatOfPoint;
 import org.opencv.core.MatOfPoint2f;
 import org.opencv.core.MatOfInt;
+import org.opencv.core.MatOfDouble;
 import org.opencv.core.Point;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
@@ -99,7 +100,7 @@ final class OpenCvPageRectifier {
           Core.BORDER_REPLICATE);
       Bitmap result=Bitmap.createBitmap(outW,outH,Bitmap.Config.ARGB_8888);
       Utils.matToBitmap(warped,result);
-      Mat correctedGray=new Mat(),mean=new Mat(),stddev=new Mat();
+      Mat correctedGray=new Mat(); MatOfDouble mean=new MatOfDouble(),stddev=new MatOfDouble();
       double meanBrightness,contrast,illuminationUniformity;
       try{
         Imgproc.cvtColor(warped,correctedGray,Imgproc.COLOR_RGBA2GRAY);
