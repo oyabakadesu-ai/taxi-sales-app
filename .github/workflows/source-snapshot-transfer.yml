@@ -1,0 +1,68 @@
+name: Source snapshot transfer
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch, tag, or commit to package
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  source-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out requested source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+
+      - name: Package exact source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          STAGE="$RUNNER_TEMP/tsubame-source-snapshot"
+          mkdir -p "$STAGE"
+          FILES=(
+            "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java"
+            "android/app/src/main/AndroidManifest.xml"
+            "android/app/src/main/res/xml/network_security_config.xml"
+            ".github/workflows/android-apk.yml"
+            "scripts/test_cloud_backup_contract.js"
+            "scripts/test_phone_migration_backup.js"
+          )
+          MANIFEST="$STAGE/source-manifest.txt"
+          {
+            printf 'commit=%s\n' "$SOURCE_COMMIT"
+            printf 'file_count=%s\n' "${#FILES[@]}"
+            for path in "${FILES[@]}"; do
+              test -f "$path"
+              blob="$(git hash-object "$path")"
+              printf '%s  %s\n' "$blob" "$path"
+              mkdir -p "$STAGE/$(dirname "$path")"
+              cp -- "$path" "$STAGE/$path"
+              test "$(git hash-object "$STAGE/$path")" = "$blob"
+            done
+          } > "$MANIFEST"
+          test "$(find "$STAGE" -type f | wc -l)" -eq 7
+          mkdir -p source-artifact
+          (
+            cd "$STAGE"
+            zip -X -q -r "$GITHUB_WORKSPACE/source-artifact/tsubame-source-snapshot.zip" .
+          )
+          test -s source-artifact/tsubame-source-snapshot.zip
+          sha256sum source-artifact/tsubame-source-snapshot.zip
+
+      - name: Upload source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsubame-source-snapshot-${{ github.run_id }}
+          path: source-artifact/tsubame-source-snapshot.zip
+          if-no-files-found: error
+          retention-days: 7
