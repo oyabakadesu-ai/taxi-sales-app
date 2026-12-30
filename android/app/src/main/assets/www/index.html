@@ -1443,24 +1443,30 @@ function resolveReportBatchComposition(results){
  return {byType,oneEach,salesDate,detailDate,datesMatch,valid:oneEach&&datesMatch};
 }
 function renderReportBatchImageComparisons(results){
- (window.reportBatchPreviewUrls||[]).forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});
+ document.querySelectorAll('.report-batch-image-comparison').forEach(el=>{el.innerHTML='';});
+ window.reportBatchPreviewUrls?.forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});
  window.reportBatchPreviewUrls=[];
  results.forEach((item,index)=>{
   const host=document.getElementById('reportBatchImageComparison'+index);if(!host)return;
   const original=item.file||null,analysis=item.analysisFile||original,evidence=item.pageEvidence||{};
   const corners=Array.isArray(evidence.corners)?evidence.corners:[];
-  const confidence=Number(evidence.confidence);
-  const reason=evidence.reason||evidence.validationReason||'';
+  const qualityScore=Number(evidence.qualityScore??evidence.confidence);
+  const rectangularity=Number(evidence.rectangularity);
+  const reason=item.pageReason||evidence.reason||evidence.validationReason||'';
   const cornerText=corners.length===4?corners.map((p,i)=>(['左上','右上','右下','左下'][i])+' '+(Number(p.x)*100).toFixed(1)+'% / '+(Number(p.y)*100).toFixed(1)+'%').join('・'):'四隅の座標は取得できませんでした';
-  const state=item.pageStatus==='rectified'?'補正済み':item.pageStatus==='not_confident'?'検出保留':item.pageStatus==='failed'?'補正エラー':'補正なし';
-  host.innerHTML='<details style="margin-top:10px"><summary>補正前・補正後を画像で比較</summary><div><b>用紙検出：'+escapeHtml(state)+'</b><div>検出スコア：'+(Number.isFinite(confidence)?(confidence*100).toFixed(1)+'%（内部判定値）':'算出できません')+'</div><div>'+escapeHtml(cornerText)+'</div>'+(reason?'<div class="muted">理由：'+escapeHtml(reason)+'</div>':'')+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:8px"><div><b>補正前（元写真）</b><div id="reportBatchOriginalImage'+index+'"></div></div><div><b>補正後（OCR使用画像）</b><div id="reportBatchCorrectedImage'+index+'"></div></div></div></div></details>';
-  if(original){const url=URL.createObjectURL(original);window.reportBatchPreviewUrls.push(url);const box=document.getElementById('reportBatchOriginalImage'+index);if(box){const img=document.createElement('img');img.src=url;img.alt='補正前の元写真';img.style.cssText='display:block;width:100%;height:auto;border:1px solid #9aa8b5;border-radius:6px';box.appendChild(img);
-   if(corners.length===4&&corners.every(p=>Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)))){
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 1 1');svg.setAttribute('preserveAspectRatio','none');svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-    const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');polygon.setAttribute('points',corners.map(p=>Number(p.x)+','+Number(p.y)).join(' '));polygon.setAttribute('fill','rgba(20,150,90,.12)');polygon.setAttribute('stroke','#15965a');polygon.setAttribute('stroke-width','.006');svg.appendChild(polygon);box.appendChild(svg);
-   }
-  }}
-  if(analysis){const url=URL.createObjectURL(analysis);window.reportBatchPreviewUrls.push(url);const box=document.getElementById('reportBatchCorrectedImage'+index);if(box){const img=document.createElement('img');img.src=url;img.alt='OCRに使用する補正後画像';img.style.cssText='width:100%;height:auto;border:1px solid #9aa8b5;border-radius:6px';box.appendChild(img);}}
+  const state=item.pageStatus==='confirmed'?'補正済み':item.pageStatus==='unconfirmed'?'検出保留':item.pageStatus==='failed'?'補正エラー':'補正未実行';
+  host.innerHTML='<details style="margin-top:10px"><summary>補正前・補正後を画像で比較</summary><div><b>用紙検出：'+escapeHtml(state)+'</b><div>検出品質スコア：'+(Number.isFinite(qualityScore)?(qualityScore*100).toFixed(1)+'/100（形状・面積の目安。確率ではありません）':'算出できません')+'</div><div>四角形の整い度：'+(Number.isFinite(rectangularity)?(rectangularity*100).toFixed(1)+'/100':'算出できません')+'</div><div>'+escapeHtml(cornerText)+'</div>'+(reason?'<div class="muted">理由：'+escapeHtml(reason)+'</div>':'')+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:8px"><div><b>補正前（元写真）</b><div id="reportBatchOriginalImage'+index+'"></div></div><div><b>補正後（OCR使用画像）</b><div id="reportBatchCorrectedImage'+index+'"></div></div></div></div></details>';
+  if(original){const url=URL.createObjectURL(original);window.reportBatchPreviewUrls.push(url);const img=document.createElement('img');img.src=url;img.className='original-photo';img.alt='補正前の元写真';document.getElementById('reportBatchOriginalImage'+index)?.appendChild(img);}
+  if(analysis){const url=URL.createObjectURL(analysis);window.reportBatchPreviewUrls.push(url);const img=document.createElement('img');img.src=url;img.className='original-photo';img.alt='OCRに使用する解析画像';document.getElementById('reportBatchCorrectedImage'+index)?.appendChild(img);}
+  if(corners.length===4&&original){
+   const overlay=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   overlay.setAttribute('viewBox','0 0 1000 1000');overlay.setAttribute('preserveAspectRatio','none');
+   const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+   polygon.setAttribute('points',corners.map(p=>(Number(p.x)*1000)+','+(Number(p.y)*1000)).join(' '));
+   polygon.setAttribute('fill','none');polygon.setAttribute('stroke','#17a36b');polygon.setAttribute('stroke-width','5');
+   overlay.appendChild(polygon);
+   document.getElementById('reportBatchOriginalImage'+index)?.appendChild(overlay);
+  }
  });
 }
 async function classifyReportBatchFiles(){
