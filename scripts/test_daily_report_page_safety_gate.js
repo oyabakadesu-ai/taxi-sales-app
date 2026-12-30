@@ -37,12 +37,18 @@ assert.ok(analyze.includes('const pageCoordinatesAllowed=canUseReportPageCoordin
 assert.ok(analyze.includes('pageCoordinatesAllowed?buildDetailRowsFromGeometry'));
 assert.ok(analyze.includes('pageCoordinatesAllowed?buildHandwrittenRowsFromGeometry'));
 assert.ok(analyze.includes('page_geometry_unconfirmed'));
+assert.ok(analyze.includes('const dateConfirmed=!!fullPageDate&&!!headerDate&&fullPageDate===headerDate'));
 const crops=extract('async function readHandwrittenRowsByCrop(item,fullPageOcrData)');
 assert.ok(crops.includes('if(!canUseReportPageCoordinates(item?.pageStatus))return [];'));
 const sales=extract('async function readBatchSalesCoordinateFields(item)');
 assert.ok(sales.includes("if(!canUseReportPageCoordinates(item?.pageStatus))return {status:'page_unconfirmed',values:{}};"));
 const confirm=extract('function confirmReportBatchResult()');
 assert.ok(confirm.includes('原本写真と全文OCRを照合'));
+const combinedConfirm=extract('function confirmReportBatchCombinedResult()');
+assert.ok(combinedConfirm.includes('3枚それぞれの原本と全文OCRを照合'));
+assert.ok(combinedConfirm.includes('pageReviewConfirmed=true'));
+const ready=extract('function validateReportBatchReady()');
+assert.ok(ready.includes('doc.pageReviewConfirmed!==true'));
 assert.ok(java.includes('static Point[] orderCorners'));
 assert.ok(java.includes('Math.atan2'));
 assert.ok(java.includes('isConvexCyclic'));
