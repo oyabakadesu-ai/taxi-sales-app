@@ -2566,7 +2566,7 @@ function hasEnoughSalesOcrCoverage(hasDate,start,end,confidence,hits){
  return !!hasDate && !!start && !!end && Number(hits)>=3;
 }
 async function readReportPhoto(){
- currentOcrPageStatus='not_applicable';currentOcrPageReason='';
+ if(activeReportBatchIndex===null){currentOcrPageStatus='not_applicable';currentOcrPageReason='';}
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
  // OCR中は対応ブラウザで画面スリープを防ぎ、完了時に解除する。
@@ -2700,7 +2700,7 @@ async function readReportPhoto(){
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // ML Kitで座標領域を読み取り、複数の数字が混在する領域は採用しない。
   let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
-  if(type==='detail'){
+  if(type==='detail'&&canUseReportPageCoordinates(currentOcrPageStatus)){
    try{
     status.textContent='明細右上の日付を確認しています…';
     currentOcrDetailDate=await readDetailHeaderDate(worker,reportPhotoUrl);
@@ -2708,7 +2708,7 @@ async function readReportPhoto(){
    // 行ごとの追加OCR（最大25行×複数回）は処理時間が長く、列ずれの原因にもなるため実行しない。
    // 1回のページOCRで取得した文字位置を、後段の固定X座標・可変Y行グリッドで解析する。
    currentOcrDetailTimes=[];
-  }
+  }else if(type==='detail'){currentOcrDetailDate='';currentOcrDetailTimes=[];}
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
   currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
@@ -2721,7 +2721,7 @@ async function readReportPhoto(){
     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
     return ranked.length&&ranked[0][1]>=2&&ranked[0][1]>valid.length/2?ranked[0][0]:null;
    };
-   const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),x.data));
+   const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),canUseReportPageCoordinates(currentOcrPageStatus)?x.data:null));
    const totalConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
    const salesConsensus=getConsensus(summaries.map(x=>x.sales));
    const operatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
@@ -2760,7 +2760,7 @@ async function readReportPhoto(){
   // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
   const coordinateConflictFields=[];
   const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','uncollected_revenue','cash_revenue','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
-  if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
+  if(type==='sales'&&canUseReportPageCoordinates(currentOcrPageStatus)&&window.TSUBAME_OCR_COORDINATE_MAP&&typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
    // Gallery photos may have a different aspect ratio. Normalize a dedicated OCR canvas
