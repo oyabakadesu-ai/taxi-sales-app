@@ -60,7 +60,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
   const analyzeEnd = html.indexOf('\nfunction updateParsedField(', analyzeStart + 1);
   assert(analyzeStart >= 0 && analyzeEnd > analyzeStart, 'analyzeDocumentText must remain');
   const analyze = html.slice(analyzeStart, analyzeEnd);
-  assert(analyze.includes("const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;"),
+  assert(analyze.includes("const hasHandwrittenGeometry=pageCoordinatesAllowed&&type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;"),
     'handwritten backside geometry must count as readable input');
   assert(analyze.includes('&&!hasHandwrittenGeometry&&type!==\'sales\''),
     'empty OCR text must not block handwritten geometry-only review');
