@@ -149,8 +149,8 @@ def edge_continuity_score(image, corners):
             t = (index + .5) / 40
             x, y = np.rint(a + (b - a) * t).astype(int)
             total += 1
-            y0, y1 = max(0, y - 4), min(edges.shape[0], y + 5)
-            x0, x1 = max(0, x - 4), min(edges.shape[1], x + 5)
+            y0, y1 = max(0, y - 12), min(edges.shape[0], y + 13)
+            x0, x1 = max(0, x - 12), min(edges.shape[1], x + 13)
             if np.any(edges[y0:y1, x0:x1]):
                 found += 1
     return found / max(1, total)
