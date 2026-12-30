@@ -56,5 +56,5 @@ assert.match(java,/Imgproc\.approxPolyDP/);
 assert.match(java,/Imgproc\.getPerspectiveTransform/);
 assert.match(java,/Imgproc\.warpPerspective/);
 assert.ok(java.includes('area<imageArea*.16'),'low-confidence/small page candidates must be rejected');
-assert.match(java,/evidence\.put\("confidence",Math\.min\(1d,rectangularity\(best\)\)\)/,'reported confidence must be a normalized page-shape score');
+assert.match(java,/evidence\.put\("confidence",qualityScore\)/,'reported confidence must match the combined normalized page-quality score');
 console.log('Daily report page quadrilateral validation, perspective rectification wiring, and safe fallback tests passed');
