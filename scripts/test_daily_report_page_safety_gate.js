@@ -14,7 +14,7 @@ function extract(signature){
  for(let i=bodyStart;i<html.length;i++){
   const ch=html[i];
   if(quote){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch===quote)quote=null;continue;}
-  if(ch==='"'||ch==="'"||ch==='\\x60'){quote=ch;continue;}
+  if(ch==='"'||ch==="'"||ch===String.fromCharCode(96)){quote=ch;continue;}
   if(ch==='{')depth++;else if(ch==='}'&&--depth===0)return html.slice(start,i+1);
  }
  throw new Error('unterminated '+signature);
@@ -26,31 +26,31 @@ assert.equal(context.canUse('not_applicable'),true,'legacy single-photo OCR path
 assert.equal(context.canUse('unconfirmed'),false);
 assert.equal(context.canUse('failed'),false);
 const classify=extract('function classifyReportBatchFiles()');
-assert.match(classify,/canUseReportPageCoordinates\\(pageStatus\\).*?buildHandwrittenRowsFromGeometry/s);
-assert.match(classify,/pageStatus,pageReason,pageEvidence/);
+assert.ok(classify.includes('canUseReportPageCoordinates(pageStatus)&&geometryData'));
+assert.ok(classify.includes('pageStatus,pageReason,pageEvidence'));
 const combined=extract('async function openReportBatchCombinedReview()');
-assert.match(combined,/if\\(type==='sales'&&pageCoordinatesAllowed\\)/);
-assert.match(combined,/if\\(type==='handwritten'&&pageCoordinatesAllowed\\)/);
-assert.match(combined,/currentOcrGeometryData=pageCoordinatesAllowed&&item\\.geometry/);
+assert.ok(combined.includes("if(type==='sales'&&pageCoordinatesAllowed)"));
+assert.ok(combined.includes("if(type==='handwritten'&&pageCoordinatesAllowed)"));
+assert.ok(combined.includes('currentOcrGeometryData=pageCoordinatesAllowed&&item.geometry?.data'));
 const analyze=extract('function analyzeDocumentText(options={})');
-assert.match(analyze,/const pageCoordinatesAllowed=canUseReportPageCoordinates/);
-assert.match(analyze,/pageCoordinatesAllowed\\?buildDetailRowsFromGeometry/);
-assert.match(analyze,/pageCoordinatesAllowed\\?buildHandwrittenRowsFromGeometry/);
-assert.match(analyze,/page_geometry_unconfirmed/);
+assert.ok(analyze.includes('const pageCoordinatesAllowed=canUseReportPageCoordinates'));
+assert.ok(analyze.includes('pageCoordinatesAllowed?buildDetailRowsFromGeometry'));
+assert.ok(analyze.includes('pageCoordinatesAllowed?buildHandwrittenRowsFromGeometry'));
+assert.ok(analyze.includes('page_geometry_unconfirmed'));
 const crops=extract('async function readHandwrittenRowsByCrop(item,fullPageOcrData)');
-assert.match(crops,/canUseReportPageCoordinates\\(item\\?\\.pageStatus\\)/);
+assert.ok(crops.includes('if(!canUseReportPageCoordinates(item?.pageStatus))return [];'));
 const sales=extract('async function readBatchSalesCoordinateFields(item)');
-assert.match(sales,/canUseReportPageCoordinates\\(item\\?\\.pageStatus\\)/);
+assert.ok(sales.includes("if(!canUseReportPageCoordinates(item?.pageStatus))return {status:'page_unconfirmed',values:{}};"));
 const confirm=extract('function confirmReportBatchResult()');
-assert.match(confirm,/原本写真と全文OCRを照合/);
-assert.match(java,/static Point\\[\\] orderCorners/);
-assert.match(java,/Math\\.atan2/);
-assert.match(java,/isConvexCyclic/);
-assert.match(java,/evidence\\.put\\("qualityScore"/);
-assert.match(bridge,/payload\\.put\\("status","confirmed"/);
-assert.match(bridge,/payload\\.put\\("status","unconfirmed"/);
-assert.match(bridge,/payload\\.put\\("status","failed"/);
-assert.match(bridge,/payload\\.put\\("qualityScore"/);
-assert.match(workflow,/test_daily_report_page_safety_gate\\.js/);
-assert.match(workflow,/connectedDebugAndroidTest/);
+assert.ok(confirm.includes('原本写真と全文OCRを照合'));
+assert.ok(java.includes('static Point[] orderCorners'));
+assert.ok(java.includes('Math.atan2'));
+assert.ok(java.includes('isConvexCyclic'));
+assert.ok(java.includes('evidence.put("qualityScore"'));
+assert.ok(bridge.includes('payload.put("status","confirmed"'));
+assert.ok(bridge.includes('payload.put("status","unconfirmed"'));
+assert.ok(bridge.includes('payload.put("status","failed"'));
+assert.ok(bridge.includes('payload.put("qualityScore"'));
+assert.ok(workflow.includes('test_daily_report_page_safety_gate.js'));
+assert.ok(workflow.includes('connectedDebugAndroidTest'));
 console.log('Daily report page-state safety gates and canonical bridge contract passed');
