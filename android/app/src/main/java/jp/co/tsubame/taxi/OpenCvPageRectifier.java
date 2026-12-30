@@ -100,12 +100,13 @@ final class OpenCvPageRectifier {
       Bitmap result=Bitmap.createBitmap(outW,outH,Bitmap.Config.ARGB_8888);
       Utils.matToBitmap(warped,result);
       Mat correctedGray=new Mat(),mean=new Mat(),stddev=new Mat();
-      double meanBrightness,contrast;
+      double meanBrightness,contrast,illuminationUniformity;
       try{
         Imgproc.cvtColor(warped,correctedGray,Imgproc.COLOR_RGBA2GRAY);
         Core.meanStdDev(correctedGray,mean,stddev);
         meanBrightness=mean.get(0,0)[0];
         contrast=stddev.get(0,0)[0];
+        illuminationUniformity=illuminationUniformity(correctedGray);
       }finally{correctedGray.release();mean.release();stddev.release();}
       double shapeScore=Math.min(1d,rectangularity(best));
       double areaRatio=Math.min(1d,(Math.abs(bestScore)/imageArea)/.45d);
