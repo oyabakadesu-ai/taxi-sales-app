@@ -1915,7 +1915,15 @@ function confirmReportBatchCombinedResult(){
    alert('3種類すべての解析が必要です。');return;
   }
  }
- for(let i=0;i<results.length;i++){results[i].confirmed=true;updateReportBatchReviewState(i,'3枚まとめて確認済み（未保存）');}
+ const needsManualPageReview=results.some(item=>!canUseReportPageCoordinates(item.pageStatus));
+ if(needsManualPageReview&&!confirm('用紙補正が未確認の写真があります。位置に依存する読み取りは保留されています。3枚それぞれの原本と全文OCRを照合し、不明な項目を手入力したことを確認しましたか？'))return;
+ for(let i=0;i<results.length;i++){
+  parsed[i].pageStatus=results[i].pageStatus||'unconfirmed';
+  parsed[i].pageReason=results[i].pageReason||'';
+  parsed[i].pageReviewConfirmed=true;
+  results[i].confirmed=true;
+  updateReportBatchReviewState(i,'3枚まとめて確認済み（未保存）');
+ }
  validateReportBatchReady();
  const status=document.getElementById('reportBatchValidationStatus');
  if(status)status.textContent=window.reportBatchValidation.message;
@@ -1942,6 +1950,7 @@ function validateReportBatchReady(){
  else{
   const sales=parsed.find(x=>x&&x.type==='sales'),detail=parsed.find(x=>x&&x.type==='detail'),hand=parsed.find(x=>x&&x.type==='handwritten');
   if(!sales||!detail||!hand)message='営業日報・表面、印字裏面、手書き裏面を各1枚ずつ選んでください。';
+  else if([sales,detail,hand].some(doc=>!canUseReportPageCoordinates(doc.pageStatus)&&doc.pageReviewConfirmed!==true))message='用紙補正が未確認の帳票があります。原本と全文OCRを照合し、各帳票の確認操作を行ってください。';
   else if(!/^20\d{2}-\d{2}-\d{2}$/.test(String(sales.date||''))||!/^20\d{2}-\d{2}-\d{2}$/.test(String(detail.date||'')))message='表面または印字裏面の日付が未確認です。日付を入力してください。';
   else if(sales.date!==detail.date)message='表面と印字裏面の日付が一致しません。原本を確認してください。';
   else if(!window.TSUBAME_DOCUMENT_PAIRING||typeof window.TSUBAME_DOCUMENT_PAIRING.reconcile!=='function')message='金額照合機能を読み込めません。保存を保留しました。';
@@ -3732,8 +3741,9 @@ function analyzeDocumentText(options={}){
  }else if(type==='detail'){
   const fullPageDate=extractDocDate(t);
   const headerDate=pageCoordinatesAllowed&&currentOcrDetailDate&&/^20\d{2}-\d{2}-\d{2}$/.test(currentOcrDetailDate)?currentOcrDetailDate:'';
-  parsed.date=fullPageDate||headerDate||'';
-  parsed.dateWarning=fullPageDate&&headerDate&&fullPageDate!==headerDate?'日付欄の読み取りが一致しません。印字日付 '+fullPageDate+' を採用しました。原本を確認してください。':'';
+  const dateConfirmed=!!fullPageDate&&!!headerDate&&fullPageDate===headerDate;
+  parsed.date=dateConfirmed?fullPageDate:'';
+  parsed.dateWarning=fullPageDate&&headerDate&&fullPageDate!==headerDate?'ページ全体と右上欄の日付が一致しません。日付を原本で確認してください。':(!dateConfirmed?'ページ全体と右上欄の日付を両方確認できていません。日付は未確定です。':'');
   if(parsed.date)document.getElementById('documentDate').value=parsed.date;else document.getElementById('documentDate').value='';
   const geometry=pageCoordinatesAllowed?buildDetailRowsFromGeometry(ocrCandidateResults):null;
   const fixedFallback=pageCoordinatesAllowed?currentOcrDetailTimes.filter(x=>x.boardTime||x.alightTime).map(x=>({
@@ -3762,7 +3772,6 @@ function analyzeDocumentText(options={}){
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
   parsed.handwrittenRows=pageCoordinatesAllowed?buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults):[];
   const rowMap=new Map(parsed.handwrittenRows.map(x=>[Number(x.rowNo),x]));
-  // Full-page OCR text candidates remain visible, but are not treated as verified geometry.
   lines.forEach((line,index)=>{
    const normalized=normalizeOcrDigits(line).normalize('NFKC');
    const m=normalized.match(/^\s*[|｜]?\s*(?:[①-㉟]\s*)?([1-9]|[12]\d|3[0-5])(?:[\])）.．、:：\s]+)/);
