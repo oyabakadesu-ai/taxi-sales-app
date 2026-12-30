@@ -113,8 +113,8 @@ final class OpenCvPageRectifier {
       double brightnessScore=brightnessScore(meanBrightness);
       double contrastScore=contrastScore(contrast);
       double qualityScore=Math.max(0d,Math.min(1d,
-          shapeScore*.40d+areaRatio*.15d+edgeContinuity*.25d+
-          brightnessScore*.10d+contrastScore*.10d));
+          shapeScore*.35d+areaRatio*.10d+edgeContinuity*.25d+
+          brightnessScore*.10d+contrastScore*.10d+illuminationUniformity*.10d));
       JSONObject evidence=new JSONObject();
       evidence.put("status","confirmed");
       evidence.put("qualityScore",qualityScore);
@@ -124,6 +124,7 @@ final class OpenCvPageRectifier {
       evidence.put("contrast",contrast);
       evidence.put("brightnessScore",brightnessScore);
       evidence.put("contrastScore",contrastScore);
+      evidence.put("illuminationUniformity",illuminationUniformity);
       evidence.put("confidence",qualityScore);
       evidence.put("sourceWidth",gray.cols());evidence.put("sourceHeight",gray.rows());
       evidence.put("outputWidth",outW);evidence.put("outputHeight",outH);
@@ -224,6 +225,20 @@ final class OpenCvPageRectifier {
   static double brightnessScore(double mean){
     if(Double.isNaN(mean)||Double.isInfinite(mean))return 0d;
     return Math.max(0d,Math.min(1d,1d-Math.abs(mean-180d)/180d));
+  }
+  static double illuminationUniformity(Mat gray){
+    if(gray==null||gray.empty())return 0d;
+    double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY;
+    int rows=gray.rows(),cols=gray.cols();
+    for(int row=0;row<4;row++)for(int col=0;col<4;col++){
+      int y0=row*rows/4,y1=Math.max(y0+1,(row+1)*rows/4);
+      int x0=col*cols/4,x1=Math.max(x0+1,(col+1)*cols/4);
+      Mat tile=gray.submat(y0,Math.min(rows,y1),x0,Math.min(cols,x1));
+      double value;
+      try{value=Core.mean(tile).val[0];}finally{tile.release();}
+      min=Math.min(min,value);max=Math.max(max,value);
+    }
+    return Math.max(0d,Math.min(1d,1d-(max-min)/100d));
   }
   static double contrastScore(double deviation){
     if(Double.isNaN(deviation)||Double.isInfinite(deviation))return 0d;
