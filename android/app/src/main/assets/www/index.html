@@ -1092,6 +1092,7 @@ function clearReportPhotoSelection(){
 function clearReportFilesSelection(){
  const input=document.getElementById('reportFiles');if(input)input.value='';
  clearStoredReportBatchSelection();
+ activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
  renderReportFilesPreview();
  const status=document.getElementById('rawFileSaveStatus');if(status)status.textContent='選択ファイルをクリアしました。保存済みファイルは削除されません。';
 }
@@ -1928,7 +1929,10 @@ function confirmReportBatchCombinedResult(){
  const status=document.getElementById('reportBatchValidationStatus');
  if(status)status.textContent=window.reportBatchValidation.message;
 }
-function closeReportBatchCombinedReview(){document.getElementById('reportBatchCombinedReview')?.classList.add('hidden')}
+function closeReportBatchCombinedReview(){
+ document.getElementById('reportBatchCombinedReview')?.classList.add('hidden');
+ activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
+}
 
 let batchReviewActive=false,activeReportBatchIndex=null;
 function invalidateReportBatchResult(index){
@@ -2128,6 +2132,7 @@ async function saveReviewedReportBatch(){
     if(learned.saved>0)learningNote=' 修正例'+learned.saved+'件を端末内の学習メモリに保存しました。';
    }catch(error){console.warn('Daily report local learning was skipped',error);}
   }
+  activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
   if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。'+learningNote;
   if(button)button.textContent='保存済み';
   button?.setAttribute('disabled','disabled');
@@ -2138,7 +2143,10 @@ async function saveReviewedReportBatch(){
   if(button)button.disabled=false;
  }
 }
-function closeReportBatchReview(){batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden')}
+function closeReportBatchReview(){
+ batchReviewActive=false;activeReportBatchIndex=null;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
+ document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
+}
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
  input.dataset.previewBound='1';
