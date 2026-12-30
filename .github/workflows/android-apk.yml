@@ -95,14 +95,11 @@ jobs:
         run: node scripts/test_daily_report_page_safety_gate.js
       - name: Test daily report date consensus and photo selection order
         run: node scripts/test_daily_report_batch_date_consensus.js
-      - name: Run OpenCV synthetic page rectification on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          script: gradle -p android connectedDebugAndroidTest
+      - name: Test OpenCV synthetic page rectification without building an APK
+        run: |
+          python3 -m pip install --disable-pip-version-check opencv-python-headless numpy
+          python3 scripts/test_daily_report_opencv_synthetic.py
+          gradle -p android testDebugUnitTest
       - name: Validate strict event venue evidence
         env:
           NODE_PATH: ${{ runner.temp }}/jsdom/node_modules
