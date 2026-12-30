@@ -27,8 +27,8 @@ public class OpenCvPageRectifierGeometryTest {
   }
 
   @Test public void duplicateAndCrossedCornersAreRejected() {
-    Point a=new Point(100,100),b=new Point(900,120),c=new Point(850,1300),d=new Point(150,1280);
-    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,b,c,a}));
-    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,c,b,d}));
+    Point a=new Point(100,100),b=new Point(900,120),inside=new Point(500,600),d=new Point(150,1280);
+    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,b,inside,d}));
+    assertNull(OpenCvPageRectifier.orderCorners(new Point[]{a,b,d,a}));
   }
 }
