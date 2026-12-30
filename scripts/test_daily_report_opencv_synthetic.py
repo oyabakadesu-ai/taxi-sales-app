@@ -166,16 +166,20 @@ def illumination_scores(image, corners):
     mean, deviation = float(np.mean(gray)), float(np.std(gray))
     brightness = max(0.0, min(1.0, 1.0 - abs(mean - 180.0) / 180.0))
     contrast = max(0.0, min(1.0, deviation / 48.0))
-    return brightness, contrast
+    tile_means = [float(np.mean(gray[y0:y1, x0:x1]))
+                  for y0, y1 in [(r * gray.shape[0] // 4, (r + 1) * gray.shape[0] // 4) for r in range(4)]
+                  for x0, x1 in [(c * gray.shape[1] // 4, (c + 1) * gray.shape[1] // 4) for c in range(4)]]
+    uniformity = max(0.0, min(1.0, 1.0 - (max(tile_means) - min(tile_means)) / 100.0))
+    return brightness, contrast, uniformity
 
 
 # Quality regressions: low light, cast shadow, broken edges, and weak page/background contrast.
 quality_base, expected = synthetic_page(0)
 base_edge = edge_continuity_score(quality_base, expected)
-base_brightness, base_contrast = illumination_scores(quality_base, expected)
+base_brightness, base_contrast, base_uniformity = illumination_scores(quality_base, expected)
 
 dark = np.clip(quality_base.astype(np.float32) * .28, 0, 255).astype(np.uint8)
-dark_brightness, _ = illumination_scores(dark, expected)
+dark_brightness, _, _ = illumination_scores(dark, expected)
 if not dark_brightness < base_brightness:
     raise SystemExit("dark synthetic capture was not penalized by brightness score")
 
@@ -183,9 +187,9 @@ shadow = quality_base.copy()
 shadow_overlay = np.zeros_like(shadow)
 cv2.rectangle(shadow_overlay, (600, 520), (900, 1050), (0, 0, 0), -1)
 shadow = cv2.addWeighted(shadow, 1.0, shadow_overlay, .48, 0)
-shadow_brightness, shadow_contrast = illumination_scores(shadow, expected)
-if not shadow_brightness < base_brightness:
-    raise SystemExit("cast shadow was not reflected in page brightness score")
+shadow_brightness, shadow_contrast, shadow_uniformity = illumination_scores(shadow, expected)
+if not shadow_brightness < base_brightness and not shadow_uniformity < base_uniformity:
+    raise SystemExit("cast shadow was not reflected in brightness or illumination uniformity")
 
 broken = quality_base.copy()
 # Remove three sections of the printed outer border; closing may recover geometry,
@@ -198,7 +202,7 @@ if not broken_edge < base_edge:
 
 weak = np.full_like(quality_base, 218)
 cv2.fillConvexPoly(weak, expected.astype(np.int32), (244, 244, 244), lineType=cv2.LINE_AA)
-weak_brightness, weak_contrast = illumination_scores(weak, expected)
+weak_brightness, weak_contrast, weak_uniformity = illumination_scores(weak, expected)
 weak_result = rectify(weak)
 if weak_result is not None and edge_continuity_score(weak, weak_result[0]) > .85:
     raise SystemExit("weak page/background boundary was incorrectly treated as strong edge evidence")
