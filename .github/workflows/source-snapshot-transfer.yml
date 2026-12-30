@@ -1,6 +1,10 @@
 name: Source snapshot transfer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/source-snapshot-transfer.yml"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -22,47 +26,38 @@ jobs:
           ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
 
-      - name: Package exact source files
+      - name: Package complete tracked repository
         shell: bash
         run: |
           set -euo pipefail
           SOURCE_COMMIT="$(git rev-parse HEAD)"
           STAGE="$RUNNER_TEMP/tsubame-source-snapshot"
           mkdir -p "$STAGE"
-          FILES=(
-            "android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java"
-            "android/app/src/main/AndroidManifest.xml"
-            "android/app/src/main/res/xml/network_security_config.xml"
-            ".github/workflows/android-apk.yml"
-            "scripts/test_cloud_backup_contract.js"
-            "scripts/test_phone_migration_backup.js"
-          )
+          git archive --format=tar HEAD | tar -xf - -C "$STAGE"
           MANIFEST="$STAGE/source-manifest.txt"
           {
             printf 'commit=%s\n' "$SOURCE_COMMIT"
-            printf 'file_count=%s\n' "${#FILES[@]}"
-            for path in "${FILES[@]}"; do
-              test -f "$path"
-              blob="$(git hash-object "$path")"
+            printf 'file_count=%s\n' "$(git ls-tree -r --name-only HEAD | wc -l)"
+            while IFS= read -r path; do
+              blob="$(git rev-parse "HEAD:$path")"
               printf '%s  %s\n' "$blob" "$path"
-              mkdir -p "$STAGE/$(dirname "$path")"
-              cp -- "$path" "$STAGE/$path"
+              test -f "$STAGE/$path"
               test "$(git hash-object "$STAGE/$path")" = "$blob"
-            done
+            done < <(git ls-tree -r --name-only HEAD)
           } > "$MANIFEST"
-          test "$(find "$STAGE" -type f | wc -l)" -eq 7
           mkdir -p source-artifact
           (
             cd "$STAGE"
-            zip -X -q -r "$GITHUB_WORKSPACE/source-artifact/tsubame-source-snapshot.zip" .
+            zip -X -q -r "$GITHUB_WORKSPACE/source-artifact/tsubame-full-source-snapshot.zip" .
           )
-          test -s source-artifact/tsubame-source-snapshot.zip
-          sha256sum source-artifact/tsubame-source-snapshot.zip
+          test -s source-artifact/tsubame-full-source-snapshot.zip
+          sha256sum source-artifact/tsubame-full-source-snapshot.zip
+          printf 'tracked_files=%s\n' "$(git ls-tree -r --name-only HEAD | wc -l)"
 
-      - name: Upload source snapshot
+      - name: Upload complete source snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: tsubame-source-snapshot-${{ github.run_id }}
-          path: source-artifact/tsubame-source-snapshot.zip
+          name: tsubame-full-source-snapshot-${{ github.run_id }}
+          path: source-artifact/tsubame-full-source-snapshot.zip
           if-no-files-found: error
           retention-days: 7
