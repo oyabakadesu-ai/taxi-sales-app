@@ -14,6 +14,7 @@ import org.opencv.core.Point;
 import org.opencv.core.Size;
 import org.opencv.imgproc.Imgproc;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Conservative on-device page quadrilateral detection and perspective rectification. */
@@ -66,7 +67,8 @@ final class OpenCvPageRectifier {
                 boolean convex;
                 try{convex=Imgproc.isContourConvex(polygon);}finally{polygon.release();}
                 if(!convex)continue;
-                Point[] ordered=order(points);
+                Point[] ordered=orderCorners(points);
+                if(ordered==null)continue;
                 if(!valid(ordered,gray.cols(),gray.rows()))continue;
                 double score=area*rectangularity(ordered);
                 if(score>bestScore){bestScore=score;best=ordered;}
@@ -96,7 +98,12 @@ final class OpenCvPageRectifier {
       Bitmap result=Bitmap.createBitmap(outW,outH,Bitmap.Config.ARGB_8888);
       Utils.matToBitmap(warped,result);
       JSONObject evidence=new JSONObject();
-      evidence.put("status","rectified");
+      evidence.put("status","confirmed");
+      double shapeScore=Math.min(1d,rectangularity(best));
+      double areaRatio=Math.min(1d,(bestScore/imageArea)/.45d);
+      double qualityScore=Math.max(0d,Math.min(1d,shapeScore*.75d+areaRatio*.25d));
+      evidence.put("qualityScore",qualityScore);
+      evidence.put("rectangularity",shapeScore);
       evidence.put("confidence",Math.min(1d,rectangularity(best)));
       evidence.put("sourceWidth",gray.cols());evidence.put("sourceHeight",gray.rows());
       evidence.put("outputWidth",outW);evidence.put("outputHeight",outH);
@@ -110,17 +117,59 @@ final class OpenCvPageRectifier {
     }
   }
 
-  private static Point[] order(Point[] input){
-    Point[] out=new Point[4];double[] sums=new double[4],diffs=new double[4];
-    for(int i=0;i<4;i++){sums[i]=input[i].x+input[i].y;diffs[i]=input[i].x-input[i].y;}
-    out[0]=input[indexOf(sums,true)];out[2]=input[indexOf(sums,false)];
-    out[1]=input[indexOf(diffs,false)];out[3]=input[indexOf(diffs,true)];
-    return out;
+  // Sort the four unique vertices around their centroid, then identify the short
+  // opposite edges as the page's top/bottom edges. This avoids duplicate extrema
+  // produced by x+y / x-y ordering near 45 degrees.
+  static Point[] orderCorners(Point[] input){
+    if(input==null||input.length!=4)return null;
+    Point[] sorted=input.clone();
+    double cx=0,cy=0;
+    for(Point p:sorted){if(p==null||!Double.isFinite(p.x)||!Double.isFinite(p.y))return null;cx+=p.x/4d;cy+=p.y/4d;}
+    for(int i=0;i<4;i++)for(int j=i+1;j<4;j++)if(distance(sorted[i],sorted[j])<1e-3)return null;
+    final double centerX=cx,centerY=cy;
+    Arrays.sort(sorted,(a,b)->Double.compare(
+        Math.atan2(a.y-centerY,a.x-centerX),Math.atan2(b.y-centerY,b.x-centerX)));
+    if(!isConvexCyclic(sorted))return null;
+    double e01=distance(sorted[0],sorted[1]),e12=distance(sorted[1],sorted[2]);
+    double e23=distance(sorted[2],sorted[3]),e30=distance(sorted[3],sorted[0]);
+    boolean pairAIsShort=(e01+e23)<=(e12+e30);
+    Point[] pairA=pairAIsShort
+        ?new Point[]{sorted[0],sorted[1]}:new Point[]{sorted[1],sorted[2]};
+    Point[] pairB=pairAIsShort
+        ?new Point[]{sorted[2],sorted[3]}:new Point[]{sorted[3],sorted[0]};
+    double midAY=(pairA[0].y+pairA[1].y)*.5;
+    double midBY=(pairB[0].y+pairB[1].y)*.5;
+    double edgeScale=Math.max(distance(pairA[0],pairA[1]),distance(pairB[0],pairB[1]));
+    if(Math.abs(midAY-midBY)<Math.max(1d,edgeScale*.005))return null;
+    Point[] top=midAY<midBY?pairA:pairB;
+    Point[] bottom=midAY<midBY?pairB:pairA;
+    if(Math.abs(top[0].x-top[1].x)<Math.max(1d,distance(top[0],top[1])*.02)
+        ||Math.abs(bottom[0].x-bottom[1].x)<Math.max(1d,distance(bottom[0],bottom[1])*.02))return null;
+    Point topLeft=top[0].x<top[1].x?top[0]:top[1];
+    Point topRight=top[0].x<top[1].x?top[1]:top[0];
+    Point bottomLeft=bottom[0].x<bottom[1].x?bottom[0]:bottom[1];
+    Point bottomRight=bottom[0].x<bottom[1].x?bottom[1]:bottom[0];
+    Point[] ordered={topLeft,topRight,bottomRight,bottomLeft};
+    return isConvexCyclic(ordered)?ordered:null;
+  }
+  private static boolean isConvexCyclic(Point[] p){
+    if(p==null||p.length!=4)return false;
+    for(int i=0;i<4;i++)for(int j=i+1;j<4;j++)if(distance(p[i],p[j])<1e-3)return false;
+    double sign=0;
+    for(int i=0;i<4;i++){
+      Point a=p[i],b=p[(i+1)%4],c=p[(i+2)%4];
+      double cross=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);
+      if(Math.abs(cross)<1e-3)return false;
+      if(sign==0)sign=Math.signum(cross);
+      else if(sign*cross<=0)return false;
+    }
+    return true;
   }
   private static int indexOf(double[] values,boolean min){
     int at=0;for(int i=1;i<values.length;i++)if(min?values[i]<values[at]:values[i]>values[at])at=i;return at;
   }
   private static boolean valid(Point[] p,int w,int h){
+    if(!isConvexCyclic(p))return false;
     double minEdge=Math.min(w,h)*.12;
     for(int i=0;i<4;i++){
       Point a=p[i],b=p[(i+1)%4];

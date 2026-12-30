@@ -1967,8 +1967,14 @@ public class MainActivity extends Activity {
           OpenCvPageRectifier.Result result=OpenCvPageRectifier.rectify(bitmap);
           org.json.JSONObject payload=new org.json.JSONObject();
           if(result==null) {
-            payload.put("status","not_confident");
-            payload.put("reason","用紙の四隅を十分な確度で検出できませんでした");
+            org.json.JSONObject evidence=new org.json.JSONObject();
+            evidence.put("status","unconfirmed");
+            evidence.put("reason","用紙の四隅を十分な品質で検出できませんでした");
+            evidence.put("qualityScore",0d);
+            payload.put("status","unconfirmed");
+            payload.put("reason","用紙の四隅を十分な品質で検出できませんでした");
+            payload.put("qualityScore",0d);
+            payload.put("evidence",evidence);
           } else {
             rectified=result.bitmap;
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
@@ -1976,14 +1982,30 @@ public class MainActivity extends Activity {
               throw new IOException("補正画像を書き出せませんでした");
             String encoded=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
             if(encoded.length()>12000000)throw new IOException("補正画像が大きすぎます");
-            payload.put("status","rectified");
+            double quality=result.evidence.optDouble("qualityScore",0d);
+            payload.put("status","confirmed");
+            payload.put("reason","");
+            payload.put("qualityScore",quality);
             payload.put("evidence",result.evidence);
             payload.put("imageBase64",encoded);
           }
           deliverAnalysis(callbackId,payload.toString(),"");
         } catch(Exception e) {
           android.util.Log.e("TsubameDocumentCV","用紙の遠近補正に失敗しました",e);
-          deliverAnalysis(callbackId,"","用紙の遠近補正に失敗しました: "+e.getClass().getSimpleName());
+          try {
+            org.json.JSONObject evidence=new org.json.JSONObject();
+            evidence.put("status","failed");
+            evidence.put("reason","用紙の遠近補正に失敗しました: "+e.getClass().getSimpleName());
+            evidence.put("qualityScore",0d);
+            org.json.JSONObject payload=new org.json.JSONObject();
+            payload.put("status","failed");
+            payload.put("reason","用紙の遠近補正に失敗しました: "+e.getClass().getSimpleName());
+            payload.put("qualityScore",0d);
+            payload.put("evidence",evidence);
+            deliverAnalysis(callbackId,payload.toString(),"");
+          } catch(Exception payloadError) {
+            deliverAnalysis(callbackId,"","用紙の遠近補正に失敗しました");
+          }
         } finally {
           if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
           if(rectified!=null&&!rectified.isRecycled())rectified.recycle();
