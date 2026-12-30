@@ -1,6 +1,10 @@
 name: Source snapshot transfer
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/source-snapshot-transfer.yml"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -19,7 +23,7 @@ jobs:
       - name: Check out requested source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
 
       - name: Package exact source files
