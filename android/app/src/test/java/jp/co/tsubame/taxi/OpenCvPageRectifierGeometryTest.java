@@ -38,6 +38,18 @@ public class OpenCvPageRectifierGeometryTest {
     assertEquals(0d,OpenCvPageRectifier.contrastScore(Double.NaN),0d);
   }
 
+  @Test public void illuminationUniformityPenalizesCastShadow() {
+    Mat even=new Mat(80,80,CvType.CV_8UC1,new Scalar(180));
+    Mat shadow=new Mat(80,80,CvType.CV_8UC1,new Scalar(180));
+    Mat darkHalf=shadow.submat(0,80,0,40);
+    darkHalf.setTo(new Scalar(65));darkHalf.release();
+    double evenScore=OpenCvPageRectifier.illuminationUniformity(even);
+    double shadowScore=OpenCvPageRectifier.illuminationUniformity(shadow);
+    even.release();shadow.release();
+    assertTrue("cast shadow should reduce illumination uniformity",evenScore>shadowScore);
+    assertEquals(1d,evenScore,0d);
+  }
+
   @Test public void edgeContinuityPenalizesBrokenPageBoundaries() {
     Mat complete=Mat.zeros(120,100,CvType.CV_8UC1);
     Mat broken=Mat.zeros(120,100,CvType.CV_8UC1);
