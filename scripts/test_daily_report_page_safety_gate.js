@@ -42,6 +42,11 @@ const crops=extract('async function readHandwrittenRowsByCrop(item,fullPageOcrDa
 assert.ok(crops.includes('if(!canUseReportPageCoordinates(item?.pageStatus))return [];'));
 const sales=extract('async function readBatchSalesCoordinateFields(item)');
 assert.ok(sales.includes("if(!canUseReportPageCoordinates(item?.pageStatus))return {status:'page_unconfirmed',values:{}};"));
+const reread=extract('async function readReportPhoto()');
+assert.ok(reread.includes('if(activeReportBatchIndex===null){currentOcrPageStatus=\'not_applicable\''));
+assert.ok(reread.includes('if(type===\'detail\'&&canUseReportPageCoordinates(currentOcrPageStatus))'));
+assert.ok(reread.includes('canUseReportPageCoordinates(currentOcrPageStatus)?x.data:null'));
+assert.ok(reread.includes('if(type===\'sales\'&&canUseReportPageCoordinates(currentOcrPageStatus)'));
 const confirm=extract('function confirmReportBatchResult()');
 assert.ok(confirm.includes('原本写真と全文OCRを照合'));
 const combinedConfirm=extract('function confirmReportBatchCombinedResult()');
