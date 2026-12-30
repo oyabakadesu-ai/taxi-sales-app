@@ -27,7 +27,7 @@ assert.equal(context.canUse('unconfirmed'),false);
 assert.equal(context.canUse('failed'),false);
 const classify=extract('function classifyReportBatchFiles()');
 assert.ok(classify.includes('canUseReportPageCoordinates(pageStatus)&&geometryData'));
-assert.ok(classify.includes('pageStatus,pageReason,pageEvidence'));
+assert.ok(classify.includes('pageStatus,pageEvidence,pageReason'));
 const combined=extract('async function openReportBatchCombinedReview()');
 assert.ok(combined.includes("if(type==='sales'&&pageCoordinatesAllowed)"));
 assert.ok(combined.includes("if(type==='handwritten'&&pageCoordinatesAllowed)"));
