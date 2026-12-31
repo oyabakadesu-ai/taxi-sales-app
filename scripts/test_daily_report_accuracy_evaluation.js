@@ -55,7 +55,7 @@ assert.equal(combined.wrong,0);
 assert.equal(combined.uniqueRows,48);
 assert.equal(combined.duplicateRows,0);
 assert.equal(combined.pass,true,'48/48 with no wrong reading must pass');
-const thresholdDay28=day28.map((x,i)=>x.status==='confirmed'&&i>=20?{...x,mlkitPrediction:null}:x);
+const thresholdDay28=day28.map((x,i)=>x.status==='confirmed'&&i>=21?{...x,mlkitPrediction:null}:x);
 const threshold=api.combinedScore('mlkitPrediction',{'2026-11-28':{rows:thresholdDay28}},'2026-11-27',day27);
 assert.equal(threshold.decided,44);
 assert.equal(threshold.correct,44);
