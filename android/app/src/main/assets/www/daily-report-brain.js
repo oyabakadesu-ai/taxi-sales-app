@@ -318,7 +318,7 @@
    }else if(type==='handwritten'){
     const oldRows=rowsOf(before),newRows=rowsOf(after);
     newRows.forEach((row,index)=>{
-     const old=oldRows.find((item,i)=>rowNo(item,i)===rowNo(row,index));if(!old)return;
+     const currentNo=explicitRowNo(row);if(currentNo===null)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
      const a=handwrittenAmount(old),b=handwrittenAmount(row);
      if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field:'handwritten_amount',layout:after.layout||'handwritten',observed:a,corrected:b});if(result.saved)saved++;}
     });
