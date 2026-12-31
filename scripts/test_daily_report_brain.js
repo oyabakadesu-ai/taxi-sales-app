@@ -155,6 +155,19 @@ assert.equal(duplicate.dates.handwritten,'','duplicate row numbers must not crea
 assert.ok(duplicate.structuredRows.some(row=>row.rowNo===3&&row.status==='pending'&&row.duplicateRowNo),'duplicate row number must be explicitly marked pending');
 assert.equal(duplicate.autoCorrected,false);
 
+// Duplicate handwritten row numbers are also unresolved, not silently overwritten.
+const duplicateHandRows=Array.from({length:6},(_,i)=>({rowNo:i+1,amountText:String(100*(i+1))}));
+duplicateHandRows.splice(2,1,{rowNo:3,amountText:'300'},{rowNo:3,amountText:'301'});
+const duplicateHandResult=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:Array.from({length:6},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}))},
+ {type:'handwritten',handwrittenRows:duplicateHandRows}
+],{storage:{getItem:()=>null}});
+assert.equal(duplicateHandResult.comparison.matched,5);
+assert.equal(duplicateHandResult.comparison.pending.length,2);
+assert.equal(duplicateHandResult.comparison.compared,7);
+assert.equal(duplicateHandResult.dates.handwritten,'','duplicate handwritten row numbers must not be paired by last-write-wins');
+
 // A cancellation in the middle of the sequence is excluded without shifting later rows.
 const middleCancelPrinted=Array.from({length:7},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}));
 middleCancelPrinted[3]={rowNo:4,isCancelled:true,cash:null,ticket:null,card:null};
@@ -194,5 +207,8 @@ assert.equal(duplicateCancel.dates.handwritten,'','ambiguous cancellation must n
 const noNumberOriginal=[{type:'detail',rows:[{cash:1,ticket:0,card:0}]}];
 const noNumberCorrected=[{type:'detail',rows:[{cash:100,ticket:0,card:0}]}];
 assert.equal(brain.learnFromConfirmedBatch({getItem:()=>null,setItem:()=>{}},noNumberOriginal,noNumberCorrected,{confirmed:true,saved:true}).saved,0,'learning requires an explicit stable row number');
+const noNumberHandOriginal=[{type:'handwritten',handwrittenRows:[{amountText:'100'}]}];
+const noNumberHandCorrected=[{type:'handwritten',handwrittenRows:[{amountText:'200'}]}];
+assert.equal(brain.learnFromConfirmedBatch({getItem:()=>null,setItem:()=>{}},noNumberHandOriginal,noNumberHandCorrected,{confirmed:true,saved:true}).saved,0,'handwritten learning also requires an explicit stable row number');
 
 console.log('Daily report understanding brain tests passed');
