@@ -43,6 +43,65 @@ const cancelled=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:100,ticket:0
 assert.equal(cancelled.structuredRows[0].status,'cancelled','cancelled rows must be explicitly excluded from AI reconciliation');
 assert.equal(cancelled.structuredRows[0].handwrittenAmountYen,null,'ambiguous cancelled amounts must not become a value');
 
+// Date pairing must count unresolved paired rows in the denominator, not inflate the ratio.
+const unresolvedPair=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:[1,2,3,4,5,6].map(rowNo=>({rowNo,cash:100,ticket:0,card:0}))},
+ {type:'handwritten',handwrittenRows:[
+  {rowNo:1,amountText:'100'},{rowNo:2,amountText:'100'},
+  {rowNo:3,amountText:'100'},{rowNo:4,amountText:'100'},
+  {rowNo:5,amountText:''},{rowNo:6,amountText:''}
+ ]}
+],{storage:{getItem:()=>null}});
+assert.equal(unresolvedPair.comparison.matched,4);
+assert.equal(unresolvedPair.comparison.compared,6,'pending rows must remain in the date-pairing denominator');
+assert.equal(unresolvedPair.comparison.ratio,4/6,'unread rows must not inflate the 80-percent match ratio');
+assert.equal(unresolvedPair.dates.handwritten,'','four matches plus two unresolved rows must not inherit a date');
+
+// 11/27-like case: one fare disagreement is preserved among 24 non-cancelled rows.
+const day27Printed=Array.from({length:24},(_,i)=>1000+i*100);
+const day27Hand=day27Printed.slice();day27Hand[4]=900;
+const day27=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-11-27',rows:day27Printed.map((value,i)=>({rowNo:i+1,cash:value,ticket:0,card:0}))},
+ {type:'handwritten',handwrittenRows:day27Hand.map((value,i)=>({rowNo:i+1,amountText:String(value)}))}
+],{storage:{getItem:()=>null}});
+assert.equal(day27.comparison.matched,23);
+assert.equal(day27.comparison.compared,24);
+assert.equal(day27.comparison.ratio,23/24);
+assert.equal(day27.structuredRows.find(row=>row.rowNo===5).status,'conflict');
+
+// 11/28-like case: cancelled No.20 is excluded; an overwritten No.8 stays ambiguous.
+const day28Printed=Array.from({length:25},(_,i)=>({rowNo:i+1,cash:1000+i*100,ticket:0,card:0}));
+day28Printed[19]={rowNo:20,isCancelled:true,cash:null,ticket:null,card:null};
+const day28Hand=day28Printed.map((row,i)=>({rowNo:i+1,amountText:row.isCancelled?'':String(row.cash)}));
+day28Hand[7]={rowNo:8,amountCandidates:[7000,1000],amountText:'7,000 / 1,000'};
+const day28=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-11-28',rows:day28Printed},
+ {type:'handwritten',handwrittenRows:day28Hand}
+],{storage:{getItem:()=>null}});
+assert.equal(day28.structuredRows.find(row=>row.rowNo===20).status,'cancelled');
+assert.equal(day28.structuredRows.find(row=>row.rowNo===8).status,'ambiguous','overwritten values must not be auto-selected');
+assert.equal(day28.comparison.compared,24,'cancelled No.20 is excluded while unresolved No.8 remains counted');
+assert.equal(day28.comparison.pending.length,1);
+assert.equal(day28.dates.handwritten,'2026-11-28','the remaining readable rows still exceed the 80-percent pairing threshold');
+assert.equal(day28.autoCorrected,false);
+
+// 11/29-like case: one mismatch among 22 rows remains visible after date pairing.
+const day29Printed=Array.from({length:22},(_,i)=>1000+i*100);
+const day29Hand=day29Printed.slice();day29Hand[0]=1600;
+const day29=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-11-29',rows:day29Printed.map((value,i)=>({rowNo:i+1,cash:value,ticket:0,card:0}))},
+ {type:'handwritten',handwrittenRows:day29Hand.map((value,i)=>({rowNo:i+1,amountText:String(value)}))}
+],{storage:{getItem:()=>null}});
+assert.equal(day29.comparison.matched,21);
+assert.equal(day29.comparison.compared,22);
+assert.equal(day29.structuredRows.find(row=>row.rowNo===1).status,'conflict');
+assert.equal(day29.dates.handwritten,'2026-11-29');
+assert.equal(day29.autoCorrected,false);
+
 const matching=brain.analyze([sales,{...detail,rows:detail.rows.map((row,index)=>({...row,card:[101,202,303,404,404,606][index],ticket:0,cash:0}))},hand]);
 assert.equal(matching.status,'confirmed','matching, complete documents with valid front arithmetic should confirm');
 const partial=brain.printedAmount({cash:100,ticket:null,card:null});
