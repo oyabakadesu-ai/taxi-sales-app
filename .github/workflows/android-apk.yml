@@ -487,12 +487,15 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
           test -n "$AAPT"
           test -n "$APKSIGNER"
+          test -n "$ZIPALIGN"
           VERSION_CODE=$(sed -n "s/.*versionCode \\([0-9]*\\).*/\\1/p" android/app/build.gradle)
           VERSION_NAME=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" android/app/build.gradle)
           "$AAPT" dump badging "$APK" | grep -F "package: name='jp.co.tsubame.taxi' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           "$APKSIGNER" verify --verbose "$APK"
+          "$ZIPALIGN" -c -v 4 "$APK"
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\\n' "$CERT_OUTPUT"
           CERT_DIGEST=$(printf '%s\\n' "$CERT_OUTPUT" | sed -n 's/.*SHA-256 digest: *//Ip' | tr -d ':' | tr '[:upper:]' '[:lower:]')
