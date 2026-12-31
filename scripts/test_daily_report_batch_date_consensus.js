@@ -30,6 +30,16 @@ assert.strictEqual(parseHeaderDate('令和8年11月28日'),'2026-11-28','Reiwa d
 assert.strictEqual(parseHeaderDate('R8年11月28日'),'2026-11-28','short Reiwa era notation must be parsed');
 assert.strictEqual(parseHeaderDate('2026/13/28'),'','invalid four-digit dates must be rejected');
 assert.strictEqual(parseHeaderDate('令和8年2月30日'),'','invalid Reiwa calendar dates must be rejected');
+const headerReaderStart=html.indexOf('async function readNativeDetailHeaderDate(file,status,rotationDegrees=0)');
+const headerReaderEnd=html.indexOf('function normalizeReportDateCandidate',headerReaderStart);
+assert(headerReaderStart>=0&&headerReaderEnd>headerReaderStart,'header date OCR reader must remain available for diagnostics');
+const headerReader=html.slice(headerReaderStart,headerReaderEnd);
+assert(headerReader.includes('rawText:result.text'),'header OCR raw text must be preserved for diagnosis');
+assert(!headerReader.includes('if(date)return date'),'both crop candidates must be checked before choosing a date');
+assert(html.includes('右上判定：'),'header crop conflict reason must be visible');
+assert(html.includes('右上OCR原文：'),'header crop raw OCR must be visible in the local review');
+assert(headerReader.includes("x:.64,y:0,w:.23,h:.055"),'original narrow crop coordinates must not change without photo evidence');
+assert(headerReader.includes("x:.61,y:0,w:.30,h:.065"),'original wide crop coordinates must not change without photo evidence');
 const reconcileHeader=scope.reconcileHeaderDateCandidates;
 assert.strictEqual(typeof reconcileHeader,'function');
 let headerResult=reconcileHeader([{region:'narrow',rawText:'2026/11/28'},{region:'wide',rawText:'26/11/28'}]);
