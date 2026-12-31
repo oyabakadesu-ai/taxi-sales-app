@@ -118,7 +118,7 @@
    if(comparison.conflicts.length)issues.push({code:'FARE_ROW_CONFLICT',severity:'block',rows:comparison.conflicts});
    if(comparison.pending.length)issues.push({code:'FARE_ROW_PENDING',severity:'review',rows:comparison.pending});
    if(comparison.compared<5||comparison.ratio<.8)issues.push({code:'FARE_PAIRING_WEAK',severity:'review',matched:comparison.matched,compared:comparison.compared,ratio:comparison.ratio});
-   if(!dates.handwritten&&dates.detail&&comparison.compared>=5&&comparison.ratio>=.8&&!comparison.conflicts.length){
+   if(!dates.handwritten&&dates.detail&&comparison.compared>=5&&comparison.ratio>=.8){
     dates.handwritten=dates.detail;
     evidence.push({type:'handwritten',date:dates.detail,dateSource:'printed-detail amount pairing',matched:comparison.matched,compared:comparison.compared});
    }
