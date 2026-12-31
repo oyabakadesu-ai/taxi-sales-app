@@ -1384,7 +1384,7 @@ function parseNativeReportDateText(value){
  if(match){const date=validDate(Number(match[1]),Number(match[2]),Number(match[3]));if(date)return date;}
  match=raw.match(/(?:^|[^0-9])(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/);
  if(match){const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy;const date=validDate(year,Number(match[2]),Number(match[3]));if(date)return date;}
- match=raw.match(/[令和Rr]\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+ match=raw.match(/(?:令和|[Rr])\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
  if(match){const date=validDate(2018+Number(match[1]),Number(match[2]),Number(match[3]));if(date)return date;}
  return '';
 }
