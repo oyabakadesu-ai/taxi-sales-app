@@ -37,6 +37,23 @@
   return [];
  }
  function rowNo(row,index){const value=Number(row&&(row.rowNo??row.lineNo));return Number.isInteger(value)&&value>0?value:index+1;}
+ function explicitRowNo(row){
+  if(!row||typeof row!=='object')return null;
+  const raw=row.rowNo??row.lineNo;
+  if(raw===null||raw===undefined||String(raw).trim()==='')return null;
+  const value=Number(raw);
+  return Number.isInteger(value)&&value>0?value:null;
+ }
+ function groupRowsByNo(rows){
+  const byNo=new Map(),unnumbered=[];
+  rows.forEach((row,index)=>{
+   const no=explicitRowNo(row),entry={row,index};
+   if(no===null){unnumbered.push(entry);return;}
+   if(!byNo.has(no))byNo.set(no,[]);
+   byNo.get(no).push(entry);
+  });
+  return {byNo,unnumbered};
+ }
  function handwrittenAmount(row){
   if(!row||typeof row!=='object')return null;
   const direct=amount(row.amount??row.fare??row.total);
@@ -72,23 +89,40 @@
  }
  function sequenceComparison(detail,hand){
   const printed=rowsOf(detail),written=rowsOf(hand);
-  const left=new Map(printed.map((row,index)=>[rowNo(row,index),{row,amount:printedAmount(row)}]));
-  const right=new Map(written.map((row,index)=>[rowNo(row,index),{row,amount:handwrittenAmount(row)}]));
-  const keys=[...new Set([...left.keys(),...right.keys()])].sort((a,b)=>a-b);
+  const left=groupRowsByNo(printed),right=groupRowsByNo(written);
+  const keys=[...new Set([...left.byNo.keys(),...right.byNo.keys()])].sort((a,b)=>a-b);
   const conflicts=[],matches=[],pending=[];
   for(const key of keys){
-   const a=left.get(key),b=right.get(key);
-   // A printed cancellation is authoritative: the row is outside the fare-pairing
-   // denominator even when the handwritten sheet omits that cancelled row.
+   const leftRows=left.byNo.get(key)||[],rightRows=right.byNo.get(key)||[];
+   if(leftRows.length>1||rightRows.length>1){
+    const unresolved=Math.max(leftRows.length,rightRows.length);
+    for(let i=0;i<unresolved;i++)pending.push({rowNo:key,reason:'同じ行番号が重複しているため対応関係を確定できません。'});
+    continue;
+   }
+   const a=leftRows[0]||null,b=rightRows[0]||null;
+   // A uniquely identified printed cancellation is authoritative, even when
+   // the handwritten sheet omits that row.
    if(a&&a.row.isCancelled)continue;
    if(!a||!b){pending.push({rowNo:key,reason:'行が片方にありません'});continue;}
-   if(a.amount.value===null||b.amount===null){pending.push({rowNo:key,printed:a.amount.value,handwritten:b.amount,reason:'金額未確認'});continue;}
-   if(a.amount.value===b.amount)matches.push({rowNo:key,amount:a.amount.value});
-   else conflicts.push({rowNo:key,printed:a.amount.value,handwritten:b.amount});
+   const printedValue=printedAmount(a.row).value,handValue=handwrittenAmount(b.row);
+   if(printedValue===null||handValue===null){pending.push({rowNo:key,printed:printedValue,handwritten:handValue,reason:'金額未確認'});continue;}
+   if(printedValue===handValue)matches.push({rowNo:key,amount:printedValue});
+   else conflicts.push({rowNo:key,printed:printedValue,handwritten:handValue});
   }
+  left.unnumbered.forEach(entry=>{
+   if(!entry.row?.isCancelled)pending.push({rowNo:null,side:'printed',index:entry.index,reason:'印字明細の行番号を読み取れないため照合できません。'});
+  });
+  right.unnumbered.forEach(entry=>{
+   pending.push({rowNo:null,side:'handwritten',index:entry.index,reason:'手書き裏面の行番号を読み取れないため照合できません。'});
+  });
   const compared=matches.length+conflicts.length+pending.length;
-  const activePrintedRows=printed.filter(row=>!row.isCancelled).length;
-  const activeHandwrittenRows=written.filter(row=>!left.get(rowNo(row,written.indexOf(row)))?.row.isCancelled).length;
+  const activePrintedRows=printed.filter(row=>!row?.isCancelled).length;
+  const activeHandwrittenRows=written.filter(row=>{
+   const no=explicitRowNo(row);
+   if(no===null)return true;
+   const printedRows=left.byNo.get(no)||[];
+   return !(printedRows.length===1&&printedRows[0].row?.isCancelled);
+  }).length;
   return {matched:matches.length,compared,ratio:compared?matches.length/compared:0,matches,conflicts,pending,printedRows:activePrintedRows,handwrittenRows:activeHandwrittenRows};
  }
  function readLearningStore(storage){
@@ -129,14 +163,25 @@
    if(comparison.printedRows!==comparison.handwrittenRows)issues.push({code:'ROW_COUNT_DIFFERENCE',severity:'review',printed:comparison.printedRows,handwritten:comparison.handwrittenRows});
   }
   const detailRows=rowsOf(detail),handRows=rowsOf(hand);
-  const detailByNo=new Map(detailRows.map((row,index)=>[rowNo(row,index),row]));
-  const handByNo=new Map(handRows.map((row,index)=>[rowNo(row,index),row]));
-  const structuredRows=[...new Set([...detailByNo.keys(),...handByNo.keys()])].sort((a,b)=>a-b).map(no=>{
-   const printedRow=detailByNo.get(no)||null,handRow=handByNo.get(no)||null;
+  const detailGroups=groupRowsByNo(detailRows),handGroups=groupRowsByNo(handRows);
+  const rowEntries=[];
+  const rowKeys=[...new Set([...detailGroups.byNo.keys(),...handGroups.byNo.keys()])].sort((a,b)=>a-b);
+  rowKeys.forEach(no=>{
+   const printedEntries=detailGroups.byNo.get(no)||[],handEntries=handGroups.byNo.get(no)||[];
+   if(printedEntries.length>1||handEntries.length>1){
+    rowEntries.push({no,printedRow:null,handRow:null,duplicate:true,printedDuplicateCount:printedEntries.length,handwrittenDuplicateCount:handEntries.length});
+   }else rowEntries.push({no,printedRow:printedEntries[0]?.row||null,handRow:handEntries[0]?.row||null});
+  });
+  detailGroups.unnumbered.forEach(entry=>{if(!entry.row?.isCancelled)rowEntries.push({no:null,printedRow:entry.row,handRow:null,missingRowNo:true});});
+  handGroups.unnumbered.forEach(entry=>rowEntries.push({no:null,printedRow:null,handRow:entry.row,missingRowNo:true}));
+  const structuredRows=rowEntries.map(entry=>{
+   const no=entry.no,printedRow=entry.printedRow,handRow=entry.handRow;
    const printed=printedAmount(printedRow);
    const candidates=handwrittenCandidates(handRow);
    let status='pending',reason='印字または手書きの行情報が不足しています。';
-   if(printedRow&&printedRow.isCancelled){status='cancelled';reason='印字明細で取消行と確認されたため、金額照合・採点から除外します。'}
+   if(entry.duplicate)reason='行番号が重複しています。正しい行の対応を原本で確認してください。';
+   else if(entry.missingRowNo)reason='行番号を読み取れないため、別の行と推測で対応づけません。';
+   else if(printedRow&&printedRow.isCancelled){status='cancelled';reason='印字明細で取消行と確認されたため、金額照合・採点から除外します。'}
    else if(!printedRow){reason='印字明細に同じ行番号がありません。'}
    else if(!handRow){reason='手書き裏面に同じ行番号がありません。'}
    else if(!printed.complete){reason='印字の現収・チケット・カードの3欄がそろっていないため、小計を確定できません。'}
@@ -154,7 +199,8 @@
     paymentValues.some(value=>value===null)?'一部確認（'+(paymentNames.join('・')||'方法未確定')+'）':
     paymentNames.join('・')||'記載なし';
    return {
-    rowNo:no,status,reason,
+    rowNo:no,status,reason,duplicateRowNo:entry.duplicate===true,
+    duplicatePrintedCount:entry.printedDuplicateCount||0,duplicateHandwrittenCount:entry.handwrittenDuplicateCount||0,
     boardTime:printedRow?text(printedRow.boardTime):'',
     alightTime:printedRow?text(printedRow.alightTime):'',
     boardPlace:printedRow?text(printedRow.boardPlace):'',
@@ -263,7 +309,7 @@
    if(type==='detail'){
     const oldRows=rowsOf(before),newRows=rowsOf(after);
     newRows.forEach((row,index)=>{
-     const old=oldRows.find((item,i)=>rowNo(item,i)===rowNo(row,index));if(!old)return;
+     const currentNo=explicitRowNo(row);if(currentNo===null)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
      for(const field of ['cash','ticket','card']){
       const a=amount(old[field]),b=amount(row[field]);
       if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field,layout:after.layout||'detail',observed:a,corrected:b});if(result.saved)saved++;}
