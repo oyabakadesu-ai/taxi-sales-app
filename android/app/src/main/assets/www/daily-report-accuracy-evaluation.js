@@ -23,6 +23,12 @@ function validate(pack){
  return confirmed===48&&cancelled===1?{ok:true,confirmed,cancelled}:{ok:false,error:'確定48件・取消1件のデータではありません。'};
 }
 function getPack(){try{return JSON.parse(root.localStorage.getItem(KEY)||'null')}catch(e){return null;}}
+const HISTORY_KEY=KEY+'ByDate';
+function getHistory(){try{return JSON.parse(root.localStorage.getItem(HISTORY_KEY)||'{}')}catch(e){return {};}}
+function saveHistory(){if(!rows.length)return;const history=getHistory();history[workDate]={rows:rows.map(x=>({...x})),brainSummary:brainSummary||null,savedAt:new Date().toISOString()};try{root.localStorage.setItem(HISTORY_KEY,JSON.stringify(history));return true}catch(e){return false;}}
+function restoreHistory(date){const item=getHistory()[date];rows=item&&Array.isArray(item.rows)?item.rows.map(x=>({...x})):[];brainSummary=item&&item.brainSummary||null;}
+function combinedScore(key){const history=getHistory(),all=[];['2026-11-27','2026-11-28'].forEach(date=>{const list=date===workDate?rows:(history[date]?.rows||[]);list.forEach(x=>{if(x.status==='confirmed')all.push(x);});});const unique=new Set(all.map(x=>x.workDate+'#'+x.rowNo));const scored=score(all,key);return {...scored,totalExpected:48,uniqueRows:unique.size,duplicateRows:all.length-unique.size,pass:unique.size===48&&scored.correct>=44&&scored.wrong===0&&scored.decided+scored.unresolved===48};}
+
 function savePack(p){try{root.localStorage.setItem(KEY,JSON.stringify(p));return true}catch(e){return false;}}
 function brainValue(row){const b=root.TSUBAME_DAILY_REPORT_BRAIN;return b&&typeof b.handwrittenAmount==='function'?b.handwrittenAmount(row):null;}
 function score(list,key){const eligible=list.filter(x=>x.status==='confirmed'),done=eligible.filter(x=>Number.isSafeInteger(x[key])),correct=done.filter(x=>x[key]===x.amountYen).length;return {eligible:eligible.length,decided:done.length,correct,wrong:done.length-correct,unresolved:eligible.length-done.length,accuracy:done.length?correct/done.length:null,coverage:eligible.length?done.length/eligible.length:0};}
@@ -33,6 +39,9 @@ function showResults(){const host=el('dailyAccuracyResults');if(!host)return;if(
  host.innerHTML=card('ML Kit単独（行ごとの切り抜きOCR）',score(rows,'mlkitPrediction'))+card('日報専用AI（手書き行の抽出・候補整理）',score(rows,'brainPrediction'))+state+
  '<div style="overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>No.</th><th>正解</th><th>ML Kit</th><th>日報AI</th><th>印字照合</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+x.rowNo+'</td><td>'+x.amountYen.toLocaleString('ja-JP')+'</td><td>'+(x.mlkitPrediction??'未判定')+'</td><td>'+(x.brainPrediction??'未判定')+'</td><td>'+escapeHtml(x.crossCheck||'未照合')+'</td></tr>').join('')+'</tbody></table></div>'+
  '<p class="muted">ML Kit単独は各行cropを直接OCR。日報専用AIは手書き裏面全体の文字位置から行を組み立て、印字明細と行ごとに照合します。表面は営業日一致の確認に使います。表面・印字明細の日付が一致しない場合は、日報AIの照合を確定しません。自動修正はしません。</p>';
+ const overallMl=combinedScore('mlkitPrediction'),overallBrain=combinedScore('brainPrediction');
+ const combined='<section class="panel"><b>2営業日・48件の総合判定</b><p>ML Kit：'+overallMl.correct+'/48 正解 ／ 誤読 '+overallMl.wrong+' ／ 未判定 '+overallMl.unresolved+'<br>日報専用AI：'+overallBrain.correct+'/48 正解 ／ 誤読 '+overallBrain.wrong+' ／ 未判定 '+overallBrain.unresolved+'<br>一意行 '+Math.max(overallMl.uniqueRows,overallBrain.uniqueRows)+'/48 ／ 重複 '+Math.max(overallMl.duplicateRows,overallBrain.duplicateRows)+'<br>合格条件：44/48以上・誤読ゼロ・48行一意</p><p>ML Kit '+(overallMl.pass?'条件達成':'未達または未測定')+' ／ 日報専用AI '+(overallBrain.pass?'条件達成':'未達または未測定')+'</p></section>';
+ host.innerHTML=combined+host.innerHTML;
  const b=el('dailyAccuracyExport');if(b)b.disabled=false;
 }
 function addPanel(){const host=el('appPage-reports');if(!host||el(PANEL))return;
@@ -44,7 +53,7 @@ function addPanel(){const host=el('appPage-reports');if(!host||el(PANEL))return;
  '<button id="dailyAccuracyExport" type="button" class="secondary" disabled>採点結果を端末へ保存</button><div id="dailyAccuracyResults" style="display:grid;gap:9px;margin-top:10px"></div>';
  host.appendChild(p);
  el('dailyAccuracyLabels').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const pack=JSON.parse(await f.text()),v=validate(pack);if(!v.ok)throw Error(v.error);if(!savePack(pack))throw Error('端末内に保存できませんでした。');el('dailyAccuracyPackStatus').textContent='取り込み成功：確定48件、取消1件（採点対象外）。端末内だけに保存しました。';say('正解データを端末内に保存しました。');}catch(err){el('dailyAccuracyPackStatus').textContent='取り込み失敗：'+err.message;}ready();});
- el('dailyAccuracyDate').addEventListener('change',e=>{workDate=e.target.value;rows=[];brainSummary=null;showResults();ready();});
+ el('dailyAccuracyDate').addEventListener('change',e=>{saveHistory();workDate=e.target.value;restoreHistory(workDate);showResults();ready();});
  el('dailyAccuracyRun').addEventListener('click',run);el('dailyAccuracyExport').addEventListener('click',exportLocal);
  const v=validate(getPack());if(v.ok)el('dailyAccuracyPackStatus').textContent='端末内に確定ラベル保存済み：48件。取消1件は除外。';ready();
 }
@@ -91,11 +100,11 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
    const crossCheck=crossConflicts.has(x.rowNo)?'印字と矛盾':crossMatches.has(x.rowNo)?'印字と一致':'未照合';
    rows.push({workDate,rowNo:x.rowNo,amountYen:x.amountYen,status:x.status,mlkitText:String(ocr.text||''),mlkitPrediction:found.length===1?found[0]:null,brainPrediction:Number.isSafeInteger(brainPrediction)?brainPrediction:null,crossCheck});showResults();
   }
-  say('完了：'+rows.length+'行。3枚照合の状態も表示しました。写真・OCR文字は端末外へ送っていません。');
+  saveHistory();showResults();say('完了：'+rows.length+'行。営業日別の結果を端末内に保存し、48件の総合判定を更新しました。写真・OCR文字は端末外へ送っていません。');
  }catch(e){say('採点停止：'+(e.message||e));}finally{if(loaded)URL.revokeObjectURL(loaded.url);busy=false;ready();}
 }
-function exportLocal(){if(!rows.length)return;const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',mlkit:score(rows,'mlkitPrediction'),dailyBrain:score(rows,'brainPrediction'),threeDocumentAnalysis:brainSummary,rows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
-function init(){if(!el('appPage-reports')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date)workDate=date.value;ready();}
+function exportLocal(){if(!rows.length)return;saveHistory();const history=getHistory(),byDate={'2026-11-27':history['2026-11-27']?.rows||[],'2026-11-28':history['2026-11-28']?.rows||[]};byDate[workDate]=rows.map(x=>({...x}));const allRows=Object.values(byDate).flat();const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',combined:{mlkit:combinedScore('mlkitPrediction'),dailyBrain:combinedScore('brainPrediction')},byDate,rows:allRows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
+function init(){if(!el('appPage-reports')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date){workDate=date.value;restoreHistory(workDate);}showResults();ready();}
 if(root.document){root.addEventListener('tsubame:mlkit-results-changed',ready);if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',init,{once:true});else init();}
 root.TSUBAME_DAILY_REPORT_ACCURACY=Object.freeze({validate,tokens,score,brainValue,buildBrainContext,storageKey:KEY,dateFromText,getResults:()=>({rows:rows.map(x=>({...x})),brainSummary})});
 })(typeof window!=='undefined'?window:globalThis);
