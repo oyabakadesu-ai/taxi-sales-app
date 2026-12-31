@@ -36,7 +36,7 @@
   if(Array.isArray(doc&&doc.handwrittenRows))return doc.handwrittenRows;
   return [];
  }
- function rowNo(row,index){const value=Number(row&&(row.rowNo??row.lineNo));return Number.isInteger(value)&&value>0?value:index+1;}
+ function rowNo(row,index){return explicitRowNo(row);}
  function explicitRowNo(row){
   if(!row||typeof row!=='object')return null;
   const raw=row.rowNo??row.lineNo;
