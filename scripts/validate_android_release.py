@@ -67,7 +67,7 @@ checks = {
     "official Release asset upload without replacement": 'gh release upload "$TAG" "$UPDATER_APK"' in workflow and "--clobber" not in workflow and 'tsubame-taxi.apk' in workflow,
     "unique version preparation script": (root / "scripts/prepare_android_release.py").is_file(),
     "unique version preparation runs for trusted push or manual dispatch": "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in workflow[workflow.find("- name: Prepare unique Android release version"):workflow.find("\n      - ", workflow.find("- name: Prepare unique Android release version") + 1)],
-    "version auto-increment regression tests": "python3 -m unittest discover -s scripts -p 'test_*.py'" in workflow and (root / "scripts/test_prepare_android_release.py").is_file(),
+    "version auto-increment regression tests": "python3 -m unittest discover -s scripts -p 'test_prepare_android_release.py'" in workflow and "python3 -m unittest discover -s scripts -p 'test_station_data.py'" in workflow and (root / "scripts/test_prepare_android_release.py").is_file() and (root / "scripts/test_station_data.py").is_file(),
     "release version metadata artifact": "release-version.txt" in workflow,
     "release artifact staging": "Prepare release artifact files" in workflow and "release-artifact/app-release.apk" in workflow,
     "existing release and tag collision refusal": "Refusing to overwrite existing GitHub Release" in workflow and "Refusing to reuse existing Git tag" in workflow,

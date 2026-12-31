@@ -423,7 +423,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  <div class="row" style="margin-top:12px"><button onclick="saveRecord()">この日報を保存</button><button class="secondary" onclick="clearForm()">入力をクリア</button></div>
  <div id="notice" role="status"></div>
 </section>
-<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">日報の四隅を緑の枠に合わせてください。枠内をできるだけ大きく、影や反射を避けて撮影します。</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="closeGuidedCamera()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>この枠で撮影</button></div></div>
+<div id="cameraGuide" class="hidden" role="dialog" aria-modal="true" aria-label="日報カメラ撮影"><p class="cameraHint">緑の枠は位置合わせの目安です。斜め撮影で用紙の角が切れないよう、撮影画像全体を残して読み取り時に傾きを補正します。できるだけ用紙を大きく写し、影や反射を避けてください。</p><div id="cameraPreviewArea"><video id="cameraVideo" autoplay muted playsinline></video><div id="cameraFrame"></div></div><p id="cameraStatus" class="cameraHint">カメラを準備しています…</p><div class="cameraActions"><button type="button" class="secondary" onclick="closeGuidedCamera()">戻る</button><button type="button" id="captureGuidedPhoto" onclick="captureGuidedPhoto()" disabled>この枠で撮影</button></div></div>
 <section class="panel hidden" id="records">
  <h2>日報一覧</h2><div id="recordList" class="empty">まだ日報がありません。</div>
 </section>
@@ -1003,12 +1003,14 @@ async function captureGuidedPhoto(){
  const video=document.getElementById('cameraVideo'),status=document.getElementById('cameraStatus'),button=document.getElementById('captureGuidedPhoto');
  if(!guidedCameraStream||!video.videoWidth)return;
  const r=cameraFrameRect();if(!r||r.width<=0||r.height<=0)return;
- button.disabled=true;status.textContent=(guidedCameraBatchFiles.length+1)+'枚目の写真を整えています…';
+ button.disabled=true;status.textContent=(guidedCameraBatchFiles.length+1)+'枚目の写真を、傾き補正用に全体を残して保存しています…';
  try{
-  const canvas=document.createElement('canvas'),outW=1500,outH=Math.round(outW/currentReportAspectRatio());
+  // ガイド枠は位置合わせの目安。斜め撮影で用紙の角が切れないよう、枠で切り取らず映像全体を原本として残す。
+  const maxSide=2400,scale=Math.min(1,maxSide/Math.max(video.videoWidth,video.videoHeight));
+  const canvas=document.createElement('canvas'),outW=Math.max(1,Math.round(video.videoWidth*scale)),outH=Math.max(1,Math.round(video.videoHeight*scale));
   canvas.width=outW;canvas.height=outH;
   const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-  ctx.drawImage(video,r.x,r.y,r.width,r.height,0,0,outW,outH);
+  ctx.drawImage(video,0,0,outW,outH);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));
   if(!blob)throw new Error('画像を作成できませんでした');
   const index=guidedCameraBatchFiles.length;
@@ -1090,6 +1092,7 @@ function clearReportPhotoSelection(){
 function clearReportFilesSelection(){
  const input=document.getElementById('reportFiles');if(input)input.value='';
  clearStoredReportBatchSelection();
+ activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
  renderReportFilesPreview();
  const status=document.getElementById('rawFileSaveStatus');if(status)status.textContent='選択ファイルをクリアしました。保存済みファイルは削除されません。';
 }
@@ -1204,6 +1207,69 @@ function classifyReportOcrText(text){
  const enough=best[1]>=5&&(best[1]-second[1])>=2;
  return {type:enough?best[0]:'unknown',label:enough?labels[best[0]]:'判定保留',scores,confidence:enough?Math.min(99,Math.round(60+best[1]*4+(best[1]-second[1])*3)):0,excerpt:raw.slice(0,180)};
 }
+function canUseReportPageCoordinates(status){return status==='confirmed'||status==='not_applicable';}
+function validateReportPageEvidence(evidence){
+ const corners=Array.isArray(evidence?.corners)?evidence.corners:[];
+ if(corners.length!==4)return {valid:false,reason:'四隅の数が4点ではありません'};
+ const points=corners.map(p=>({x:Number(p?.x),y:Number(p?.y)}));
+ if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))
+  return {valid:false,reason:'四隅の座標が画像範囲外です'};
+ for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)
+  if(Math.hypot(points[i].x-points[j].x,points[i].y-points[j].y)<.005)
+   return {valid:false,reason:'四隅に重複した座標があります'};
+ let twiceArea=0;
+ for(let i=0;i<4;i++){const a=points[i],b=points[(i+1)%4];twiceArea+=a.x*b.y-b.x*a.y;}
+ const area=Math.abs(twiceArea)/2;
+ if(area<.16)return {valid:false,reason:'用紙の検出範囲が小さすぎます'};
+ const qualityScore=Number(evidence?.qualityScore??evidence?.confidence);
+ if(!Number.isFinite(qualityScore)||qualityScore<.16)return {valid:false,reason:'用紙の検出品質が不足しています'};
+ const lengths=points.map((p,i)=>Math.hypot(p.x-points[(i+1)%4].x,p.y-points[(i+1)%4].y));
+ if(lengths.some(v=>v<.12))return {valid:false,reason:'用紙の辺を十分に検出できません'};
+ const cross=[];
+ for(let i=0;i<4;i++){
+  const a=points[i],b=points[(i+1)%4],d=points[(i+2)%4];
+  cross.push((b.x-a.x)*(d.y-b.y)-(b.y-a.y)*(d.x-b.x));
+ }
+ if(cross.some(v=>Math.abs(v)<.0005)||!(cross.every(v=>v>0)||cross.every(v=>v<0)))
+  return {valid:false,reason:'用紙の四隅が凸四角形ではありません'};
+ return {valid:true,area,points,qualityScore};
+}
+async function rectifyReportPageWithOpenCV(file){
+ if(!window.AndroidDocumentAnalysisBridge||!file)
+  return {file,status:'unconfirmed',reason:'端末内の用紙補正機能を利用できません',evidence:{status:'unconfirmed',qualityScore:0}};
+ const url=URL.createObjectURL(file);
+ try{
+  const source=await makeOcrCanvas(url,'original');
+  const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(source.width*scale));
+  canvas.height=Math.max(1,Math.round(source.height*scale));
+  canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+  const base64=canvas.toDataURL('image/jpeg',0.88).split(',')[1]||'';
+  if(!base64)return {file,status:'failed',reason:'補正用画像を作成できませんでした',evidence:{status:'failed',qualityScore:0}};
+  const raw=await new Promise(resolve=>{
+   const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+   window.__documentAnalysisCallbacks=window.__documentAnalysisCallbacks||{};
+   let settled=false,timer=null;
+   const finish=(value,error)=>{if(settled)return;settled=true;if(timer)window.clearTimeout(timer);delete window.__documentAnalysisCallbacks[callbackId];resolve({value:String(value||''),error:String(error||'')});};
+   window.__documentAnalysisCallbacks[callbackId]=finish;
+   timer=window.setTimeout(()=>finish('','用紙の四隅の検出がタイムアウトしました'),30000);
+   try{window.AndroidDocumentAnalysisBridge.rectifyPage(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
+  });
+  if(!raw.value)return {file,status:'failed',reason:raw.error||'補正結果が返りませんでした',evidence:{status:'failed',qualityScore:0}};
+  let parsed;try{parsed=JSON.parse(raw.value)}catch(e){return {file,status:'failed',reason:'補正結果の形式が不正です',evidence:{status:'failed',qualityScore:0}}}
+  const nativeStatus=parsed.status==='confirmed'||parsed.status==='rectified'?'confirmed':parsed.status==='failed'?'failed':'unconfirmed';
+  const reason=String(parsed.reason||parsed.evidence?.reason||'');
+  const validation=validateReportPageEvidence(parsed.evidence);
+  if(nativeStatus!=='confirmed'||!parsed.imageBase64||!validation.valid)
+   return {file,status:nativeStatus==='failed'?'failed':'unconfirmed',reason:reason||validation.reason||'補正結果を確認できませんでした',evidence:{...(parsed.evidence||{}),qualityScore:Number(parsed.qualityScore??parsed.evidence?.qualityScore??parsed.evidence?.confidence)||0,validationReason:validation.reason||''}};
+  const binary=atob(parsed.imageBase64),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const blob=new Blob([bytes],{type:'image/jpeg'});
+  const corrected=new File([blob],file.name.replace(/\.[^.]+$/,'')+'-page-corrected.jpg',{type:'image/jpeg',lastModified:file.lastModified||Date.now()});
+  return {file:corrected,status:'confirmed',reason:'',evidence:parsed.evidence||null};
+ }finally{URL.revokeObjectURL(url)}
+}
 async function analyzeDocumentImageWithOpenCV(file){
  if(!window.AndroidDocumentAnalysisBridge||!file)return null;
  const url=URL.createObjectURL(file);
@@ -1239,38 +1305,67 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
  if(!window.AndroidJapaneseOcrBridge)return null;
  const url=URL.createObjectURL(file);
  try{
-  const source=await makeOcrCanvas(url,'original');
+  const pageResult=await rectifyReportPageWithOpenCV(file);
+  const analysisInputFile=pageResult.file||file;
+  const analysisUrl=URL.createObjectURL(analysisInputFile);
+  let source;
+  try{source=await makeOcrCanvas(analysisUrl,'original')}finally{URL.revokeObjectURL(analysisUrl)}
   const maxSide=1800,scale=Math.min(1,maxSide/Math.max(source.width,source.height));
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.round(source.width*scale));
   canvas.height=Math.max(1,Math.round(source.height*scale));
   canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
-  const base64=canvas.toDataURL('image/jpeg',0.86).split(',')[1]||'';
-  if(!base64)return null;
-  const result=await new Promise(resolve=>{
-   const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
-   window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
-   let settled=false,timer=null;
-   const finish=(text,error)=>{
-    if(settled)return;
-    settled=true;
-    if(timer)window.clearTimeout(timer);
-    delete window.__nativeOcrCallbacks[callbackId];
-    resolve({text:String(text||''),error:String(error||'')});
-   };
-   window.__nativeOcrCallbacks[callbackId]=finish;
-   timer=window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
-   try{
-    if(typeof window.AndroidJapaneseOcrBridge.recognizeWithGeometry==='function')
-     window.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,callbackId);
-    else window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);
-   }catch(e){finish('',String(e&&e.message||e));}
-  });
-  let geometry=null;
-  if(result.text&&result.text.trim().startsWith('{')){
-   try{const parsed=JSON.parse(result.text);if(Array.isArray(parsed.words))geometry={data:{text:parsed.text||'',words:parsed.words},imageWidth:Number(parsed.imageWidth)||canvas.width,imageHeight:Number(parsed.imageHeight)||canvas.height};}catch(e){console.warn('Native OCR geometry payload invalid',e)}
+  const recognizeCanvas=async target=>{
+   const base64=target.toDataURL('image/jpeg',0.88).split(',')[1]||'';
+   if(!base64)return {text:'',error:'画像データを作成できませんでした',geometry:null};
+   const result=await new Promise(resolve=>{
+    const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
+    window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
+    let settled=false,timer=null;
+    const finish=(text,error)=>{
+     if(settled)return;
+     settled=true;
+     if(timer)window.clearTimeout(timer);
+     delete window.__nativeOcrCallbacks[callbackId];
+     resolve({text:String(text||''),error:String(error||'')});
+    };
+    window.__nativeOcrCallbacks[callbackId]=finish;
+    timer=window.setTimeout(()=>finish('','端末内OCRがタイムアウトしました'),30000);
+    try{
+     if(typeof window.AndroidJapaneseOcrBridge.recognizeWithGeometry==='function')
+      window.AndroidJapaneseOcrBridge.recognizeWithGeometry(base64,callbackId);
+     else window.AndroidJapaneseOcrBridge.recognize(base64,callbackId);
+    }catch(e){finish('',String(e&&e.message||e));}
+   });
+   let geometry=null;
+   if(result.text&&result.text.trim().startsWith('{')){
+    try{const parsed=JSON.parse(result.text);if(Array.isArray(parsed.words))geometry={data:{text:parsed.text||'',words:parsed.words},imageWidth:Number(parsed.imageWidth)||target.width,imageHeight:Number(parsed.imageHeight)||target.height};}
+    catch(e){console.warn('Native OCR geometry payload invalid',e)}
+   }
+   return {text:geometry?.data?.text||result.text,error:result.error,geometry,imageWidth:target.width,imageHeight:target.height};
+  };
+  let bestCanvas=canvas,best=await recognizeCanvas(canvas),deskewDegrees=0,deskewStatus='not_checked';
+  const plan=getReportDeskewPlan(estimateOcrTextSkewDegrees(best.geometry?.data));
+  deskewStatus=plan.status;
+  if(plan.status==='correct'){
+   if(status)status.textContent='写真の傾きを '+plan.angleDegrees.toFixed(1)+'° 補正して再確認しています…';
+   const corrected=createDeskewedOcrCanvas(canvas,plan.angleDegrees);
+   const candidate=await recognizeCanvas(corrected);
+   const before=classifyReportOcrText(best.text||''),after=classifyReportOcrText(candidate.text||'');
+   const beforeDigits=(String(best.text||'').match(/[0-9０-９]/g)||[]).length;
+   const afterDigits=(String(candidate.text||'').match(/[0-9０-９]/g)||[]).length;
+   const sameType=before.type==='unknown'||after.type===before.type;
+   const notMateriallyWorse=after.confidence>=before.confidence-5&&afterDigits>=Math.floor(beforeDigits*.8);
+   if(candidate.text&&candidate.geometry?.data?.words?.length&&sameType&&notMateriallyWorse){
+    best=candidate;bestCanvas=corrected;deskewDegrees=plan.angleDegrees;deskewStatus='corrected';
+   }else deskewStatus='retry_not_better';
   }
-  return {text:geometry?.data?.text||result.text,geometry,error:result.error,imageWidth:canvas.width,imageHeight:canvas.height};
+  let analysisFile=analysisInputFile;
+  if(bestCanvas!==canvas){
+   const blob=await new Promise(resolve=>bestCanvas.toBlob(resolve,'image/jpeg',0.94));
+   if(blob)analysisFile=new File([blob],file.name.replace(/\.[^.]+$/,'')+'-deskew.jpg',{type:'image/jpeg',lastModified:file.lastModified||Date.now()});
+  }
+  return {...best,analysisFile,deskewDegrees,deskewStatus,pageStatus:pageResult.status,pageReason:pageResult.reason||pageResult.evidence?.reason||'',pageEvidence:pageResult.evidence,imageWidth:best.imageWidth||bestCanvas.width,imageHeight:best.imageHeight||bestCanvas.height};
  }finally{URL.revokeObjectURL(url)}
 }
 function parseNativeReportDateText(value){
@@ -1282,7 +1377,7 @@ function parseNativeReportDateText(value){
  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day
   ?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
 }
-async function readNativeDetailHeaderDate(file,status){
+async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
  if(!window.AndroidJapaneseOcrBridge||!file)return '';
  const url=URL.createObjectURL(file);
  try{
@@ -1348,6 +1443,28 @@ function resolveReportBatchComposition(results){
  const datesMatch=!!salesDate&&!!detailDate&&salesDate===detailDate;
  return {byType,oneEach,salesDate,detailDate,datesMatch,valid:oneEach&&datesMatch};
 }
+function renderReportBatchImageComparisons(results){
+ (window.reportBatchPreviewUrls||[]).forEach(url=>{try{URL.revokeObjectURL(url)}catch(e){}});
+ window.reportBatchPreviewUrls=[];
+ results.forEach((item,index)=>{
+  const host=document.getElementById('reportBatchImageComparison'+index);if(!host)return;
+  const original=item.file||null,analysis=item.analysisFile||original,evidence=item.pageEvidence||{};
+  const corners=Array.isArray(evidence.corners)?evidence.corners:[];
+  const qualityScore=Number(evidence.qualityScore??evidence.confidence),rectangularity=Number(evidence.rectangularity);
+  const edgeContinuity=Number(evidence.edgeContinuity),brightnessScore=Number(evidence.brightnessScore),contrastScore=Number(evidence.contrastScore),illuminationUniformity=Number(evidence.illuminationUniformity);
+  const reason=item.pageReason||evidence.reason||evidence.validationReason||'';
+  const cornerText=corners.length===4?corners.map((p,i)=>(['左上','右上','右下','左下'][i])+' '+(Number(p.x)*100).toFixed(1)+'% / '+(Number(p.y)*100).toFixed(1)+'%').join('・'):'四隅の座標は取得できませんでした';
+  const state=item.pageStatus==='confirmed'?'補正済み':item.pageStatus==='unconfirmed'?'検出保留':item.pageStatus==='failed'?'補正エラー':'補正未実行';
+  host.innerHTML='<details style="margin-top:10px"><summary>補正前・補正後を画像で比較</summary><div><b>用紙検出：'+escapeHtml(state)+'</b><div>検出品質スコア：'+(Number.isFinite(qualityScore)?(qualityScore*100).toFixed(1)+'/100（形状・面積の目安。確率ではありません）':'算出できません')+'</div><div>四角形の整い度：'+(Number.isFinite(rectangularity)?(rectangularity*100).toFixed(1)+'/100':'算出できません')+'</div><div>辺の連続性：'+(Number.isFinite(edgeContinuity)?(edgeContinuity*100).toFixed(1)+'/100':'算出できません')+'・明るさ：'+(Number.isFinite(brightnessScore)?(brightnessScore*100).toFixed(1)+'/100':'算出できません')+'・コントラスト：'+(Number.isFinite(contrastScore)?(contrastScore*100).toFixed(1)+'/100':'算出できません')+'・照明ムラ：'+(Number.isFinite(illuminationUniformity)?(illuminationUniformity*100).toFixed(1)+'/100':'算出できません')+'</div><div>'+escapeHtml(cornerText)+'</div>'+(reason?'<div class="muted">理由：'+escapeHtml(reason)+'</div>':'')+'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:8px"><div><b>補正前（元写真）</b><div id="reportBatchOriginalImage'+index+'"></div></div><div><b>補正後（OCR使用画像）</b><div id="reportBatchCorrectedImage'+index+'"></div></div></div></div></details>';
+  if(original){const url=URL.createObjectURL(original);window.reportBatchPreviewUrls.push(url);const box=document.getElementById('reportBatchOriginalImage'+index);if(box){const img=document.createElement('img');img.src=url;img.alt='補正前の元写真';img.style.cssText='display:block;width:100%;height:auto;border:1px solid #9aa8b5;border-radius:6px';box.appendChild(img);
+   if(corners.length===4&&corners.every(p=>Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y)))){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 1 1');svg.setAttribute('preserveAspectRatio','none');svg.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');polygon.setAttribute('points',corners.map(p=>Number(p.x)+','+Number(p.y)).join(' '));polygon.setAttribute('fill','rgba(20,150,90,.12)');polygon.setAttribute('stroke','#15965a');polygon.setAttribute('stroke-width','.006');svg.appendChild(polygon);box.appendChild(svg);
+   }
+  }}
+  if(analysis){const url=URL.createObjectURL(analysis);window.reportBatchPreviewUrls.push(url);const box=document.getElementById('reportBatchCorrectedImage'+index);if(box){const img=document.createElement('img');img.src=url;img.alt='OCRに使用する補正後画像';img.style.cssText='width:100%;height:auto;border:1px solid #9aa8b5;border-radius:6px';box.appendChild(img);}}
+ });
+}
 async function classifyReportBatchFiles(){
  if(reportBatchClassifyRunning)return;
  const input=document.getElementById('reportFiles'),files=Array.from(input?.files||[]);
@@ -1367,21 +1484,25 @@ async function classifyReportBatchFiles(){
    let text='',engine='端末内AI・ML Kit',nativeGeometry=null,openCvGeometry=null;
    // 文字認識とは別に、端末内OpenCVで表の罫線・領域を検出する。
    // Androidでは無料・端末内のML Kitを先に使い、通信型AIへ写真を送らない。
+   let analysisFile=file,deskewDegrees=0,deskewStatus='not_checked',pageStatus='unconfirmed',pageReason='用紙補正の結果が未確認です',pageEvidence=null;
    try{
-    const cvPromise=analyzeDocumentImageWithOpenCV(file).catch(error=>({error:String(error&&error.message||error)}));
     const nativeResult=await recognizeReportBatchWithNativeMlKit(file,status);
-    openCvGeometry=await cvPromise;
     if(nativeResult){
-     // OCR本文が空でも、ML Kitが返した単語座標は手書き裏面の確認画面で使う。
+     // 元写真は保持し、読み取り用だけ傾き補正した画像へ切り替える。
+     analysisFile=nativeResult.analysisFile||file;
+     deskewDegrees=Number(nativeResult.deskewDegrees)||0;
+     deskewStatus=nativeResult.deskewStatus||'not_checked';
+     pageStatus=nativeResult.pageStatus||'unconfirmed';pageReason=nativeResult.pageReason||nativeResult.pageEvidence?.reason||'用紙補正の結果が未確認です';pageEvidence=nativeResult.pageEvidence||null;
      nativeGeometry=nativeResult.geometry||null;
      const nativeText=String(nativeResult.text||'').trim();
      if(nativeText)text=nativeText;
      else if(nativeResult.error)console.warn('Batch ML Kit OCR:',nativeResult.error);
     }
-   }catch(nativeError){console.warn('Batch ML Kit OCR failed:',nativeError)}
+    openCvGeometry=await analyzeDocumentImageWithOpenCV(analysisFile).catch(error=>({error:String(error&&error.message||error)}));
+   }catch(nativeError){pageStatus=window.AndroidDocumentAnalysisBridge?'failed':'unconfirmed';pageReason=String(nativeError&&nativeError.message||'端末内OCRまたは用紙補正に失敗しました');console.warn('Batch ML Kit OCR failed:',nativeError)}
    if(!text){
     if(status)status.textContent='端末内AIの再読み取りをしています… '+(i+1)+'/3';
-    const retryUrl=URL.createObjectURL(file);
+    const retryUrl=URL.createObjectURL(analysisFile);
     let retryWorker=null;
     try{
      retryWorker=await createNativeMlKitWorker();
@@ -1413,15 +1534,20 @@ async function classifyReportBatchFiles(){
    if(detected.type==='detail'){
     if(status)status.textContent='印字明細の日付をページ全体と右上の両方から確認しています…';
     // 右上だけを正解扱いしない。2つの独立した読み取り結果が一致した場合だけ日付を採用する。
-    const headerDate=await readNativeDetailHeaderDate(file,status);
-    dateEvidence=reconcileReportDateCandidates(detectedDate,headerDate);
-    detectedDate=dateEvidence.date;
+    if(canUseReportPageCoordinates(pageStatus)){
+     const headerDate=await readNativeDetailHeaderDate(analysisFile,status,deskewDegrees);
+     dateEvidence=reconcileReportDateCandidates(detectedDate,headerDate);
+     detectedDate=dateEvidence.date;
+    }else{
+     dateEvidence={date:'',fullPageDate:detectedDate,headerDate:'',reason:'用紙補正未確認のため右上の固定領域OCRを保留'};
+     detectedDate='';
+    }
    }
    const geometryData=nativeGeometry?{...nativeGeometry.data,openCvGeometry}:null;
-   const geometryRows=geometryData&&detected.type==='handwritten'
+   const geometryRows=canUseReportPageCoordinates(pageStatus)&&geometryData&&detected.type==='handwritten'
     ?buildHandwrittenRowsFromGeometry(geometryData,[{data:geometryData,imageWidth:nativeGeometry.imageWidth,imageHeight:nativeGeometry.imageHeight}])
     :[];
-   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,engine,date:detectedDate||'',dateEvidence,geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
+   results.push({name:file.name,type:detected.type,label:detected.label,confidence:detected.confidence,scores:detected.scores,text:detected.excerpt,rawText:text,file,analysisFile,deskewDegrees,deskewStatus,pageStatus,pageEvidence,pageReason,engine,date:detectedDate||'',dateEvidence,geometry:nativeGeometry,imageWidth:nativeGeometry?.imageWidth||0,imageHeight:nativeGeometry?.imageHeight||0,geometryRowCandidates:geometryRows,openCvGeometry});
   }
   // 3枚そろっただけでは成功扱いにしない。同じ種類の重複や日付違いを必ず保留する。
   const composition=resolveReportBatchComposition(results);
@@ -1436,7 +1562,8 @@ async function classifyReportBatchFiles(){
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
   window.reportBatchParsedDocuments=[];
   window.reportBatchValidation={ready:false,message:'3枚すべての確認が必要です。'};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateEvidence?'（'+escapeHtml(r.dateEvidence.reason)+' / 全体OCR：'+escapeHtml(r.dateEvidence.fullPageDate||'未確認')+' / 右上OCR：'+escapeHtml(r.dateEvidence.headerDate||'未確認')+'）':'')+(r.dateSource?'（'+r.dateSource+'）':'')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><label for="reportBatchType'+i+'" style="display:block;margin-top:9px">帳票の種類（必要なら変更）</label><select id="reportBatchType'+i+'" style="width:100%;padding:8px" onchange="invalidateReportBatchResult('+i+')"><option value="" '+(r.type==='unknown'?'selected':'')+'>判定できない（種類を選択）</option><option value="sales" '+(r.type==='sales'?'selected':'')+'>営業日報・表面</option><option value="detail" '+(r.type==='detail'?'selected':'')+'>営業日報・裏面（印字）</option><option value="handwritten" '+(r.type==='handwritten'?'selected':'')+'>手書き日報・裏面</option></select><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" oninput="invalidateReportBatchResult('+i+')" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><p id="reportBatchReviewState'+i+'" class="muted" style="margin:6px 0">未確認</p><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateEvidence?'（'+escapeHtml(r.dateEvidence.reason)+' / 全体OCR：'+escapeHtml(r.dateEvidence.fullPageDate||'未確認')+' / 右上OCR：'+escapeHtml(r.dateEvidence.headerDate||'未確認')+'）':'')+(r.dateSource?'（'+r.dateSource+'）':'')+'。用紙補正：'+escapeHtml(r.pageStatus==='confirmed'?'四隅を検出して台形補正':r.pageStatus==='failed'?'検出失敗・全文OCRのみ':'未確認・全文OCRのみ')+(r.pageReason?'（'+escapeHtml(r.pageReason)+'）':'')+'。傾き補正：'+escapeHtml(r.deskewStatus==='corrected'?' '+Number(r.deskewDegrees).toFixed(1)+'°補正':r.deskewStatus==='outside_safe_range'?'角度が大きく保留':r.deskewStatus==='retry_not_better'?'再読取が改善せず':'不要または判定不可')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><div id="reportBatchImageComparison'+i+'"></div><label for="reportBatchType'+i+'" style="display:block;margin-top:9px">帳票の種類（必要なら変更）</label><select id="reportBatchType'+i+'" style="width:100%;padding:8px" onchange="invalidateReportBatchResult('+i+')"><option value="" '+(r.type==='unknown'?'selected':'')+'>判定できない（種類を選択）</option><option value="sales" '+(r.type==='sales'?'selected':'')+'>営業日報・表面</option><option value="detail" '+(r.type==='detail'?'selected':'')+'>営業日報・裏面（印字）</option><option value="handwritten" '+(r.type==='handwritten'?'selected':'')+'>手書き日報・裏面</option></select><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" oninput="invalidateReportBatchResult('+i+')" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><p id="reportBatchReviewState'+i+'" class="muted" style="margin:6px 0">未確認</p><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
+  renderReportBatchImageComparisons(results);
   // Re-apply the selected value after innerHTML replacement for Android WebView consistency.
   results.forEach((r,i)=>{const select=document.getElementById('reportBatchType'+i);if(select)select.value=['sales','detail','handwritten'].includes(r.type)?r.type:'';});
   const combinedButton=document.getElementById('reportBatchCombinedOpen');if(combinedButton)combinedButton.disabled=!compositionValid;
@@ -1458,6 +1585,7 @@ function reportBatchDocByType(type){
  return index>=0?{index,item:results[index],data:parsed[index]}:null;
 }
 async function readHandwrittenRowsByCrop(item,fullPageOcrData){
+ if(!canUseReportPageCoordinates(item?.pageStatus))return [];
  if(!reportPhotoUrl||!item?.file)return [];
  let worker=null;const extra=[];
  try{
@@ -1517,7 +1645,6 @@ async function readHandwrittenRowsByCrop(item,fullPageOcrData){
  return extra;
 }
 async function openReportBatchCombinedReview(){
- // 一括確認を開いたら、旧来の1帳票ずつの編集欄は隠して二重表示を防ぐ。
  document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
  document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
  const results=Array.isArray(window.reportBatchClassification)?window.reportBatchClassification:[];
@@ -1537,26 +1664,30 @@ async function openReportBatchCombinedReview(){
    const raw=String(document.getElementById('reportBatchRawText'+index)?.value??item.rawText??'');
    if(!item.file)throw new Error(item.name+' の写真データがありません。再度写真を選んでください。');
    if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
-   currentPhotoFile=item.file;reportPhotoUrl=URL.createObjectURL(item.file);
+   currentPhotoFile=item.file;reportPhotoUrl=URL.createObjectURL(item.analysisFile||item.file);
    document.getElementById('documentType').value=type;
    document.getElementById('ocrText').value=raw;
    document.getElementById('documentDate').value=item.date||'';
-   currentOcrGeometryData=item.geometry?.data?{...item.geometry.data,openCvGeometry:item.openCvGeometry||null}:null;
+   currentOcrPageStatus=item.pageStatus||'unconfirmed';
+   currentOcrPageReason=item.pageReason||item.pageEvidence?.reason||'用紙補正の結果が未確認です';
+   const pageCoordinatesAllowed=canUseReportPageCoordinates(currentOcrPageStatus);
+   currentOcrGeometryData=pageCoordinatesAllowed&&item.geometry?.data?{...item.geometry.data,openCvGeometry:item.openCvGeometry||null}:null;
    ocrCandidateResults=currentOcrGeometryData?[{label:'端末内ML Kit',text:raw,data:currentOcrGeometryData,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
-   currentOcrDetailDate=type==='detail'?(item.date||''):'';
+   currentOcrDetailDate=pageCoordinatesAllowed&&type==='detail'?(item.date||''):'';
    currentOcrDetailTimes=[];
    currentOcrDetailFirstRowCenterRatio=.0788;currentOcrDetailTableLeftRatio=.003;currentOcrDetailRowStepRatio=.03155;currentOcrDetailLayoutProfile='compact';
    currentOcrCoordinateValues={};
    currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
    currentDocumentData=null;reanalysisDocumentId=null;batchReviewActive=false;
-   if(type==='sales'){
+   if(type==='sales'&&pageCoordinatesAllowed){
     const coordinate=await readBatchSalesCoordinateFields(item);
     if(coordinate.status!=='read')console.warn('Combined sales coordinate OCR incomplete',coordinate.status);
+   }else if(type==='sales'){
+    console.warn('Page not confirmed; fixed-coordinate sales OCR is held:',currentOcrPageReason);
    }
    analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
-   // Batch review must use the same focused payment-column OCR as the single-photo flow.
-   // The full-page result is parsed first so the additional crop is aligned to detected row positions.
-   if(type==='detail'&&Array.isArray(currentDocumentData?.rows)){
+   if(currentDocumentData){currentDocumentData.pageStatus=currentOcrPageStatus;currentDocumentData.pageReason=currentOcrPageReason;}
+   if(type==='detail'&&pageCoordinatesAllowed&&Array.isArray(currentDocumentData?.rows)){
     const rows=currentDocumentData.rows;
     const completePayments=rows.filter(r=>r.paymentReadComplete).length;
     if(rows.length>=3&&completePayments<rows.length*.75){
@@ -1571,7 +1702,7 @@ async function openReportBatchCombinedReview(){
      finally{if(paymentWorker)try{await paymentWorker.terminate()}catch(error){console.warn('Batch payment OCR worker cleanup failed',error)}}
     }
    }
-   if(type==='handwritten'){
+   if(type==='handwritten'&&pageCoordinatesAllowed){
     if(panel)panel.textContent='手書き裏面の35行の表を基準に追加OCRしています…';
     const extraWords=await readHandwrittenRowsByCrop(item,currentOcrGeometryData);
     if(extraWords.length){
@@ -1579,9 +1710,12 @@ async function openReportBatchCombinedReview(){
      currentOcrGeometryData.words=[...(currentOcrGeometryData.words||[]),...extraWords];
      if(ocrCandidateResults[0])ocrCandidateResults[0].data=currentOcrGeometryData;
      analyzeDocumentText({allowEmptyHandwrittenReview:true});
+     if(currentDocumentData){currentDocumentData.pageStatus=currentOcrPageStatus;currentDocumentData.pageReason=currentOcrPageReason;}
     }
    }
    if(!currentDocumentData)throw new Error(item.name+' の解析結果を作成できませんでした。');
+   currentDocumentData.pageStatus=currentOcrPageStatus;
+   currentDocumentData.pageReason=currentOcrPageReason;
    currentDocumentData.date=currentDocumentData.date||item.date||'';
    parsed.push({index,data:JSON.parse(JSON.stringify(currentDocumentData))});
   }
@@ -1783,12 +1917,23 @@ function confirmReportBatchCombinedResult(){
    alert('3種類すべての解析が必要です。');return;
   }
  }
- for(let i=0;i<results.length;i++){results[i].confirmed=true;updateReportBatchReviewState(i,'3枚まとめて確認済み（未保存）');}
+ const needsManualPageReview=results.some(item=>!canUseReportPageCoordinates(item.pageStatus));
+ if(needsManualPageReview&&!confirm('用紙補正が未確認の写真があります。位置に依存する読み取りは保留されています。3枚それぞれの原本と全文OCRを照合し、不明な項目を手入力したことを確認しましたか？'))return;
+ for(let i=0;i<results.length;i++){
+  parsed[i].pageStatus=results[i].pageStatus||'unconfirmed';
+  parsed[i].pageReason=results[i].pageReason||'';
+  parsed[i].pageReviewConfirmed=true;
+  results[i].confirmed=true;
+  updateReportBatchReviewState(i,'3枚まとめて確認済み（未保存）');
+ }
  validateReportBatchReady();
  const status=document.getElementById('reportBatchValidationStatus');
  if(status)status.textContent=window.reportBatchValidation.message;
 }
-function closeReportBatchCombinedReview(){document.getElementById('reportBatchCombinedReview')?.classList.add('hidden')}
+function closeReportBatchCombinedReview(){
+ document.getElementById('reportBatchCombinedReview')?.classList.add('hidden');
+ activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
+}
 
 let batchReviewActive=false,activeReportBatchIndex=null;
 function invalidateReportBatchResult(index){
@@ -1810,6 +1955,7 @@ function validateReportBatchReady(){
  else{
   const sales=parsed.find(x=>x&&x.type==='sales'),detail=parsed.find(x=>x&&x.type==='detail'),hand=parsed.find(x=>x&&x.type==='handwritten');
   if(!sales||!detail||!hand)message='営業日報・表面、印字裏面、手書き裏面を各1枚ずつ選んでください。';
+  else if([sales,detail,hand].some(doc=>!canUseReportPageCoordinates(doc.pageStatus)&&doc.pageReviewConfirmed!==true))message='用紙補正が未確認の帳票があります。原本と全文OCRを照合し、各帳票の確認操作を行ってください。';
   else if(!/^20\d{2}-\d{2}-\d{2}$/.test(String(sales.date||''))||!/^20\d{2}-\d{2}-\d{2}$/.test(String(detail.date||'')))message='表面または印字裏面の日付が未確認です。日付を入力してください。';
   else if(sales.date!==detail.date)message='表面と印字裏面の日付が一致しません。原本を確認してください。';
   else if(!window.TSUBAME_DOCUMENT_PAIRING||typeof window.TSUBAME_DOCUMENT_PAIRING.reconcile!=='function')message='金額照合機能を読み込めません。保存を保留しました。';
@@ -1837,6 +1983,7 @@ function validateReportBatchReady(){
 }
 async function readBatchSalesCoordinateFields(item){
  currentOcrCoordinateValues={};
+ if(!canUseReportPageCoordinates(item?.pageStatus))return {status:'page_unconfirmed',values:{}};
  if(!reportPhotoUrl)return {status:'no_photo',values:{}};
  const geometry=item?.geometry?.data||null;
  const skew=estimateOcrTextSkewDegrees(geometry);
@@ -1873,20 +2020,24 @@ async function openReportBatchResult(index){
  activeReportBatchIndex=index;
  currentPhotoFile=item.file||null;
  if(reportPhotoUrl)URL.revokeObjectURL(reportPhotoUrl);
- reportPhotoUrl=currentPhotoFile?URL.createObjectURL(currentPhotoFile):null;
+ reportPhotoUrl=URL.createObjectURL(item.analysisFile||item.file);
  const preview=document.getElementById('photoPreview'),wrap=document.getElementById('photoPreviewWrap');
- if(preview&&reportPhotoUrl){preview.src=reportPhotoUrl;wrap?.classList.remove('hidden')}
+ if(preview&&currentPhotoFile){if(preview.dataset.originalObjectUrl)URL.revokeObjectURL(preview.dataset.originalObjectUrl);preview.dataset.originalObjectUrl=URL.createObjectURL(currentPhotoFile);preview.src=preview.dataset.originalObjectUrl;wrap?.classList.remove('hidden')}
  document.getElementById('documentType').value=type;
  document.getElementById('ocrText').value=recognized;
- currentOcrGeometryData=item.geometry?.data||null;
- ocrCandidateResults=item.geometry?.data?[{label:'端末内ML Kit',text:recognized,data:item.geometry.data,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
- currentOcrDetailDate=type==='detail'?(item.date||''):'';
+ currentOcrPageStatus=item.pageStatus||'unconfirmed';
+ currentOcrPageReason=item.pageReason||item.pageEvidence?.reason||'用紙補正の結果が未確認です';
+ const pageCoordinatesAllowed=canUseReportPageCoordinates(currentOcrPageStatus);
+ currentOcrGeometryData=pageCoordinatesAllowed?item.geometry?.data||null:null;
+ ocrCandidateResults=currentOcrGeometryData?[{label:'端末内ML Kit',text:recognized,data:currentOcrGeometryData,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
+ currentOcrDetailDate=pageCoordinatesAllowed&&type==='detail'?(item.date||''):'';
  currentOcrDetailTimes=[];
  currentOcrCoordinateValues={};
  currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
  const saved=window.reportBatchParsedDocuments?.[index];
  if(saved&&saved.type===type&&String(saved.rawText||'')===recognized){
   currentDocumentData=JSON.parse(JSON.stringify(saved));
+  currentDocumentData.pageStatus=currentOcrPageStatus;currentDocumentData.pageReason=currentOcrPageReason;
   document.getElementById('documentDate').value=currentDocumentData.date||'';
   updateDocumentHelp();batchReviewActive=true;
   renderDocumentPreview(currentDocumentData);
@@ -1896,7 +2047,7 @@ async function openReportBatchResult(index){
   currentDocumentData=null;reanalysisDocumentId=null;
   document.getElementById('documentDate').value=item.date||'';
   updateDocumentHelp();batchReviewActive=true;
-  if(type==='sales'){
+  if(type==='sales'&&pageCoordinatesAllowed){
    const status=document.getElementById('ocrStatus');
    if(status)status.textContent='営業日報の印字欄（総営収・給与対象営収など）を追加確認しています…';
    try{
@@ -1910,12 +2061,15 @@ async function openReportBatchResult(index){
     console.warn('Batch sales coordinate OCR failed',error);
     if(status)status.textContent='印字欄の追加読み取りに失敗しました。原本を見て入力してください。';
    }
+  }else if(type==='sales'){
+   const status=document.getElementById('ocrStatus');
+   if(status)status.textContent='用紙補正未確認のため固定座標OCRは保留中です。全文OCRと原本を照合して入力してください。';
   }
-  // 印字裏面はOCR本文・文字位置情報が空でも、確認画面を開いて明細を手入力できるようにする。
   analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'});
+  if(currentDocumentData){currentDocumentData.pageStatus=currentOcrPageStatus;currentDocumentData.pageReason=currentOcrPageReason;}
  }
  const panel=document.getElementById('reportBatchActiveReview');panel?.classList.remove('hidden');
- document.getElementById('documentSaveStatus').textContent='この帳票はまだ保存されていません。内容を確認して「この帳票を確認済みにする」を押してください。';
+ document.getElementById('documentSaveStatus').textContent='この帳票はまだ保存されていません。内容を確認して「この帳票を確認済みにする」を押してください。'+(!pageCoordinatesAllowed?' 用紙補正未確認のため位置依存の読み取りは保留中です。':'');
  panel?.scrollIntoView?.({behavior:'smooth',block:'start'});
 }
 function confirmReportBatchResult(){
@@ -1927,6 +2081,10 @@ function confirmReportBatchResult(){
  currentDocumentData.date=document.getElementById('documentDate').value;
  if(currentDocumentData.type!==document.getElementById('documentType').value){alert('帳票の種類が変わっています。もう一度項目を確認してください。');return}
  if(hasMojibake(raw)){alert('文字化けの可能性があるため確認済みにできません。読み取り文字を直してください。');return}
+ if(!canUseReportPageCoordinates(item.pageStatus)&&!confirm('この写真は用紙補正が未確認です。位置に依存する自動読み取りは保留されています。原本写真と全文OCRを照合し、必要な項目を手入力したことを確認しましたか？'))return;
+ currentDocumentData.pageStatus=item.pageStatus||'unconfirmed';
+ currentDocumentData.pageReason=item.pageReason||'';
+ currentDocumentData.pageReviewConfirmed=true;
  window.reportBatchParsedDocuments[index]=JSON.parse(JSON.stringify(currentDocumentData));
  item.rawText=raw;item.type=currentDocumentData.type;item.date=currentDocumentData.date;item.confirmed=true;
  const textarea=document.getElementById('reportBatchRawText'+index);if(textarea)textarea.value=raw;
@@ -1975,6 +2133,7 @@ async function saveReviewedReportBatch(){
     if(learned.saved>0)learningNote=' 修正例'+learned.saved+'件を端末内の学習メモリに保存しました。';
    }catch(error){console.warn('Daily report local learning was skipped',error);}
   }
+  activeReportBatchIndex=null;batchReviewActive=false;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
   if(status)status.textContent='3枚すべてを保存しました。日付・金額照合と手動確認が完了しています。'+learningNote;
   if(button)button.textContent='保存済み';
   button?.setAttribute('disabled','disabled');
@@ -1985,7 +2144,10 @@ async function saveReviewedReportBatch(){
   if(button)button.disabled=false;
  }
 }
-function closeReportBatchReview(){batchReviewActive=false;document.getElementById('reportBatchActiveReview')?.classList.add('hidden')}
+function closeReportBatchReview(){
+ batchReviewActive=false;activeReportBatchIndex=null;currentOcrPageStatus='not_applicable';currentOcrPageReason='';
+ document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
+}
 function setupReportFilesPreview(){
  const input=document.getElementById('reportFiles');if(!input||input.dataset.previewBound==='1')return;
  input.dataset.previewBound='1';
@@ -2105,6 +2267,8 @@ async function createNativeMlKitWorker(){
  return {recognize,terminate:async()=>{terminated=true}};
 }
 let currentOcrGeometryData=null;
+let currentOcrPageStatus='not_applicable';
+let currentOcrPageReason='';
 let currentOcrCoordinateValues={};
 let currentOcrSalesConsensus=undefined;
 let currentOcrTotalRevenueConsensus=undefined;
@@ -2264,15 +2428,39 @@ async function readDetailHeaderDate(worker,imageUrl){
 }
 // OCRの文字行から傾きを推定した後、読み取り専用キャンバスを回転補正する。
 // 元写真・プレビュー・保存画像は変更しない。余白を白で埋め、切り落としを避ける。
+function getReportDeskewPlan(angleDegrees){
+ if(!Number.isFinite(angleDegrees))return {status:'unavailable',angleDegrees:null};
+ const angle=Math.abs(angleDegrees);
+ if(angle<.25)return {status:'not_needed',angleDegrees:0};
+ if(angle>6.5)return {status:'outside_safe_range',angleDegrees};
+ return {status:'correct',angleDegrees};
+}
+function getDeskewedCanvasSize(width,height,angleDegrees){
+ const radians=-angleDegrees*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
+ return {width:Math.ceil(width*cos+height*sin),height:Math.ceil(width*sin+height*cos),radians};
+}
+function mapNormalizedRectAfterDeskew(width,height,angleDegrees,rect){
+ if(!Number.isFinite(angleDegrees)||Math.abs(angleDegrees)<.01)return {...rect};
+ const size=getDeskewedCanvasSize(width,height,angleDegrees),cx=width/2,cy=height/2;
+ const radians=size.radians,cos=Math.cos(radians),sin=Math.sin(radians);
+ const points=[
+  [rect.x*width,rect.y*height],
+  [(rect.x+rect.w)*width,rect.y*height],
+  [rect.x*width,(rect.y+rect.h)*height],
+  [(rect.x+rect.w)*width,(rect.y+rect.h)*height]
+ ].map(([x,y])=>{const dx=x-cx,dy=y-cy;return [size.width/2+dx*cos-dy*sin,size.height/2+dx*sin+dy*cos]});
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const left=Math.max(0,Math.min(...xs)),top=Math.max(0,Math.min(...ys));
+ const right=Math.min(size.width,Math.max(...xs)),bottom=Math.min(size.height,Math.max(...ys));
+ return {x:left/size.width,y:top/size.height,w:(right-left)/size.width,h:(bottom-top)/size.height};
+}
 function createDeskewedOcrCanvas(sourceCanvas,angleDegrees){
  if(!sourceCanvas||!Number.isFinite(angleDegrees)||Math.abs(angleDegrees)<.05)return sourceCanvas;
- const radians=-angleDegrees*Math.PI/180,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
- const width=Math.ceil(sourceCanvas.width*cos+sourceCanvas.height*sin);
- const height=Math.ceil(sourceCanvas.width*sin+sourceCanvas.height*cos);
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const size=getDeskewedCanvasSize(sourceCanvas.width,sourceCanvas.height,angleDegrees);
+ const canvas=document.createElement('canvas');canvas.width=size.width;canvas.height=size.height;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
- ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
- ctx.translate(width/2,height/2);ctx.rotate(radians);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,size.width,size.height);
+ ctx.translate(size.width/2,size.height/2);ctx.rotate(size.radians);
  ctx.drawImage(sourceCanvas,-sourceCanvas.width/2,-sourceCanvas.height/2);
  return canvas;
 }
@@ -2387,6 +2575,7 @@ function hasEnoughSalesOcrCoverage(hasDate,start,end,confidence,hits){
  return !!hasDate && !!start && !!end && Number(hits)>=3;
 }
 async function readReportPhoto(){
+ if(activeReportBatchIndex===null){currentOcrPageStatus='not_applicable';currentOcrPageReason='';}
  if(!reportPhotoUrl)return;
  const btn=document.getElementById('ocrButton'),status=document.getElementById('ocrStatus');
  // OCR中は対応ブラウザで画面スリープを防ぎ、完了時に解除する。
@@ -2520,7 +2709,7 @@ async function readReportPhoto(){
   // 給与対象営収は見出し位置から金額欄を切り出し、数字専用OCRで独立確認する。
   // ML Kitで座標領域を読み取り、複数の数字が混在する領域は採用しない。
   let focusedSalaryConsensus=undefined,focusedTotalRevenueConsensus=undefined;
-  if(type==='detail'){
+  if(type==='detail'&&canUseReportPageCoordinates(currentOcrPageStatus)){
    try{
     status.textContent='明細右上の日付を確認しています…';
     currentOcrDetailDate=await readDetailHeaderDate(worker,reportPhotoUrl);
@@ -2528,7 +2717,7 @@ async function readReportPhoto(){
    // 行ごとの追加OCR（最大25行×複数回）は処理時間が長く、列ずれの原因にもなるため実行しない。
    // 1回のページOCRで取得した文字位置を、後段の固定X座標・可変Y行グリッドで解析する。
    currentOcrDetailTimes=[];
-  }
+  }else if(type==='detail'){currentOcrDetailDate='';currentOcrDetailTimes=[];}
   // 営業日報は複数方式の過半数が一致した項目だけ自動入力する.
   currentOcrSalesConsensus=undefined;currentOcrTotalRevenueConsensus=undefined;
   currentOcrOperatingConsensus=undefined;currentOcrDispatchConsensus=undefined;
@@ -2541,7 +2730,7 @@ async function readReportPhoto(){
     const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
     return ranked.length&&ranked[0][1]>=2&&ranked[0][1]>valid.length/2?ranked[0][0]:null;
    };
-   const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),x.data));
+   const summaries=ocrCandidateResults.map(x=>extractSalesSummary(x.text.split(/\r?\n/),canUseReportPageCoordinates(currentOcrPageStatus)?x.data:null));
    const totalConsensus=getConsensus(summaries.map(x=>x.totalRevenue));
    const salesConsensus=getConsensus(summaries.map(x=>x.sales));
    const operatingConsensus=getConsensus(summaries.map(x=>x.operatingCount));
@@ -2580,7 +2769,7 @@ async function readReportPhoto(){
   // 通常OCRの合意結果と食い違う場合は、固定座標側で上書きせず手動確認に回す。
   const coordinateConflictFields=[];
   const readings=type==='sales'?Object.fromEntries(['date','start_time','end_time','operating_count','operating_end_index','operating_start_index','dispatch_end_index','dispatch_start_index','uncollected_revenue','cash_revenue','total_revenue','salary_revenue'].map(k=>[k,[]])):{};
-  if(type==='sales' && window.TSUBAME_OCR_COORDINATE_MAP && typeof readFixedCoordinateField==='function'){
+  if(type==='sales'&&canUseReportPageCoordinates(currentOcrPageStatus)&&window.TSUBAME_OCR_COORDINATE_MAP&&typeof readFixedCoordinateField==='function'){
    const ref=window.TSUBAME_OCR_COORDINATE_MAP.reference;
    const refAspect=ref.width/ref.height;
    // Gallery photos may have a different aspect ratio. Normalize a dedicated OCR canvas
@@ -3535,18 +3724,19 @@ function buildHandwrittenRowsFromGeometry(data,candidates){
 }
 function analyzeDocumentText(options={}){
  const type=document.getElementById('documentType').value,t=document.getElementById('ocrText').value||'';
- const hasPrintedCoordinateData=type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
- const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;
+ const pageCoordinatesAllowed=canUseReportPageCoordinates(currentOcrPageStatus);
+ const hasPrintedCoordinateData=pageCoordinatesAllowed&&type==='sales'&&Object.keys(currentOcrCoordinateValues||{}).length>0;
+ const hasHandwrittenGeometry=pageCoordinatesAllowed&&type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;
  const allowEmptyHandwrittenReview=options?.allowEmptyHandwrittenReview===true&&type==='handwritten';
  const allowEmptyDetailReview=options?.allowEmptyDetailReview===true&&type==='detail';
  if(!t.trim()&&!hasPrintedCoordinateData&&!hasHandwrittenGeometry&&type!=='sales'&&!allowEmptyHandwrittenReview&&!allowEmptyDetailReview){alert('先に写真を読み取るか、文字を入力してください');return}
  const lines=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const date=type==='sales'?(currentOcrCoordinateValues.date?extractDocDate(currentOcrCoordinateValues.date):extractDocDate(t)):extractDocDate(t);if(date)document.getElementById('documentDate').value=date;
- const parsed={type,date,rawText:t};
+ const parsed={type,date,rawText:t,pageStatus:currentOcrPageStatus,pageReason:currentOcrPageReason||''};
  if(type==='sales'){
   parsed.startTime=currentOcrCoordinateValues.start_time||findLabeledTime(t,[/始業/,/出庫/,/出発/,/勤務開始/]);
   parsed.endTime=currentOcrCoordinateValues.end_time||findLabeledTime(t,[/終業/,/帰庫/,/帰着/,/勤務終了/]);
-  const summary=extractSalesSummary(lines,currentOcrGeometryData);
+  const summary=extractSalesSummary(lines,pageCoordinatesAllowed?currentOcrGeometryData:null);
   parsed.sales=summary.sales;
   parsed.operatingCount=summary.operatingCount;
   parsed.totalRevenue=summary.totalRevenue;
@@ -3558,24 +3748,23 @@ function analyzeDocumentText(options={}){
   parsed.dispatchCoordinateCandidate=null;
   parsed.countReadReason=summary.countReadReason;
  }else if(type==='detail'){
-  // ページ全体OCRの日付を優先し、右上切り出しの誤認識で上書きしない。
   const fullPageDate=extractDocDate(t);
-  const headerDate=currentOcrDetailDate&&/^20\d{2}-\d{2}-\d{2}$/.test(currentOcrDetailDate)?currentOcrDetailDate:'';
-  parsed.date=fullPageDate||headerDate||'';
-  parsed.dateWarning=fullPageDate&&headerDate&&fullPageDate!==headerDate?'日付欄の読み取りが一致しません。印字日付 '+fullPageDate+' を採用しました。原本を確認してください。':'';
+  const headerDate=pageCoordinatesAllowed&&currentOcrDetailDate&&/^20\d{2}-\d{2}-\d{2}$/.test(currentOcrDetailDate)?currentOcrDetailDate:'';
+  const dateConfirmed=!!fullPageDate&&!!headerDate&&fullPageDate===headerDate;
+  parsed.date=dateConfirmed?fullPageDate:'';
+  parsed.dateWarning=fullPageDate&&headerDate&&fullPageDate!==headerDate?'ページ全体と右上欄の日付が一致しません。日付を原本で確認してください。':(!dateConfirmed?'ページ全体と右上欄の日付を両方確認できていません。日付は未確定です。':'');
   if(parsed.date)document.getElementById('documentDate').value=parsed.date;else document.getElementById('documentDate').value='';
-  const geometry=buildDetailRowsFromGeometry(ocrCandidateResults);
-  const fixedFallback=currentOcrDetailTimes.filter(x=>x.boardTime||x.alightTime).map(x=>({
+  const geometry=pageCoordinatesAllowed?buildDetailRowsFromGeometry(ocrCandidateResults):null;
+  const fixedFallback=pageCoordinatesAllowed?currentOcrDetailTimes.filter(x=>x.boardTime||x.alightTime).map(x=>({
    lineNo:x.lineNo,boardTime:x.boardTime||'',alightTime:x.alightTime||'',fare:null,cash:null,ticket:null,card:null,
    paymentReadComplete:false,boardPlace:'',alightPlace:'',placeText:'',rawLine:x.rawTimeText||'',readSource:'time_only_preview',fixedTimeRead:true
-  }));
+  })):[];
   parsed.rows=geometry?geometry.rows:[];
   parsed.overflowRowsDetected=geometry?.overflowRowsDetected||0;
   parsed.maxRowsPerReport=30;
   parsed.timeOnlyPreview=geometry?[]:fixedFallback;
-  parsed.rowReadMode=geometry?'写真レイアウト別の行グリッド＋列座標で抽出':(!t.trim()?'OCR文字・位置情報なし（原本を見ながら手入力）':'列の対応を確定できず（時刻だけの結果は参考表示・明細には保存しない）');
+  parsed.rowReadMode=!pageCoordinatesAllowed?'用紙補正未確認のため位置依存の行・セル抽出を保留':(geometry?'写真レイアウト別の行グリッド＋列座標で抽出':(!t.trim()?'OCR文字・位置情報なし（原本を見ながら手入力）':'列の対応を確定できず（時刻だけの結果は参考表示・明細には保存しない）'));
   parsed.geometrySource=geometry?.source||'';
-
   parsed.lines=lines;
   parsed.assistantReview=assistantReviewDetailOcr(parsed);
  }else if(type==='driver'){
@@ -3590,10 +3779,7 @@ function analyzeDocumentText(options={}){
    if(m)parsed.dispatchMarks.push(m[1]);
   });
   parsed.checkItems=lines.filter(x=>/[✓✔☑■□レ]/.test(x)||/チェック|確認/.test(x));
-  // 手書き裏面は丸数字ではなく、左端に印刷された通常の行番号1～35を使う。
-  // OCRの文字列順に頼らず、単語の座標から行帯と金額欄を対応づける。
-  parsed.handwrittenRows=buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults);
-  // 座標OCRで拾えなかった行も、通常の行番号付きOCR行から補完する。
+  parsed.handwrittenRows=pageCoordinatesAllowed?buildHandwrittenRowsFromGeometry(currentOcrGeometryData,ocrCandidateResults):[];
   const rowMap=new Map(parsed.handwrittenRows.map(x=>[Number(x.rowNo),x]));
   lines.forEach((line,index)=>{
    const normalized=normalizeOcrDigits(line).normalize('NFKC');
@@ -3606,16 +3792,16 @@ function analyzeDocumentText(options={}){
     if(!prior.rawLine)prior.rawLine=line;
     if(!prior.amountCandidates.length&&amounts.length){prior.amountCandidates=amounts;prior.amounts=amounts;prior.amountText=amounts.join(' / ');prior.readSource='ocr_line_fallback';}
    }else{
-    const item={lineNo:String(rowNo),rowNo,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts,amountText:amounts.join(' / '),readSource:'ocr_line_fallback'};
+    const item={lineNo:String(rowNo),rowNo,rawLine:line,sourceLine:index+1,amountCandidates:amounts,amounts,amountText:amounts.join(' / '),readSource:'full_page_ocr_text_candidate'};
     parsed.handwrittenRows.push(item);rowMap.set(rowNo,item);
    }
   });
   parsed.handwrittenRows.sort((a,b)=>a.rowNo-b.rowNo);
   parsed.dispatchMarks=[...new Set([...(parsed.dispatchMarks||[]),...parsed.handwrittenRows.map(x=>x.dispatchProvider).filter(Boolean)])];
-  parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry';
-  parsed.note=hasHandwrittenGeometry
-   ?'手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。'
-   :(!t.trim()?'文字・位置情報を読み取れていません。項目確認画面は開いています。原本を見ながら行を手入力してください。':'手書き裏面OCR候補。文字位置情報はありません。原文を確認して不足行を手入力してください。');
+  parsed.geometryReadStatus=!pageCoordinatesAllowed?'page_geometry_unconfirmed':(hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry');
+  parsed.note=!pageCoordinatesAllowed
+   ?'用紙補正が未確認のため位置依存の行・金額抽出は保留中です。表示中の全文OCRは候補です。原本と照合して手入力・確認してください。'
+   :(hasHandwrittenGeometry?'手書き裏面OCR候補。日付は表面・印字裏面との照合で確定。金額は推測せず原文確認する。':(!t.trim()?'文字・位置情報を読み取れていません。項目確認画面は開いています。原本を見ながら行を手入力してください。':'手書き裏面OCR候補。文字位置情報はありません。原文を確認して不足行を手入力してください。'));
  }
  currentDocumentData=parsed;renderDocumentPreview(parsed);saveOcrDraft();
 }

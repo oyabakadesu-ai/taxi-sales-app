@@ -33,7 +33,7 @@ for (const text of [
   'currentDocumentData', 'reanalysisDocumentId', 'readReportPhoto',
   'classifyReportBatchFiles', 'function storeOriginalPhoto(', 'function getOriginalPhoto(',
   'detail-ride-card', 'detail-review-summary', 'OCR原文を確認', '金額未確認',
-  "label:'端末内ML Kit',text:recognized,data:item.geometry.data",
+  "label:'端末内ML Kit',text:raw,data:currentOcrGeometryData",
   'function saveDocument(', 'documentSaveStatus', 'savedDocuments'
 ]) assert(html.includes(text), 'local assistant/OCR/report feature was removed: ' + text);
 assert(java.includes('AndroidJapaneseOcrBridge'), 'Android OCR bridge must remain');
@@ -60,7 +60,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
   const analyzeEnd = html.indexOf('\nfunction updateParsedField(', analyzeStart + 1);
   assert(analyzeStart >= 0 && analyzeEnd > analyzeStart, 'analyzeDocumentText must remain');
   const analyze = html.slice(analyzeStart, analyzeEnd);
-  assert(analyze.includes("const hasHandwrittenGeometry=type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;"),
+  assert(analyze.includes("const hasHandwrittenGeometry=pageCoordinatesAllowed&&type==='handwritten'&&Array.isArray(currentOcrGeometryData?.words)&&currentOcrGeometryData.words.length>0;"),
     'handwritten backside geometry must count as readable input');
   assert(analyze.includes('&&!hasHandwrittenGeometry&&type!==\'sales\''),
     'empty OCR text must not block handwritten geometry-only review');
@@ -69,7 +69,7 @@ assert(java.includes('Intent.ACTION_OPEN_DOCUMENT'), 'normal photo/document pick
   // The batch review now passes both explicit flags; the empty-OCR exception remains type-scoped below.
   assert(analyze.includes("options?.allowEmptyHandwrittenReview===true&&type==='handwritten'"),
     'empty handwritten review must be limited to the batch review action');
-  assert(html.includes("parsed.geometryReadStatus=hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry'"),
+  assert(html.includes("parsed.geometryReadStatus=!pageCoordinatesAllowed?'page_geometry_unconfirmed':(hasHandwrittenGeometry?'word_geometry_available':'no_word_geometry')"),
     'missing handwritten geometry must be shown as unconfirmed and manually editable');
   assert(html.includes("analyzeDocumentText({allowEmptyDetailReview:type==='detail',allowEmptyHandwrittenReview:type==='handwritten'})"),
     'batch printed backside review button must open when OCR text and geometry are empty');
