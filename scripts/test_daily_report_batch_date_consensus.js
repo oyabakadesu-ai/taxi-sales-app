@@ -24,6 +24,21 @@ assert.strictEqual(result.status,'unconfirmed');
 assert.strictEqual(result.date,'','a missing independent candidate must remain unconfirmed');
 result=reconcile('2026-02-30','2026-02-30');
 assert.strictEqual(result.status,'unconfirmed','invalid calendar dates must not be accepted');
+assert.strictEqual(parseHeaderDate('2026/11/28'),'2026-11-28','four-digit western dates must be parsed');
+assert.strictEqual(parseHeaderDate('2026年11月28日'),'2026-11-28','Japanese year/month/day date must be parsed');
+assert.strictEqual(parseHeaderDate('令和8年11月28日'),'2026-11-28','Reiwa date must be parsed');
+assert.strictEqual(parseHeaderDate('2026/13/28'),'','invalid four-digit dates must be rejected');
+assert.strictEqual(parseHeaderDate('令和8年2月30日'),'','invalid Reiwa calendar dates must be rejected');
+const reconcileHeader=scope.reconcileHeaderDateCandidates;
+assert.strictEqual(typeof reconcileHeader,'function');
+let headerResult=reconcileHeader([{region:'narrow',rawText:'2026/11/28'},{region:'wide',rawText:'26/11/28'}]);
+assert.strictEqual(headerResult.date,'2026-11-28','matching crop readings may provide one header candidate');
+headerResult=reconcileHeader([{region:'narrow',rawText:'26/11/28'},{region:'wide',rawText:'26/11/29'}]);
+assert.strictEqual(headerResult.date,'','conflicting crop readings must not select the first date');
+assert.strictEqual(headerResult.status,'conflict');
+assert.strictEqual(scope.reportPageReason('confirmed','',''), '','confirmed rectification must not show an unconfirmed fallback reason');
+assert.strictEqual(scope.reportPageReason('unconfirmed','',''), '用紙補正の結果が未確認です','unconfirmed rectification keeps a useful reason');
+assert.strictEqual(scope.reportPageReason('failed','四隅を検出できません',{}), '四隅を検出できません','failure reason remains visible');
 const docs=[
  {name:'surface',type:'sales',date:'2026-11-28'},
  {name:'printed',type:'detail',date:'2026-11-28'},
