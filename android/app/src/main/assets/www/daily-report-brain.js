@@ -84,7 +84,7 @@
    if(a.amount.value===b.amount)matches.push({rowNo:key,amount:a.amount.value});
    else conflicts.push({rowNo:key,printed:a.amount.value,handwritten:b.amount});
   }
-  const compared=matches.length+conflicts.length;
+  const compared=matches.length+conflicts.length+pending.length;
   return {matched:matches.length,compared,ratio:compared?matches.length/compared:0,matches,conflicts,pending,printedRows:printed.length,handwrittenRows:written.length};
  }
  function readLearningStore(storage){
