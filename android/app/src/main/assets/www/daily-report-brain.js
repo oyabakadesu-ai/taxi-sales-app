@@ -78,14 +78,18 @@
   const conflicts=[],matches=[],pending=[];
   for(const key of keys){
    const a=left.get(key),b=right.get(key);
+   // A printed cancellation is authoritative: the row is outside the fare-pairing
+   // denominator even when the handwritten sheet omits that cancelled row.
+   if(a&&a.row.isCancelled)continue;
    if(!a||!b){pending.push({rowNo:key,reason:'行が片方にありません'});continue;}
-   if(a.row.isCancelled)continue;
    if(a.amount.value===null||b.amount===null){pending.push({rowNo:key,printed:a.amount.value,handwritten:b.amount,reason:'金額未確認'});continue;}
    if(a.amount.value===b.amount)matches.push({rowNo:key,amount:a.amount.value});
    else conflicts.push({rowNo:key,printed:a.amount.value,handwritten:b.amount});
   }
   const compared=matches.length+conflicts.length+pending.length;
-  return {matched:matches.length,compared,ratio:compared?matches.length/compared:0,matches,conflicts,pending,printedRows:printed.length,handwrittenRows:written.length};
+  const activePrintedRows=printed.filter(row=>!row.isCancelled).length;
+  const activeHandwrittenRows=written.filter(row=>!left.get(rowNo(row,written.indexOf(row)))?.row.isCancelled).length;
+  return {matched:matches.length,compared,ratio:compared?matches.length/compared:0,matches,conflicts,pending,printedRows:activePrintedRows,handwrittenRows:activeHandwrittenRows};
  }
  function readLearningStore(storage){
   try{
