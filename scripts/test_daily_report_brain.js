@@ -123,4 +123,76 @@ assert.equal(brain.getLearningStats(memory).observations,3);
 const learnedReview=brain.analyze([sales,{...detail,rows:[{rowNo:1,cash:1,ticket:0,card:0}]},{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'100'}]}],{storage:memory});
 assert.equal(learnedReview.anomalies[0].suggestion.candidate,'100','the reasoning brain should surface a learned suggestion for human review');
 assert.equal(learnedReview.anomalies[0].suggestion.autoApply,false,'learned suggestions must never be silently applied');
+// Missing row numbers must never be inferred from array position.
+const missingNumberPrinted=Array.from({length:6},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}));
+delete missingNumberPrinted[2].rowNo;
+const missingNumberHand=Array.from({length:6},(_,i)=>({rowNo:i+1,amountText:String(100*(i+1))}));
+const missingNumber=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:missingNumberPrinted},
+ {type:'handwritten',handwrittenRows:missingNumberHand}
+],{storage:{getItem:()=>null}});
+assert.equal(missingNumber.comparison.matched,5,'five explicitly numbered rows may still match');
+assert.equal(missingNumber.comparison.pending.length,2,'the unnumbered printed row and unmatched handwritten row remain separate pending items');
+assert.equal(missingNumber.comparison.compared,7,'missing row number must not be paired by array position');
+assert.equal(missingNumber.dates.handwritten,'','unresolved row identity must lower the date-pairing ratio');
+assert.ok(missingNumber.structuredRows.some(row=>row.rowNo===null&&row.status==='pending'&&row.reason.includes('行番号')),'unnumbered row must be visible as pending');
+assert.equal(missingNumber.autoCorrected,false);
+
+// Duplicate row numbers on either side must not be collapsed by Map or arbitrarily paired.
+const duplicatePrinted=Array.from({length:6},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}));
+duplicatePrinted.splice(2,1,{rowNo:3,cash:300,ticket:0,card:0},{rowNo:3,cash:301,ticket:0,card:0});
+const duplicateHand=Array.from({length:6},(_,i)=>({rowNo:i+1,amountText:String(100*(i+1))}));
+const duplicate=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:duplicatePrinted},
+ {type:'handwritten',handwrittenRows:duplicateHand}
+],{storage:{getItem:()=>null}});
+assert.equal(duplicate.comparison.matched,5,'only unique row numbers may be compared');
+assert.equal(duplicate.comparison.pending.length,2,'duplicate printed rows must remain unresolved');
+assert.equal(duplicate.comparison.compared,7,'duplicate rows must remain in the denominator');
+assert.equal(duplicate.dates.handwritten,'','duplicate row numbers must not create a false date pairing');
+assert.ok(duplicate.structuredRows.some(row=>row.rowNo===3&&row.status==='pending'&&row.duplicateRowNo),'duplicate row number must be explicitly marked pending');
+assert.equal(duplicate.autoCorrected,false);
+
+// A cancellation in the middle of the sequence is excluded without shifting later rows.
+const middleCancelPrinted=Array.from({length:7},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}));
+middleCancelPrinted[3]={rowNo:4,isCancelled:true,cash:null,ticket:null,card:null};
+const middleCancelHand=middleCancelPrinted.filter(row=>!row.isCancelled).map(row=>({rowNo:row.rowNo,amountText:String(row.cash)}));
+const middleCancel=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:middleCancelPrinted},
+ {type:'handwritten',handwrittenRows:middleCancelHand}
+],{storage:{getItem:()=>null}});
+assert.equal(middleCancel.comparison.matched,6);
+assert.equal(middleCancel.comparison.compared,6);
+assert.equal(middleCancel.comparison.pending.length,0);
+assert.equal(middleCancel.comparison.printedRows,6);
+assert.equal(middleCancel.comparison.handwrittenRows,6);
+assert.equal(middleCancel.dates.handwritten,'2026-01-15','unique cancelled row must not shift later row associations');
+
+// A duplicate cancelled/active row number is ambiguous; cancellation must not hide the active duplicate.
+const duplicateCancel=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:[
+  {rowNo:1,cash:100,ticket:0,card:0},
+  {rowNo:2,cash:200,ticket:0,card:0},
+  {rowNo:3,isCancelled:true,cash:null,ticket:null,card:null},
+  {rowNo:3,cash:300,ticket:0,card:0},
+  {rowNo:4,cash:400,ticket:0,card:0},
+  {rowNo:5,cash:500,ticket:0,card:0},
+  {rowNo:6,cash:600,ticket:0,card:0}
+ ]},
+ {type:'handwritten',handwrittenRows:[1,2,3,4,5,6].map(rowNo=>({rowNo,amountText:String(rowNo*100)}))}
+],{storage:{getItem:()=>null}});
+assert.equal(duplicateCancel.comparison.matched,5);
+assert.equal(duplicateCancel.comparison.pending.length,2,'duplicate cancellation and active row must stay unresolved');
+assert.ok(duplicateCancel.comparison.pending.every(row=>row.rowNo===3));
+assert.equal(duplicateCancel.dates.handwritten,'','ambiguous cancellation must not be silently excluded');
+
+// Missing row numbers must not train cross-page corrections by positional coincidence.
+const noNumberOriginal=[{type:'detail',rows:[{cash:1,ticket:0,card:0}]}];
+const noNumberCorrected=[{type:'detail',rows:[{cash:100,ticket:0,card:0}]}];
+assert.equal(brain.learnFromConfirmedBatch({getItem:()=>null,setItem:()=>{}},noNumberOriginal,noNumberCorrected,{confirmed:true,saved:true}).saved,0,'learning requires an explicit stable row number');
+
 console.log('Daily report understanding brain tests passed');
