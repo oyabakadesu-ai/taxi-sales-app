@@ -46,6 +46,11 @@ assert.equal(api.writeHistory(memoryStorage,'2026-11-27',day27,{status:'ok'}),tr
 assert.equal(api.writeHistory(memoryStorage,'2026-11-28',day28,{status:'ok'}),true,'day 28 result must persist locally');
 assert.equal(api.readHistory(memoryStorage,'2026-11-27').rows.length,24,'switching back must restore day 27 rows');
 assert.equal(api.readHistory(memoryStorage,'2026-11-28').rows.length,25,'switching to day 28 must restore day 28 including cancellation');
+const actualDay28Rows=api.rowsForDate(entries,'2026-11-28');
+assert.equal(actualDay28Rows.length,25,'evaluation run must retain all 25 date rows in history');
+assert.equal(actualDay28Rows.filter(x=>x.status==='confirmed').length,24,'only 24 active rows should be sent to OCR scoring');
+assert.equal(actualDay28Rows.find(x=>x.rowNo===20).status,'cancelled','the canceled No.20 must remain explicitly recorded');
+assert.equal(actualDay28Rows.find(x=>x.rowNo===20).mlkitPrediction,null,'canceled rows must never receive an OCR prediction');
 const history=JSON.parse(memoryStorage.getItem(api.historyKey));
 const combined=api.combinedScore('mlkitPrediction',history,'2026-11-27',day27);
 assert.equal(combined.eligible,48,'cancelled row must not enter the scoring denominator');
