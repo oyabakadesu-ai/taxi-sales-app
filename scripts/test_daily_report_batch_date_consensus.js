@@ -27,6 +27,7 @@ assert.strictEqual(result.status,'unconfirmed','invalid calendar dates must not 
 assert.strictEqual(parseHeaderDate('2026/11/28'),'2026-11-28','four-digit western dates must be parsed');
 assert.strictEqual(parseHeaderDate('2026年11月28日'),'2026-11-28','Japanese year/month/day date must be parsed');
 assert.strictEqual(parseHeaderDate('令和8年11月28日'),'2026-11-28','Reiwa date must be parsed');
+assert.strictEqual(parseHeaderDate('R8年11月28日'),'2026-11-28','short Reiwa era notation must be parsed');
 assert.strictEqual(parseHeaderDate('2026/13/28'),'','invalid four-digit dates must be rejected');
 assert.strictEqual(parseHeaderDate('令和8年2月30日'),'','invalid Reiwa calendar dates must be rejected');
 const reconcileHeader=scope.reconcileHeaderDateCandidates;
