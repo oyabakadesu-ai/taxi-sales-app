@@ -223,4 +223,13 @@ const noNumberHandOriginal=[{type:'handwritten',handwrittenRows:[{amountText:'10
 const noNumberHandCorrected=[{type:'handwritten',handwrittenRows:[{amountText:'200'}]}];
 assert.equal(brain.learnFromConfirmedBatch({getItem:()=>null,setItem:()=>{}},noNumberHandOriginal,noNumberHandCorrected,{confirmed:true,saved:true}).saved,0,'handwritten learning also requires an explicit stable row number');
 
+// Duplicate row numbers on either side must not create correction-learning pairs.
+const duplicateDetailBefore=[{type:'detail',rows:[{rowNo:1,cash:1,ticket:0,card:0},{rowNo:1,cash:2,ticket:0,card:0}]}];
+const duplicateDetailAfter=[{type:'detail',rows:[{rowNo:1,cash:100,ticket:0,card:0},{rowNo:1,cash:200,ticket:0,card:0}]}];
+const duplicateHandBefore=[{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'100'},{rowNo:1,amountText:'200'}]}];
+const duplicateHandAfter=[{type:'handwritten',handwrittenRows:[{rowNo:1,amountText:'300'},{rowNo:1,amountText:'400'}]}];
+const duplicateLearningStore={getItem:()=>null,setItem:()=>{}};
+assert.equal(brain.learnFromConfirmedBatch(duplicateLearningStore,duplicateDetailBefore,duplicateDetailAfter,{confirmed:true,saved:true}).saved,0,'duplicate printed row numbers must not train positional corrections');
+assert.equal(brain.learnFromConfirmedBatch(duplicateLearningStore,duplicateHandBefore,duplicateHandAfter,{confirmed:true,saved:true}).saved,0,'duplicate handwritten row numbers must not train positional corrections');
+
 console.log('Daily report understanding brain tests passed');
