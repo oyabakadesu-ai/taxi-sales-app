@@ -23,7 +23,7 @@ final class InstallFailureDiagnostics {
 
   static String legacyStatusLabel(int status) {
     switch(status) {
-      case -22: return "パッケージ検証が拒否された、または検証タイムアウト時に拒否扱いになった（検証担当アプリは未特定）";
+      case -22: return "パッケージ検証で拒否された、または端末設定が拒否のときに検証がタイムアウトした（検証担当アプリは未特定）";
       case -21: return "パッケージ検証タイムアウト";
       case -7: return "既存アプリと更新APKの署名が不一致";
       case -2: return "APK形式または内容が不正";
