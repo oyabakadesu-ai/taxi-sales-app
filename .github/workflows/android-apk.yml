@@ -140,6 +140,7 @@ jobs:
           node scripts/test_ppocrv5_integration.js
           node scripts/test_ppocrv5_row_geometry.js
           node scripts/test_daily_report_mobile_layout.js
+          node scripts/test_daily_report_brain_summary_ui.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
           node scripts/test_event_status_classification.js
