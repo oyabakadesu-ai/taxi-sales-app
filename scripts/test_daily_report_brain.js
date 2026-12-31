@@ -138,6 +138,18 @@ assert.equal(missingNumber.comparison.compared,7,'missing row number must not be
 assert.equal(missingNumber.dates.handwritten,'','unresolved row identity must lower the date-pairing ratio');
 assert.ok(missingNumber.structuredRows.some(row=>row.rowNo===null&&row.status==='pending'&&row.reason.includes('行番号')),'unnumbered row must be visible as pending');
 assert.equal(missingNumber.autoCorrected,false);
+const missingHandNumberRows=Array.from({length:6},(_,i)=>({rowNo:i+1,amountText:String(100*(i+1))}));
+delete missingHandNumberRows[2].rowNo;
+const missingHandNumber=brain.analyze([
+ sales,
+ {type:'detail',date:'2026-01-15',rows:Array.from({length:6},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}))},
+ {type:'handwritten',handwrittenRows:missingHandNumberRows}
+],{storage:{getItem:()=>null}});
+assert.equal(missingHandNumber.comparison.matched,5);
+assert.equal(missingHandNumber.comparison.pending.length,2,'missing handwritten row number must not be inferred from its array position');
+assert.equal(missingHandNumber.comparison.compared,7);
+assert.equal(missingHandNumber.dates.handwritten,'','missing handwritten row number must not create a false date pairing');
+
 
 // Duplicate row numbers on either side must not be collapsed by Map or arbitrarily paired.
 const duplicatePrinted=Array.from({length:6},(_,i)=>({rowNo:i+1,cash:100*(i+1),ticket:0,card:0}));
