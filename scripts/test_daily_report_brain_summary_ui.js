@@ -72,11 +72,11 @@ assert.equal(mixed.frontArithmetic.match,true,'front-page arithmetic must be che
 assert.equal(mixed.status,'conflict','a real printed/handwritten mismatch must block overall confirmation');
 window.TSUBAME_DAILY_REPORT_BRAIN=actualBrain;
 window.reportBatchParsedDocuments=mixedDocs;
-window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];
+window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:false}];
 window.reportBatchValidation={ready:false,message:'印字と手書きの金額が一致しません'};
 run();
 assert.match(target.innerHTML,/矛盾を検出しました/,'compact summary must surface a conflict');
-assert.match(target.innerHTML,/1\/3枚を確認済み|3\/3枚を確認済み/,'summary must keep document confirmation separate from AI status');
+assert.match(target.innerHTML,/2\/3枚を確認済み/,'manual document confirmation count must remain separate from AI row judgement');
 assert.match(target.innerHTML,/営業日/,'summary must include the date comparison');
 assert.match(target.innerHTML,/保存不可/,'existing validator result must control save availability');
 assert.match(target.innerHTML,/印字と手書きの金額が不一致/,'summary must show a concise issue label');
