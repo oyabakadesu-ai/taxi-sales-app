@@ -12,7 +12,7 @@ public final class InstallFailureDiagnosticsTest {
     check(aborted.contains("キャンセルとは断定できません"),"status 3 ambiguity must be explicit");
     check(aborted.contains("旧形式コード: -22"),"legacy verification failure code must be retained");
     check(aborted.contains("パッケージ検証が拒否された"),"legacy -22 must identify package-verifier rejection");
-    check(aborted.contains("検証タイムアウト時に拒否扱い"),"legacy -22 must explain timeout fallback");
+    check(aborted.contains("端末設定が拒否のときに検証がタイムアウト"),"legacy -22 must explain timeout fallback");
     check(aborted.contains("検証担当アプリは未特定"),"legacy -22 must not claim Play Protect specifically");
 
     String blocked=InstallFailureDiagnostics.format(2,3,"blocked by verifier","com.android.packageinstaller",2,Boolean.TRUE);
