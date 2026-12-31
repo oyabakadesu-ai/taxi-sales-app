@@ -21,6 +21,16 @@ final class InstallFailureDiagnostics {
     }
   }
 
+  static String legacyStatusLabel(int status) {
+    switch(status) {
+      case -22: return "パッケージ検証で拒否された、または端末設定が拒否のときに検証がタイムアウトした（検証担当アプリは未特定）";
+      case -21: return "パッケージ検証タイムアウト";
+      case -7: return "既存アプリと更新APKの署名が不一致";
+      case -2: return "APK形式または内容が不正";
+      default: return "";
+    }
+  }
+
   static String developerVerificationLabel(int reason) {
     switch(reason) {
       case 0: return "理由不明・検証側のタイムアウト等";
@@ -35,7 +45,11 @@ final class InstallFailureDiagnostics {
     StringBuilder out=new StringBuilder();
     out.append("Androidがアプリ更新を完了できませんでした。\n");
     out.append("結果コード: ").append(status).append(" (").append(statusLabel(status)).append(")");
-    if(legacyStatus!=null) out.append("\n旧形式コード: ").append(legacyStatus);
+    if(legacyStatus!=null) {
+      out.append("\n旧形式コード: ").append(legacyStatus);
+      String legacyLabel=legacyStatusLabel(legacyStatus);
+      if(!legacyLabel.isEmpty()) out.append("（").append(legacyLabel).append("）");
+    }
     if(otherPackageName!=null && !otherPackageName.trim().isEmpty())
       out.append("\n関連パッケージ: ").append(otherPackageName.trim());
     if(developerVerificationReason!=null) {

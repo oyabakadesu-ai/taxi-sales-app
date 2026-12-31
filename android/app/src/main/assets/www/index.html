@@ -1369,23 +1369,54 @@ async function recognizeReportBatchWithNativeMlKit(file,status){
  }finally{URL.revokeObjectURL(url)}
 }
 function parseNativeReportDateText(value){
- const raw=normalizeOcrDigits(String(value||''));
- const match=raw.match(/(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})/);
- if(!match)return '';
- const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy,month=Number(match[2]),day=Number(match[3]);
- const date=new Date(year,month-1,day);
- return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day
-  ?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
+ const raw=normalizeOcrDigits(String(value||'')).normalize('NFKC');
+ const validDate=(year,month,day)=>{
+  if(!Number.isInteger(year)||year<2020||year>2099||month<1||month>12||day<1||day>31)return '';
+  const date=new Date(year,month-1,day);
+  return date.getFullYear()===year&&date.getMonth()===month-1&&date.getDate()===day
+   ?year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0'):'';
+ };
+ // 4桁西暦を先に判定する。従来の2桁年だけの判定ではOCRが「2026/11/27」と返した場合に
+ // 形式によって日付候補を取りこぼすことがあった。
+ let match=raw.match(/(?:^|[^0-9])(20\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/);
+ if(match){const date=validDate(Number(match[1]),Number(match[2]),Number(match[3]));if(date)return date;}
+ match=raw.match(/(?:^|[^0-9])(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+ if(match){const date=validDate(Number(match[1]),Number(match[2]),Number(match[3]));if(date)return date;}
+ match=raw.match(/(?:^|[^0-9])(\d{2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{1,2})(?:日)?(?:$|[^0-9])/);
+ if(match){const yy=Number(match[1]),year=yy>=70?1900+yy:2000+yy;const date=validDate(year,Number(match[2]),Number(match[3]));if(date)return date;}
+ match=raw.match(/(?:令和|[Rr])\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+ if(match){const date=validDate(2018+Number(match[1]),Number(match[2]),Number(match[3]));if(date)return date;}
+ return '';
+}
+function reconcileHeaderDateCandidates(candidates){
+ const list=Array.isArray(candidates)?candidates:[];
+ const normalized=list.map(item=>{
+  const rawText=String(item?.rawText||'');
+  const date=normalizeReportDateCandidate(item?.date)||parseNativeReportDateText(rawText);
+  return {region:String(item?.region||''),rawText,date,error:String(item?.error||'')};
+ });
+ const dates=[...new Set(normalized.map(item=>item.date).filter(Boolean))];
+ return {
+  status:dates.length===0?'unconfirmed':dates.length===1?'candidate':'conflict',
+  date:dates.length===1?dates[0]:'',
+  candidates:normalized,
+  reason:dates.length>1?'右上の複数範囲で異なる日付が読み取られました':dates.length===0?'右上のOCR原文から日付を抽出できませんでした':''
+ };
+}
+function reportPageReason(status,reason,evidence){
+ if(status==='confirmed')return '';
+ return String(reason||evidence?.reason||evidence?.validationReason||'用紙補正の結果が未確認です');
 }
 async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
- if(!window.AndroidJapaneseOcrBridge||!file)return '';
- const url=URL.createObjectURL(file);
+ if(!window.AndroidJapaneseOcrBridge||!file)return {date:'',status:'unavailable',candidates:[],reason:'端末内OCRを利用できません'};
+ const url=URL.createObjectURL(file),candidates=[];
  try{
   const source=await makeOcrCanvas(url,'original');
-  // 日付はページ最上部の右寄りにある。隣の伝票番号・金額を混ぜないよう、日付欄を先に狭く切り出す。
+  // 既存の2つの切り出し範囲は変更しない。実写真で位置を検証できていないため、
+  // 座標を推測で広げず、各範囲のOCR原文を残して読み取り失敗を見えるようにする。
   const regions=[
-   {x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
-   {x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
+   {name:'右上の狭い範囲',x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
+   {name:'右上の広い範囲',x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
   ];
   for(const region of regions){
    const x=Math.floor(source.width*region.x),y=Math.floor(source.height*region.y);
@@ -1398,7 +1429,7 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
    ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
    ctx.filter='none';
    const base64=crop.toDataURL('image/png').split(',')[1]||'';
-   if(!base64)continue;
+   if(!base64){candidates.push({region:region.name,rawText:'',error:'OCR画像を作成できませんでした'});continue;}
    const result=await new Promise(resolve=>{
     const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));
     window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};
@@ -1413,12 +1444,13 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
     timer=window.setTimeout(()=>finish('','日付欄OCRがタイムアウトしました'),15000);
     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
    });
-   const date=parseNativeReportDateText(result.text);
-   if(date)return date;
+   candidates.push({region:region.name,rawText:result.text,date:parseNativeReportDateText(result.text),error:result.error});
   }
- }catch(e){console.warn('Native detail header date OCR failed',e)}
- finally{URL.revokeObjectURL(url)}
- return '';
+  return reconcileHeaderDateCandidates(candidates);
+ }catch(e){
+  console.warn('Native detail header date OCR failed',e);
+  return reconcileHeaderDateCandidates([...candidates,{region:'OCR処理',rawText:'',error:String(e&&e.message||e)}]);
+ }finally{URL.revokeObjectURL(url)}
 }
 function normalizeReportDateCandidate(value){
  const raw=String(value||'').trim();
@@ -1492,7 +1524,7 @@ async function classifyReportBatchFiles(){
      analysisFile=nativeResult.analysisFile||file;
      deskewDegrees=Number(nativeResult.deskewDegrees)||0;
      deskewStatus=nativeResult.deskewStatus||'not_checked';
-     pageStatus=nativeResult.pageStatus||'unconfirmed';pageReason=nativeResult.pageReason||nativeResult.pageEvidence?.reason||'用紙補正の結果が未確認です';pageEvidence=nativeResult.pageEvidence||null;
+     pageStatus=nativeResult.pageStatus||'unconfirmed';pageReason=reportPageReason(pageStatus,nativeResult.pageReason,nativeResult.pageEvidence);pageEvidence=nativeResult.pageEvidence||null;
      nativeGeometry=nativeResult.geometry||null;
      const nativeText=String(nativeResult.text||'').trim();
      if(nativeText)text=nativeText;
@@ -1535,11 +1567,15 @@ async function classifyReportBatchFiles(){
     if(status)status.textContent='印字明細の日付をページ全体と右上の両方から確認しています…';
     // 右上だけを正解扱いしない。2つの独立した読み取り結果が一致した場合だけ日付を採用する。
     if(canUseReportPageCoordinates(pageStatus)){
-     const headerDate=await readNativeDetailHeaderDate(analysisFile,status,deskewDegrees);
+     const headerResult=await readNativeDetailHeaderDate(analysisFile,status,deskewDegrees);
+     const headerDate=headerResult.date||'';
      dateEvidence=reconcileReportDateCandidates(detectedDate,headerDate);
+     dateEvidence.headerCandidates=headerResult.candidates||[];
+     dateEvidence.headerCropStatus=headerResult.status||'unconfirmed';
+     dateEvidence.headerCropReason=headerResult.reason||'';
      detectedDate=dateEvidence.date;
     }else{
-     dateEvidence={date:'',fullPageDate:detectedDate,headerDate:'',reason:'用紙補正未確認のため右上の固定領域OCRを保留'};
+     dateEvidence={date:'',fullPageDate:detectedDate,headerDate:'',reason:'用紙補正未確認のため右上の固定領域OCRを保留',headerCandidates:[],headerCropStatus:'blocked',headerCropReason:'用紙補正未確認'};
      detectedDate='';
     }
    }
@@ -1562,7 +1598,7 @@ async function classifyReportBatchFiles(){
   window.reportBatchComposition={valid:compositionValid,salesDate,detailDate,oneEach};
   window.reportBatchParsedDocuments=[];
   window.reportBatchValidation={ready:false,message:'3枚すべての確認が必要です。'};
-  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateEvidence?'（'+escapeHtml(r.dateEvidence.reason)+' / 全体OCR：'+escapeHtml(r.dateEvidence.fullPageDate||'未確認')+' / 右上OCR：'+escapeHtml(r.dateEvidence.headerDate||'未確認')+'）':'')+(r.dateSource?'（'+r.dateSource+'）':'')+'。用紙補正：'+escapeHtml(r.pageStatus==='confirmed'?'四隅を検出して台形補正':r.pageStatus==='failed'?'検出失敗・全文OCRのみ':'未確認・全文OCRのみ')+(r.pageReason?'（'+escapeHtml(r.pageReason)+'）':'')+'。傾き補正：'+escapeHtml(r.deskewStatus==='corrected'?' '+Number(r.deskewDegrees).toFixed(1)+'°補正':r.deskewStatus==='outside_safe_range'?'角度が大きく保留':r.deskewStatus==='retry_not_better'?'再読取が改善せず':'不要または判定不可')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><div id="reportBatchImageComparison'+i+'"></div><label for="reportBatchType'+i+'" style="display:block;margin-top:9px">帳票の種類（必要なら変更）</label><select id="reportBatchType'+i+'" style="width:100%;padding:8px" onchange="invalidateReportBatchResult('+i+')"><option value="" '+(r.type==='unknown'?'selected':'')+'>判定できない（種類を選択）</option><option value="sales" '+(r.type==='sales'?'selected':'')+'>営業日報・表面</option><option value="detail" '+(r.type==='detail'?'selected':'')+'>営業日報・裏面（印字）</option><option value="handwritten" '+(r.type==='handwritten'?'selected':'')+'>手書き日報・裏面</option></select><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" oninput="invalidateReportBatchResult('+i+')" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><p id="reportBatchReviewState'+i+'" class="muted" style="margin:6px 0">未確認</p><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
+  if(resultBox)resultBox.innerHTML=results.map((r,i)=>'<div class="panel" style="margin:6px 0;padding:9px"><b>'+(i+1)+'. '+escapeHtml(r.name)+'</b><div>'+escapeHtml(r.label)+(r.type!=='unknown'?'（判定スコア '+r.confidence+'）':'')+'</div>'+(r.type==='handwritten'?'<small>金額欄の行候補：'+Number(r.geometryRowCandidates?.length||0)+'行（文字位置情報がある場合のみ）</small><br>':'')+(r.openCvGeometry?.available?'<small>OpenCV画像解析：横罫線 '+Number(r.openCvGeometry.horizontalLineCount||0)+'本・縦罫線 '+Number(r.openCvGeometry.verticalLineCount||0)+'本を検出</small><br>':'<small>OpenCV画像解析：'+escapeHtml(r.openCvGeometry?.error||'未実行または未対応端末')+'</small><br>')+'<small class="muted">日付：'+escapeHtml(r.date||(r.type==='handwritten'&&compositionValid?salesDate:'未確認'))+(r.dateEvidence?'（'+escapeHtml(r.dateEvidence.reason)+' / 全体OCR：'+escapeHtml(r.dateEvidence.fullPageDate||'未確認')+' / 右上OCR：'+escapeHtml(r.dateEvidence.headerDate||'未確認')+(r.dateEvidence.headerCropReason?' / 右上判定：'+escapeHtml(r.dateEvidence.headerCropReason):'')+(r.dateEvidence.headerCandidates?.length?' / 右上OCR原文：'+escapeHtml(r.dateEvidence.headerCandidates.map(c=>String(c.region||'範囲')+'「'+String(c.rawText||'未取得')+'」→'+String(c.date||'日付抽出なし')+(c.error?' / '+c.error:'')).join('；')):'')+'）':'')+(r.dateSource?'（'+r.dateSource+'）':'')+'。用紙補正：'+escapeHtml(r.pageStatus==='confirmed'?'四隅を検出して台形補正':r.pageStatus==='failed'?'検出失敗・全文OCRのみ':'未確認・全文OCRのみ')+(r.pageReason?'（'+escapeHtml(r.pageReason)+'）':'')+'。傾き補正：'+escapeHtml(r.deskewStatus==='corrected'?' '+Number(r.deskewDegrees).toFixed(1)+'°補正':r.deskewStatus==='outside_safe_range'?'角度が大きく保留':r.deskewStatus==='retry_not_better'?'再読取が改善せず':'不要または判定不可')+'。'+escapeHtml(r.engine)+'。自動判定は候補です。</small><div id="reportBatchImageComparison'+i+'"></div><label for="reportBatchType'+i+'" style="display:block;margin-top:9px">帳票の種類（必要なら変更）</label><select id="reportBatchType'+i+'" style="width:100%;padding:8px" onchange="invalidateReportBatchResult('+i+')"><option value="" '+(r.type==='unknown'?'selected':'')+'>判定できない（種類を選択）</option><option value="sales" '+(r.type==='sales'?'selected':'')+'>営業日報・表面</option><option value="detail" '+(r.type==='detail'?'selected':'')+'>営業日報・裏面（印字）</option><option value="handwritten" '+(r.type==='handwritten'?'selected':'')+'>手書き日報・裏面</option></select><label for="reportBatchRawText'+i+'" style="display:block;margin-top:9px">OCR読み取り文字（確認・修正できます）</label><textarea id="reportBatchRawText'+i+'" rows="5" style="width:100%;box-sizing:border-box" oninput="invalidateReportBatchResult('+i+')" placeholder="文字を読み取れなかった場合は原本を見て入力してください">'+escapeHtml(r.rawText||'')+'</textarea><p id="reportBatchReviewState'+i+'" class="muted" style="margin:6px 0">未確認</p><button type="button" style="margin-top:8px" onclick="openReportBatchResult('+i+')">この帳票の項目を確認・修正</button></div>').join('');
   renderReportBatchImageComparisons(results);
   // Re-apply the selected value after innerHTML replacement for Android WebView consistency.
   results.forEach((r,i)=>{const select=document.getElementById('reportBatchType'+i);if(select)select.value=['sales','detail','handwritten'].includes(r.type)?r.type:'';});
@@ -1669,7 +1705,7 @@ async function openReportBatchCombinedReview(){
    document.getElementById('ocrText').value=raw;
    document.getElementById('documentDate').value=item.date||'';
    currentOcrPageStatus=item.pageStatus||'unconfirmed';
-   currentOcrPageReason=item.pageReason||item.pageEvidence?.reason||'用紙補正の結果が未確認です';
+   currentOcrPageReason=reportPageReason(currentOcrPageStatus,item.pageReason,item.pageEvidence);
    const pageCoordinatesAllowed=canUseReportPageCoordinates(currentOcrPageStatus);
    currentOcrGeometryData=pageCoordinatesAllowed&&item.geometry?.data?{...item.geometry.data,openCvGeometry:item.openCvGeometry||null}:null;
    ocrCandidateResults=currentOcrGeometryData?[{label:'端末内ML Kit',text:raw,data:currentOcrGeometryData,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];
@@ -2026,7 +2062,7 @@ async function openReportBatchResult(index){
  document.getElementById('documentType').value=type;
  document.getElementById('ocrText').value=recognized;
  currentOcrPageStatus=item.pageStatus||'unconfirmed';
- currentOcrPageReason=item.pageReason||item.pageEvidence?.reason||'用紙補正の結果が未確認です';
+ currentOcrPageReason=reportPageReason(currentOcrPageStatus,item.pageReason,item.pageEvidence);
  const pageCoordinatesAllowed=canUseReportPageCoordinates(currentOcrPageStatus);
  currentOcrGeometryData=pageCoordinatesAllowed?item.geometry?.data||null:null;
  ocrCandidateResults=currentOcrGeometryData?[{label:'端末内ML Kit',text:recognized,data:currentOcrGeometryData,imageWidth:item.imageWidth||item.geometry.imageWidth||0,imageHeight:item.imageHeight||item.geometry.imageHeight||0}]:[];

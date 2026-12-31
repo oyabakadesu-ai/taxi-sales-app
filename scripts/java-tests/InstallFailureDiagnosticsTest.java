@@ -5,11 +5,15 @@ public final class InstallFailureDiagnosticsTest {
     if(!condition) throw new AssertionError(message);
   }
   public static void main(String[] args) {
-    String aborted=InstallFailureDiagnostics.format(3,null,"INSTALL_FAILED_VERIFICATION_FAILURE",null,null,null);
+    String aborted=InstallFailureDiagnostics.format(3,-22,"INSTALL_FAILED_VERIFICATION_FAILURE",null,null,null);
     check(aborted.contains("結果コード: 3"),"status must be retained");
     check(aborted.contains("中断"),"status 3 must be described as interrupted");
     check(!aborted.contains("キャンセルされました"),"status 3 must not be mislabeled as user cancellation");
     check(aborted.contains("キャンセルとは断定できません"),"status 3 ambiguity must be explicit");
+    check(aborted.contains("旧形式コード: -22"),"legacy verification failure code must be retained");
+    check(aborted.contains("パッケージ検証で拒否された"),"legacy -22 must identify package-verifier rejection");
+    check(aborted.contains("端末設定が拒否のときに検証がタイムアウト"),"legacy -22 must explain timeout fallback");
+    check(aborted.contains("検証担当アプリは未特定"),"legacy -22 must not claim Play Protect specifically");
 
     String blocked=InstallFailureDiagnostics.format(2,3,"blocked by verifier","com.android.packageinstaller",2,Boolean.TRUE);
     check(blocked.contains("Androidの検証機能"),"blocked status must identify verifier/device-policy block");
