@@ -309,7 +309,7 @@
    if(type==='detail'){
     const oldRows=rowsOf(before),newRows=rowsOf(after);
     newRows.forEach((row,index)=>{
-     const currentNo=explicitRowNo(row);if(currentNo===null)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
+     const currentNo=explicitRowNo(row);if(currentNo===null)return;if(oldRows.filter(item=>explicitRowNo(item)===currentNo).length!==1||newRows.filter(item=>explicitRowNo(item)===currentNo).length!==1)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
      for(const field of ['cash','ticket','card']){
       const a=amount(old[field]),b=amount(row[field]);
       if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field,layout:after.layout||'detail',observed:a,corrected:b});if(result.saved)saved++;}
@@ -318,7 +318,7 @@
    }else if(type==='handwritten'){
     const oldRows=rowsOf(before),newRows=rowsOf(after);
     newRows.forEach((row,index)=>{
-     const currentNo=explicitRowNo(row);if(currentNo===null)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
+     const currentNo=explicitRowNo(row);if(currentNo===null)return;if(oldRows.filter(item=>explicitRowNo(item)===currentNo).length!==1||newRows.filter(item=>explicitRowNo(item)===currentNo).length!==1)return;const old=oldRows.find(item=>explicitRowNo(item)===currentNo);if(!old)return;
      const a=handwrittenAmount(old),b=handwrittenAmount(row);
      if(a!==null&&b!==null&&a!==b){const result=learnCorrection(storage,{confirmed:true,saved:true,field:'handwritten_amount',layout:after.layout||'handwritten',observed:a,corrected:b});if(result.saved)saved++;}
     });
