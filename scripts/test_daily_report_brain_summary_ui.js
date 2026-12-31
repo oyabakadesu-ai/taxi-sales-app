@@ -34,4 +34,75 @@ const docs=[{type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:
 const before=JSON.stringify(docs);window.TSUBAME_DAILY_REPORT_BRAIN=actualBrain;window.reportBatchParsedDocuments=docs;window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];window.reportBatchValidation={ready:true,message:'既存チェックOK'};run();
 assert.match(target.innerHTML,/3枚の内容を照合できました/);assert.match(target.innerHTML,/2026-01-15/);assert.match(target.innerHTML,/保存可能/);assert.equal(JSON.stringify(docs),before);
 assert.ok(html.includes("id=\"reportBatchAiAmount'+no+'\" type=\"text\" readonly"),'AI amount remains readonly');
+
+// Synthetic mixed-quality batch: the AI must keep matched, conflicting, missing,
+// ambiguous and cancelled rows distinct without filling unknown values or rewriting input.
+const mixedDocs=[
+ {type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500,sales:1200},
+ {type:'detail',date:'2026-01-15',layout:'compact',rows:[
+  {rowNo:1,cash:100,ticket:0,card:0},
+  {rowNo:2,cash:200,ticket:0,card:0},
+  {rowNo:3,cash:300,ticket:null,card:0},
+  {rowNo:4,cash:400,ticket:0,card:0},
+  {rowNo:5,isCancelled:true,cash:null,ticket:null,card:null}
+ ]},
+ {type:'handwritten',date:'2026-01-15',handwrittenRows:[
+  {rowNo:1,amountText:'100'},
+  {rowNo:2,amountText:'250'},
+  {rowNo:3,amountText:'300'},
+  {rowNo:4,amountCandidates:[400,450]},
+  {rowNo:5,amountText:''}
+ ]}
+];
+const mixedBefore=JSON.stringify(mixedDocs);
+const mixed=actualBrain.analyze(mixedDocs,{storage:{getItem:()=>null}});
+assert.deepEqual(
+ mixed.structuredRows.map(row=>[row.rowNo,row.status]),
+ [[1,'matched'],[2,'conflict'],[3,'pending'],[4,'ambiguous'],[5,'cancelled']],
+ 'synthetic mixed batch must classify each row without collapsing distinct states'
+);
+assert.deepEqual(mixed.rowDecisionCounts,{matched:1,conflict:1,pending:1,ambiguous:1,cancelled:1});
+assert.equal(mixed.structuredRows[2].printedAmountYen,null,'partial printed payment must remain unconfirmed');
+assert.deepEqual(mixed.structuredRows[3].handwrittenCandidatesYen,[400,450],'ambiguous candidates must remain visible');
+assert.equal(mixed.structuredRows[3].handwrittenAmountYen,null,'ambiguous amount must not be selected automatically');
+assert.equal(mixed.structuredRows[4].cancelled,true,'cancelled row must remain outside fare confirmation');
+assert.equal(mixed.autoCorrected,false,'the AI must never auto-correct synthetic source data');
+assert.equal(JSON.stringify(mixedDocs),mixedBefore,'analysis must not mutate synthetic source documents');
+assert.equal(mixed.frontArithmetic.match,true,'front-page arithmetic must be checked independently');
+assert.equal(mixed.status,'conflict','a real printed/handwritten mismatch must block overall confirmation');
+window.TSUBAME_DAILY_REPORT_BRAIN=actualBrain;
+window.reportBatchParsedDocuments=mixedDocs;
+window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];
+window.reportBatchValidation={ready:false,message:'印字と手書きの金額が一致しません'};
+run();
+assert.match(target.innerHTML,/矛盾を検出しました/,'compact summary must surface a conflict');
+assert.match(target.innerHTML,/1\/3枚を確認済み|3\/3枚を確認済み/,'summary must keep document confirmation separate from AI status');
+assert.match(target.innerHTML,/営業日/,'summary must include the date comparison');
+assert.match(target.innerHTML,/保存不可/,'existing validator result must control save availability');
+assert.match(target.innerHTML,/印字と手書きの金額が不一致/,'summary must show a concise issue label');
+assert.match(target.innerHTML,/複数候補：1行/,'ambiguous rows must be summarized without printing duplicate row detail');
+assert.match(target.innerHTML,/判定の根拠・読み取り情報を見る/,'raw evidence must stay behind the collapsed details');
+assert.equal(JSON.stringify(mixedDocs),mixedBefore,'rendering the summary must not mutate source documents');
+assert.equal(window.reportBatchValidation.message,'印字と手書きの金額が一致しません','AI rendering must not alter the existing save validator');
+
+// A date mismatch must remain a hard conflict even when all three documents are present.
+const dateMismatch=[
+ {type:'sales',date:'2026-01-15',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500},
+ {type:'detail',date:'2026-01-16',rows:[{rowNo:1,cash:100,ticket:0,card:0}]},
+ {type:'handwritten',date:'2026-01-16',handwrittenRows:[{rowNo:1,amountText:'100'}]}
+];
+const dateResult=actualBrain.analyze(dateMismatch,{storage:{getItem:()=>null}});
+assert.equal(dateResult.status,'conflict','sales/detail date mismatch must block confirmation');
+assert.equal(dateResult.workDate,'','conflicting dates must not be promoted to a confirmed work date');
+assert.ok(dateResult.issues.some(issue=>issue.code==='WORK_DATE_CONFLICT'),'date conflict must have an explicit issue code');
+window.reportBatchParsedDocuments=dateMismatch;
+window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];
+window.reportBatchValidation={ready:false,message:'営業日が一致しません'};
+run();
+assert.match(target.innerHTML,/2026-01-15/);
+assert.match(target.innerHTML,/2026-01-16/);
+assert.match(target.innerHTML,/表面と印字明細の日付が不一致/);
+assert.match(target.innerHTML,/保存不可/);
+assert.equal(window.reportBatchValidation.ready,false,'date conflict must not override the existing save gate');
+
 console.log('Daily report compact AI summary UI and save-boundary tests passed');
