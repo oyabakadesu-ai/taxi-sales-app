@@ -1930,7 +1930,7 @@ function renderReportBatchBrainStatus(){
    (confirmedCount!==3?'<p style="margin:4px 0 0;font-size:12px;color:#64748b">'+confirmedCount+'/3枚を確認済み。3枚の手動確認後に既存の保存条件で判定します。</p>':'')+
   '</div>'+
   (warnings.length?'<p style="margin:7px 0 0;font-size:12px;color:#92400e">'+warnings.slice(0,2).map(esc).join(' ／ ')+(warnings.length>2?' ほか'+(warnings.length-2)+'件':'')+'</p>':'<p style="margin:7px 0 0;font-size:12px;color:#475569">大きな矛盾は検出されていません。未確認項目はそのまま保留します。</p>')+
-  '<p style="margin:7px 0 0;font-size:12px;color:#64748b">行ごとの金額・判定は下の乗車カードに表示しています。</p>'+
+  '<p style="margin:7px 0 0;font-size:12px;color:#64748b">行ごとの金額・判定は下の乗車カードにまとめています。</p>'+
   '<details style="margin-top:7px"><summary><b>判定の根拠・読み取り情報を見る</b></summary>'+
    (warnings.length?'<b>確認事項</b><ul>'+warningList+'</ul>':'')+
    '<b>3枚の読み取り情報</b><ul>'+docsHtml+'</ul>'+frontHtml+arithmetic+'<b>AIの判定理由</b><ul>'+reasoning+'</ul>'+

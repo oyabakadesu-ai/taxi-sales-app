@@ -7,7 +7,7 @@ const reviewStart=html.indexOf('function renderReportBatchCombinedReview()'),bra
 assert.ok(reviewStart>=0&&brainStart>reviewStart&&updateStart>brainStart,'review and AI renderer order');
 const review=html.slice(reviewStart,brainStart),brainSource=html.slice(brainStart,updateStart);
 assert.ok(review.includes('id="reportBatchBrainStatus"')&&review.includes('renderReportBatchBrainStatus();'));
-assert.match(brainSource,/行ごとの金額・判定は下の乗車カードに表示しています/);
+assert.match(brainSource,/行ごとの金額・判定は下の乗車カードにまとめています/);
 assert.match(brainSource,/<details style="margin-top:7px"><summary>/);assert.doesNotMatch(brainSource,/<details open/);
 for(const label of ['一致','不一致','未確認','営業日','保存可否','複数候補'])assert.ok(brainSource.includes(label),'missing '+label);
 assert.doesNotMatch(brainSource,/validateReportBatchReady\s*\(|saveReviewedReportBatch\s*\(|reportBatchValidation\s*=/,'AI renderer cannot control save gate');
