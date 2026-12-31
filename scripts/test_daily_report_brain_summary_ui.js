@@ -68,6 +68,28 @@ assert.equal(mixed.structuredRows[3].handwrittenAmountYen,null,'ambiguous amount
 assert.equal(mixed.structuredRows[4].cancelled,true,'cancelled row must remain outside fare confirmation');
 assert.equal(mixed.autoCorrected,false,'the AI must never auto-correct synthetic source data');
 assert.equal(JSON.stringify(mixedDocs),mixedBefore,'analysis must not mutate synthetic source documents');
+// A printed cancelled row must not become pending when the handwritten sheet omits it.
+const cancelledMissingHand=actualBrain.analyze([
+ {type:'sales',date:'2026-11-28',uncollectedRevenue:1000,cashRevenue:500,totalRevenue:1500},
+ {type:'detail',date:'2026-11-28',rows:[
+  {rowNo:1,cash:100,ticket:0,card:0},
+  {rowNo:2,cash:200,ticket:0,card:0},
+  {rowNo:3,isCancelled:true,cash:null,ticket:null,card:null},
+  {rowNo:4,cash:400,ticket:0,card:0},
+  {rowNo:5,cash:500,ticket:0,card:0},
+  {rowNo:6,cash:600,ticket:0,card:0}
+ ]},
+ {type:'handwritten',handwrittenRows:[
+  {rowNo:1,amountText:'100'},{rowNo:2,amountText:'200'},
+  {rowNo:4,amountText:'400'},{rowNo:5,amountText:'500'},{rowNo:6,amountText:'600'}
+ ]}
+],{storage:{getItem:()=>null}});
+assert.equal(cancelledMissingHand.comparison.compared,5,'cancelled row omitted from handwriting must be excluded from denominator');
+assert.equal(cancelledMissingHand.comparison.ratio,1,'all active rows match');
+assert.equal(cancelledMissingHand.comparison.pending.length,0,'cancelled row must not become pending');
+assert.equal(cancelledMissingHand.comparison.printedRows,5);
+assert.equal(cancelledMissingHand.comparison.handwrittenRows,5);
+assert.ok(!cancelledMissingHand.issues.some(issue=>issue.code==='ROW_COUNT_DIFFERENCE'),'cancelled row omission must not be reported as an active row-count mismatch');
 assert.equal(mixed.frontArithmetic.match,true,'front-page arithmetic must be checked independently');
 assert.equal(mixed.status,'conflict','a real printed/handwritten mismatch must block overall confirmation');
 window.TSUBAME_DAILY_REPORT_BRAIN=actualBrain;
