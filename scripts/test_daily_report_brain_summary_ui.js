@@ -108,4 +108,31 @@ assert.match(target.innerHTML,/表面と印字明細の日付が不一致/);
 assert.match(target.innerHTML,/保存不可/);
 assert.equal(window.reportBatchValidation.ready,false,'date conflict must not override the existing save gate');
 
+// A handwritten back page has no date. Pair it to the printed detail date when
+// at least 80% of comparable row amounts match, while preserving every mismatch.
+function pairingDocs(printed,handwritten){
+ const sales={type:'sales',date:'2026-11-29',uncollectedRevenue:100,cashRevenue:50,totalRevenue:150};
+ const detail={type:'detail',date:'2026-11-29',rows:printed.map((amount,rowNo)=>({rowNo:rowNo+1,cash:amount,ticket:0,card:0}))};
+ const hand={type:'handwritten',date:'',handwrittenRows:handwritten.map((amount,rowNo)=>({rowNo:rowNo+1,amountText:String(amount)}))};
+ return [sales,detail,hand];
+}
+const baseAmounts=Array.from({length:22},(_,i)=>1000+i*100);
+const oneMismatch=baseAmounts.slice();oneMismatch[0]=1600;
+const eightyPercent=baseAmounts.slice(0,5),eightyHand=eightyPercent.slice();eightyHand[0]=1500;
+const belowEighty=baseAmounts.slice(0,5),belowHand=[1500,1600,1700,1800,1500];
+const realPair=actualBrain.analyze(pairingDocs(baseAmounts,oneMismatch),{storage:{getItem:()=>null}});
+assert.equal(realPair.comparison.matched,21,'21 of 22 printed/handwritten rows match');
+assert.equal(realPair.comparison.ratio,21/22);
+assert.equal(realPair.dates.handwritten,'2026-11-29','blank handwritten date must inherit printed detail date at 21/22');
+assert.equal(realPair.workDate,'2026-11-29','80-percent pairing must establish the report date');
+assert.equal(realPair.status,'conflict','the No.1 fare mismatch must remain a conflict');
+assert.ok(realPair.issues.some(issue=>issue.code==='FARE_ROW_CONFLICT'),'mismatch must not be hidden by date pairing');
+assert.equal(realPair.structuredRows[0].status,'conflict','mismatched row remains individually reviewable');
+const thresholdPair=actualBrain.analyze(pairingDocs(eightyPercent,eightyHand),{storage:{getItem:()=>null}});
+assert.equal(thresholdPair.comparison.ratio,.8);
+assert.equal(thresholdPair.dates.handwritten,'2026-11-29','exactly 80 percent is accepted for date pairing');
+const weakPair=actualBrain.analyze(pairingDocs(belowEighty,belowHand),{storage:{getItem:()=>null}});
+assert.ok(weakPair.comparison.ratio<.8);
+assert.equal(weakPair.dates.handwritten,'','below 80 percent must not inherit the date');
+
 console.log('Daily report compact AI summary UI and save-boundary tests passed');
