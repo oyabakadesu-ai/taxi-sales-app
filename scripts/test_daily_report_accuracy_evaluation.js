@@ -90,4 +90,8 @@ assert.match(source,/appPage-reports/,'accuracy evaluation must live on the dail
 assert.doesNotMatch(source,/hand\.imageWidth!==spec\.width/,'processed ML Kit geometry dimensions must not be compared to original-photo label dimensions');
 assert.match(source,/img\.naturalWidth!==spec\.width\|\|img\.naturalHeight!==spec\.height/,'label crop dimensions must be checked against the loaded original photo');
 assert.doesNotMatch(source,/appPage-settings/,'accuracy evaluation must not be attached to settings');
+assert.match(source,/function setRunStatus\\(status,message\\)/,'evaluation must expose explicit not-run/running/complete/error states');
+assert.match(source,/setRunStatus\\('running'/,'evaluation must mark its running state');
+assert.match(source,/setRunStatus\\('complete'/,'evaluation must mark completion');
+assert.match(source,/setRunStatus\\('error'/,'evaluation must mark failures');
 console.log('Daily report local accuracy evaluation tests passed');
