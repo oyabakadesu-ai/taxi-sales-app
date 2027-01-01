@@ -267,7 +267,12 @@ const partialCropGuardTest=(async()=>{
   add('1200',.617,y);add('0',.686,y);add('0',.757,y);
  }
  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'concatenated-time-fields',imageWidth:W,imageHeight:H,data:{words}}]);
- assert.ok(parsed&&parsed.rows.length===4,'concatenated-time fixture must preserve four rows');
+ assert.ok(parsed&&parsed.rows.length===24,'24-row daily report must preserve unread rows after concatenated-time fixture rows');
+ assert.deepEqual(parsed.unreadRows,Array.from({length:20},(_,i)=>i+5),'concatenated-time fixture must list remaining rows as unread');
+ for(let i=4;i<24;i++){
+  assert.equal(parsed.rows[i].rowStatus,'unread','remaining blank row must be marked unread');
+  assert.equal(parsed.rows[i].fare,null,'remaining blank row must not receive a guessed fare');
+ }
  assert.deepEqual([parsed.rows[0].boardTime,parsed.rows[0].alightTime],['05:59','06:11']);
  assert.deepEqual([parsed.rows[1].boardTime,parsed.rows[1].alightTime],['07:50','07:56']);
  assert.deepEqual([parsed.rows[2].boardTime,parsed.rows[2].alightTime],['08:08','08:13']);
