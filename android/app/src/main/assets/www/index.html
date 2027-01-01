@@ -1412,22 +1412,20 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
  const url=URL.createObjectURL(file),candidates=[];
  try{
   const source=await makeOcrCanvas(url,'original');
-  // 既存の2つの切り出し範囲は変更しない。実写真で位置を検証できていないため、
-  // 座標を推測で広げず、各範囲のOCR原文を残して読み取り失敗を見えるようにする。
-  const regions=[
-   {name:'右上の狭い範囲',x:.64,y:0,w:.23,h:.055,scale:6,filter:'grayscale(1) contrast(1.7)'},
-   {name:'右上の広い範囲',x:.61,y:0,w:.30,h:.065,scale:5,filter:'grayscale(1) contrast(1.5)'}
-  ];
+  // 初回の3枚まとめ読み取りでも、右上固定ではなくページ全体の分割領域を走査する。
+  // 同じ日付が複数領域で読めた場合だけ候補を採用し、異なる日付は未確認にする。
+  const regions=buildFullPageDateScanRegions(source.width,source.height).map((area,index)=>({
+   ...area,name:'ページ領域 '+(index+1),scale:5
+  }));
   for(const region of regions){
-   const x=Math.floor(source.width*region.x),y=Math.floor(source.height*region.y);
-   const width=Math.max(1,Math.floor(source.width*region.w)),height=Math.max(1,Math.floor(source.height*region.h));
+   const x=region.x,y=region.y,width=region.w,height=region.h;
    const crop=document.createElement('canvas');
-   crop.width=width*region.scale;crop.height=height*region.scale;
-   const ctx=crop.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+   crop.width=Math.max(1,width*region.scale);crop.height=Math.max(1,height*region.scale);
+   const ctx=crop.getContext('2d');
+   if(!ctx){candidates.push({region:region.name,rawText:'',error:'OCR画像を作成できませんでした'});continue;}
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-   ctx.filter=region.filter;
    ctx.drawImage(source,x,y,width,height,0,0,crop.width,crop.height);
-   ctx.filter='none';
    const base64=crop.toDataURL('image/png').split(',')[1]||'';
    if(!base64){candidates.push({region:region.name,rawText:'',error:'OCR画像を作成できませんでした'});continue;}
    const result=await new Promise(resolve=>{
@@ -1448,7 +1446,7 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
   }
   return reconcileHeaderDateCandidates(candidates);
  }catch(e){
-  console.warn('Native detail header date OCR failed',e);
+  console.warn('Native detail page date OCR failed',e);
   return reconcileHeaderDateCandidates([...candidates,{region:'OCR処理',rawText:'',error:String(e&&e.message||e)}]);
  }finally{URL.revokeObjectURL(url)}
 }
