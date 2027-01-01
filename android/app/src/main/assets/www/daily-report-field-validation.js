@@ -24,7 +24,7 @@
  function validateLocation(value){
   const raw=rawText(value);
   if(!raw)return {status:'pending',value:'',raw};
-  if(raw.length>48||/[\uFFFD\u0000-\u001F]/.test(raw)||/^[\W_]+$/u.test(raw)||/^\d+$/.test(raw)||/(.)\1{5,}/u.test(raw))
+  if(raw.length>48||/[\uFFFD\u0000-\u001F]/.test(raw)||/^[\p{P}\p{S}\s]+$/u.test(raw)||/^\d+$/.test(raw)||/(.)\1{5,}/u.test(raw))
    return {status:'review',value:'',raw,reason:'場所として不自然な文字列。原本確認が必要'};
   return {status:'candidate',value:raw,raw,reason:'地名・施設名の正誤は原本で確認'};
  }
