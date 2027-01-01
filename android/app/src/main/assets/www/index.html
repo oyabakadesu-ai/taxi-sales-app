@@ -2090,8 +2090,20 @@ function validateReportBatchReady(){
   else if(!window.TSUBAME_DOCUMENT_PAIRING||typeof window.TSUBAME_DOCUMENT_PAIRING.reconcile!=='function')message='金額照合機能を読み込めません。保存を保留しました。';
   else{
    const handRows=Array.isArray(hand.handwrittenRows)?hand.handwrittenRows:[];
+   const validator=window.TSUBAME_DAILY_REPORT_FIELD_VALIDATION;
+   const detailAudit=validator?.inspectRows?.(detail.rows,30),handAudit=validator?.inspectRows?.(handRows,35);
+   const duplicateDetail=detailAudit?.duplicates||[],duplicateHand=handAudit?.duplicates||[];
+   const invalidFields=(detail.rows||[]).flatMap(d=>{
+    const h=handRows.find(x=>Number(x.rowNo??x.lineNo)===Number(d.rowNo??d.lineNo))||{};
+    const result=validator?.validateDetailRow?.(d,h);
+    return result?Object.entries(result).filter(([key,value])=>['boardTime','alightTime','boardPlace','alightPlace','dispatch','cash','ticket','card'].includes(key)&&value?.status==='review').map(([key,value])=>({rowNo:d.rowNo??d.lineNo,key,reason:value.reason||'要確認'})):[];
+   });
    const mismatches=detail.rows.filter(d=>compareReportBatchFare(d,handRows.find(h=>Number(h.rowNo??h.lineNo)===Number(d.rowNo??d.lineNo))).status==='mismatch');
-   if(mismatches.length){
+   if(duplicateDetail.length||duplicateHand.length)message='行番号が重複しています。上書きせず原本を確認してください。';
+   else if((detailAudit?.invalid?.length||0)>0||(handAudit?.invalid?.length||0)>0)message='行番号を読み取れない明細があります。原本を確認してください。';
+   else if((detailAudit?.overflow?.length||0)>0)message='印字明細が30行を超えています。範囲外の行を確認するまで保存できません。';
+   else if(invalidFields.length)message='場所・配車区分・時刻・金額に不自然な読み取りがあります（No.'+[...new Set(invalidFields.map(x=>x.rowNo))].join('、')+'）。原本を確認して修正してください。';
+   else if(mismatches.length){
     const numbers=mismatches.map(r=>Number(r.rowNo??r.lineNo)).join('、');
     message='印字・手書きの金額が一致しない行があります（No.'+numbers+'）。原本を確認して、どちらかの金額を修正するまで保存できません。';
    }else{
