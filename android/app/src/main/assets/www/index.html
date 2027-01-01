@@ -482,6 +482,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
 </main>
 <script src="./ocr-coordinate-map.js"></script>
 <script src="./document-pairing.js"></script>
+<script src="./daily-report-field-validation.js"></script>
 <script src="./daily-report-brain.js"></script>
 <script src="./dispatch-analysis.js"></script>
 <script src="./time-location-advisor.js"></script>
@@ -1802,11 +1803,14 @@ function resolveReportBatchRowInputValues(detailRow,handwrittenRow){
  const d=detailRow&&typeof detailRow==='object'?detailRow:{};
  const h=handwrittenRow&&typeof handwrittenRow==='object'?handwrittenRow:{};
  const known=value=>value===null||value===undefined||value===''?'':value;
+ const validation=window.TSUBAME_DAILY_REPORT_FIELD_VALIDATION?.validateDetailRow?.(d,h)||null;
+ const safe=(key,value)=>validation&&validation[key]?.status==='review'?'':known(value);
  return {
-  boardTime:known(d.boardTime),alightTime:known(d.alightTime),
-  boardPlace:known(d.boardPlace),alightPlace:known(d.alightPlace),
-  dispatchProvider:known(h.dispatchProvider),
-  cash:known(d.cash),ticket:known(d.ticket),card:known(d.card)
+  boardTime:safe('boardTime',d.boardTime),alightTime:safe('alightTime',d.alightTime),
+  boardPlace:safe('boardPlace',d.boardPlace),alightPlace:safe('alightPlace',d.alightPlace),
+  dispatchProvider:safe('dispatch',h.dispatchProvider),
+  cash:safe('cash',d.cash),ticket:safe('ticket',d.ticket),card:safe('card',d.card),
+  validation
  };
 }
 function renderReportBatchCombinedReview(){
@@ -1829,7 +1833,7 @@ function renderReportBatchCombinedReview(){
  const handByNo=new Map(handRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
- const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
+ const maxNo=Math.min(30,Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0)));
  const active=detailRows.filter(r=>!r.isCancelled);
  const completed=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  const partiallyRead=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
@@ -1849,6 +1853,8 @@ function renderReportBatchCombinedReview(){
   const subtotal=allRead?yen(observed.reduce((n,v)=>n+Number(v),0)):partial?'一部のみ（照合待ち）':'未確認';
   const route=(mapped.boardTime||'時刻未確認')+' → '+(mapped.alightTime||'時刻未確認');
   const places=(mapped.boardPlace||'乗車場所未確認')+' → '+(mapped.alightPlace||'降車場所未確認');
+  const fieldWarnings=[mapped.validation?.boardTime,mapped.validation?.alightTime,mapped.validation?.boardPlace,mapped.validation?.alightPlace,mapped.validation?.dispatch,mapped.validation?.cash,mapped.validation?.ticket,mapped.validation?.card].filter(x=>x?.status==='review').map(x=>x.reason);
+  const fieldWarningLabel=fieldWarnings.length?[...new Set(fieldWarnings)].join('・'):'項目形式の検査済み（場所の意味は原本確認）';
   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認';
   const provider=mapped.dispatchProvider||'未確認';
   const pickupMark=d.dispatchMarkStatus==='present'?'あり':d.dispatchMarkStatus==='none'?'なし':'未確認';
@@ -1863,7 +1869,7 @@ function renderReportBatchCombinedReview(){
    '<small>手書きのレ点と印字の迎マークは別々に確認します。上の迎マーク欄で「なし」を原本確認した場合だけ「手上げ」です。</small></div>';
   rowsHtml+='<article class="report-batch-preview-card report-batch-row-card">'+
    '<div class="report-batch-preview-card-head"><span class="report-batch-preview-no">No.'+no+'</span><span id="reportBatchFareCompare'+no+'" class="report-batch-preview-state '+statusClass+'">'+esc(statusText)+'</span></div>'+
-   '<div class="report-batch-preview-main"><div class="report-batch-preview-route"><strong>'+esc(route)+'</strong><span>'+esc(places)+'</span></div>'+
+   '<div class="report-batch-preview-main"><div class="report-batch-preview-route"><strong>'+esc(route)+'</strong><span>'+esc(places)+'</span><small>'+esc(fieldWarningLabel)+'</small></div>'+
    '<div class="report-batch-preview-dispatch report-batch-dispatch-review"><small>配車区分</small><b>'+esc(provider)+'</b><span>判定：'+esc(dispatchLabel)+'</span><span>迎マーク：'+esc(pickupMark)+'</span></div>'+
    '<div class="report-batch-preview-fare"><small>支払方法</small><b>'+esc(payment)+'</b><span>印字小計</span><strong>'+esc(subtotal)+'</strong></div></div>'+
    '<details class="report-batch-preview-details"><summary>詳細・修正</summary>'+
