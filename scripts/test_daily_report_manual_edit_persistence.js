@@ -1,0 +1,100 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+require('../android/app/src/main/assets/www/daily-report-field-validation.js');
+const validator=globalThis.TSUBAME_DAILY_REPORT_FIELD_VALIDATION;
+const html=fs.readFileSync(path.join(__dirname,'../android/app/src/main/assets/www/index.html'),'utf8');
+function extractFunction(source,name,asyncMode=false){
+ const signature=(asyncMode?'async function ':'function ')+name+'(';
+ const start=source.indexOf(signature);assert.notEqual(start,-1,'missing '+signature);
+ const brace=source.indexOf('{',start);let depth=0,quote=null,escaped=false;
+ for(let i=brace;i<source.length;i++){
+  const ch=source[i];
+  if(quote){if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch===quote)quote=null;continue;}
+  if(ch==='"'||ch==="'"){quote=ch;continue;}
+  if(ch==='{')depth++;
+  else if(ch==='}'&&--depth===0)return source.slice(start,i+1);
+ }
+ throw new Error('unterminated '+name);
+}
+const updateFn=extractFunction(html,'updateReportBatchCombinedCell');
+const validateFn=extractFunction(html,'validateReportBatchReady');
+const batchSaveFn=extractFunction(html,'saveReviewedReportBatch',true);
+const saveFn=extractFunction(html,'saveDocument',true);
+function makeDocs(count){
+ const detailRows=[],handRows=[];
+ for(let no=1;no<=count;no++){
+  const missing=no===count;
+  detailRows.push({rowNo:no,lineNo:no,boardTime:'06:00',alightTime:'06:10',boardPlace:'名古屋駅',alightPlace:'栄',
+   boardTimeRaw:'06:00',alightTimeRaw:'06:10',boardPlaceRaw:'名古屋駅',alightPlaceRaw:'栄',
+   cash:missing?null:1000,ticket:0,card:0,cashRaw:missing?'':'1000',ticketRaw:'0',cardRaw:'0',fare:missing?null:1000});
+  handRows.push({rowNo:no,lineNo:no,amountText:missing?'':'1000',dispatchProvider:'GO',dispatchStatus:'manual',dispatchEvidence:['manual']});
+ }
+ Object.assign(detailRows[0],{boardTime:'06:05',boardTimeRaw:'25:80',boardPlace:'',boardPlaceRaw:'%%%%%%',cash:1030,cashRaw:'1O30',fare:1030});
+ return [
+  {type:'sales',date:'2026-11-27',startTime:'06:00',endTime:'18:00',operatingCount:30,dispatch:4,uncollectedRevenue:7000,cashRevenue:5000,totalRevenue:12000,sales:10000,pageStatus:'ok',rawText:'synthetic sales'},
+  {type:'detail',date:'2026-11-27',rows:detailRows,pageStatus:'ok',rawText:'synthetic printed detail'},
+  {type:'handwritten',date:'2026-11-27',handwrittenRows:handRows,pageStatus:'ok',rawText:'synthetic handwritten back'}
+ ];
+}
+async function runScenario(count){
+ const docs=makeDocs(count),results=docs.map(d=>({type:d.type,confirmed:true,file:{name:d.type+'.jpg'},name:d.type+'.jpg'}));
+ const storage={},DOCUMENT_KEY='saved-documents';
+ const elements={reportBatchFinalSave:{classList:{add(){},remove(){},toggle(){}}},reportBatchSaveStatus:{textContent:''},
+  reportBatchValidationStatus:{textContent:''},reportBatchSaveButton:{disabled:false,textContent:'保存',setAttribute(){}},
+  reportBatchFareMismatchCount:{textContent:''},documentType:{value:''},documentDate:{value:''},documentSaveStatus:{textContent:''}};
+ const document={getElementById(id){return elements[id]||{classList:{add(){},remove(){},toggle(){}},setAttribute(){},textContent:'',value:''};}};
+ const localStorage={getItem(k){return storage[k]??null;},setItem(k,v){storage[k]=String(v);}};
+ const window={localStorage,reportBatchParsedDocuments:docs,reportBatchClassification:results,reportBatchOriginalParsedDocuments:JSON.parse(JSON.stringify(docs)),
+  TSUBAME_DAILY_REPORT_FIELD_VALIDATION:validator,TSUBAME_DOCUMENT_PAIRING:{reconcile(){return {outcomes:[{id:'batch-hand',status:'matched',message:'synthetic matched'}]};}}};
+ const getSavedDocuments=()=>JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]');
+ const setSavedDocuments=a=>localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
+ const hasMojibake=()=>false,storeOriginalPhoto=async()=>{},reflectSalesDocument=()=>({reflected:false,issues:[]});
+ const noop=()=>{},canUseReportPageCoordinates=()=>true;
+ const compareReportBatchFare=(d,h)=>{
+  const vals=[d.cash,d.ticket,d.card];
+  if(!vals.every(v=>v!==null&&v!==undefined&&v!==''))return {status:'pending'};
+  if(!h?.amountText)return {status:'pending'};
+  const total=vals.reduce((n,v)=>n+Number(v),0),hand=Number(String(h.amountText).replace(/[,，]/g,''));
+  return total===hand?{status:'matched',printed:total,hand}:{status:'mismatch',printed:total,hand};
+ };
+ let currentDocumentData=null,currentPhotoFile=null,reanalysisDocumentId=null;
+ let savedPhotoBatchCurrentId=null,savedPhotoBatchDone=0;
+ const runtime=new Function('window','document','localStorage','DOCUMENT_KEY','validator','getSavedDocuments','setSavedDocuments','hasMojibake','storeOriginalPhoto','reflectSalesDocument','renderSavedDocuments','assistantRefreshCurrentAdvice','clearDraftPhoto','clearOcrDraft','updateReportBatchReviewState','renderReportBatchBrainStatus','renderReportBatchCombinedReview','canUseReportPageCoordinates','compareReportBatchFare',
+  'let currentDocumentData=null,currentPhotoFile=null,reanalysisDocumentId=null,savedPhotoBatchCurrentId=null,savedPhotoBatchDone=0;\n'+saveFn+'\n'+validateFn+'\n'+batchSaveFn+'\n'+updateFn+'\nreturn {updateReportBatchCombinedCell,validateReportBatchReady,saveReviewedReportBatch};')
+  (window,document,localStorage,DOCUMENT_KEY,validator,getSavedDocuments,setSavedDocuments,hasMojibake,storeOriginalPhoto,reflectSalesDocument,noop,noop,noop,noop,noop,noop,noop,canUseReportPageCoordinates,compareReportBatchFare);
+ const first=docs[1].rows[0];
+ assert.equal(validator.validateDetailRow(first,docs[2].handwrittenRows[0]).cash.status,'review');
+ runtime.updateReportBatchCombinedCell('detail',1,'boardTime','06:05');
+ runtime.updateReportBatchCombinedCell('detail',1,'boardPlace','名古屋駅');
+ runtime.updateReportBatchCombinedCell('detail',1,'cash','1030');
+ runtime.updateReportBatchCombinedCell('handwritten',1,'amountText','1030');
+ assert.equal(first.boardTimeRaw,'06:05');
+ assert.equal(first.boardPlaceRaw,'名古屋駅');
+ assert.equal(first.cashRaw,'1030');
+ assert.equal(validator.validateDetailRow(first,docs[2].handwrittenRows[0]).needsReview,false,'manual correction must clear stale OCR errors');
+ assert.equal(docs[2].handwrittenRows[0].amountText,'1030');
+ assert.equal(results[1].confirmed,false,'editing requires re-confirmation');
+ results.forEach(x=>x.confirmed=true);
+ assert.equal(runtime.validateReportBatchReady().ready,true,'corrected three-photo synthetic set should pass reconciliation');
+ const saveOk=await runtime.saveReviewedReportBatch();
+ assert.equal(saveOk,undefined);
+ const saved=JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]');
+ assert.equal(saved.length,3,'three report documents should be stored once');
+ const storedDetail=saved.find(x=>x.type==='detail'),storedHand=saved.find(x=>x.type==='handwritten');
+ assert.equal(storedDetail.rows.length,count);
+ assert.equal(storedDetail.rows[0].cashRaw,'1030');
+ assert.equal(storedDetail.rows[0].boardPlace,'名古屋駅');
+ assert.equal(storedHand.handwrittenRows[0].amountText,'1030');
+ assert.equal(storedDetail.rows[count-1].cash,null,'unknown amount must remain null');
+ assert.equal(storedDetail.rows[count-1].ticket,0,'explicit zero must remain zero');
+ const reopened=JSON.parse(localStorage.getItem(DOCUMENT_KEY));
+ assert.equal(reopened.find(x=>x.type==='detail').rows.length,count);
+ assert.equal(reopened.find(x=>x.type==='detail').rows[0].cash,1030);
+ assert.equal(reopened.find(x=>x.type==='detail').rows[count-1].cash,null);
+ assert.equal(reopened.filter(x=>x.type==='detail').length,1,'reopen must not duplicate saved documents');
+}
+assert.ok(html.includes("if(rawField)row[rawField]=value===''?'':String(value)"),'manual edit must synchronize OCR raw text');
+assert.ok(html.includes("row.amountText=value"),'handwritten manual amount must feed reconciliation');
+(async()=>{await runScenario(24);await runScenario(30);console.log('Daily report manual-edit, three-photo reconciliation, save/reload tests passed for 24 and 30 rows');})().catch(error=>{console.error(error);process.exitCode=1;});
