@@ -23,7 +23,7 @@ function validate(pack){
  return confirmed===48&&cancelled===1?{ok:true,confirmed,cancelled}:{ok:false,error:'確定48件・取消1件のデータではありません。'};
 }
 function getPack(){try{return JSON.parse(root.localStorage.getItem(KEY)||'null')}catch(e){return null;}}
-function readTextFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').replace(/^\\uFEFF/,''));reader.onerror=()=>reject(Error('JSONファイルを読み込めません。'));reader.readAsText(file,'UTF-8');});}
+function readTextFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').replace(/^\uFEFF/,''));reader.onerror=()=>reject(Error('JSONファイルを読み込めません。'));reader.readAsText(file,'UTF-8');});}
 const HISTORY_KEY=KEY+'ByDate';
 function getHistory(storage){try{return JSON.parse((storage||root.localStorage).getItem(HISTORY_KEY)||'{}')}catch(e){return {};}}
 function readHistory(storage,date){const item=getHistory(storage)[date];return item&&Array.isArray(item.rows)?{rows:item.rows.map(x=>({...x})),brainSummary:item.brainSummary||null}: {rows:[],brainSummary:null};}
