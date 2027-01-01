@@ -30,6 +30,9 @@ const source=fs.readFileSync(require.resolve('../android/app/src/main/assets/www
 assert.match(source,/採点結果はまだありません/,'empty evaluation history must not be displayed as 0\/48');
 assert.match(source,/まだ行別採点結果が保存されていない/,'the UI must distinguish label import from actual scoring');
 assert.match(source,/採点待ち：日報の3枚読み取り結果がそろっていません/,'disabled evaluation must explain missing three-photo prerequisites');
+assert.match(source,/function readTextFile\(file\)/,'label importer must use a WebView-compatible FileReader path');
+assert.match(source,/readAsText\(file,'UTF-8'\)/,'label importer must decode UTF-8 explicitly');
+assert.match(source,/replace\(\/\^\\\\uFEFF\//,'label importer must strip a UTF-8 BOM before JSON parsing');
 for(const forbidden of ['fetch(','XMLHttpRequest','sendBeacon','WebSocket'])assert.equal(source.includes(forbidden),false,'accuracy evaluator must not use external network APIs: '+forbidden);
 assert.match(source,/日報専用AIは未照合：/,'completion status must show why AI matching is blocked');
 const entries=[];for(let n=1;n<=24;n++)entries.push({workDate:'2026-11-27',rowNo:n,amountYen:1000+n,status:'confirmed',cropBoxXYXY:[10,10,100,40]});
