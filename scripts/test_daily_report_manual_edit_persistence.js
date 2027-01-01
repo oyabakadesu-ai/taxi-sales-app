@@ -2,7 +2,9 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+global.window=globalThis;
 require('../android/app/src/main/assets/www/daily-report-field-validation.js');
+require('../android/app/src/main/assets/www/document-pairing.js');
 const validator=globalThis.TSUBAME_DAILY_REPORT_FIELD_VALIDATION;
 const html=fs.readFileSync(path.join(__dirname,'../android/app/src/main/assets/www/index.html'),'utf8');
 function extractFunction(source,name,asyncMode=false){
@@ -48,7 +50,7 @@ async function runScenario(count){
  const document={getElementById(id){return elements[id]||{classList:{add(){},remove(){},toggle(){}},setAttribute(){},textContent:'',value:''};}};
  const localStorage={getItem(k){return storage[k]??null;},setItem(k,v){storage[k]=String(v);}};
  const window={localStorage,reportBatchParsedDocuments:docs,reportBatchClassification:results,reportBatchOriginalParsedDocuments:JSON.parse(JSON.stringify(docs)),
-  TSUBAME_DAILY_REPORT_FIELD_VALIDATION:validator,TSUBAME_DOCUMENT_PAIRING:{reconcile(){return {outcomes:[{id:'batch-hand',status:'matched',message:'synthetic matched'}]};}}};
+  TSUBAME_DAILY_REPORT_FIELD_VALIDATION:validator,TSUBAME_DOCUMENT_PAIRING:globalThis.TSUBAME_DOCUMENT_PAIRING};
  const getSavedDocuments=()=>JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]');
  const setSavedDocuments=a=>localStorage.setItem(DOCUMENT_KEY,JSON.stringify(a));
  const hasMojibake=()=>false,storeOriginalPhoto=async()=>{},reflectSalesDocument=()=>({reflected:false,issues:[]});
