@@ -1412,11 +1412,10 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
  const url=URL.createObjectURL(file),candidates=[];
  try{
   const source=await makeOcrCanvas(url,'original');
-  // 初回の3枚まとめ読み取りでも、右上固定ではなくページ全体の分割領域を走査する。
-  // 同じ日付が複数領域で読めた場合だけ候補を採用し、異なる日付は未確認にする。
-  const regions=buildFullPageDateScanRegions(source.width,source.height).map((area,index)=>({
-   ...area,name:'ページ領域 '+(index+1),scale:5
-  }));
+  // 日付は一行で印字されるため、まず左右を切らない全幅の帯で探す。
+  // 全幅帯で候補が取れない場合だけ、文字が小さい帳票向けに従来の細分割を追加する。
+  const lineRegions=buildDateLineScanRegions(source.width,source.height);
+  const regions=lineRegions.map((area,index)=>({...area,name:'全幅日付帯 '+(index+1)}));
   for(const region of regions){
    const x=region.x,y=region.y,width=region.w,height=region.h;
    const crop=document.createElement('canvas');
@@ -1443,6 +1442,26 @@ async function readNativeDetailHeaderDate(file,status,rotationDegrees=0){
     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
    });
    candidates.push({region:region.name,rawText:result.text,date:parseNativeReportDateText(result.text),error:result.error});
+  }
+  if(!candidates.some(item=>item.date)){
+   const fallback=buildFullPageDateScanRegions(source.width,source.height);
+   for(let index=0;index<fallback.length;index++){
+    const area=fallback[index],scale=5;
+    const crop=document.createElement('canvas');crop.width=Math.max(1,area.w*scale);crop.height=Math.max(1,area.h*scale);
+    const ctx=crop.getContext('2d');
+    if(!ctx){candidates.push({region:'細分割 '+(index+1),rawText:'',error:'OCR画像を作成できませんでした'});continue;}
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(source,area.x,area.y,area.w,area.h,0,0,crop.width,crop.height);
+    const base64=crop.toDataURL('image/png').split(',')[1]||'';
+    if(!base64){candidates.push({region:'細分割 '+(index+1),rawText:'',error:'OCR画像を作成できませんでした'});continue;}
+    const result=await new Promise(resolve=>{
+     const callbackId=String(Date.now())+String(Math.floor(Math.random()*10000));window.__nativeOcrCallbacks=window.__nativeOcrCallbacks||{};let settled=false,timer=null;
+     const finish=(text,error)=>{if(settled)return;settled=true;if(timer)window.clearTimeout(timer);delete window.__nativeOcrCallbacks[callbackId];resolve({text:String(text||''),error:String(error||'')});};
+     window.__nativeOcrCallbacks[callbackId]=finish;timer=window.setTimeout(()=>finish('','日付欄OCRがタイムアウトしました'),15000);
+     try{window.AndroidJapaneseOcrBridge.recognize(base64,callbackId)}catch(e){finish('',String(e&&e.message||e))}
+    });
+    candidates.push({region:'細分割 '+(index+1),rawText:result.text,date:parseNativeReportDateText(result.text),error:result.error});
+   }
   }
   return reconcileHeaderDateCandidates(candidates);
  }catch(e){
@@ -2489,6 +2508,16 @@ function buildFullPageDateScanRegions(width,height){
    const left=Math.floor(width*column/columns),right=Math.floor(width*(column+1)/columns);
    regions.push({x:left,y:top,w:right-left,h:bottom-top,profile:'page'});
   }
+ }
+ return regions;
+}
+function buildDateLineScanRegions(width,height){
+ // 日付文字列が左右の分割境界で切れないよう、全幅を保ったまま縦方向だけ7分割する。
+ // 低解像度の全ページOCRで日付を拾えない帳票でも、1行の文字列をまとめて拡大できる。
+ const regions=[],rows=7;
+ for(let row=0;row<rows;row++){
+  const top=Math.floor(height*row/rows),bottom=Math.floor(height*(row+1)/rows);
+  regions.push({x:0,y:top,w:width,h:bottom-top,profile:'full_width_line',scale:2});
  }
  return regions;
 }
