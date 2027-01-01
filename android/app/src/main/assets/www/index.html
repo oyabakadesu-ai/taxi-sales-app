@@ -2471,33 +2471,34 @@ function makeCoordinateCanvas(imageUrl,mode='contrast',targetRatio=1053/1536){
   img.src=imageUrl;
  });
 }
+function resolveUniqueReportDateCandidates(candidates){
+ const values=[...new Set((candidates||[]).map(x=>String(x?.date||'').trim()).filter(Boolean))];
+ return values.length===1?values[0]:'';
+}
 async function readDetailHeaderDate(worker,imageUrl){
  if(!worker||!imageUrl)return '';
- // 日付欄の位置が撮影余白・用紙配置で動くため、固定2帯ではなくページ上部全体を走査する。
- // OCRの文字位置が取れる場合は日付らしい文字列の周辺を優先し、最後に上部の広い帯を確認する。
+ // 日付欄の位置は帳票の撮影範囲によって上下左右に動くため、ページ全体を探索する。
  const source=await makeOcrCanvas(imageUrl,'original');
- const candidates=[];
+ const candidates=[],dateLike=/\\d{1,4}\\s*[/.-年]\\s*\\d{1,2}\\s*[/.-月]\\s*\\d{1,2}/;
  const full=await worker.recognize(source);
  const words=full?.data?.words||[];
- const dateLike=/\d{1,4}\s*[/.-年]\s*\d{1,2}\s*[/.-月]\s*\d{1,2}/;
  for(const word of words){
-  const text=normalizeOcrDigits(word?.text||'');
-  const box=word?.bbox;
+  const text=normalizeOcrDigits(word?.text||''),box=word?.bbox;
   if(!box||![box.x0,box.x1,box.y0,box.y1].every(Number.isFinite))continue;
   if(!dateLike.test(text)&&!/[年月日/.-]/.test(text))continue;
   const padX=Math.max(source.width*.025,(box.x1-box.x0)*2),padY=Math.max(source.height*.012,(box.y1-box.y0)*2);
   const left=Math.max(0,Math.floor(box.x0-padX)),top=Math.max(0,Math.floor(box.y0-padY));
-  const right=Math.min(source.width,Math.ceil(box.x1+padX)),bottom=Math.min(source.height*.32,Math.ceil(box.y1+padY));
-  if(right-left>0&&bottom-top>0)candidates.push({x:left,y:top,w:right-left,h:bottom-top,profile:'position'});
+  const right=Math.min(source.width,Math.ceil(box.x1+padX)),bottom=Math.min(source.height,Math.ceil(box.y1+padY));
+  if(right-left>0&&bottom-top>0)candidates.push({x:left,y:top,w:right-left,h:bottom-top,profile:'word'});
  }
- // 文字位置に日付候補が出なかった場合も、用紙上部の左右・中央を幅広く確認する。
- for(const yRatio of [0,.04,.08,.12,.16]){
-  for(const xRatio of [.28,.48,.66]){
+ // OCR文字位置で候補が取れない場合は、上部固定帯に限定せずページ全体を分割走査する。
+ for(const yRatio of [0,.14,.28,.42,.56,.70,.84]){
+  for(const xRatio of [.04,.36,.68]){
    candidates.push({x:Math.floor(source.width*xRatio),y:Math.floor(source.height*yRatio),
-    w:Math.floor(source.width*Math.min(.34,1-xRatio)),h:Math.floor(source.height*.09),profile:'scan'});
+    w:Math.floor(source.width*Math.min(.32,1-xRatio)),h:Math.floor(source.height*.12),profile:'page'});
   }
  }
- const seen=new Set();
+ const seen=new Set(),dateHits=[];
  for(const area of candidates){
   const key=[area.x,area.y,area.w,area.h].join(':');if(seen.has(key))continue;seen.add(key);
   const crop=document.createElement('canvas'),scale=5;
@@ -2508,16 +2509,18 @@ async function readDetailHeaderDate(worker,imageUrl){
   ctx.drawImage(source,area.x,area.y,area.w,area.h,0,0,crop.width,crop.height);
   const result=await worker.recognize(crop),raw=normalizeOcrDigits(result?.data?.text||'');
   const date=parseNativeReportDateText(raw)||extractDocDate(raw);
-  if(!date)continue;
-  // レイアウト推定は日付位置の上下関係から行う。既存の列判定ロジックは維持する。
-  const topRatio=area.y/source.height;
-  currentOcrDetailLayoutProfile=topRatio<.035?'compact':'offset';
-  currentOcrDetailFirstRowCenterRatio=currentOcrDetailLayoutProfile==='compact'?.0788:.128;
-  currentOcrDetailTableLeftRatio=currentOcrDetailLayoutProfile==='compact'?.003:.034;
-  currentOcrDetailRowStepRatio=currentOcrDetailLayoutProfile==='compact'?.03155:.0282;
-  return date;
+  if(date)dateHits.push({date,y:area.y/source.height,profile:area.profile});
  }
- return '';
+ const date=resolveUniqueReportDateCandidates(dateHits);
+ // 複数の日付が見つかった場合は先頭候補を採用せず、未確認として保存保留にする。
+ if(!date)return '';
+ const matching=dateHits.filter(x=>x.date===date).sort((a,b)=>a.y-b.y);
+ const topRatio=matching[Math.floor(matching.length/2)]?.y??0;
+ currentOcrDetailLayoutProfile=topRatio<.5?'compact':'offset';
+ currentOcrDetailFirstRowCenterRatio=currentOcrDetailLayoutProfile==='compact'?.0788:.128;
+ currentOcrDetailTableLeftRatio=currentOcrDetailLayoutProfile==='compact'?.003:.034;
+ currentOcrDetailRowStepRatio=currentOcrDetailLayoutProfile==='compact'?.03155:.0282;
+ return date;
 }
 // OCRの文字行から傾きを推定した後、読み取り専用キャンバスを回転補正する。
 // 元写真・プレビュー・保存画像は変更しない。余白を白で埋め、切り落としを避ける。
@@ -4008,6 +4011,12 @@ function renderDocumentPreview(d){
   if(d.dateWarning)html+='<tr><td colspan="2"><small style="color:#9a6417">'+escapeHtml(d.dateWarning)+'</small></td></tr>';
   if(!d.date)html+='<tr><td colspan="2"><small style="color:#9a6417">裏面の日付を読み取れませんでした。原本を確認して入力してください。</small></td></tr>';
   const rows=d.rows||[];
+  const unreadRows=rows.filter(x=>x.rowStatus==='unread');
+  const diagnostics=d.diagnostics||{};
+  const columnText=diagnostics.columns&&typeof diagnostics.columns==='object'
+   ?Object.entries(diagnostics.columns).map(([key,range])=>key+': '+(Array.isArray(range)?range.join('〜'):'未取得')).join(' ／ ')
+   :'列位置データなし';
+  html+='<tr><th>OCR配置診断</th><td><b>レイアウト：'+escapeHtml(diagnostics.layout||d.layout||'未判定')+'</b><br>未読行：'+(unreadRows.length?unreadRows.map(x=>x.rowNo).join('、')+'（'+unreadRows.length+'行）':'なし')+'<br><small>列位置（画像幅比）：'+escapeHtml(columnText)+'<br>行開始 '+(Number.isFinite(diagnostics.gridFirstRatio)?(diagnostics.gridFirstRatio*100).toFixed(1)+'%':'未取得')+' ／ 行間隔 '+(Number.isFinite(diagnostics.gridStepRatio)?(diagnostics.gridStepRatio*100).toFixed(2)+'%':'未取得')+' ／ OCR単語 '+Number(diagnostics.sourceWordCount||0)+'</small></td></tr>';
   const cell=(i,k,v,type='text')=>'<td><input type="'+type+'" value="'+escapeHtml(v===null||v===undefined?'':String(v))+'" aria-label="明細'+(i+1)+' '+k+'" onchange="updateDetailCell('+i+',\''+k+'\',this.value)" style="width:100%;min-width:64px;box-sizing:border-box;padding:6px"></td>';
   const cancelledCount=rows.filter(x=>x.isCancelled).length;
   html+='<tr><th>明細</th><td>'+rows.length+'行検出（有効候補 '+(rows.length-cancelledCount)+'行・取消 '+cancelledCount+'行）・Excel形式で編集できます<br><small>'+escapeHtml(d.rowReadMode||'')+(d.geometrySource?' / '+escapeHtml(d.geometrySource):'')+'</small><br><button type="button" onclick="addDetailRow()">印字明細の行を手入力で追加</button></td></tr>';
@@ -4034,6 +4043,7 @@ function renderDocumentPreview(d){
    html+='<div class="detail-ride-times">'+field('boardTime','乗車時刻',x.boardTime,'time')+field('alightTime','降車時刻',x.alightTime,'time')+'</div>';
    html+='<div class="detail-ride-fields">'+field('boardPlace','乗車場所',x.boardPlace||'', 'text',true)+field('alightPlace','降車場所',x.alightPlace||'', 'text',true)+'</div>';
    html+='<div class="detail-ride-payment"><div class="detail-ride-payment-title">支払い内訳</div><div class="detail-ride-fields">'+field('cash','現収',x.cash,'number')+field('ticket','チケット',x.ticket,'number')+field('card','カード／プリペイド',x.card,'number')+'</div><div class="detail-ride-total"><span>1回売上合計</span><strong>'+(total===null?'未確定':total.toLocaleString('ja-JP')+'円')+'</strong></div></div>';
+   html+='<small>支払OCR：'+Number(x.paymentObservedCount||0)+'/3項目取得・'+escapeHtml(x.paymentStatus||'未確認')+'。未取得欄は空欄のまま。</small>';
    html+='<div class="detail-ride-fields" style="margin-top:9px">'+field('rowNo','No.',x.rowNo||x.lineNo||i+1,'number')+'</div>';
    html+='<label class="detail-ride-cancel"><input type="checkbox" aria-label="明細'+(i+1)+'を取消扱い" '+(x.isCancelled?'checked':'')+' onchange="updateDetailCell('+i+',\'isCancelled\',this.checked)"> この乗車を取消扱いにする</label>';
    html+='<details class="detail-ride-original"><summary>OCR原文を確認</summary><p>'+escapeHtml(x.rawLine||'原文なし')+'</p></details></section>';
