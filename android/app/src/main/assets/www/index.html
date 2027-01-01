@@ -2489,7 +2489,7 @@ async function readDetailHeaderDate(worker,imageUrl){
  if(!worker||!imageUrl)return '';
  // 日付欄の位置は帳票の撮影範囲によって上下左右に動くため、ページ全体を探索する。
  const source=await makeOcrCanvas(imageUrl,'original');
- const candidates=[],dateLike=/\\d{1,4}\\s*[/.-年]\\s*\\d{1,2}\\s*[/.-月]\\s*\\d{1,2}/;
+ const candidates=[],dateLike=/\d{1,4}\s*[/.-年]\s*\d{1,2}\s*[/.-月]\s*\d{1,2}/;
  const full=await worker.recognize(source);
  const words=full?.data?.words||[];
  for(const word of words){
