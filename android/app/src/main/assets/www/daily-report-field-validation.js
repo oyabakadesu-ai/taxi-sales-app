@@ -33,7 +33,10 @@
   const candidates=Array.isArray(row?.dispatchCandidates)?[...new Set(row.dispatchCandidates.map(rawText).filter(Boolean))]:[];
   if(candidates.length>1)return {status:'review',value:'',raw:provider,reason:'配車候補が複数'};
   if(provider&&!KNOWN_PROVIDERS.includes(provider))return {status:'review',value:'',raw:provider,reason:'配車区分が定義外'};
-  if(provider&&row?.dispatchStatus!=='ambiguous')return {status:row?.dispatchStatus==='manual'||row?.dispatchStatus==='read'?'candidate':'pending',value:provider,raw:provider,reason:'手書きチェック位置を原本で確認'};
+  if(provider){
+   if(row?.dispatchStatus==='manual'||row?.dispatchStatus==='read')return {status:'candidate',value:provider,raw:provider,reason:'手書きチェック位置を原本で確認'};
+   return {status:'review',value:'',raw:provider,reason:'手書きチェックの確証がありません'};
+  }
   if(row?.dispatchStatus==='no_check_mark')return {status:'candidate',value:'',raw:'',reason:'手書き欄にチェックなしの確認が必要'};
   return {status:'pending',value:'',raw:provider};
  }
