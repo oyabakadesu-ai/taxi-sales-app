@@ -58,6 +58,18 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/prepare_android_release.py
+      - name: Verify committed bundled HTML hash before refresh
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path("android/app/src/main/assets/www")
+          manifest = json.loads((root / "version.json").read_text(encoding="utf-8"))
+          actual = hashlib.sha256((root / "index.html").read_bytes()).hexdigest()
+          print("Committed version.json htmlSha256:", manifest.get("htmlSha256"))
+          print("Actual index.html SHA-256:", actual)
+          if manifest.get("htmlSha256") != actual:
+              raise SystemExit("Committed version.json htmlSha256 does not match index.html")
+          PY
       - name: Refresh bundled asset hashes for PR validation
         if: github.event_name == 'pull_request'
         run: |
@@ -140,6 +152,7 @@ jobs:
           node scripts/test_ppocrv5_integration.js
           node scripts/test_ppocrv5_row_geometry.js
           node scripts/test_daily_report_mobile_layout.js
+          node scripts/test_daily_report_brain_summary_ui.js
           node scripts/test_cloud_backup_contract.js
           node scripts/validate_event_diagnostics.js
           node scripts/test_event_status_classification.js
