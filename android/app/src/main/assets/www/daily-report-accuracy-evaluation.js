@@ -83,7 +83,6 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
  if(!front||!printed||!hand){say('先に日報の「3枚まとめて選択・読み取り」を完了してください。');return;}
  const spec=pack.imageSpecs[workDate],dateEntries=rowsForDate(pack.entries,workDate),targets=dateEntries.filter(x=>x.status==='confirmed').sort((a,b)=>a.rowNo-b.rowNo);
  if(!spec||!targets.length){say('この営業日の確定ラベルがありません。');return;}
- if(hand.imageWidth!==spec.width||hand.imageHeight!==spec.height){say('手書き裏面の画像サイズが正解ラベル台帳と一致しません。原本写真を選び直してください。');return;}
  busy=true;ready();rows=dateEntries.filter(x=>x.status==='cancelled');let loaded;
  try{
   const brain=buildBrainContext();brainSummary=brain.summary;
