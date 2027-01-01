@@ -27,6 +27,9 @@ assert.match(blocked.summary.decision,/日付/,'blocked AI result must explain t
 sharedDocs[1].date='2026-11-27';
 
 const source=fs.readFileSync(require.resolve('../android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'),'utf8');
+assert.match(source,/採点結果はまだありません/,'empty evaluation history must not be displayed as 0\/48');
+assert.match(source,/まだ行別採点結果が保存されていない/,'the UI must distinguish label import from actual scoring');
+assert.match(source,/採点待ち：日報の3枚読み取り結果がそろっていません/,'disabled evaluation must explain missing three-photo prerequisites');
 for(const forbidden of ['fetch(','XMLHttpRequest','sendBeacon','WebSocket'])assert.equal(source.includes(forbidden),false,'accuracy evaluator must not use external network APIs: '+forbidden);
 assert.match(source,/日報専用AIは未照合：/,'completion status must show why AI matching is blocked');
 const entries=[];for(let n=1;n<=24;n++)entries.push({workDate:'2026-11-27',rowNo:n,amountYen:1000+n,status:'confirmed',cropBoxXYXY:[10,10,100,40]});
@@ -51,6 +54,9 @@ assert.equal(api.dateFromText('日付不明'),'');
 const memoryStorage=(()=>{const data={};return {getItem:k=>Object.prototype.hasOwnProperty.call(data,k)?data[k]:null,setItem:(k,v)=>{data[k]=v;},data};})();
 const day27=Array.from({length:24},(_,i)=>({workDate:'2026-11-27',rowNo:i+1,status:'confirmed',amountYen:1000+i,mlkitPrediction:1000+i,brainPrediction:1000+i}));
 const day28=Array.from({length:25},(_,i)=>i+1===20?{workDate:'2026-11-28',rowNo:20,status:'cancelled',amountYen:null,mlkitPrediction:null,brainPrediction:null}:{workDate:'2026-11-28',rowNo:i+1,status:'confirmed',amountYen:2000+i,mlkitPrediction:2000+i,brainPrediction:2000+i});
+assert.deepEqual(api.historyStatus({}),{completedDates:[],missingDates:['2026-11-27','2026-11-28'],complete:false},'no run history must be reported as not run, not as 0/48 measured');
+assert.deepEqual(api.historyStatus({'2026-11-27':{rows:day27}}),{completedDates:['2026-11-27'],missingDates:['2026-11-28'],complete:false},'one-day evaluation must identify the other date as not run');
+assert.deepEqual(api.historyStatus({'2026-11-27':{rows:day27},'2026-11-28':{rows:day28}}),{completedDates:['2026-11-27','2026-11-28'],missingDates:[],complete:true},'both dates are complete only after both local results exist');
 assert.equal(api.writeHistory(memoryStorage,'2026-11-27',day27,{status:'ok'}),true,'day 27 result must persist locally');
 assert.equal(api.writeHistory(memoryStorage,'2026-11-28',day28,{status:'ok'}),true,'day 28 result must persist locally');
 assert.equal(api.readHistory(memoryStorage,'2026-11-27').rows.length,24,'switching back must restore day 27 rows');
