@@ -39,6 +39,9 @@ assert.equal(api.validate({...pack,entries:entries.concat(entries[0])}).ok,false
 assert.deepEqual(api.tokens('金額 １，２００円'),[1200]);
 assert.deepEqual(api.tokens('取消 7,000 / 残額 1,000'),[7000,1000]);
 assert.deepEqual(api.tokens('文字だけ'),[]);
+assert.equal(api.displayAmount({status:'cancelled',amountYen:null}),'取消','cancelled row with null amount must render without throwing');
+assert.equal(api.displayAmount({status:'confirmed',amountYen:1234}),'1,234','confirmed amount must render with Japanese number formatting');
+assert.equal(api.displayAmount({status:'confirmed',amountYen:null}),'未確定','missing confirmed amount must remain visibly unresolved');
 const s=api.score([{status:'confirmed',amountYen:1200,mlkitPrediction:1200},{status:'confirmed',amountYen:900,mlkitPrediction:800},{status:'confirmed',amountYen:500,mlkitPrediction:null},{status:'cancelled',amountYen:null,mlkitPrediction:0}],'mlkitPrediction');
 assert.equal(s.eligible,3);assert.equal(s.decided,2);assert.equal(s.correct,1);assert.equal(s.wrong,1);assert.equal(s.unresolved,1);assert.equal(s.accuracy,.5);assert.equal(s.coverage,2/3);
 assert.equal(api.brainValue({amountText:'1,200',amountCandidates:['1200']}),1200);assert.equal(api.brainValue({amountText:'7,000 / 1,000',amountCandidates:['7000','1000']}),null);
@@ -108,6 +111,7 @@ assert.match(source,/appPage-reports/,'accuracy evaluation must live on the dail
 assert.doesNotMatch(source,/hand\.imageWidth!==spec\.width/,'processed ML Kit geometry dimensions must not be compared to original-photo label dimensions');
 assert.match(source,/img\.naturalWidth!==spec\.width\|\|img\.naturalHeight!==spec\.height/,'label crop dimensions must be checked against the loaded original photo');
 assert.doesNotMatch(source,/appPage-settings/,'accuracy evaluation must not be attached to settings');
+assert.match(source,/displayAmount\(x\)/,'result table must use null-safe amount formatting for cancelled rows');
 assert.ok(source.includes('function setRunStatus(status,message)'), 'evaluation must expose explicit not-run/running/complete/error states');
 assert.ok(source.includes("setRunStatus('running'"), 'evaluation must mark its running state');
 assert.ok(source.includes("setRunStatus('complete'"), 'evaluation must mark completion');
