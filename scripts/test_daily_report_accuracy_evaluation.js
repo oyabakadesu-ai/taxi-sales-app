@@ -82,6 +82,12 @@ const missingRows=day27.filter(x=>x.rowNo!==1);
 assert.equal(api.combinedScore('mlkitPrediction',{'2026-11-28':{rows:day28}},'2026-11-27',missingRows).pass,false,'a missing expected row must fail');
 const badCancel=day27;
 assert.equal(api.combinedScore('mlkitPrediction',{},'2026-11-27',badCancel).pass,false,'the cancelled row must be explicitly present and excluded');
+const extraCancelled=day28.concat({workDate:'2026-11-27',rowNo:99,status:'cancelled',amountYen:null,mlkitPrediction:null,brainPrediction:null});
+const extraCancelResult=api.combinedScore('mlkitPrediction',{'2026-11-28':{rows:day28}},'2026-11-27',day27.concat(extraCancelled.filter(x=>x.workDate==='2026-11-27')));
+assert.equal(extraCancelResult.unexpectedRows,1,'unexpected cancelled rows must be counted as extra rows');
+assert.equal(extraCancelResult.pass,false,'unexpected cancelled rows must fail the 48-row gate');
+const wrongCancelStatus=day28.map(x=>x.rowNo===20?{...x,status:'confirmed',amountYen:0,mlkitPrediction:0}:x);
+assert.equal(api.combinedScore('mlkitPrediction',{'2026-11-28':{rows:wrongCancelStatus}},'2026-11-27',day27).pass,false,'the expected No.20 cancellation must not be accepted as a confirmed amount');
 
 const mlkitPath=require.resolve('../android/app/src/main/assets/www/mlkit-evaluation.js');
 const mlkitSource=fs.readFileSync(mlkitPath,'utf8');
