@@ -18,6 +18,11 @@ const row=v.validateDetailRow({boardTime:'06:05',alightTime:'06:30',boardPlace:'
 assert.equal(row.amountReady,true);
 assert.equal(row.fare,1200);
 assert.equal(row.needsReview,false);
+const rawInvalid=v.validateDetailRow({boardTime:'06:05',alightTime:'06:30',boardPlace:'%%%%%%',alightPlace:'栄',cash:1030,cashRaw:'1O30',ticket:0,card:0},{dispatchProvider:'未知',dispatchStatus:'read'});
+assert.equal(rawInvalid.boardPlace.status,'review');
+assert.equal(rawInvalid.cash.status,'review','original OCR cell text must be validated before numeric cleanup');
+assert.equal(rawInvalid.dispatch.status,'review');
+assert.equal(v.validateTime('06 : 05').value,'06:05');
 const rows30=Array.from({length:30},(_,i)=>({rowNo:i+1}));
 const result30=v.inspectRows(rows30,30);
 assert.equal(result30.contiguousFrom1,true);
@@ -40,4 +45,6 @@ assert.ok(html.includes('const maxNo=Math.min(30,'),'combined review is capped a
 assert.ok(html.includes('const invalidFields=(detail.rows||[]).flatMap'),'invalid OCR fields are checked before save');
 assert.ok(html.includes('duplicateDetail.length||duplicateHand.length'),'duplicate row numbers block saving');
 assert.ok(html.includes('detailAudit?.overflow?.length'),'rows beyond 30 are detected before saving');
+assert.ok(html.includes('cashRaw:pick(\'cash\')'),'original OCR payment text is retained');
+assert.ok(html.includes('boardPlaceRaw:pick(\'boardPlace\')'),'original OCR place text is retained');
 console.log('Daily report field validation and 30-row regression tests passed');
