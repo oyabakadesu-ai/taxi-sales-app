@@ -39,9 +39,10 @@
  }
  function validateDetailRow(detail,handwritten){
   const d=detail&&typeof detail==='object'?detail:{},h=handwritten&&typeof handwritten==='object'?handwritten:{};
-  const boardTime=validateTime(d.boardTime),alightTime=validateTime(d.alightTime);
-  const boardPlace=validateLocation(d.boardPlace),alightPlace=validateLocation(d.alightPlace);
-  const cash=validateAmount(d.cash),ticket=validateAmount(d.ticket),card=validateAmount(d.card);
+  const source=(raw,value)=>!empty(raw)?raw:value;
+  const boardTime=validateTime(source(d.boardTimeRaw,d.boardTime)),alightTime=validateTime(source(d.alightTimeRaw,d.alightTime));
+  const boardPlace=validateLocation(source(d.boardPlaceRaw,d.boardPlace)),alightPlace=validateLocation(source(d.alightPlaceRaw,d.alightPlace));
+  const cash=validateAmount(source(d.cashRaw,d.cash)),ticket=validateAmount(source(d.ticketRaw,d.ticket)),card=validateAmount(source(d.cardRaw,d.card));
   const dispatch=validateDispatch(h);
   const timeConflict=boardTime.status==='valid'&&alightTime.status==='valid'&&boardTime.value===alightTime.value;
   const amountReady=[cash,ticket,card].every(x=>x.status==='valid');
