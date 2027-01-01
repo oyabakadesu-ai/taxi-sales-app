@@ -105,5 +105,5 @@ async function runScenario(count){
  assert.equal(reopened.filter(x=>x.type==='detail').length,2,'reopen must not duplicate newly saved documents and must preserve the legacy document');
 }
 assert.ok(html.includes("if(rawField)row[rawField]=value===''?'':String(value)"),'manual edit must synchronize OCR raw text');
-assert.ok(html.includes("row.amountText=value"),'handwritten manual amount must feed reconciliation');
+assert.ok(html.includes("if(field==='amountText'){row.amountCandidates=value?[value]:[];row.amounts=row.amountCandidates;}"),'handwritten manual amount must update the reconciliation candidates');
 (async()=>{await runScenario(24);await runScenario(30);console.log('Daily report manual-edit, three-photo reconciliation, save/reload tests passed for 24 and 30 rows');})().catch(error=>{console.error(error);process.exitCode=1;});
