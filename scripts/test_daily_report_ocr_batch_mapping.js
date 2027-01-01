@@ -100,7 +100,7 @@ assert.ok(!nativeDateReader.includes('右上の狭い範囲'),'initial batch dat
 
 assert.ok(html.includes('dateLike=/\\d{1,4}\\s*'),'date candidate matcher must use digit and whitespace regex tokens');
 const scannedRegions=runtime.buildFullPageDateScanRegions(1000,1500);
-assert.equal(scannedRegions.length,21,'full-page fallback must scan the full grid');
+assert.equal(scannedRegions.length,28,'full-page fallback must scan the complete 4x7 grid');
 assert.ok(scannedRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
 assert.ok(scannedRegions.some(r=>r.x>=650),'date scan must include right-side positions');
 assert.ok(scannedRegions.some(r=>r.x<100),'date scan must include left-side positions');
