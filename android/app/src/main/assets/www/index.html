@@ -2475,6 +2475,16 @@ function resolveUniqueReportDateCandidates(candidates){
  const values=[...new Set((candidates||[]).map(x=>String(x?.date||'').trim()).filter(Boolean))];
  return values.length===1?values[0]:'';
 }
+function buildFullPageDateScanRegions(width,height){
+ const regions=[];
+ for(const yRatio of [0,.14,.28,.42,.56,.70,.84]){
+  for(const xRatio of [.04,.36,.68]){
+   regions.push({x:Math.floor(width*xRatio),y:Math.floor(height*yRatio),
+    w:Math.floor(width*Math.min(.32,1-xRatio)),h:Math.floor(height*.12),profile:'page'});
+  }
+ }
+ return regions;
+}
 async function readDetailHeaderDate(worker,imageUrl){
  if(!worker||!imageUrl)return '';
  // 日付欄の位置は帳票の撮影範囲によって上下左右に動くため、ページ全体を探索する。
@@ -2492,12 +2502,7 @@ async function readDetailHeaderDate(worker,imageUrl){
   if(right-left>0&&bottom-top>0)candidates.push({x:left,y:top,w:right-left,h:bottom-top,profile:'word'});
  }
  // OCR文字位置で候補が取れない場合は、上部固定帯に限定せずページ全体を分割走査する。
- for(const yRatio of [0,.14,.28,.42,.56,.70,.84]){
-  for(const xRatio of [.04,.36,.68]){
-   candidates.push({x:Math.floor(source.width*xRatio),y:Math.floor(source.height*yRatio),
-    w:Math.floor(source.width*Math.min(.32,1-xRatio)),h:Math.floor(source.height*.12),profile:'page'});
-  }
- }
+ candidates.push(...buildFullPageDateScanRegions(source.width,source.height));
  const seen=new Set(),dateHits=[];
  for(const area of candidates){
   const key=[area.x,area.y,area.w,area.h].join(':');if(seen.has(key))continue;seen.add(key);
