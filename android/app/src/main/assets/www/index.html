@@ -3616,10 +3616,10 @@ function buildDetailRowsFromGeometry(candidates){
   const hasRideSignal=(hasRideTime&&(hasRidePlace||hasAnyPayment))||(hasAnyPayment&&boardPlace&&alightPlace);
   // 未読・空欄の行も帳票上の行番号を保持する。取消と未読は別状態として扱う。
   const rowStatus=isCancelled?'cancelled':hasRideSignal?'candidate':'unread';
-  rows.push({rowNo:i+1,lineNo:i+1,rowStatus,boardTime,alightTime,duration:pick('duration'),dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',boardPlace,alightPlace,
+  rows.push({rowNo:i+1,lineNo:i+1,rowStatus,boardTime,alightTime,boardTimeRaw:pick('boardTime'),alightTimeRaw:pick('alightTime'),duration:pick('duration'),dispatchMark:/迎/.test(pick('dispatchMark'))?'迎':'',dispatchMarkRaw:pick('dispatchMark'),boardPlace,alightPlace,boardPlaceRaw:pick('boardPlace'),alightPlaceRaw:pick('alightPlace'),
    distance:parseNumber(pick('distance')),
-   // 読めなかった支払欄を 0 円で埋めない。3欄すべて読めた行だけ合計する。
-   cash,ticket,card,
+   // parsed numeric values and the original OCR cell text are both retained for validation.
+   cash,ticket,card,cashRaw:pick('cash'),ticketRaw:pick('ticket'),cardRaw:pick('card'),
    fare:paymentComplete?cash+ticket+card:null,
    paymentReadComplete:paymentComplete,paymentObservedCount:[cash,ticket,card].filter(v=>v!==null).length,paymentStatus:paymentComplete?'complete':hasAnyPayment?'partial':'unread',fareCandidate:hasAnyPayment?[cash,ticket,card].filter(v=>v!==null).reduce((n,v)=>n+Number(v),0):null,isCancelled,
    paymentMethod:/現金/.test(rawLine)?'現金':/チケット/.test(rawLine)?'チケット':/(?:カード|プリペイド)/.test(rawLine)?'カード／プリペイド':'',
