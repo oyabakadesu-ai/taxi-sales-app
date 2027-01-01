@@ -1,10 +1,13 @@
 'use strict';
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const htmlPath = process.env.TSUBAME_HTML || path.join(__dirname, '../android/app/src/main/assets/www/index.html');
 const mapPath = process.env.TSUBAME_MAP || path.join(__dirname, '../android/app/src/main/assets/www/ocr-coordinate-map.js');
 const html = fs.readFileSync(htmlPath, 'utf8');
+const versionManifest = JSON.parse(fs.readFileSync(path.join(path.dirname(htmlPath), 'version.json'), 'utf8'));
+assert.equal(versionManifest.htmlSha256, crypto.createHash('sha256').update(fs.readFileSync(htmlPath)).digest('hex'), 'bundled HTML integrity hash must match the restored OCR changes');
 const mapJson = JSON.parse(fs.readFileSync(path.join(path.dirname(mapPath), 'ocr-coordinate-map.v1.json'), 'utf8'));
 
 function extractFunction(source, name) {
