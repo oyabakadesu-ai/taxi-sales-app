@@ -1798,6 +1798,17 @@ function compareReportBatchFare(detailRow,handRow){
  if(printed===hand)return {status:'matched',printed,hand,label:'一致'};
  return {status:'mismatch',printed,hand,label:'不一致（印字 '+printed.toLocaleString('ja-JP')+'円／手書き '+hand.toLocaleString('ja-JP')+'円）'};
 }
+function resolveReportBatchRowInputValues(detailRow,handwrittenRow){
+ const d=detailRow&&typeof detailRow==='object'?detailRow:{};
+ const h=handwrittenRow&&typeof handwrittenRow==='object'?handwrittenRow:{};
+ const known=value=>value===null||value===undefined||value===''?'':value;
+ return {
+  boardTime:known(d.boardTime),alightTime:known(d.alightTime),
+  boardPlace:known(d.boardPlace),alightPlace:known(d.alightPlace),
+  dispatchProvider:known(h.dispatchProvider),
+  cash:known(d.cash),ticket:known(d.ticket),card:known(d.card)
+ };
+}
 function renderReportBatchCombinedReview(){
  document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
  const panel=document.getElementById('reportBatchCombinedReview');
@@ -1830,15 +1841,16 @@ function renderReportBatchCombinedReview(){
  let rowsHtml='',fareMismatches=0,confirmedCount=0;
  for(let no=1;no<=maxNo;no++){
   const d=detailByNo.get(no)||{rowNo:no},h=handByNo.get(no)||{rowNo:no},ai=brainRowsByNo.get(no)||null;
+  const mapped=resolveReportBatchRowInputValues(d,h);
   const comparison=compareReportBatchFare(d,h);if(comparison.status==='mismatch')fareMismatches++;
   if(comparison.status==='match')confirmedCount++;
-  const values=[d.cash,d.ticket,d.card],observed=values.filter(v=>v!==null&&v!==undefined&&v!=='');
+  const values=[mapped.cash,mapped.ticket,mapped.card],observed=values.filter(v=>v!==null&&v!==undefined&&v!=='');
   const allRead=observed.length===3,partial=observed.length>0&&!allRead;
   const subtotal=allRead?yen(observed.reduce((n,v)=>n+Number(v),0)):partial?'一部のみ（照合待ち）':'未確認';
-  const route=(ai?.boardTime||d.boardTime||'時刻未確認')+' → '+(ai?.alightTime||d.alightTime||'時刻未確認');
-  const places=(ai?.boardPlace||d.boardPlace||'乗車場所未確認')+' → '+(ai?.alightPlace||d.alightPlace||'降車場所未確認');
+  const route=(mapped.boardTime||'時刻未確認')+' → '+(mapped.alightTime||'時刻未確認');
+  const places=(mapped.boardPlace||'乗車場所未確認')+' → '+(mapped.alightPlace||'降車場所未確認');
   const dispatchLabel=window.TSUBAME_DISPATCH_ANALYSIS?.classify(h.dispatchProvider||'',d,h)||'未確認';
-  const provider=h.dispatchProvider||'未確認';
+  const provider=mapped.dispatchProvider||'未確認';
   const pickupMark=d.dispatchMarkStatus==='present'?'あり':d.dispatchMarkStatus==='none'?'なし':'未確認';
   const paymentParts=[['現収',d.cash],['チケット',d.ticket],['カード',d.card]].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!==''&&Number(x[1])!==0).map(x=>x[0]);
   const payment=paymentParts.length?paymentParts.join('・'):'未確認';
@@ -1856,13 +1868,13 @@ function renderReportBatchCombinedReview(){
    '<div class="report-batch-preview-fare"><small>支払方法</small><b>'+esc(payment)+'</b><span>印字小計</span><strong>'+esc(subtotal)+'</strong></div></div>'+
    '<details class="report-batch-preview-details"><summary>詳細・修正</summary>'+
    '<div class="report-batch-preview-edit-grid">'+
-   fieldCell('乗車時刻',textInput('detail',no,'boardTime',d.boardTime))+fieldCell('降車時刻',textInput('detail',no,'alightTime',d.alightTime))+
-   fieldCell('乗車場所',textInput('detail',no,'boardPlace',d.boardPlace))+fieldCell('降車場所',textInput('detail',no,'alightPlace',d.alightPlace))+
+   fieldCell('乗車時刻',textInput('detail',no,'boardTime',mapped.boardTime))+fieldCell('降車時刻',textInput('detail',no,'alightTime',mapped.alightTime))+
+   fieldCell('乗車場所',textInput('detail',no,'boardPlace',mapped.boardPlace))+fieldCell('降車場所',textInput('detail',no,'alightPlace',mapped.alightPlace))+
    fieldCell('営業Km',numInput('detail',no,'operatingKm',d.operatingKm))+fieldCell('乗客数',numInput('detail',no,'passengerCount',d.passengerCount))+
    fieldCell('伝票No.',textInput('detail',no,'voucherNo',d.voucherNo))+fieldCell('プリペイド',numInput('detail',no,'prepaid',d.prepaid))+
-   fieldCell('現収',numInput('detail',no,'cash',d.cash))+fieldCell('チケット',numInput('detail',no,'ticket',d.ticket))+fieldCell('カード',numInput('detail',no,'card',d.card))+
+   fieldCell('現収',numInput('detail',no,'cash',mapped.cash))+fieldCell('チケット',numInput('detail',no,'ticket',mapped.ticket))+fieldCell('カード',numInput('detail',no,'card',mapped.card))+
    fieldCell('手書き金額',textInput('handwritten',no,'amountText',h.amountText))+
-   fieldCell('手書き裏面の配車区分（レ点を確認して選択）','<select onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(h.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+   fieldCell('手書き裏面の配車区分（レ点を確認して選択）','<select onchange="updateReportBatchCombinedCell(&quot;handwritten&quot;,'+no+',&quot;dispatchProvider&quot;,this.value)"><option value="">未確認</option>'+['つばめ','Uber','GO','DiDi','S.RIDE'].map(v=>'<option value="'+v+'" '+(mapped.dispatchProvider===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
    fieldCell('印字日報の迎マーク','<select onchange="updateReportBatchCombinedCell(&quot;detail&quot;,'+no+',&quot;dispatchMarkStatus&quot;,this.value)"><option value="unconfirmed" '+(!['present','none'].includes(d.dispatchMarkStatus)?'selected':'')+'>未確認</option><option value="present" '+(d.dispatchMarkStatus==='present'?'selected':'')+'>あり</option><option value="none" '+(d.dispatchMarkStatus==='none'?'selected':'')+'>なし（原本で確認）</option></select>')+
    '</div>'+dispatchEvidenceControls+
    '<div class="report-batch-preview-ai">'+fieldCell('AI整理金額（'+aiStatusLabel+'）','<input id="reportBatchAiAmount'+no+'" type="text" readonly value="'+esc(aiAmount)+'" title="'+esc(ai?.reason||'AIの判断理由は未確認です。')+'">')+'<span>配車の判定結果：'+esc(dispatchLabel)+'</span><span>印字小計：'+esc(subtotal)+'</span></div>'+
@@ -7712,7 +7724,13 @@ updateTsubameStationColor();
 setInterval(updateTsubameStationColor,60000);
 
 setupReportFilesPreview();
-restoreReportBatchSelection();
+// 選択写真は端末内IndexedDBから復元済み。ページ再起動で失われたOCR状態を端末内で再構築する。
+restoreReportBatchSelection().then(restored=>{
+ if(restored){
+  const files=Array.from(document.getElementById('reportFiles')?.files||[]);
+  if(files.length===3)setTimeout(()=>classifyReportBatchFiles(),800);
+ }
+}).catch(error=>console.warn('日報3枚の読み取り状態を復元できませんでした',error));
 setupAppNavigation();
 document.getElementById('date').value=localDateString();
 ENTRY_DRAFT_FIELDS.forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{if(id==='startTime'||id==='endTime')updateEntryBusinessHours();saveEntryDraft()});el.addEventListener('change',saveEntryDraft)});
