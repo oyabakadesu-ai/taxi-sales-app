@@ -7680,7 +7680,7 @@ function buildCloudBackupJson(){
   if(value&&typeof value==='object'){
    const clean={};
    Object.keys(value).forEach(key=>{
-    if(/^(memo|personalMemo|privateMemo|draft|privateNote)$/i.test(key))return;
+    if(/^(memo|personalMemo|privateMemo|draft|privateNote|rawText|rawOcrText|ocrText|recognizedText)$/i.test(key))return;
     clean[key]=stripPrivateMemos(value[key]);
    });
    return clean;
