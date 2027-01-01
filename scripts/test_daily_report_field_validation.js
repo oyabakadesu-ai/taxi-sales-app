@@ -7,6 +7,7 @@ assert.deepEqual(v.validateTime('06:05').value,'06:05');
 assert.equal(v.validateTime('25:80').status,'review');
 assert.equal(v.validateTime('').status,'pending');
 assert.equal(v.validateAmount('1,230円').value,1230);
+assert.equal(v.validateAmount('1 000円').value,1000);
 assert.equal(v.validateAmount('1O30円').status,'review');
 assert.equal(v.validateAmount('').status,'pending');
 assert.equal(v.validateLocation('名古屋駅').status,'candidate');
