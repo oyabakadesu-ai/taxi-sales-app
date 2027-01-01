@@ -29,6 +29,7 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const dateResolver = extractFunction(html, 'resolveUniqueReportDateCandidates');
 const dateRegions = extractFunction(html, 'buildFullPageDateScanRegions');
+const dateLineRegions = extractFunction(html, 'buildDateLineScanRegions');
 const nativeDateParser = extractFunction(html, 'parseNativeReportDateText');
 const normalizeDateCandidate = extractFunction(html, 'normalizeReportDateCandidate');
 const headerDateReconciler = extractFunction(html, 'reconcileHeaderDateCandidates');
@@ -58,6 +59,7 @@ const runtime = new Function(`
   ${normalize}
   ${dateResolver}
   ${dateRegions}
+  ${dateLineRegions}
   ${nativeDateParser}
   ${normalizeDateCandidate}
   ${headerDateReconciler}
@@ -69,8 +71,25 @@ const runtime = new Function(`
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDateLineScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
+
+// Full-width date bands keep a complete date on one OCR crop instead of cutting it at a 4-column boundary.
+{
+ const regions=runtime.buildDateLineScanRegions(2704,1864);
+ assert.equal(regions.length,7,'date scan must cover the page in seven full-width bands');
+ assert.equal(regions[0].x,0,'first date band must include left edge');
+ assert.equal(regions[0].w,2704,'date band must preserve full page width');
+ assert.equal(regions[0].scale,2,'wide date bands must use a memory-conscious enlargement scale');
+ for(let i=0;i<7;i++){
+  assert.equal(regions[i].y,Math.floor(1864*i/7),'date bands must start at exact vertical boundaries');
+  assert.equal(regions[i].h,Math.floor(1864*(i+1)/7)-Math.floor(1864*i/7),'date bands must have no vertical gaps');
+ }
+ const reader=html.slice(html.indexOf('async function readNativeDetailHeaderDate('),html.indexOf('function normalizeReportDateCandidate'));
+ assert(reader.includes('buildDateLineScanRegions(source.width,source.height)'),'batch date OCR must try full-width bands first');
+ assert(reader.includes('if(!candidates.some(item=>item.date))'),'small-crop fallback must run only when full-width OCR finds no date');
+ assert(reader.includes('buildFullPageDateScanRegions(source.width,source.height)'),'full-page tiled fallback must remain available');
+}
 
 // Date candidates must be unique; a conflicting date or no date stays unconfirmed.
 // The fallback scan must tile the complete image, including all four outer edges.
