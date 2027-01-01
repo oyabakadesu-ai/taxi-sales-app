@@ -2,11 +2,11 @@
  'use strict';
  const KNOWN_PROVIDERS=['つばめ','GO','Uber','DiDi','S.RIDE'];
  const empty=value=>value===null||value===undefined||String(value).trim()==='';
- const rawText=value=>String(value??'').normalize('NFKC').replace(/[\\s　]+/g,' ').trim();
+ const rawText=value=>String(value??'').normalize('NFKC').replace(/[\s　]+/g,' ').trim();
  function validateTime(value){
   const raw=rawText(value);
   if(!raw)return {status:'pending',value:null,raw};
-  const match=raw.match(/^(\\d{1,2})[:：.](\\d{2})$/);
+  const match=raw.match(/^(\d{1,2})[:：.](\d{2})$/);
   if(!match)return {status:'review',value:null,raw,reason:'時刻形式を確認'};
   const hour=Number(match[1]),minute=Number(match[2]);
   if(hour<0||hour>23||minute<0||minute>59)return {status:'review',value:null,raw,reason:'時刻の範囲外'};
@@ -16,7 +16,7 @@
   if(empty(value))return {status:'pending',value:null,raw:''};
   const raw=rawText(value);
   const normalized=raw.replace(/[円¥￥]/g,'').replace(/[,，]/g,'');
-  if(!/^\\d+$/.test(normalized))return {status:'review',value:null,raw,reason:'金額に数字以外の文字が含まれる'};
+  if(!/^\d+$/.test(normalized))return {status:'review',value:null,raw,reason:'金額に数字以外の文字が含まれる'};
   const number=Number(normalized);
   if(!Number.isSafeInteger(number)||number<0)return {status:'review',value:null,raw,reason:'金額として扱えない値'};
   return {status:'valid',value:number,raw};
@@ -24,7 +24,7 @@
  function validateLocation(value){
   const raw=rawText(value);
   if(!raw)return {status:'pending',value:'',raw};
-  if(raw.length>48||/[\\uFFFD\\u0000-\\u001F]/.test(raw)||/^[\\W_]+$/u.test(raw)||/^\\d+$/.test(raw)||/(.)\\1{5,}/u.test(raw))
+  if(raw.length>48||/[\uFFFD\u0000-\u001F]/.test(raw)||/^[\W_]+$/u.test(raw)||/^\d+$/.test(raw)||/(.)\1{5,}/u.test(raw))
    return {status:'review',value:'',raw,reason:'場所として不自然な文字列。原本確認が必要'};
   return {status:'candidate',value:raw,raw,reason:'地名・施設名の正誤は原本で確認'};
  }
