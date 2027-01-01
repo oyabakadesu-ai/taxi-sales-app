@@ -41,6 +41,7 @@ const fareComparator = extractFunction(html, 'compareReportBatchFare');
 const paymentEnhancer = 'async ' + extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
+const rowInputMapper = extractFunction(html, 'resolveReportBatchRowInputValues');
 
 const runtime = new Function(`
   const window = { TSUBAME_OCR_COORDINATE_MAP: ${JSON.stringify(mapJson)} };
@@ -65,13 +66,14 @@ const runtime = new Function(`
   ${headerDateReconciler}
   ${totalHelper}
   ${salesParser}
+  ${rowInputMapper}
   ${detailParser}
   ${handwrittenGrid}
   ${handwrittenRowCenters}
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDateLineScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDateLineScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, resolveReportBatchRowInputValues, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
 
 // Full-width date bands keep a complete date on one OCR crop instead of cutting it at a 4-column boundary.
@@ -156,6 +158,30 @@ function makeDetailFixture(profileName) {
   return {width:W,height:H,words};
 }
 
+// Re-entry after app restart restores locally stored photos and rebuilds volatile OCR state.
+{
+ assert.match(html,/restoreReportBatchSelection\(\)\.then\(restored=>\{/,'restored photos must trigger local OCR rebuild');
+ assert.match(html,/if\(files\.length===3\)setTimeout\(\(\)=>classifyReportBatchFiles\(\),800\)/,'exactly three restored photos must be reclassified after startup');
+ assert.match(html,/storeOriginalPhoto\(key,file\)/,'original photos must remain in local IndexedDB');
+ assert.match(html,/window\.reportBatchParsedDocuments=results\.map\(\)=>null/,'parsed documents are rebuilt from restored photos');
+}
+{
+ const mapped=runtime.resolveReportBatchRowInputValues(
+  {boardTime:'06:12',alightTime:'06:25',boardPlace:'地点A',alightPlace:'地点B',cash:500,ticket:1200,card:0},
+  {dispatchProvider:'GO'}
+ );
+ assert.deepEqual(mapped,{boardTime:'06:12',alightTime:'06:25',boardPlace:'地点A',alightPlace:'地点B',dispatchProvider:'GO',cash:500,ticket:1200,card:0},
+  'time, places, dispatch, and three payment columns must map to their matching inputs');
+ const unknown=runtime.resolveReportBatchRowInputValues(
+  {boardTime:null,alightTime:'',boardPlace:null,alightPlace:'',cash:null,ticket:'',card:null},
+  {dispatchProvider:''}
+ );
+ assert.deepEqual(unknown,{boardTime:'',alightTime:'',boardPlace:'',alightPlace:'',dispatchProvider:'',cash:'',ticket:'',card:''},
+  'unknown OCR values must stay blank rather than becoming zero or inferred values');
+ for(const field of ['boardTime','alightTime','boardPlace','alightPlace'])assert.ok(html.includes("textInput('detail',no,'"+field+"',mapped."+field+")"),field+' input must use mapped OCR value');
+ for(const field of ['cash','ticket','card'])assert.ok(html.includes("numInput('detail',no,'"+field+"',mapped."+field+")"),field+' input must use mapped payment value');
+ assert.ok(html.includes("mapped.dispatchProvider===v?'selected'"),'handwritten dispatch must select its matching provider option');
+}
 // Both supported layouts must read the three payment columns from their own coordinates.
 for (const profile of ['compact','offset']) {
   const fixture=makeDetailFixture(profile);
