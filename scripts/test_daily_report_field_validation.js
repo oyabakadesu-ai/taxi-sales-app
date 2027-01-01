@@ -13,6 +13,7 @@ assert.equal(v.validateLocation('名古屋駅').status,'candidate');
 assert.equal(v.validateLocation('%%%%%%').status,'review');
 assert.equal(v.validateLocation('12345').status,'review');
 assert.equal(v.validateDispatch({dispatchProvider:'S.RIDE',dispatchStatus:'read'}).status,'candidate');
+assert.equal(v.validateDispatch({dispatchProvider:'GO',dispatchStatus:'unconfirmed'}).status,'review');
 assert.equal(v.validateDispatch({dispatchProvider:'S.RIDE',dispatchStatus:'read',dispatchCandidates:['S.RIDE','GO']}).status,'review');
 const row=v.validateDetailRow({boardTime:'06:05',alightTime:'06:30',boardPlace:'名古屋駅',alightPlace:'栄',cash:1000,ticket:200,card:0},{dispatchProvider:'つばめ',dispatchStatus:'read'});
 assert.equal(row.amountReady,true);
