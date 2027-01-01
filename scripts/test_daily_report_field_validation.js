@@ -45,6 +45,7 @@ assert.ok(html.includes('const maxNo=Math.min(30,'),'combined review is capped a
 assert.ok(html.includes('const invalidFields=(detail.rows||[]).flatMap'),'invalid OCR fields are checked before save');
 assert.ok(html.includes('duplicateDetail.length||duplicateHand.length'),'duplicate row numbers block saving');
 assert.ok(html.includes('detailAudit?.overflow?.length'),'rows beyond 30 are detected before saving');
+assert.ok(html.includes('Number(detail.overflowRowsDetected)>0'),'OCR geometry overflow beyond 30 rows blocks saving');
 assert.ok(html.includes('cashRaw:pick(\'cash\')'),'original OCR payment text is retained');
 assert.ok(html.includes('boardPlaceRaw:pick(\'boardPlace\')'),'original OCR place text is retained');
 console.log('Daily report field validation and 30-row regression tests passed');
