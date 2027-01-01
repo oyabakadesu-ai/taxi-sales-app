@@ -70,6 +70,7 @@ const runtime = new Function(`
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-27'}]),'2026-11-27');
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
 assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
+assert.ok(html.includes(String.raw`dateLike=/\d{1,4}\s*`),'date candidate matcher must use digit and whitespace regex tokens');
 const dateRegions=runtime.buildFullPageDateScanRegions(1000,1500);
 assert.equal(dateRegions.length,21,'full-page fallback must scan the full grid');
 assert.ok(dateRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
