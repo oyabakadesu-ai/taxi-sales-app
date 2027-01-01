@@ -23,6 +23,7 @@ function validate(pack){
  return confirmed===48&&cancelled===1?{ok:true,confirmed,cancelled}:{ok:false,error:'確定48件・取消1件のデータではありません。'};
 }
 function getPack(){try{return JSON.parse(root.localStorage.getItem(KEY)||'null')}catch(e){return null;}}
+function readTextFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||'').replace(/^\\uFEFF/,''));reader.onerror=()=>reject(Error('JSONファイルを読み込めません。'));reader.readAsText(file,'UTF-8');});}
 const HISTORY_KEY=KEY+'ByDate';
 function getHistory(storage){try{return JSON.parse((storage||root.localStorage).getItem(HISTORY_KEY)||'{}')}catch(e){return {};}}
 function readHistory(storage,date){const item=getHistory(storage)[date];return item&&Array.isArray(item.rows)?{rows:item.rows.map(x=>({...x})),brainSummary:item.brainSummary||null}: {rows:[],brainSummary:null};}
@@ -57,7 +58,7 @@ function addPanel(){const host=el('appPage-reports');if(!host||el(PANEL))return;
  '<button id="dailyAccuracyRun" type="button" disabled>3枚を照合して端末内採点</button><div id="dailyAccuracyStatus" class="muted" role="status" aria-live="polite">3枚のML Kit読み取りと正解データの取り込みを待っています。</div>'+
  '<button id="dailyAccuracyExport" type="button" class="secondary" disabled>採点結果を端末へ保存</button><div id="dailyAccuracyResults" style="display:grid;gap:9px;margin-top:10px"></div>';
  host.appendChild(p);
- el('dailyAccuracyLabels').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const pack=JSON.parse(await f.text()),v=validate(pack);if(!v.ok)throw Error(v.error);if(!savePack(pack))throw Error('端末内に保存できませんでした。');el('dailyAccuracyPackStatus').textContent='取り込み成功：確定48件、取消1件（採点対象外）。端末内だけに保存しました。';say('正解データを端末内に保存しました。');}catch(err){el('dailyAccuracyPackStatus').textContent='取り込み失敗：'+err.message;}ready();});
+ el('dailyAccuracyLabels').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const text=await readTextFile(f),pack=JSON.parse(text),v=validate(pack);if(!v.ok){const shape='（選択ファイル：'+String(f.name||'名称不明')+'、format：'+String(pack&&pack.format||'なし')+'、schemaVersion：'+String(pack&&pack.schemaVersion||'なし')+'、entries：'+(Array.isArray(pack&&pack.entries)?pack.entries.length:'なし')+'）';throw Error(v.error+shape);}if(!savePack(pack))throw Error('端末内に保存できませんでした。');el('dailyAccuracyPackStatus').textContent='取り込み成功：確定48件、取消1件（採点対象外）。端末内だけに保存しました。';say('正解データを端末内に保存しました。');}catch(err){el('dailyAccuracyPackStatus').textContent='取り込み失敗：'+err.message;}ready();});
  el('dailyAccuracyDate').addEventListener('change',e=>{saveHistory();workDate=e.target.value;restoreHistory(workDate);showResults();ready();});
  el('dailyAccuracyRun').addEventListener('click',run);el('dailyAccuracyExport').addEventListener('click',exportLocal);
  const v=validate(getPack());if(v.ok)el('dailyAccuracyPackStatus').textContent='端末内に確定ラベル保存済み：48件。取消1件は除外。';ready();
