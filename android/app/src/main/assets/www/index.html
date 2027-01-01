@@ -1900,7 +1900,7 @@ function renderReportBatchCombinedReview(){
  const rowAuditMessages=[];
  if(detailRowAudit?.duplicates?.length)rowAuditMessages.push('印字明細の行番号重複：'+detailRowAudit.duplicates.map(x=>'No.'+x.rowNo).join('、'));
  if(detailRowAudit?.invalid?.length)rowAuditMessages.push('印字明細に不正な行番号があります');
- if(detailRowAudit?.overflow?.length)rowAuditMessages.push('印字明細の31行目以降を検出。30行を超えるため保存前に原本確認が必要');
+ if(detailRowAudit?.overflow?.length||Number(detail.overflowRowsDetected)>0)rowAuditMessages.push('印字明細の31行目以降を検出。30行を超えるため保存前に原本確認が必要');
  if(handRowAudit?.duplicates?.length)rowAuditMessages.push('手書き明細の行番号重複：'+handRowAudit.duplicates.map(x=>'No.'+x.rowNo).join('、'));
  const rowAuditBanner=rowAuditMessages.length?'<div class="report-batch-preview-warning">'+esc(rowAuditMessages.join('。'))+'</div>':'';
  const statusBanner='<div class="report-batch-preview-status '+(fareMismatches?'is-error':completed.length===active.length&&active.length?'is-ok':'is-wait')+'">'+
@@ -2103,7 +2103,7 @@ function validateReportBatchReady(){
    const mismatches=detail.rows.filter(d=>compareReportBatchFare(d,handRows.find(h=>Number(h.rowNo??h.lineNo)===Number(d.rowNo??d.lineNo))).status==='mismatch');
    if(duplicateDetail.length||duplicateHand.length)message='行番号が重複しています。上書きせず原本を確認してください。';
    else if((detailAudit?.invalid?.length||0)>0||(handAudit?.invalid?.length||0)>0)message='行番号を読み取れない明細があります。原本を確認してください。';
-   else if((detailAudit?.overflow?.length||0)>0)message='印字明細が30行を超えています。範囲外の行を確認するまで保存できません。';
+   else if((detailAudit?.overflow?.length||0)>0||Number(detail.overflowRowsDetected)>0)message='印字明細が30行を超えています。範囲外の行を確認するまで保存できません。';
    else if(invalidFields.length)message='場所・配車区分・時刻・金額に不自然な読み取りがあります（No.'+[...new Set(invalidFields.map(x=>x.rowNo))].join('、')+'）。原本を確認して修正してください。';
    else if(mismatches.length){
     const numbers=mismatches.map(r=>Number(r.rowNo??r.lineNo)).join('、');
