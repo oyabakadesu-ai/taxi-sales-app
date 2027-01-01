@@ -2096,7 +2096,9 @@ function validateReportBatchReady(){
    const invalidFields=(detail.rows||[]).flatMap(d=>{
     const h=handRows.find(x=>Number(x.rowNo??x.lineNo)===Number(d.rowNo??d.lineNo))||{};
     const result=validator?.validateDetailRow?.(d,h);
-    return result?Object.entries(result).filter(([key,value])=>['boardTime','alightTime','boardPlace','alightPlace','dispatch','cash','ticket','card'].includes(key)&&value?.status==='review').map(([key,value])=>({rowNo:d.rowNo??d.lineNo,key,reason:value.reason||'要確認'})):[];
+    const issues=result?Object.entries(result).filter(([key,value])=>['boardTime','alightTime','boardPlace','alightPlace','dispatch','cash','ticket','card'].includes(key)&&value?.status==='review').map(([key,value])=>({rowNo:d.rowNo??d.lineNo,key,reason:value.reason||'要確認'})):[];
+    if(result?.timeConflict)issues.push({rowNo:d.rowNo??d.lineNo,key:'time',reason:'乗車・降車時刻が同じ'});
+    return issues;
    });
    const mismatches=detail.rows.filter(d=>compareReportBatchFare(d,handRows.find(h=>Number(h.rowNo??h.lineNo)===Number(d.rowNo??d.lineNo))).status==='mismatch');
    if(duplicateDetail.length||duplicateHand.length)message='行番号が重複しています。上書きせず原本を確認してください。';
