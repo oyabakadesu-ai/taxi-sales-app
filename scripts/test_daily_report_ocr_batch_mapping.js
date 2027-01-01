@@ -71,11 +71,11 @@ assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{dat
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
 assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
 assert.ok(html.includes('dateLike=/\\d{1,4}\\s*'),'date candidate matcher must use digit and whitespace regex tokens');
-const dateRegions=runtime.buildFullPageDateScanRegions(1000,1500);
-assert.equal(dateRegions.length,21,'full-page fallback must scan the full grid');
-assert.ok(dateRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
-assert.ok(dateRegions.some(r=>r.x>=650),'date scan must include right-side positions');
-assert.ok(dateRegions.some(r=>r.x<100),'date scan must include left-side positions');
+const scannedRegions=runtime.buildFullPageDateScanRegions(1000,1500);
+assert.equal(scannedRegions.length,21,'full-page fallback must scan the full grid');
+assert.ok(scannedRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
+assert.ok(scannedRegions.some(r=>r.x>=650),'date scan must include right-side positions');
+assert.ok(scannedRegions.some(r=>r.x<100),'date scan must include left-side positions');
 assert.ok(html.includes("x.rowStatus==='unread'"),'detail UI must expose unread row status');
 assert.ok(html.includes('OCR配置診断'),'detail UI must display layout and column diagnostics');
 assert.ok(html.includes("x.paymentStatus||'未確認'"),'detail UI must display payment OCR completeness');
