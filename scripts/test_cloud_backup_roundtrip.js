@@ -6,6 +6,7 @@ const html=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
 function extract(name,asyncMode=false){
  const signature=(asyncMode?'async function ':'function ')+name+'(';
  const start=html.indexOf(signature);assert.notEqual(start,-1,'missing '+signature);
+ if(name==='importFullBackup'){const end=html.indexOf('\n\nconst CLOUD_BACKUP_KEYS=',start);assert.notEqual(end,-1,'missing import boundary');return html.slice(start,end);}
  const brace=html.indexOf('{',start);let depth=0,quote=null,escaped=false;
  for(let i=brace;i<html.length;i++){
   const ch=html[i];
