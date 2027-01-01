@@ -19,6 +19,8 @@ on:
   pull_request:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/daily-report-field-validation.js'
+      - 'scripts/test_daily_report_field_validation.js'
       - 'android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'
       - 'scripts/test_daily_report_accuracy_evaluation.js'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
