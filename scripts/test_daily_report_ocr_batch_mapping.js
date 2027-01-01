@@ -29,6 +29,9 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const dateResolver = extractFunction(html, 'resolveUniqueReportDateCandidates');
 const dateRegions = extractFunction(html, 'buildFullPageDateScanRegions');
+const nativeDateParser = extractFunction(html, 'parseNativeReportDateText');
+const normalizeDateCandidate = extractFunction(html, 'normalizeReportDateCandidate');
+const headerDateReconciler = extractFunction(html, 'reconcileHeaderDateCandidates');
 const handwrittenGrid = extractFunction(html, 'resolveHandwrittenRowGrid');
 const handwrittenRowCenters = extractFunction(html, 'resolveHandwrittenRowCenters');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
@@ -55,6 +58,9 @@ const runtime = new Function(`
   ${normalize}
   ${dateResolver}
   ${dateRegions}
+  ${nativeDateParser}
+  ${normalizeDateCandidate}
+  ${headerDateReconciler}
   ${totalHelper}
   ${salesParser}
   ${detailParser}
@@ -63,13 +69,22 @@ const runtime = new Function(`
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
 
 // Date candidates must be unique; a conflicting date or no date stays unconfirmed.
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-27'}]),'2026-11-27');
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
 assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
+assert.equal(runtime.reconcileHeaderDateCandidates([{region:'left',rawText:'26/11/27'},{region:'right',rawText:'26/11/27'}]).date,'2026-11-27','matching native page regions must confirm one date');
+const nativeConflict=runtime.reconcileHeaderDateCandidates([{region:'upper',rawText:'26/11/27'},{region:'lower',rawText:'26/11/28'}]);
+assert.equal(nativeConflict.status,'conflict','different dates found across page regions must be a conflict');
+assert.equal(nativeConflict.date,'','native page date conflict must remain unconfirmed');
+assert.equal(runtime.reconcileHeaderDateCandidates([]).status,'unconfirmed','no native page date must remain unconfirmed');
+const nativeDateReader=html.slice(html.indexOf('async function readNativeDetailHeaderDate('),html.indexOf('function normalizeReportDateCandidate(',html.indexOf('async function readNativeDetailHeaderDate(')));
+assert.ok(nativeDateReader.includes('buildFullPageDateScanRegions(source.width,source.height)'),'initial batch date reader must scan full-page regions');
+assert.ok(!nativeDateReader.includes('右上の狭い範囲'),'initial batch date reader must not be limited to the old upper-right crop');
+
 assert.ok(html.includes('dateLike=/\\d{1,4}\\s*'),'date candidate matcher must use digit and whitespace regex tokens');
 const scannedRegions=runtime.buildFullPageDateScanRegions(1000,1500);
 assert.equal(scannedRegions.length,21,'full-page fallback must scan the full grid');
