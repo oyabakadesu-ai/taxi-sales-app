@@ -27,6 +27,8 @@ function extractFunction(source, name) {
 }
 
 const normalize = extractFunction(html, 'normalizeOcrDigits');
+const dateResolver = extractFunction(html, 'resolveUniqueReportDateCandidates');
+const dateRegions = extractFunction(html, 'buildFullPageDateScanRegions');
 const handwrittenGrid = extractFunction(html, 'resolveHandwrittenRowGrid');
 const handwrittenRowCenters = extractFunction(html, 'resolveHandwrittenRowCenters');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
@@ -51,6 +53,8 @@ const runtime = new Function(`
   const extractIndexCountsByStartEnd=()=>({operatingCount:null,dispatch:null});
   const extractAmountNearLabel=()=>null;
   ${normalize}
+  ${dateResolver}
+  ${dateRegions}
   ${totalHelper}
   ${salesParser}
   ${detailParser}
@@ -59,8 +63,21 @@ const runtime = new Function(`
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
+
+// Date candidates must be unique; a conflicting date or no date stays unconfirmed.
+assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-27'}]),'2026-11-27');
+assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
+assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
+const dateRegions=runtime.buildFullPageDateScanRegions(1000,1500);
+assert.equal(dateRegions.length,21,'full-page fallback must scan the full grid');
+assert.ok(dateRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
+assert.ok(dateRegions.some(r=>r.x>=650),'date scan must include right-side positions');
+assert.ok(dateRegions.some(r=>r.x<100),'date scan must include left-side positions');
+assert.ok(html.includes("x.rowStatus==='unread'"),'detail UI must expose unread row status');
+assert.ok(html.includes('OCR配置診断'),'detail UI must display layout and column diagnostics');
+assert.ok(html.includes("x.paymentStatus||'未確認'"),'detail UI must display payment OCR completeness');
 
 function word(text, x, y, width=18, height=12) {
   return {text, confidence:96, bbox:{x0:x-width/2,x1:x+width/2,y0:y-height/2,y1:y+height/2}};
