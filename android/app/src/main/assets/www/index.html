@@ -1587,6 +1587,7 @@ async function classifyReportBatchFiles(){
   const composition=resolveReportBatchComposition(results);
   const {byType,oneEach,salesDate,detailDate}=composition;
   const compositionValid=composition.valid;
+  const compositionReviewable=composition.oneEach;
   if(compositionValid){
    // ここでは日付候補を表示するだけ。手書き裏面の日付確定は金額80%以上一致後に行う。
    byType.handwritten[0].inferredDate=salesDate;
@@ -1600,15 +1601,17 @@ async function classifyReportBatchFiles(){
   renderReportBatchImageComparisons(results);
   // Re-apply the selected value after innerHTML replacement for Android WebView consistency.
   results.forEach((r,i)=>{const select=document.getElementById('reportBatchType'+i);if(select)select.value=['sales','detail','handwritten'].includes(r.type)?r.type:'';});
-  const combinedButton=document.getElementById('reportBatchCombinedOpen');if(combinedButton)combinedButton.disabled=!compositionValid;
+  const combinedButton=document.getElementById('reportBatchCombinedOpen');if(combinedButton)combinedButton.disabled=!compositionReviewable;
   const classified=results.filter(r=>r.type!=='unknown').length;
   if(status)status.textContent=compositionValid
    ?'3種類を各1枚ずつ判定し、表面と印字明細の日付も一致しました（'+salesDate+'）。手書き裏面は同日候補です。日付確定には明細金額80%以上の照合が必要です。まだデータ保存はしていません。'
+   :oneEach
+    ?'3種類は各1枚ずつそろいました。日付が未確認または不一致のため保存は保留中です。一括確認画面で印字明細の日付を原本と照合して入力してください。'
    :!oneEach
     ?classified+'枚を判定しましたが、3種類が各1枚ずつそろっていません。重複・判定保留を確認してください。データ保存はしていません。'
     :classified+'枚を判定しましたが、表面と印字明細の日付を同じ日付として確認できません。日付を確認するまで手書き裏面も含めて保留します。データ保存はしていません。';
   // 3種類と日付がそろったら、一括確認画面を自動で開く。個別画面へ進ませない。
-  if(compositionValid){await openReportBatchCombinedReview();}
+  if(compositionReviewable){await openReportBatchCombinedReview();}
  }catch(e){if(status)status.textContent='自動判定に失敗しました：'+(e.message||e)}
  finally{reportBatchClassifyRunning=false;if(btn)btn.disabled=false}
 }
@@ -1796,7 +1799,7 @@ function renderReportBatchCombinedReview(){
  const handByNo=new Map(handRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
- const maxNo=Math.max(0,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
+ const maxNo=Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0));
  const active=detailRows.filter(r=>!r.isCancelled);
  const completed=active.filter(r=>[r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
  const partiallyRead=active.filter(r=>[r.cash,r.ticket,r.card].some(v=>v!==null&&v!==undefined&&v!=='')&&![r.cash,r.ticket,r.card].every(v=>v!==null&&v!==undefined&&v!==''));
@@ -1849,6 +1852,7 @@ function renderReportBatchCombinedReview(){
  }
  const dateLabel=sales.date?String(sales.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1年$2月$3日'):'営業日未確認';
  const totalRows=active.length;
+ const detailDateEdit=fieldCell('印字明細の日付（原本で確認）','<input type="date" value="'+esc(detail.date||'')+'" onchange="updateReportBatchCombinedCell(\'detail\',0,\'date\',this.value)">');
  const summary='<section class="report-batch-preview-summary">'+
   metric('営業実績',totalRows,'行')+metric('営業キロ',sales.operatingKm??sales.operatingKmTotal,' km')+
   metric('乗客数',sales.passengerCount??sales.totalPassengers,' 人')+metric('売上合計',sales.totalRevenue,' 円')+
@@ -1857,7 +1861,7 @@ function renderReportBatchCombinedReview(){
   (fareMismatches?'金額の不一致があります':completed.length===active.length&&active.length?'金額欄の確認済み':'未確認の項目があります')+
   ' ・ '+completed.length+'/'+active.length+'行の印字金額3項目を確認</div>';
  panel.innerHTML='<div class="report-batch-preview-title"><div><span class="report-batch-preview-title-icon">▤</span><b>日報 一括確認</b></div><span class="report-batch-preview-date">'+esc(dateLabel)+'</span></div>'+
-  summary+statusBanner+
+  '<section class="report-batch-preview-sales-edit"><div class="report-batch-preview-edit-grid">'+detailDateEdit+'</div><p class="muted">OCRで日付を確認できない場合は、印字明細の原本を見て営業日を入力してください。表面の日付との一致確認が終わるまで保存しません。</p></section>'+summary+statusBanner+
   '<section id="reportBatchBrainStatus" aria-live="polite" style="margin:10px 0;padding:11px;border:1px solid #cbd8e2;border-radius:10px;background:#f8fafc"></section>'+
   '<div class="report-batch-preview-section-head"><b>乗車ごとの内容</b><span>'+active.length+'行 / 金額一致 '+confirmedCount+'行 / 不一致 '+fareMismatches+'行</span></div>'+
   '<div class="report-batch-preview-row-list">'+rowsHtml+'</div>'+
@@ -1939,7 +1943,9 @@ function renderReportBatchBrainStatus(){
 function updateReportBatchCombinedCell(type,rowNo,field,value){
  const docs=window.reportBatchParsedDocuments||[];
  const doc=docs.find(x=>x&&x.type===type);if(!doc)return;
- if(type==='sales'){
+ if(type==='detail'&&field==='date'){
+  doc.date=String(value||'');
+ }else if(type==='sales'){
   const numeric=['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'];
   doc[field]=numeric.includes(field)?(value===''?null:Number(value)):value;
   if(['uncollectedRevenue','cashRevenue','totalRevenue'].includes(field)){
@@ -1979,6 +1985,7 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
  const results=window.reportBatchClassification||[];
  results.forEach((item,i)=>{if(item.type===type){item.confirmed=false;updateReportBatchReviewState(i,'内容が変更されました（再確認が必要）')}});
  document.getElementById('reportBatchFinalSave')?.classList.add('hidden');
+ if(type==='detail'&&field==='date')validateReportBatchReady();
  if(['dispatchProvider','dispatchAbsenceConfirmed','dispatchMarkStatus'].includes(field)){
   renderReportBatchCombinedReview();
   return;
