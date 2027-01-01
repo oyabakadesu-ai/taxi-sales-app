@@ -2007,6 +2007,8 @@ function updateReportBatchCombinedCell(type,rowNo,field,value){
   if(type==='detail'){
    const numeric=['cash','ticket','card','distance','rowNo'];
    row[field]=numeric.includes(field)?(value===''?null:Number(value)):value;
+   const rawField={boardTime:'boardTimeRaw',alightTime:'alightTimeRaw',boardPlace:'boardPlaceRaw',alightPlace:'alightPlaceRaw',cash:'cashRaw',ticket:'ticketRaw',card:'cardRaw'}[field];
+   if(rawField)row[rawField]=value===''?'':String(value);
    if(field==='dispatchMarkStatus')row.dispatchMarkStatus=value===true?'none':(String(row.dispatchMark||'').trim()==='迎'?'present':'unconfirmed');
    if(['cash','ticket','card'].includes(field)){
     const vals=[row.cash,row.ticket,row.card];
