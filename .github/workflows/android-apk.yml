@@ -356,7 +356,13 @@ jobs:
             add(String(700*i),620,y); add("0",675,y); add("0",735,y); add("現金",840,y);
           }
           const parsed=buildDetailRowsFromGeometry([{score:100,label:"test",imageWidth:W,imageHeight:H,data:{words}}]);
-          if(!parsed || parsed.rows.length!==3) throw new Error("Expected three parsed detail rows");
+          if(!parsed || parsed.rows.length!==24) throw new Error("Expected all 24 detail rows, including unread rows");
+          if(parsed.unreadRows.length!==21 || parsed.unreadRows[0]!==4 || parsed.unreadRows[20]!==24) throw new Error("Unread row diagnostics must retain rows 4-24");
+          for(let i=3;i<24;i++){
+            const unread=parsed.rows[i];
+            if(unread.rowNo!==i+1 || unread.rowStatus!=="unread") throw new Error("Unread row number/status mismatch at "+(i+1));
+            if(unread.cash!==null || unread.ticket!==null || unread.card!==null || unread.fare!==null) throw new Error("Unread payment values must remain unknown at row "+(i+1));
+          }
           const row=parsed.rows[0];
           if(row.boardTime!=="06:00"||row.alightTime!=="06:01") throw new Error("Time columns were not separated: "+JSON.stringify(row));
           if(row.boardPlace!=="地点A1"||row.alightPlace!=="地点B1") throw new Error("Place columns were not separated: "+JSON.stringify(row));
