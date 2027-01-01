@@ -239,6 +239,29 @@ assert.equal(parsed.rows[0].boardPlace,'地点A0');
  }
 }
 
+// Synthetic ML Kit token-fragment fixture: clock values split across separate elements must still anchor all 24 rows.
+{
+ const W=1059,H=1536,words=[],cols=mapJson.detailProfiles.compact.columns,first=.118,step=.0283;
+ const add=(text,x,y,width=8)=>words.push(word(text,x*W,y*H,width,12));
+ for(const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','チケット'],['card','カード']])add(label,(cols[key][0]+cols[key][1])/2,.07,24);
+ for(let i=0;i<24;i++){
+  const y=first+i*step;
+  const time=(value,x)=>{const [hh,mm]=value.split(':');add(hh,x-.006,y,9);add(':',x,y,3);add(mm,x+.006,y,9);};
+  time('06:'+String(i).padStart(2,'0'),.133);
+  time('06:'+String(i+1).padStart(2,'0'),.170);
+  add('0:12',.215,y,18);add('場所A'+i,.32,y,28);add('場所B'+i,.445,y,28);
+  add(String(500+i),.617,y,24);add('0',.686,y,8);add('0',.757,y,8);
+ }
+ const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-split-time-elements',imageWidth:W,imageHeight:H,data:{words}}]);
+ assert.ok(parsed,'fragmented ML Kit words must still produce a geometry parse');
+ assert.equal(parsed.rows.length,24,'fragmented time tokens must preserve all 24 row numbers');
+ for(let i=0;i<24;i++){
+  assert.equal(parsed.rows[i].boardTime,'06:'+String(i).padStart(2,'0'),'split boarding time row '+(i+1));
+  assert.equal(parsed.rows[i].alightTime,'06:'+String(i+1).padStart(2,'0'),'split alighting time row '+(i+1));
+  assert.equal(parsed.rows[i].fare,500+i,'payment columns remain aligned after split time tokens row '+(i+1));
+ }
+}
+
 // A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 // A printed amount split by ML Kit at the card-column boundary must not degrade to its first digit.
 {
