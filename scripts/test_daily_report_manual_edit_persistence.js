@@ -91,7 +91,7 @@ async function runScenario(count){
  const saved=JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]');
  assert.equal(saved.length,4,'three new documents should be stored once while preserving a legacy saved document');
  assert.equal(saved.find(x=>x.id===77)?.rows[0].cash,500,'legacy document fields must remain compatible');
- const storedDetail=saved.find(x=>x.type==='detail'),storedHand=saved.find(x=>x.type==='handwritten');
+ const storedDetail=saved.find(x=>x.type==='detail'&&x.date==='2026-11-27'),storedHand=saved.find(x=>x.type==='handwritten');
  assert.equal(storedDetail.rows.length,count);
  assert.equal(storedDetail.rows[0].cashRaw,'1030');
  assert.equal(storedDetail.rows[0].boardPlace,'名古屋駅');
@@ -99,9 +99,9 @@ async function runScenario(count){
  assert.equal(storedDetail.rows[count-1].cash,null,'unknown amount must remain null');
  assert.equal(storedDetail.rows[count-1].ticket,0,'explicit zero must remain zero');
  const reopened=JSON.parse(localStorage.getItem(DOCUMENT_KEY));
- assert.equal(reopened.find(x=>x.type==='detail').rows.length,count);
- assert.equal(reopened.find(x=>x.type==='detail').rows[0].cash,1030);
- assert.equal(reopened.find(x=>x.type==='detail').rows[count-1].cash,null);
+ assert.equal(reopened.find(x=>x.type==='detail'&&x.date==='2026-11-27').rows.length,count);
+ assert.equal(reopened.find(x=>x.type==='detail'&&x.date==='2026-11-27').rows[0].cash,1030);
+ assert.equal(reopened.find(x=>x.type==='detail'&&x.date==='2026-11-27').rows[count-1].cash,null);
  assert.equal(reopened.filter(x=>x.type==='detail').length,2,'reopen must not duplicate newly saved documents and must preserve the legacy document');
 }
 assert.ok(html.includes("if(rawField)row[rawField]=value===''?'':String(value)"),'manual edit must synchronize OCR raw text');
