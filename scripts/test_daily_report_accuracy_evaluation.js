@@ -20,9 +20,15 @@ assert.equal(context.summary.frontArithmetic.match,true,'shared AI pipeline must
 assert.equal(context.rows.find(x=>x.rowNo===1).handwrittenAmountYen,100,'AI result must come from the parsed handwritten document');
 assert.equal(context.rows.find(x=>x.rowNo===2).status,'conflict','AI must expose row-level disagreement');
 assert.equal(context.rows.find(x=>x.rowNo===3).status,'cancelled','cancelled rows must be excluded');
+sharedDocs[1].date='2026-11-28';
+const blocked=api.buildBrainContext();
+assert.equal(blocked.rows.length,0,'AI matching must remain blocked when printed date is not confirmed for selected work date');
+assert.match(blocked.summary.decision,/日付/,'blocked AI result must explain the date mismatch');
+sharedDocs[1].date='2026-11-27';
 
 const source=fs.readFileSync(require.resolve('../android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'),'utf8');
 for(const forbidden of ['fetch(','XMLHttpRequest','sendBeacon','WebSocket'])assert.equal(source.includes(forbidden),false,'accuracy evaluator must not use external network APIs: '+forbidden);
+assert.match(source,/日報専用AIは未照合：/,'completion status must show why AI matching is blocked');
 const entries=[];for(let n=1;n<=24;n++)entries.push({workDate:'2026-11-27',rowNo:n,amountYen:1000+n,status:'confirmed',cropBoxXYXY:[10,10,100,40]});
 for(let n=1;n<=25;n++)entries.push({workDate:'2026-11-28',rowNo:n,amountYen:n===20?null:1000+n,status:n===20?'cancelled':'confirmed',cropBoxXYXY:[10,10,100,40]});
 const pack={format:'tsubame-daily-report-ground-truth',schemaVersion:1,imageSpecs:{'2026-11-27':{filename:'hand27.webp',width:1033,height:1536},'2026-11-28':{filename:'hand28.webp',width:1099,height:1536}},entries};
