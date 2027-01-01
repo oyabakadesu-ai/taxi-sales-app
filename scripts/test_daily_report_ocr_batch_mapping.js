@@ -166,7 +166,7 @@ function makeDetailFixture(profileName) {
  assert.match(html,/restoreReportBatchSelection\(\)\.then\(restored=>\{/,'restored photos must trigger local OCR rebuild');
  assert.match(html,/if\(files\.length===3\)setTimeout\(\(\)=>classifyReportBatchFiles\(\),800\)/,'exactly three restored photos must be reclassified after startup');
  assert.match(html,/storeOriginalPhoto\(key,file\)/,'original photos must remain in local IndexedDB');
- assert.match(html,/window\.reportBatchParsedDocuments=results\.map\(\)=>null/,'parsed documents are rebuilt from restored photos');
+ assert.match(html,/window\.reportBatchParsedDocuments=results\.map\(\(\)=>null\)/,'parsed documents are rebuilt from restored photos');
 }
 {
  const mapped=runtime.resolveReportBatchRowInputValues(
