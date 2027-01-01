@@ -27,6 +27,11 @@ function extractFunction(source, name) {
 }
 
 const normalize = extractFunction(html, 'normalizeOcrDigits');
+const dateResolver = extractFunction(html, 'resolveUniqueReportDateCandidates');
+const dateRegions = extractFunction(html, 'buildFullPageDateScanRegions');
+const nativeDateParser = extractFunction(html, 'parseNativeReportDateText');
+const normalizeDateCandidate = extractFunction(html, 'normalizeReportDateCandidate');
+const headerDateReconciler = extractFunction(html, 'reconcileHeaderDateCandidates');
 const handwrittenGrid = extractFunction(html, 'resolveHandwrittenRowGrid');
 const handwrittenRowCenters = extractFunction(html, 'resolveHandwrittenRowCenters');
 const detailParser = extractFunction(html, 'buildDetailRowsFromGeometry');
@@ -51,6 +56,11 @@ const runtime = new Function(`
   const extractIndexCountsByStartEnd=()=>({operatingCount:null,dispatch:null});
   const extractAmountNearLabel=()=>null;
   ${normalize}
+  ${dateResolver}
+  ${dateRegions}
+  ${nativeDateParser}
+  ${normalizeDateCandidate}
+  ${headerDateReconciler}
   ${totalHelper}
   ${salesParser}
   ${detailParser}
@@ -59,8 +69,44 @@ const runtime = new Function(`
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
+
+// Date candidates must be unique; a conflicting date or no date stays unconfirmed.
+// The fallback scan must tile the complete image, including all four outer edges.
+const edgeRegions=runtime.buildFullPageDateScanRegions(1000,700);
+assert.equal(edgeRegions.length,28,'full-page fallback must use a 4x7 grid');
+for(let row=0;row<7;row++){
+ const band=edgeRegions.slice(row*4,row*4+4);
+ assert.equal(band[0].x,0,'each row must include the left edge');
+ assert.equal(band[3].x+band[3].w,1000,'each row must include the right edge');
+ assert.equal(band[0].y,Math.floor(700*row/7),'row must start at its exact boundary');
+ assert.equal(band[0].y+band[0].h,Math.floor(700*(row+1)/7),'row must end at the next exact boundary');
+ for(let column=1;column<4;column++)assert.equal(band[column-1].x+band[column-1].w,band[column].x,'horizontal regions must have no gaps or overlaps');
+}
+assert.equal(edgeRegions[0].y,0,'top edge must be scanned');
+assert.equal(edgeRegions[24].y+edgeRegions[24].h,700,'bottom edge must be scanned');
+assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-27'}]),'2026-11-27');
+assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
+assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
+assert.equal(runtime.reconcileHeaderDateCandidates([{region:'left',rawText:'26/11/27'},{region:'right',rawText:'26/11/27'}]).date,'2026-11-27','matching native page regions must confirm one date');
+const nativeConflict=runtime.reconcileHeaderDateCandidates([{region:'upper',rawText:'26/11/27'},{region:'lower',rawText:'26/11/28'}]);
+assert.equal(nativeConflict.status,'conflict','different dates found across page regions must be a conflict');
+assert.equal(nativeConflict.date,'','native page date conflict must remain unconfirmed');
+assert.equal(runtime.reconcileHeaderDateCandidates([]).status,'unconfirmed','no native page date must remain unconfirmed');
+const nativeDateReader=html.slice(html.indexOf('async function readNativeDetailHeaderDate('),html.indexOf('function normalizeReportDateCandidate(',html.indexOf('async function readNativeDetailHeaderDate(')));
+assert.ok(nativeDateReader.includes('buildFullPageDateScanRegions(source.width,source.height)'),'initial batch date reader must scan full-page regions');
+assert.ok(!nativeDateReader.includes('右上の狭い範囲'),'initial batch date reader must not be limited to the old upper-right crop');
+
+assert.ok(html.includes('dateLike=/\\d{1,4}\\s*'),'date candidate matcher must use digit and whitespace regex tokens');
+const scannedRegions=runtime.buildFullPageDateScanRegions(1000,1500);
+assert.equal(scannedRegions.length,28,'full-page fallback must scan the complete 4x7 grid');
+assert.ok(scannedRegions.some(r=>r.y>=1200),'date scan must include lower page positions');
+assert.ok(scannedRegions.some(r=>r.x>=650),'date scan must include right-side positions');
+assert.ok(scannedRegions.some(r=>r.x<100),'date scan must include left-side positions');
+assert.ok(html.includes("x.rowStatus==='unread'"),'detail UI must expose unread row status');
+assert.ok(html.includes('OCR配置診断'),'detail UI must display layout and column diagnostics');
+assert.ok(html.includes("x.paymentStatus||'未確認'"),'detail UI must display payment OCR completeness');
 
 function word(text, x, y, width=18, height=12) {
   return {text, confidence:96, bbox:{x0:x-width/2,x1:x+width/2,y0:y-height/2,y1:y+height/2}};
@@ -99,7 +145,19 @@ for (const profile of ['compact','offset']) {
   assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
   assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
   assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[300,0,0,300],`${profile}: payment columns must stay distinct`);
-  assert.equal(parsed.rows[0].boardPlace,'地点A0');
+  
+{
+ const fixture=makeDetailFixture('compact');
+ const cancelRowY=(mapJson.detailProfiles.compact.row.firstCenter+4*mapJson.detailProfiles.compact.row.rowStep)*fixture.height;
+ const cancelWords=fixture.words.concat([word('取消',90,cancelRowY)]);
+ const cancelled=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-cancel-row',imageWidth:fixture.width,imageHeight:fixture.height,data:{words:cancelWords}}]);
+ assert.equal(cancelled.rows.length,24,'cancelled row must not cause any of the 24 row slots to disappear');
+ assert.equal(cancelled.rows[4].rowNo,5,'cancelled row must retain its original row number');
+ assert.equal(cancelled.rows[4].isCancelled,true,'cancellation marker must be preserved');
+ assert.equal(cancelled.rows[4].rowStatus,'cancelled','cancelled and unread rows must remain distinct');
+ assert.equal(cancelled.rows[5].rowStatus,'candidate','ordinary populated rows must remain candidates');
+}
+assert.equal(parsed.rows[0].boardPlace,'地点A0');
   assert.equal(parsed.rows[0].alightPlace,'地点B0');
   for(let i=0;i<24;i++){
     assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*13,0,0,300+i*13],`${profile}: payment row ${i+1}`);
@@ -182,7 +240,16 @@ for (const profile of ['compact','offset']) {
     else add('0',(cols.card[0]+cols.card[1])/2,y);
   }
   const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'split-payment-token-edge',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.ok(parsed&&parsed.rows.length===4,'split-token fixture must retain four rows');
+  assert.ok(parsed&&parsed.rows.length===24,'24-row daily report must retain unread rows beyond the four populated fixture rows');
+  assert.deepEqual(parsed.unreadRows,Array.from({length:20},(_,i)=>i+5),'missing rows must be listed as unread');
+  for(let i=4;i<24;i++){
+    assert.equal(parsed.rows[i].rowNo,i+1,'unread row number must be retained');
+    assert.equal(parsed.rows[i].rowStatus,'unread','empty row must be explicitly marked unread');
+    assert.equal(parsed.rows[i].cash,null,'unread cash must remain unknown');
+    assert.equal(parsed.rows[i].ticket,null,'unread ticket must remain unknown');
+    assert.equal(parsed.rows[i].card,null,'unread card must remain unknown');
+    assert.equal(parsed.rows[i].fare,null,'unread fare must not be guessed as zero');
+  }
   assert.equal(parsed.rows[0].card,1800,'a token beyond the column edge must join the leading digit');
   assert.equal(parsed.rows[1].card,1900,'a split comma and trailing digits must remain one amount');
   assert.equal(parsed.rows[2].card,1900,'split amount without comma must not be read as 1 yen');
@@ -258,7 +325,12 @@ const partialCropGuardTest=(async()=>{
   add('1200',.617,y);add('0',.686,y);add('0',.757,y);
  }
  const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'concatenated-time-fields',imageWidth:W,imageHeight:H,data:{words}}]);
- assert.ok(parsed&&parsed.rows.length===4,'concatenated-time fixture must preserve four rows');
+ assert.ok(parsed&&parsed.rows.length===24,'24-row daily report must preserve unread rows after concatenated-time fixture rows');
+ assert.deepEqual(parsed.unreadRows,Array.from({length:20},(_,i)=>i+5),'concatenated-time fixture must list remaining rows as unread');
+ for(let i=4;i<24;i++){
+  assert.equal(parsed.rows[i].rowStatus,'unread','remaining blank row must be marked unread');
+  assert.equal(parsed.rows[i].fare,null,'remaining blank row must not receive a guessed fare');
+ }
  assert.deepEqual([parsed.rows[0].boardTime,parsed.rows[0].alightTime],['05:59','06:11']);
  assert.deepEqual([parsed.rows[1].boardTime,parsed.rows[1].alightTime],['07:50','07:56']);
  assert.deepEqual([parsed.rows[2].boardTime,parsed.rows[2].alightTime],['08:08','08:13']);
@@ -415,4 +487,18 @@ assert.match(html,/uncollectedRevenue:'number',cashRevenue:'number'/);
 assert.match(html,/\['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'\]/);
 assert.match(html,/numericFields=\['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales','distance'\]/);
 assert.match(html,/入力値で再照合/);
+
+// Execute the real batch-save gate: a date conflict must keep saving disabled.
+const saveGateSource=extractFunction(html,'validateReportBatchReady');
+const saveGateRuntime=new Function(`\n  const window={reportBatchClassification:[],reportBatchParsedDocuments:[],TSUBAME_DOCUMENT_PAIRING:{reconcile(){throw new Error('date conflict must stop before pairing');}}};\n  const button={disabled:false};\n  const panel={classList:{toggle(){}}};\n  const status={textContent:''};\n  const document={getElementById(id){return id==='reportBatchSaveButton'?button:id==='reportBatchFinalSave'?panel:id==='reportBatchSaveStatus'||id==='reportBatchValidationStatus'?status:null;}};\n  const canUseReportPageCoordinates=()=>true;\n  const compareReportBatchFare=()=>({status:'match'});\n  ${saveGateSource}\n  return {window,button,validateReportBatchReady};\n`)();
+saveGateRuntime.window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];
+saveGateRuntime.window.reportBatchParsedDocuments=[
+ {type:'sales',date:'2026-11-27'},
+ {type:'detail',date:'2026-11-28',rows:[]},
+ {type:'handwritten',handwrittenRows:[]}
+];
+const dateConflictGate=saveGateRuntime.validateReportBatchReady();
+assert.equal(dateConflictGate.ready,false,'conflicting surface and printed dates must block batch saving');
+assert.match(dateConflictGate.message,/日付が一致しません/);
+assert.equal(saveGateRuntime.button.disabled,true,'save button must remain disabled on date conflict');
 console.log('Daily report batch OCR mapping tests passed: compact/offset payments, front totals, editable revenue components, row-level dispatch, batch coordinate OCR, and type selection.');
