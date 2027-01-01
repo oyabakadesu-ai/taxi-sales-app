@@ -2474,11 +2474,13 @@ function resolveUniqueReportDateCandidates(candidates){
  return values.length===1?values[0]:'';
 }
 function buildFullPageDateScanRegions(width,height){
- const regions=[];
- for(const yRatio of [0,.14,.28,.42,.56,.70,.84]){
-  for(const xRatio of [.04,.36,.68]){
-   regions.push({x:Math.floor(width*xRatio),y:Math.floor(height*yRatio),
-    w:Math.floor(width*Math.min(.32,1-xRatio)),h:Math.floor(height*.12),profile:'page'});
+ // 4列×7行で画像全体を隙間なく分割する。端の余白も探索対象に含める。
+ const regions=[],columns=4,rows=7;
+ for(let row=0;row<rows;row++){
+  const top=Math.floor(height*row/rows),bottom=Math.floor(height*(row+1)/rows);
+  for(let column=0;column<columns;column++){
+   const left=Math.floor(width*column/columns),right=Math.floor(width*(column+1)/columns);
+   regions.push({x:left,y:top,w:right-left,h:bottom-top,profile:'page'});
   }
  }
  return regions;
