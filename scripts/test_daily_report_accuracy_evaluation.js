@@ -87,5 +87,7 @@ assert.equal(sharedOcr.find(x=>x.documentType==='印字明細').words[0].text,'�
 assert.doesNotMatch(mlkitSource,/mlkitEval(Front|Printed|Hand)/,'ML Kit evaluation must not create a second set of photo selectors');
 assert.match(mlkitSource,/reportBatchClassification/,'ML Kit evaluation must read the existing report batch');
 assert.match(source,/appPage-reports/,'accuracy evaluation must live on the daily report page');
+assert.doesNotMatch(source,/hand\.imageWidth!==spec\.width/,'processed ML Kit geometry dimensions must not be compared to original-photo label dimensions');
+assert.match(source,/img\.naturalWidth!==spec\.width\|\|img\.naturalHeight!==spec\.height/,'label crop dimensions must be checked against the loaded original photo');
 assert.doesNotMatch(source,/appPage-settings/,'accuracy evaluation must not be attached to settings');
 console.log('Daily report local accuracy evaluation tests passed');
