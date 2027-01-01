@@ -37,4 +37,7 @@ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'
 assert.ok(html.includes('./daily-report-field-validation.js'),'validation module is loaded by the app');
 assert.ok(html.includes('const validation=window.TSUBAME_DAILY_REPORT_FIELD_VALIDATION'),'field validation is connected to row input mapping');
 assert.ok(html.includes('const maxNo=Math.min(30,'),'combined review is capped at 30 detail rows');
+assert.ok(html.includes('const invalidFields=(detail.rows||[]).flatMap'),'invalid OCR fields are checked before save');
+assert.ok(html.includes('duplicateDetail.length||duplicateHand.length'),'duplicate row numbers block saving');
+assert.ok(html.includes('detailAudit?.overflow?.length'),'rows beyond 30 are detected before saving');
 console.log('Daily report field validation and 30-row regression tests passed');
