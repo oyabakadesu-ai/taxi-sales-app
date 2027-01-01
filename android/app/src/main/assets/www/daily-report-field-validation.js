@@ -15,7 +15,7 @@
  function validateAmount(value){
   if(empty(value))return {status:'pending',value:null,raw:''};
   const raw=rawText(value);
-  const normalized=raw.replace(/[円¥￥]/g,'').replace(/[,，]/g,'');
+  const normalized=raw.replace(/\s+/g,'').replace(/[円¥￥]/g,'').replace(/[,，]/g,'');
   if(!/^\d+$/.test(normalized))return {status:'review',value:null,raw,reason:'金額に数字以外の文字が含まれる'};
   const number=Number(normalized);
   if(!Number.isSafeInteger(number)||number<0)return {status:'review',value:null,raw,reason:'金額として扱えない値'};
