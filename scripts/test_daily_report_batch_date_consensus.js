@@ -73,8 +73,8 @@ const reviewFlow=html.slice(html.indexOf('async function classifyReportBatchFile
 assert(reviewFlow.includes('const compositionReviewable=composition.oneEach;'),'three classified documents must be reviewable even when date OCR is unresolved');
 assert(reviewFlow.includes('combinedButton.disabled=!compositionReviewable'),'date OCR failure must not block opening the review screen');
 assert(reviewFlow.includes('if(compositionReviewable){await openReportBatchCombinedReview();}'),'the three-document review must open for manual date confirmation');
-assert(reviewFlow.includes('印字明細の日付（原本で確認）'),'the review must expose a manual printed-date field');
 const rowEditor=html.slice(html.indexOf('function renderReportBatchCombinedReview(){'),html.indexOf('function renderReportBatchBrainStatus(){'));
+assert(rowEditor.includes('印字明細の日付（原本で確認）'),'the review must expose a manual printed-date field');
 assert(rowEditor.includes('Math.max(24,'),'the review must render 24 editable row slots even when OCR geometry is unavailable');
 const cellUpdater=html.slice(html.indexOf('function updateReportBatchCombinedCell('),html.indexOf('function confirmReportBatchCombinedResult('));
 assert(cellUpdater.includes("type==='detail'&&field==='date'"),'manual printed date must update the detail document date, not create row zero');
