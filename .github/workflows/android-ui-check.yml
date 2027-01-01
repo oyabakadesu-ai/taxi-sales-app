@@ -8,6 +8,8 @@ on:
       - 'android/app/src/main/assets/www/daily-report-field-validation.js'
       - 'scripts/test_daily_report_field_validation.js'
       - 'scripts/test_daily_report_manual_edit_persistence.js'
+      - 'scripts/test_cloud_backup_contract.js'
+      - 'scripts/test_cloud_backup_roundtrip.js'
       - 'scripts/test_daily_report_accuracy_evaluation.js'
       - 'android/app/src/main/assets/www/assyst-core.js'
       - 'scripts/test_assyst_core.js'
@@ -68,6 +70,8 @@ jobs:
           node --check android/app/src/main/assets/www/daily-report-field-validation.js
           node scripts/test_daily_report_field_validation.js
           node scripts/test_daily_report_manual_edit_persistence.js
+          node scripts/test_cloud_backup_contract.js
+          node scripts/test_cloud_backup_roundtrip.js
           node scripts/test_daily_report_ocr_batch_mapping.js
       - name: Validate automatic APK workflow configuration
         run: |
