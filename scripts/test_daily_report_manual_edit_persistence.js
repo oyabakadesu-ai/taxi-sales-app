@@ -79,6 +79,13 @@ async function runScenario(count){
  assert.equal(results[1].confirmed,false,'editing requires re-confirmation');
  results.forEach(x=>x.confirmed=true);
  assert.equal(runtime.validateReportBatchReady().ready,true,'corrected three-photo synthetic set should pass reconciliation');
+ const duplicate={...docs[1].rows[0]};docs[1].rows.push(duplicate);
+ assert.equal(runtime.validateReportBatchReady().ready,false,'duplicate row numbers must block saving');
+ docs[1].rows.pop();
+ const overflow={...docs[1].rows[0],rowNo:31,lineNo:31};docs[1].rows.push(overflow);
+ assert.equal(runtime.validateReportBatchReady().ready,false,'row 31 must block saving rather than be truncated');
+ docs[1].rows.pop();
+ assert.equal(runtime.validateReportBatchReady().ready,true,'valid rows should remain saveable after restoring the fixture');
  const saveOk=await runtime.saveReviewedReportBatch();
  assert.equal(saveOk,undefined);
  const saved=JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]');
