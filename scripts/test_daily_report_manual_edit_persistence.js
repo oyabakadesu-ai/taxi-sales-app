@@ -31,7 +31,8 @@ function makeDocs(count){
    cash:missing?null:1000,ticket:0,card:0,cashRaw:missing?'':'1000',ticketRaw:'0',cardRaw:'0',fare:missing?null:1000});
   handRows.push({rowNo:no,lineNo:no,amountText:missing?'':'1000',dispatchProvider:'GO',dispatchStatus:'manual',dispatchEvidence:['manual']});
  }
- Object.assign(detailRows[0],{boardTime:'06:05',boardTimeRaw:'25:80',boardPlace:'',boardPlaceRaw:'%%%%%%',cash:1030,cashRaw:'1O30',fare:1030});
+ Object.assign(detailRows[0],{boardTime:'06:05',boardTimeRaw:'25:80',alightTime:'25:80',alightTimeRaw:'25:80',boardPlace:'',boardPlaceRaw:'%%%%%%',alightPlace:'',alightPlaceRaw:'%%%%%%',cash:1030,cashRaw:'1O30',ticket:100,ticketRaw:'1O0',card:0,cardRaw:'X',fare:1030});
+ handRows[0].dispatchProvider='G0';
  return [
   {type:'sales',date:'2026-11-27',startTime:'06:00',endTime:'18:00',operatingCount:30,dispatch:4,uncollectedRevenue:7000,cashRevenue:5000,totalRevenue:12000,sales:10000,pageStatus:'ok',rawText:'synthetic sales'},
   {type:'detail',date:'2026-11-27',rows:detailRows,pageStatus:'ok',rawText:'synthetic printed detail'},
@@ -68,14 +69,25 @@ async function runScenario(count){
  const first=docs[1].rows[0];
  assert.equal(validator.validateDetailRow(first,docs[2].handwrittenRows[0]).cash.status,'review');
  runtime.updateReportBatchCombinedCell('detail',1,'boardTime','06:05');
+ runtime.updateReportBatchCombinedCell('detail',1,'alightTime','06:15');
  runtime.updateReportBatchCombinedCell('detail',1,'boardPlace','名古屋駅');
+ runtime.updateReportBatchCombinedCell('detail',1,'alightPlace','栄');
  runtime.updateReportBatchCombinedCell('detail',1,'cash','1030');
- runtime.updateReportBatchCombinedCell('handwritten',1,'amountText','1030');
+ runtime.updateReportBatchCombinedCell('detail',1,'ticket','100');
+ runtime.updateReportBatchCombinedCell('detail',1,'card','0');
+ runtime.updateReportBatchCombinedCell('handwritten',1,'dispatchProvider','GO');
+ runtime.updateReportBatchCombinedCell('handwritten',1,'amountText','1130');
  assert.equal(first.boardTimeRaw,'06:05');
+ assert.equal(first.alightTimeRaw,'06:15');
  assert.equal(first.boardPlaceRaw,'名古屋駅');
+ assert.equal(first.alightPlaceRaw,'栄');
  assert.equal(first.cashRaw,'1030');
+ assert.equal(first.ticketRaw,'100');
+ assert.equal(first.cardRaw,'0');
+ assert.equal(first.fare,1130);
+ assert.equal(docs[2].handwrittenRows[0].dispatchStatus,'manual');
  assert.equal(validator.validateDetailRow(first,docs[2].handwrittenRows[0]).needsReview,false,'manual correction must clear stale OCR errors');
- assert.equal(docs[2].handwrittenRows[0].amountText,'1030');
+ assert.equal(docs[2].handwrittenRows[0].amountText,'1130');
  assert.equal(results[1].confirmed,false,'editing requires re-confirmation');
  results.forEach(x=>x.confirmed=true);
  assert.equal(runtime.validateReportBatchReady().ready,true,'corrected three-photo synthetic set should pass reconciliation');
@@ -94,8 +106,10 @@ async function runScenario(count){
  const storedDetail=saved.find(x=>x.type==='detail'&&x.date==='2026-11-27'),storedHand=saved.find(x=>x.type==='handwritten');
  assert.equal(storedDetail.rows.length,count);
  assert.equal(storedDetail.rows[0].cashRaw,'1030');
+ assert.equal(storedDetail.rows[0].ticketRaw,'100');
+ assert.equal(storedDetail.rows[0].cardRaw,'0');
  assert.equal(storedDetail.rows[0].boardPlace,'名古屋駅');
- assert.equal(storedHand.handwrittenRows[0].amountText,'1030');
+ assert.equal(storedHand.handwrittenRows[0].amountText,'1130');
  assert.equal(storedDetail.rows[count-1].cash,null,'unknown amount must remain null');
  assert.equal(storedDetail.rows[count-1].ticket,0,'explicit zero must remain zero');
  const reopened=JSON.parse(localStorage.getItem(DOCUMENT_KEY));
