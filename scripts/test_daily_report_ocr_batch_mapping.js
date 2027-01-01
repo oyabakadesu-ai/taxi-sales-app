@@ -132,7 +132,19 @@ for (const profile of ['compact','offset']) {
   assert.equal(parsed.layout, profile, `${profile}: layout should be detected`);
   assert.equal(parsed.rows.length, 24, `${profile}: expected all 24 rows`);
   assert.deepEqual([parsed.rows[0].cash,parsed.rows[0].ticket,parsed.rows[0].card,parsed.rows[0].fare],[300,0,0,300],`${profile}: payment columns must stay distinct`);
-  assert.equal(parsed.rows[0].boardPlace,'地点A0');
+  
+{
+ const fixture=makeDetailFixture('compact');
+ const cancelRowY=(mapJson.detailProfiles.compact.row.firstCenter+4*mapJson.detailProfiles.compact.row.rowStep)*fixture.height;
+ const cancelWords=fixture.words.concat([word('取消',90,cancelRowY)]);
+ const cancelled=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-cancel-row',imageWidth:fixture.width,imageHeight:fixture.height,data:{words:cancelWords}}]);
+ assert.equal(cancelled.rows.length,24,'cancelled row must not cause any of the 24 row slots to disappear');
+ assert.equal(cancelled.rows[4].rowNo,5,'cancelled row must retain its original row number');
+ assert.equal(cancelled.rows[4].isCancelled,true,'cancellation marker must be preserved');
+ assert.equal(cancelled.rows[4].rowStatus,'cancelled','cancelled and unread rows must remain distinct');
+ assert.equal(cancelled.rows[5].rowStatus,'candidate','ordinary populated rows must remain candidates');
+}
+assert.equal(parsed.rows[0].boardPlace,'地点A0');
   assert.equal(parsed.rows[0].alightPlace,'地点B0');
   for(let i=0;i<24;i++){
     assert.deepEqual([parsed.rows[i].cash,parsed.rows[i].ticket,parsed.rows[i].card,parsed.rows[i].fare],[300+i*13,0,0,300+i*13],`${profile}: payment row ${i+1}`);
