@@ -1805,13 +1805,14 @@ function resolveReportBatchRowInputValues(detailRow,handwrittenRow){
  const known=value=>value===null||value===undefined||value===''?'':value;
  const validation=window.TSUBAME_DAILY_REPORT_FIELD_VALIDATION?.validateDetailRow?.(d,h)||null;
  const safe=(key,value)=>validation&&validation[key]?.status==='review'?'':known(value);
- return {
+ const mapped={
   boardTime:safe('boardTime',d.boardTime),alightTime:safe('alightTime',d.alightTime),
   boardPlace:safe('boardPlace',d.boardPlace),alightPlace:safe('alightPlace',d.alightPlace),
   dispatchProvider:safe('dispatch',h.dispatchProvider),
-  cash:safe('cash',d.cash),ticket:safe('ticket',d.ticket),card:safe('card',d.card),
-  validation
+  cash:safe('cash',d.cash),ticket:safe('ticket',d.ticket),card:safe('card',d.card)
  };
+ if(validation)mapped.validation=validation;
+ return mapped;
 }
 function renderReportBatchCombinedReview(){
  document.getElementById('reportBatchActiveReview')?.classList.add('hidden');
