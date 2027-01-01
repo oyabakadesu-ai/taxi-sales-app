@@ -66,6 +66,7 @@ jobs:
         run: |
           node --check android/app/src/main/assets/www/daily-report-field-validation.js
           node scripts/test_daily_report_field_validation.js
+          node scripts/test_daily_report_ocr_batch_mapping.js
       - name: Validate automatic APK workflow configuration
         run: |
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/android-apk.yml')"
