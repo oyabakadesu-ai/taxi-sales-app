@@ -36,8 +36,8 @@ assert(headerReaderStart>=0&&headerReaderEnd>headerReaderStart,'header date OCR 
 const headerReader=html.slice(headerReaderStart,headerReaderEnd);
 assert(headerReader.includes('rawText:result.text'),'header OCR raw text must be preserved for diagnosis');
 assert(!headerReader.includes('if(date)return date'),'both crop candidates must be checked before choosing a date');
-assert(html.includes('右上判定：'),'header crop conflict reason must be visible');
-assert(html.includes('右上OCR原文：'),'header crop raw OCR must be visible in the local review');
+assert(html.includes('ページ内判定：'),'page-region conflict reason must be visible');
+assert(html.includes('ページ内OCR原文：'),'page-region raw OCR must be visible in the local review');
 assert(headerReader.includes('buildFullPageDateScanRegions(source.width,source.height)'),'initial batch date OCR must scan the page-wide region grid');
 assert(!headerReader.includes("x:.64,y:0,w:.23,h:.055"),'initial batch date OCR must not remain restricted to the old narrow upper-right crop');
 assert(!headerReader.includes("x:.61,y:0,w:.30,h:.065"),'initial batch date OCR must not remain restricted to the old wide upper-right crop');
