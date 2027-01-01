@@ -1832,6 +1832,9 @@ function renderReportBatchCombinedReview(){
  const brainRowsByNo=new Map((brainPreview?.structuredRows||[]).map(r=>[Number(r.rowNo),r]));
  const handByNo=new Map(handRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const detailRows=Array.isArray(detail.rows)?detail.rows:[];
+ const fieldValidator=window.TSUBAME_DAILY_REPORT_FIELD_VALIDATION;
+ const detailRowAudit=fieldValidator?.inspectRows?.(detailRows,30)||null;
+ const handRowAudit=fieldValidator?.inspectRows?.(handRows,35)||null;
  const detailByNo=new Map(detailRows.map(r=>[Number(r.rowNo??r.lineNo),r]));
  const maxNo=Math.min(30,Math.max(24,...detailRows.map(r=>Number(r.rowNo??r.lineNo)||0),...handRows.map(r=>Number(r.rowNo??r.lineNo)||0)));
  const active=detailRows.filter(r=>!r.isCancelled);
@@ -1894,11 +1897,17 @@ function renderReportBatchCombinedReview(){
   metric('営業実績',totalRows,'行')+metric('営業キロ',sales.operatingKm??sales.operatingKmTotal,' km')+
   metric('乗客数',sales.passengerCount??sales.totalPassengers,' 人')+metric('売上合計',sales.totalRevenue,' 円')+
   '</section>';
+ const rowAuditMessages=[];
+ if(detailRowAudit?.duplicates?.length)rowAuditMessages.push('印字明細の行番号重複：'+detailRowAudit.duplicates.map(x=>'No.'+x.rowNo).join('、'));
+ if(detailRowAudit?.invalid?.length)rowAuditMessages.push('印字明細に不正な行番号があります');
+ if(detailRowAudit?.overflow?.length)rowAuditMessages.push('印字明細の31行目以降を検出。30行を超えるため保存前に原本確認が必要');
+ if(handRowAudit?.duplicates?.length)rowAuditMessages.push('手書き明細の行番号重複：'+handRowAudit.duplicates.map(x=>'No.'+x.rowNo).join('、'));
+ const rowAuditBanner=rowAuditMessages.length?'<div class="report-batch-preview-warning">'+esc(rowAuditMessages.join('。'))+'</div>':'';
  const statusBanner='<div class="report-batch-preview-status '+(fareMismatches?'is-error':completed.length===active.length&&active.length?'is-ok':'is-wait')+'">'+
   (fareMismatches?'金額の不一致があります':completed.length===active.length&&active.length?'金額欄の確認済み':'未確認の項目があります')+
   ' ・ '+completed.length+'/'+active.length+'行の印字金額3項目を確認</div>';
  panel.innerHTML='<div class="report-batch-preview-title"><div><span class="report-batch-preview-title-icon">▤</span><b>日報 一括確認</b></div><span class="report-batch-preview-date">'+esc(dateLabel)+'</span></div>'+
-  '<section class="report-batch-preview-sales-edit"><div class="report-batch-preview-edit-grid">'+detailDateEdit+'</div><p class="muted">OCRで日付を確認できない場合は、印字明細の原本を見て営業日を入力してください。表面の日付との一致確認が終わるまで保存しません。</p></section>'+summary+statusBanner+
+  '<section class="report-batch-preview-sales-edit"><div class="report-batch-preview-edit-grid">'+detailDateEdit+'</div><p class="muted">OCRで日付を確認できない場合は、印字明細の原本を見て営業日を入力してください。表面の日付との一致確認が終わるまで保存しません。</p></section>'+summary+statusBanner+rowAuditBanner+
   '<section id="reportBatchBrainStatus" aria-live="polite" style="margin:10px 0;padding:11px;border:1px solid #cbd8e2;border-radius:10px;background:#f8fafc"></section>'+
   '<div class="report-batch-preview-section-head"><b>乗車ごとの内容</b><span>'+active.length+'行 / 金額一致 '+confirmedCount+'行 / 不一致 '+fareMismatches+'行</span></div>'+
   '<div class="report-batch-preview-row-list">'+rowsHtml+'</div>'+
