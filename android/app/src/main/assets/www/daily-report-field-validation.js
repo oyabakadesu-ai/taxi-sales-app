@@ -6,7 +6,7 @@
  function validateTime(value){
   const raw=rawText(value);
   if(!raw)return {status:'pending',value:null,raw};
-  const match=raw.match(/^(\d{1,2})[:：.](\d{2})$/);
+  const match=raw.replace(/\s*[:：.]\s*/g,':').match(/^(\d{1,2}):(\d{2})$/);
   if(!match)return {status:'review',value:null,raw,reason:'時刻形式を確認'};
   const hour=Number(match[1]),minute=Number(match[2]);
   if(hour<0||hour>23||minute<0||minute>59)return {status:'review',value:null,raw,reason:'時刻の範囲外'};
