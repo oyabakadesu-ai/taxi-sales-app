@@ -1774,7 +1774,9 @@ public class MainActivity extends Activity {
                     if(box==null)continue;
                     org.json.JSONObject word=new org.json.JSONObject();
                     word.put("text",element.getText());
-                    word.put("confidence",100);
+                    // ML Kitの実際の信頼度を保持する。未提供の場合だけ中立値100を使う。
+                    Float elementConfidence=element.getConfidence();
+                    word.put("confidence",elementConfidence==null?100:Math.round(elementConfidence*100f));
                     word.put("block_num",blockNumber);
                     word.put("par_num",1);
                     word.put("line_num",lineNumber);

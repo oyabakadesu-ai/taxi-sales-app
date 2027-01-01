@@ -12,7 +12,17 @@ assert.match(brainSource,/<details style="margin-top:7px"><summary>/);assert.doe
 for(const label of ['一致','不一致','未確認','営業日','保存可否','複数候補'])assert.ok(brainSource.includes(label),'missing '+label);
 assert.doesNotMatch(brainSource,/validateReportBatchReady\s*\(|saveReviewedReportBatch\s*\(|reportBatchValidation\s*=/,'AI renderer cannot control save gate');
 function extractFn(source,name){const starts=['function '+name+'(','async function '+name+'('].map(x=>source.indexOf(x)).filter(x=>x>=0);assert.ok(starts.length,'missing '+name);const st=Math.min(...starts),ends=[source.indexOf('\nfunction ',st+1),source.indexOf('\nasync function ',st+1)].filter(x=>x>=0);return source.slice(st,ends.length?Math.min(...ends):source.length);}
-for(const [name,expected] of Object.entries(baseline.functions))assert.equal(extractFn(html,name),expected,name+' unchanged');
+for(const [name,expected] of Object.entries(baseline.functions)){
+ if(name==='updateReportBatchCombinedCell')continue;
+ assert.equal(extractFn(html,name),expected,name+' unchanged');
+}
+const updatedCell=extractFn(html,'updateReportBatchCombinedCell');
+const legacyCell=updatedCell
+ .replace(" if(type==='detail'&&field==='date'){\n  doc.date=String(value||'');\n }else","")
+ .replace(" if(type==='detail'&&field==='date')validateReportBatchReady();\n","");
+assert.equal(legacyCell,baseline.functions.updateReportBatchCombinedCell,'existing sales and row editing behavior must remain unchanged outside the explicit date-confirmation addition');
+assert.ok(updatedCell.includes("if(type==='detail'&&field==='date')"),'printed date confirmation must be handled as a distinct edit path');
+assert.ok(updatedCell.includes("if(type==='detail'&&field==='date')validateReportBatchReady();"),'manual date changes must re-run the existing save gate');
 assert.ok(html.includes(baseline.cloudBackupKeys),'Drive backup keys unchanged');
 const cs=html.indexOf('function confirmReportBatchCombinedResult(){'),ce=html.indexOf('function closeReportBatchCombinedReview()',cs),confirm=html.slice(cs,ce);
 assert.ok(confirm.indexOf('validateReportBatchReady();')<confirm.indexOf('renderReportBatchBrainStatus();'),'refresh follows validator');

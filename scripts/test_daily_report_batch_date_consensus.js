@@ -68,4 +68,16 @@ for(const order of permutations){
 }
 const duplicate=scope.resolveReportBatchComposition([docs[0],docs[0],docs[2]]);
 assert.strictEqual(duplicate.valid,false,'duplicate document types must remain blocked');
+
+const reviewFlow=html.slice(html.indexOf('async function classifyReportBatchFiles(){'),html.indexOf('function reportBatchDocByType('));
+assert(reviewFlow.includes('const compositionReviewable=composition.oneEach;'),'three classified documents must be reviewable even when date OCR is unresolved');
+assert(reviewFlow.includes('combinedButton.disabled=!compositionReviewable'),'date OCR failure must not block opening the review screen');
+assert(reviewFlow.includes('if(compositionReviewable){await openReportBatchCombinedReview();}'),'the three-document review must open for manual date confirmation');
+const rowEditor=html.slice(html.indexOf('function renderReportBatchCombinedReview(){'),html.indexOf('function renderReportBatchBrainStatus(){'));
+assert(rowEditor.includes('印字明細の日付（原本で確認）'),'the review must expose a manual printed-date field');
+assert(rowEditor.includes('Math.max(24,'),'the review must render 24 editable row slots even when OCR geometry is unavailable');
+const cellUpdater=html.slice(html.indexOf('function updateReportBatchCombinedCell('),html.indexOf('function confirmReportBatchCombinedResult('));
+assert(cellUpdater.includes("type==='detail'&&field==='date'"),'manual printed date must update the detail document date, not create row zero');
+assert(cellUpdater.includes('validateReportBatchReady()'),'manual date edits must immediately re-run the save gate');
+
 console.log('Daily report date consensus and all six photo-selection orders passed');

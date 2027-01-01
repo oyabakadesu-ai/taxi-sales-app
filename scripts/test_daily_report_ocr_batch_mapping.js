@@ -1,10 +1,13 @@
 'use strict';
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const htmlPath = process.env.TSUBAME_HTML || path.join(__dirname, '../android/app/src/main/assets/www/index.html');
 const mapPath = process.env.TSUBAME_MAP || path.join(__dirname, '../android/app/src/main/assets/www/ocr-coordinate-map.js');
 const html = fs.readFileSync(htmlPath, 'utf8');
+const versionManifest = JSON.parse(fs.readFileSync(path.join(path.dirname(htmlPath), 'version.json'), 'utf8'));
+assert.equal(versionManifest.htmlSha256, crypto.createHash('sha256').update(fs.readFileSync(htmlPath)).digest('hex'), 'bundled HTML integrity hash must match the restored OCR changes');
 const mapJson = JSON.parse(fs.readFileSync(path.join(path.dirname(mapPath), 'ocr-coordinate-map.v1.json'), 'utf8'));
 
 function extractFunction(source, name) {
@@ -29,6 +32,7 @@ function extractFunction(source, name) {
 const normalize = extractFunction(html, 'normalizeOcrDigits');
 const dateResolver = extractFunction(html, 'resolveUniqueReportDateCandidates');
 const dateRegions = extractFunction(html, 'buildFullPageDateScanRegions');
+const dateLineRegions = extractFunction(html, 'buildDateLineScanRegions');
 const nativeDateParser = extractFunction(html, 'parseNativeReportDateText');
 const normalizeDateCandidate = extractFunction(html, 'normalizeReportDateCandidate');
 const headerDateReconciler = extractFunction(html, 'reconcileHeaderDateCandidates');
@@ -40,6 +44,7 @@ const fareComparator = extractFunction(html, 'compareReportBatchFare');
 const paymentEnhancer = 'async ' + extractFunction(html, 'enhanceDetailPaymentOcr');
 const totalHelper = extractFunction(html, 'calculateTotalRevenueFromCashAndUncollected');
 const salesParser = extractFunction(html, 'extractSalesSummary');
+const rowInputMapper = extractFunction(html, 'resolveReportBatchRowInputValues');
 
 const runtime = new Function(`
   const window = { TSUBAME_OCR_COORDINATE_MAP: ${JSON.stringify(mapJson)} };
@@ -58,19 +63,38 @@ const runtime = new Function(`
   ${normalize}
   ${dateResolver}
   ${dateRegions}
+  ${dateLineRegions}
   ${nativeDateParser}
   ${normalizeDateCandidate}
   ${headerDateReconciler}
   ${totalHelper}
   ${salesParser}
+  ${rowInputMapper}
   ${detailParser}
   ${handwrittenGrid}
   ${handwrittenRowCenters}
   ${handwrittenParser}
   ${fareComparator}
   ${paymentEnhancer}
-  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
+  return { resolveUniqueReportDateCandidates, buildFullPageDateScanRegions, buildDateLineScanRegions, reconcileHeaderDateCandidates, buildDetailRowsFromGeometry, buildHandwrittenRowsFromGeometry, compareReportBatchFare, enhanceDetailPaymentOcr, extractSalesSummary, resolveReportBatchRowInputValues, setCoordinates(v){currentOcrCoordinateValues=v;}, setGeometry(v){currentOcrGeometryData=v;} , getGeometry(){return currentOcrGeometryData;} };
 `)();
+
+// Full-width date bands keep a complete date on one OCR crop instead of cutting it at a 4-column boundary.
+{
+ const regions=runtime.buildDateLineScanRegions(2704,1864);
+ assert.equal(regions.length,7,'date scan must cover the page in seven full-width bands');
+ assert.equal(regions[0].x,0,'first date band must include left edge');
+ assert.equal(regions[0].w,2704,'date band must preserve full page width');
+ assert.equal(regions[0].scale,2,'wide date bands must use a memory-conscious enlargement scale');
+ for(let i=0;i<7;i++){
+  assert.equal(regions[i].y,Math.floor(1864*i/7),'date bands must start at exact vertical boundaries');
+  assert.equal(regions[i].h,Math.floor(1864*(i+1)/7)-Math.floor(1864*i/7),'date bands must have no vertical gaps');
+ }
+ const reader=html.slice(html.indexOf('async function readNativeDetailHeaderDate('),html.indexOf('function normalizeReportDateCandidate'));
+ assert(reader.includes('buildDateLineScanRegions(source.width,source.height)'),'batch date OCR must try full-width bands first');
+ assert(reader.includes('if(!candidates.some(item=>item.date))'),'small-crop fallback must run only when full-width OCR finds no date');
+ assert(reader.includes('buildFullPageDateScanRegions(source.width,source.height)'),'full-page tiled fallback must remain available');
+}
 
 // Date candidates must be unique; a conflicting date or no date stays unconfirmed.
 // The fallback scan must tile the complete image, including all four outer edges.
@@ -137,6 +161,30 @@ function makeDetailFixture(profileName) {
   return {width:W,height:H,words};
 }
 
+// Re-entry after app restart restores locally stored photos and rebuilds volatile OCR state.
+{
+ assert.match(html,/restoreReportBatchSelection\(\)\.then\(restored=>\{/,'restored photos must trigger local OCR rebuild');
+ assert.match(html,/if\(files\.length===3\)setTimeout\(\(\)=>classifyReportBatchFiles\(\),800\)/,'exactly three restored photos must be reclassified after startup');
+ assert.match(html,/storeOriginalPhoto\(key,file\)/,'original photos must remain in local IndexedDB');
+ assert.match(html,/window\.reportBatchParsedDocuments=results\.map\(\(\)=>null\)/,'parsed documents are rebuilt from restored photos');
+}
+{
+ const mapped=runtime.resolveReportBatchRowInputValues(
+  {boardTime:'06:12',alightTime:'06:25',boardPlace:'地点A',alightPlace:'地点B',cash:500,ticket:1200,card:0},
+  {dispatchProvider:'GO'}
+ );
+ assert.deepEqual(mapped,{boardTime:'06:12',alightTime:'06:25',boardPlace:'地点A',alightPlace:'地点B',dispatchProvider:'GO',cash:500,ticket:1200,card:0},
+  'time, places, dispatch, and three payment columns must map to their matching inputs');
+ const unknown=runtime.resolveReportBatchRowInputValues(
+  {boardTime:null,alightTime:'',boardPlace:null,alightPlace:'',cash:null,ticket:'',card:null},
+  {dispatchProvider:''}
+ );
+ assert.deepEqual(unknown,{boardTime:'',alightTime:'',boardPlace:'',alightPlace:'',dispatchProvider:'',cash:'',ticket:'',card:''},
+  'unknown OCR values must stay blank rather than becoming zero or inferred values');
+ for(const field of ['boardTime','alightTime','boardPlace','alightPlace'])assert.ok(html.includes("textInput('detail',no,'"+field+"',mapped."+field+")"),field+' input must use mapped OCR value');
+ for(const field of ['cash','ticket','card'])assert.ok(html.includes("numInput('detail',no,'"+field+"',mapped."+field+")"),field+' input must use mapped payment value');
+ assert.ok(html.includes("mapped.dispatchProvider===v?'selected'"),'handwritten dispatch must select its matching provider option');
+}
 // Both supported layouts must read the three payment columns from their own coordinates.
 for (const profile of ['compact','offset']) {
   const fixture=makeDetailFixture(profile);
@@ -217,6 +265,29 @@ assert.equal(parsed.rows[0].boardPlace,'地点A0');
   assert.equal(parsed.rows[i].paymentObservedCount,values.length,'observed payment count row '+(i+1));
   assert.equal(parsed.rows[i].fareCandidate,values.reduce((a,b)=>a+b,0),'partial/complete amount candidate row '+(i+1));
   assert.equal(parsed.rows[i].paymentReadComplete,values.length===3,'blank payment cells remain unconfirmed row '+(i+1));
+ }
+}
+
+// Synthetic ML Kit token-fragment fixture: clock values split across separate elements must still anchor all 24 rows.
+{
+ const W=1059,H=1536,words=[],cols=mapJson.detailProfiles.compact.columns,first=.118,step=.0283;
+ const add=(text,x,y,width=8)=>words.push(word(text,x*W,y*H,width,12));
+ for(const [key,label] of [['boardPlace','乗車地'],['alightPlace','降車地'],['cash','現収'],['ticket','チケット'],['card','カード']])add(label,(cols[key][0]+cols[key][1])/2,.07,24);
+ for(let i=0;i<24;i++){
+  const y=first+i*step;
+  const time=(value,x)=>{const [hh,mm]=value.split(':');add(hh,x-.006,y,9);add(':',x,y,3);add(mm,x+.006,y,9);};
+  time('06:'+String(i).padStart(2,'0'),.133);
+  time('06:'+String(i+1).padStart(2,'0'),.170);
+  add('0:12',.215,y,18);add('場所A'+i,.32,y,28);add('場所B'+i,.445,y,28);
+  add(String(500+i),.617,y,24);add('0',.686,y,8);add('0',.757,y,8);
+ }
+ const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'synthetic-split-time-elements',imageWidth:W,imageHeight:H,data:{words}}]);
+ assert.ok(parsed,'fragmented ML Kit words must still produce a geometry parse');
+ assert.equal(parsed.rows.length,24,'fragmented time tokens must preserve all 24 row numbers');
+ for(let i=0;i<24;i++){
+  assert.equal(parsed.rows[i].boardTime,'06:'+String(i).padStart(2,'0'),'split boarding time row '+(i+1));
+  assert.equal(parsed.rows[i].alightTime,'06:'+String(i+1).padStart(2,'0'),'split alighting time row '+(i+1));
+  assert.equal(parsed.rows[i].fare,500+i,'payment columns remain aligned after split time tokens row '+(i+1));
  }
 }
 
