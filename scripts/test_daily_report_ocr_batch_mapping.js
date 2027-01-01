@@ -474,4 +474,18 @@ assert.match(html,/uncollectedRevenue:'number',cashRevenue:'number'/);
 assert.match(html,/\['date','startTime','endTime','operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales'\]/);
 assert.match(html,/numericFields=\['operatingCount','dispatch','uncollectedRevenue','cashRevenue','totalRevenue','sales','distance'\]/);
 assert.match(html,/入力値で再照合/);
+
+// Execute the real batch-save gate: a date conflict must keep saving disabled.
+const saveGateSource=extractFunction(html,'validateReportBatchReady');
+const saveGateRuntime=new Function(`\n  const window={reportBatchClassification:[],reportBatchParsedDocuments:[],TSUBAME_DOCUMENT_PAIRING:{reconcile(){throw new Error('date conflict must stop before pairing');}}};\n  const button={disabled:false};\n  const panel={classList:{toggle(){}}};\n  const status={textContent:''};\n  const document={getElementById(id){return id==='reportBatchSaveButton'?button:id==='reportBatchFinalSave'?panel:id==='reportBatchSaveStatus'||id==='reportBatchValidationStatus'?status:null;}};\n  const canUseReportPageCoordinates=()=>true;\n  const compareReportBatchFare=()=>({status:'match'});\n  ${saveGateSource}\n  return {window,button,validateReportBatchReady};\n`)();
+saveGateRuntime.window.reportBatchClassification=[{confirmed:true},{confirmed:true},{confirmed:true}];
+saveGateRuntime.window.reportBatchParsedDocuments=[
+ {type:'sales',date:'2026-11-27'},
+ {type:'detail',date:'2026-11-28',rows:[]},
+ {type:'handwritten',handwrittenRows:[]}
+];
+const dateConflictGate=saveGateRuntime.validateReportBatchReady();
+assert.equal(dateConflictGate.ready,false,'conflicting surface and printed dates must block batch saving');
+assert.match(dateConflictGate.message,/日付が一致しません/);
+assert.equal(saveGateRuntime.button.disabled,true,'save button must remain disabled on date conflict');
 console.log('Daily report batch OCR mapping tests passed: compact/offset payments, front totals, editable revenue components, row-level dispatch, batch coordinate OCR, and type selection.');
