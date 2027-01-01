@@ -59,7 +59,7 @@
   });
   const duplicates=[...counts].filter(([,count])=>count>1).map(([rowNo,count])=>({rowNo,count}));
   return {limit,count:source.length,validCount:source.length-invalid.length,duplicates,invalid,overflow:[...new Set(overflow)].sort((a,b)=>a-b),
-   completeThrough30:source.length>0&&invalid.length===0&&duplicates.length===0&&overflow.length===0&&Array.from({length:Math.min(limit,Math.max(...counts.keys()))},(_,i)=>i+1).every(no=>counts.has(no))};
+   contiguousFrom1:source.length>0&&invalid.length===0&&duplicates.length===0&&overflow.length===0&&Array.from({length:Math.max(...counts.keys())},(_,i)=>i+1).every(no=>counts.has(no))};
  }
  root.TSUBAME_DAILY_REPORT_FIELD_VALIDATION=Object.freeze({version:1,validateTime,validateAmount,validateLocation,validateDispatch,validateDetailRow,inspectRows});
 })(typeof window!=='undefined'?window:globalThis);
