@@ -73,6 +73,19 @@ const runtime = new Function(`
 `)();
 
 // Date candidates must be unique; a conflicting date or no date stays unconfirmed.
+// The fallback scan must tile the complete image, including all four outer edges.
+const edgeRegions=runtime.buildFullPageDateScanRegions(1000,700);
+assert.equal(edgeRegions.length,28,'full-page fallback must use a 4x7 grid');
+for(let row=0;row<7;row++){
+ const band=edgeRegions.slice(row*4,row*4+4);
+ assert.equal(band[0].x,0,'each row must include the left edge');
+ assert.equal(band[3].x+band[3].w,1000,'each row must include the right edge');
+ assert.equal(band[0].y,Math.floor(700*row/7),'row must start at its exact boundary');
+ assert.equal(band[0].y+band[0].h,Math.floor(700*(row+1)/7),'row must end at the next exact boundary');
+ for(let column=1;column<4;column++)assert.equal(band[column-1].x+band[column-1].w,band[column].x,'horizontal regions must have no gaps or overlaps');
+}
+assert.equal(edgeRegions[0].y,0,'top edge must be scanned');
+assert.equal(edgeRegions[24].y+edgeRegions[24].h,700,'bottom edge must be scanned');
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-27'}]),'2026-11-27');
 assert.equal(runtime.resolveUniqueReportDateCandidates([{date:'2026-11-27'},{date:'2026-11-28'}]),'','conflicting dates must not select the first hit');
 assert.equal(runtime.resolveUniqueReportDateCandidates([]),'','no date must remain unconfirmed');
