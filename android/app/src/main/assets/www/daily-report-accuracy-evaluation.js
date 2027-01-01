@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const KEY='tsubameDailyReportAccuracyGroundTruthV1',PANEL='dailyReportAccuracyPanel';
-let busy=false,rows=[],workDate='2026-11-27',brainSummary=null;
+let busy=false,runStatus='not_run',lastRunError='',rows=[],workDate='2026-11-27',brainSummary=null;
 const el=id=>root.document&&root.document.getElementById(id);
 const escapeHtml=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function tokens(text){const a=String(text||'').normalize('NFKC').match(/[0-9][0-9,，]*/g)||[];return [...new Set(a.map(x=>Number(x.replace(/[，,]/g,''))).filter(n=>Number.isSafeInteger(n)&&n>=100&&n<=99999))];}
@@ -77,13 +77,13 @@ function buildBrainContext(){
  return {rows:Array.isArray(analysis.structuredRows)?analysis.structuredRows:[],summary:analysis,handRows:hand.handwrittenRows||[],detailRows:printed.rows||[]};
 }
 
-async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){say('正解データを先に取り込んでください。');return;}
+async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.ok){setRunStatus('error','正解データを先に取り込んでください。');return;}
  const api=root.TSUBAME_MLKIT_EVALUATION,results=api&&api.getResults?api.getResults():[];
  const byType=new Map(results.map(x=>[x.documentType,x]));const front=byType.get('表面'),printed=byType.get('印字明細'),hand=byType.get('手書き裏面');
- if(!front||!printed||!hand){say('先に日報の「3枚まとめて選択・読み取り」を完了してください。');return;}
+ if(!front||!printed||!hand){setRunStatus('not_run','先に日報の「3枚まとめて選択・読み取り」を完了してください。');return;}
  const spec=pack.imageSpecs[workDate],dateEntries=rowsForDate(pack.entries,workDate),targets=dateEntries.filter(x=>x.status==='confirmed').sort((a,b)=>a.rowNo-b.rowNo);
- if(!spec||!targets.length){say('この営業日の確定ラベルがありません。');return;}
- busy=true;ready();rows=dateEntries.filter(x=>x.status==='cancelled');let loaded;
+ if(!spec||!targets.length){setRunStatus('not_run','この営業日の確定ラベルがありません。');return;}
+ busy=true;ready();setRunStatus('running','ML Kit単独評価を開始します。日報専用AIの照合結果は別欄で集計します。');rows=dateEntries.filter(x=>x.status==='cancelled');let loaded;
  try{
   const brain=buildBrainContext();brainSummary=brain.summary;
   const crossMatches=new Map((brain.summary.comparison&&brain.summary.comparison.matches||[]).map(x=>[Number(x.rowNo),x]));
@@ -102,8 +102,8 @@ async function run(){if(busy)return;const pack=getPack(),v=validate(pack);if(!v.
    const crossCheck=crossConflicts.has(x.rowNo)?'印字と矛盾':crossMatches.has(x.rowNo)?'印字と一致':'未照合';
    rows.push({workDate,rowNo:x.rowNo,amountYen:x.amountYen,status:x.status,mlkitText:String(ocr.text||''),mlkitPrediction:found.length===1?found[0]:null,brainPrediction:Number.isSafeInteger(brainPrediction)?brainPrediction:null,crossCheck});showResults();
   }
-  saveHistory();showResults();say('完了：'+rows.length+'行。営業日別の結果を端末内に保存し、48件の総合判定を更新しました。写真・OCR文字は端末外へ送っていません。');
- }catch(e){say('採点停止：'+(e.message||e));}finally{if(loaded)URL.revokeObjectURL(loaded.url);busy=false;ready();}
+  saveHistory();showResults();setRunStatus('complete','ML Kit単独評価 '+rows.filter(x=>Number.isSafeInteger(x.mlkitPrediction)).length+'/48件を判定。日報専用AIの結果は独立して表示します。端末内保存済み。');
+ }catch(e){setRunStatus('error','採点停止：'+(e.message||e));}finally{if(loaded)URL.revokeObjectURL(loaded.url);busy=false;ready();}
 }
 function exportLocal(){if(!rows.length)return;saveHistory();const history=getHistory(),byDate={'2026-11-27':history['2026-11-27']?.rows||[],'2026-11-28':history['2026-11-28']?.rows||[]};byDate[workDate]=rows.map(x=>({...x}));const allRows=Object.values(byDate).flat();const payload={tool:'Tsubame local daily-report accuracy evaluation',createdAt:new Date().toISOString(),workDate,privacy:'Local device only. No image bytes. Do not share externally.',combined:{mlkit:combinedScore('mlkitPrediction'),dailyBrain:combinedScore('brainPrediction')},byDate,rows:allRows};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=root.document.createElement('a');a.href=url;a.download='tsubame-daily-accuracy-'+workDate+'.json';root.document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);say('採点結果を端末のダウンロードへ保存しました。外部送信していません。');}
 function init(){if(!el('appPage-reports')){setTimeout(init,250);return;}addPanel();const date=el('dailyAccuracyDate');if(date){workDate=date.value;restoreHistory(workDate);}showResults();ready();}
