@@ -182,7 +182,16 @@ for (const profile of ['compact','offset']) {
     else add('0',(cols.card[0]+cols.card[1])/2,y);
   }
   const parsed=runtime.buildDetailRowsFromGeometry([{score:100,label:'split-payment-token-edge',imageWidth:W,imageHeight:H,data:{words}}]);
-  assert.ok(parsed&&parsed.rows.length===4,'split-token fixture must retain four rows');
+  assert.ok(parsed&&parsed.rows.length===24,'24-row daily report must retain unread rows beyond the four populated fixture rows');
+  assert.deepEqual(parsed.unreadRows,Array.from({length:20},(_,i)=>i+5),'missing rows must be listed as unread');
+  for(let i=4;i<24;i++){
+    assert.equal(parsed.rows[i].rowNo,i+1,'unread row number must be retained');
+    assert.equal(parsed.rows[i].rowStatus,'unread','empty row must be explicitly marked unread');
+    assert.equal(parsed.rows[i].cash,null,'unread cash must remain unknown');
+    assert.equal(parsed.rows[i].ticket,null,'unread ticket must remain unknown');
+    assert.equal(parsed.rows[i].card,null,'unread card must remain unknown');
+    assert.equal(parsed.rows[i].fare,null,'unread fare must not be guessed as zero');
+  }
   assert.equal(parsed.rows[0].card,1800,'a token beyond the column edge must join the leading digit');
   assert.equal(parsed.rows[1].card,1900,'a split comma and trailing digits must remain one amount');
   assert.equal(parsed.rows[2].card,1900,'split amount without comma must not be read as 1 yen');
