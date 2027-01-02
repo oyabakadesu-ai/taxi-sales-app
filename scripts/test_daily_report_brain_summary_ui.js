@@ -13,9 +13,17 @@ for(const label of ['一致','不一致','未確認','営業日','保存可否',
 assert.doesNotMatch(brainSource,/validateReportBatchReady\s*\(|saveReviewedReportBatch\s*\(|reportBatchValidation\s*=/,'AI renderer cannot control save gate');
 function extractFn(source,name){const starts=['function '+name+'(','async function '+name+'('].map(x=>source.indexOf(x)).filter(x=>x>=0);assert.ok(starts.length,'missing '+name);const st=Math.min(...starts),ends=[source.indexOf('\nfunction ',st+1),source.indexOf('\nasync function ',st+1)].filter(x=>x>=0);return source.slice(st,ends.length?Math.min(...ends):source.length);}
 for(const [name,expected] of Object.entries(baseline.functions)){
- if(name==='updateReportBatchCombinedCell')continue;
+ if(name==='updateReportBatchCombinedCell'||name==='validateReportBatchReady')continue;
  assert.equal(extractFn(html,name),expected,name+' unchanged');
 }
+const saveGate=extractFn(html,'validateReportBatchReady');
+assert.ok(saveGate.includes('TSUBAME_DAILY_REPORT_FIELD_VALIDATION'),'save gate must use the shared field validator');
+assert.ok(saveGate.includes('validator?.inspectRows?.(detail.rows,30)'),'save gate must validate up to 30 printed detail rows');
+assert.ok(saveGate.includes('validator?.validateDetailRow?.(d,h)'),'save gate must validate each printed/handwritten row pair');
+assert.ok(saveGate.includes('duplicateDetail.length||duplicateHand.length'),'duplicate rows must block saving');
+assert.ok(saveGate.includes('detailAudit?.overflow?.length'),'overflow rows must block saving');
+assert.ok(saveGate.includes('invalidFields.length'),'untrusted OCR fields must block saving until corrected');
+assert.ok(saveGate.includes('mismatches.length'),'printed and handwritten fare conflicts must block saving');
 const updatedCell=extractFn(html,'updateReportBatchCombinedCell');
 const legacyCell=updatedCell
  .replace(" if(type==='detail'&&field==='date'){\n  doc.date=String(value||'');\n }else","")
