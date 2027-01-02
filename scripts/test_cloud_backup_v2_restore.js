@@ -101,7 +101,7 @@ async function rejectsWithoutMutation(payload,pattern){
  await rejectsWithoutMutation(v1,/v2バックアップ/);
  const withPhotos=makeV2(24);withPhotos.photos=[];
  await rejectsWithoutMutation(withPhotos,/写真を含む/);
- const overflow=makeV2(24);const overflowDocs=JSON.parse(overflow.localStorage[DOCUMENT_KEY]);overflowDocs[0].rows.push({rowNo:31,cash:1});overflow.localStorage[DOCUMENT_KEY]=JSON.stringify(overflowDocs);
+ const overflow=makeV2(24);const overflowDocs=JSON.parse(overflow.localStorage[DOCUMENT_KEY]);for(let rowNo=25;rowNo<=31;rowNo++)overflowDocs[0].rows.push({rowNo,cash:1});overflow.localStorage[DOCUMENT_KEY]=JSON.stringify(overflowDocs);
  await rejectsWithoutMutation(overflow,/30行まで/);
  const cancelled=runtime([]);cancelled.context.confirm=()=>false;
  const before=JSON.stringify(cancelled.store),b=makeV2(24);
