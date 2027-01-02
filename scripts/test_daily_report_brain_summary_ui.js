@@ -13,9 +13,13 @@ for(const label of ['一致','不一致','未確認','営業日','保存可否',
 assert.doesNotMatch(brainSource,/validateReportBatchReady\s*\(|saveReviewedReportBatch\s*\(|reportBatchValidation\s*=/,'AI renderer cannot control save gate');
 function extractFn(source,name){const starts=['function '+name+'(','async function '+name+'('].map(x=>source.indexOf(x)).filter(x=>x>=0);assert.ok(starts.length,'missing '+name);const st=Math.min(...starts),ends=[source.indexOf('\nfunction ',st+1),source.indexOf('\nasync function ',st+1)].filter(x=>x>=0);return source.slice(st,ends.length?Math.min(...ends):source.length);}
 for(const [name,expected] of Object.entries(baseline.functions)){
- if(name==='updateReportBatchCombinedCell'||name==='validateReportBatchReady')continue;
+ if(name==='updateReportBatchCombinedCell'||name==='validateReportBatchReady'||name==='buildCloudBackupJson')continue;
  assert.equal(extractFn(html,name),expected,name+' unchanged');
 }
+const cloudBuilder=extractFn(html,'buildCloudBackupJson');
+assert.ok(cloudBuilder.includes('formatVersion:2'),'Drive sync must retain the v2 format');
+assert.ok(cloudBuilder.includes('structured-only-no-photos-or-memos'),'Drive sync must remain structured-data-only');
+assert.match(cloudBuilder,/rawText\|rawOcrText\|ocrText\|recognizedText/,'OCR full text must be excluded from Drive sync');
 const saveGate=extractFn(html,'validateReportBatchReady');
 assert.ok(saveGate.includes('TSUBAME_DAILY_REPORT_FIELD_VALIDATION'),'save gate must use the shared field validator');
 assert.ok(saveGate.includes('validator?.inspectRows?.(detail.rows,30)'),'save gate must validate up to 30 printed detail rows');
