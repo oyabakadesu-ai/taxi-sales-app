@@ -266,7 +266,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" onclick="chooseCloudBackupFolder()">Googleドライブの保存先を選ぶ</button>
   <button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button>
  </div>
- <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">同期解除</button></div>
+ <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="restoreCloudBackupFromDrive()">Googleドライブから復元</button><button type="button" class="secondary" onclick="disconnectCloudBackup()">同期解除</button></div>
  <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
 </section>
 <div class="period" id="period"></div>
@@ -7694,6 +7694,81 @@ function buildCloudBackupJson(){
   catch(e){local[k]=v;}
  });
  return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:2,dataType:'structured-only-no-photos-or-memos',updatedAt:new Date().toISOString(),localStorage:local});
+}
+function cloudBackupReceiveJson(json){
+ if(typeof json!=='string'){cloudBackupStatus(false,'Googleドライブのバックアップを読み込めませんでした');return;}
+ importCloudBackupJson(json);
+}
+function restoreCloudBackupFromDrive(){
+ if(!window.AndroidCloudBackupBridge){cloudBackupStatus(false,'Androidアプリ本体との接続が確認できません。');return}
+ try{
+  if(!AndroidCloudBackupBridge.hasFolder()){cloudBackupStatus(false,'先に「Googleドライブの保存先を選ぶ」を押してください');return}
+  cloudBackupStatus(false,'Googleドライブのバックアップを読み込んでいます…');
+  AndroidCloudBackupBridge.readJson();
+ }catch(e){cloudBackupStatus(false,'読み込みを開始できませんでした: '+(e&&e.message?e.message:'不明なエラー'));}
+}
+async function importCloudBackupJson(jsonText){
+ const status=document.getElementById('cloudSyncStatus');
+ try{
+  if(typeof jsonText!=='string'||jsonText.length>8*1024*1024)throw new Error('同期データが大きすぎます');
+  const b=JSON.parse(jsonText);
+  if(!b||b.app!=='tsubame-taxi-sales'||b.formatVersion!==2||b.dataType!=='structured-only-no-photos-or-memos'||!b.localStorage||typeof b.localStorage!=='object'||Array.isArray(b.localStorage)||b.photos!==undefined)
+   throw new Error('対応していないGoogleドライブ同期データです');
+  const incoming=b.localStorage,allowed=new Set(CLOUD_BACKUP_KEYS);
+  for(const [key,value] of Object.entries(incoming)){
+   if(!allowed.has(key)||typeof value!=='string')throw new Error('同期データに未対応の保存項目があります');
+  }
+  const parsedRecords=incoming[KEY]===undefined?[]:JSON.parse(incoming[KEY]);
+  const parsedDocs=incoming[DOCUMENT_KEY]===undefined?[]:JSON.parse(incoming[DOCUMENT_KEY]);
+  if(!Array.isArray(parsedRecords)||!Array.isArray(parsedDocs))throw new Error('日報または帳票データの形式が正しくありません');
+  const validTime=v=>v===undefined||v===''||(typeof v==='string'&&/^([01]?\d|2[0-3]):[0-5]\d$/.test(v));
+  for(const r of parsedRecords){
+   if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||
+      (r.shift!==undefined&&!['日勤','夜勤'].includes(r.shift))||!validTime(r.startTime)||!validTime(r.endTime)||
+      ['sales','operatingCount','dispatch'].some(k=>r[k]!==undefined&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)))
+    throw new Error('日報データに不正な項目があります');
+  }
+  const allowedTypes=['sales','detail','driver','handwritten'];
+  for(const d of parsedDocs){
+   if(!d||typeof d!=='object'||Array.isArray(d)||!allowedTypes.includes(d.type)||
+      (d.id===undefined&&d.savedAt===undefined))throw new Error('帳票データに不正な項目があります');
+   if(d.type==='detail'&&Array.isArray(d.rows)){
+    if(d.rows.length>30)throw new Error('明細が30行を超えています');
+    const rowNos=d.rows.map(x=>Number(x&&x.rowNo)).filter(Number.isFinite);
+    if(new Set(rowNos).size!==rowNos.length||rowNos.some(n=>n<1||n>30))throw new Error('明細の行番号が重複または範囲外です');
+   }
+  }
+  if(incoming[WORK_GOALS_KEY]!==undefined){
+   const g=JSON.parse(incoming[WORK_GOALS_KEY]);
+   if(!g||typeof g!=='object'||Array.isArray(g)||Object.values(g).some(v=>!Number.isFinite(Number(v))||Number(v)<0))throw new Error('勤務目標データの形式が正しくありません');
+  }
+  const currentRecords=load(),currentDocs=getSavedDocuments();
+  const recordKeys=new Set(currentRecords.map(x=>String(x.date||x.id)));
+  const docKeys=new Set(currentDocs.map(x=>String(x.id||x.savedAt)));
+  const recordConflicts=parsedRecords.filter(x=>recordKeys.has(String(x.date||x.id))).length;
+  const docConflicts=parsedDocs.filter(x=>docKeys.has(String(x.id||x.savedAt))).length;
+  if(!confirm([
+   'Googleドライブの同期データを復元しますか？','',
+   '同期日時：'+(b.updatedAt||'不明'),
+   '日報：'+parsedRecords.length+'件（同じ日付 '+recordConflicts+'件）',
+   '帳票：'+parsedDocs.length+'件（同じID '+docConflicts+'件）',
+   '写真・個人メモ・OCR全文は対象外です。','',
+   '同じ日付・IDのデータはDrive側の内容で置き換わります。',
+   'それ以外の既存データは残ります。'
+  ].join('\n'))){cloudBackupStatus(false,'復元をキャンセルしました。保存済みデータは変更していません。');return;}
+  const staged={};
+  if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(currentRecords,parsedRecords,x=>x.date||x.id));
+  if(incoming[DOCUMENT_KEY]!==undefined)staged[DOCUMENT_KEY]=JSON.stringify(mergeBackupArray(currentDocs,parsedDocs,x=>x.id||x.savedAt));
+  [GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
+  const previous={};
+  Object.keys(staged).forEach(k=>previous[k]=localStorage.getItem(k));
+  const changed=[];
+  try{Object.keys(staged).forEach(k=>{localStorage.setItem(k,staged[k]);changed.push(k)});}
+  catch(writeError){changed.forEach(k=>{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])});throw writeError;}
+  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();
+  if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  cloudBackupStatus(true,'Googleドライブから復元しました。日報 '+parsedRecords.length+'件・帳票 '+parsedDocs.length+'件。写真は復元対象外です。');
+ }catch(e){console.error(e);cloudBackupStatus(false,'Googleドライブからの復元に失敗しました：'+(e.message||e)+'。既存データは削除していません。');}
 }
 function cloudBackupStatus(ok,message){
  const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
