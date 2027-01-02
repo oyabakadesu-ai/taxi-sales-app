@@ -2056,6 +2056,50 @@ public class MainActivity extends Activity {
       getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove(KEY_CLOUD_FOLDER_URI).apply();
       notifyCloudBackupStatus(true,"Googleドライブとの同期を解除しました。スマホ内のデータはそのまま残ります。");
     }
+    @JavascriptInterface public void readJson(){
+      String raw=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_CLOUD_FOLDER_URI,null);
+      if(raw==null){notifyCloudBackupStatus(false,"先にクラウド保存先を選択してください");return;}
+      new Thread(() -> {
+        try{
+          Uri tree=Uri.parse(raw);
+          String name="つばめタクシー日報_ChatGPT用データ.json";
+          String parentId=android.provider.DocumentsContract.getTreeDocumentId(tree);
+          Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);
+          String[] cols={android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+          Uri fileUri=null;
+          try(android.database.Cursor cursor=getContentResolver().query(children,cols,null,null,null)){
+            if(cursor!=null)while(cursor.moveToNext()){
+              if(name.equals(cursor.getString(1))){
+                fileUri=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,cursor.getString(0));
+                break;
+              }
+            }
+          }
+          if(fileUri==null)throw new IOException("Googleドライブに同期ファイルが見つかりません");
+          String json;
+          try(InputStream in=getContentResolver().openInputStream(fileUri);
+              ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            if(in==null)throw new IOException("同期ファイルを開けません");
+            byte[] buffer=new byte[8192];int total=0,n;
+            while((n=in.read(buffer))!=-1){
+              total+=n;
+              if(total>8*1024*1024)throw new IOException("同期ファイルが8MBを超えています");
+              out.write(buffer,0,n);
+            }
+            json=out.toString("UTF-8");
+          }
+          final String payload=json;
+          runOnUiThread(() -> {
+            if(web!=null){
+              String script="if(typeof cloudBackupReceiveJson==='function')cloudBackupReceiveJson("+org.json.JSONObject.quote(payload)+");";
+              web.evaluateJavascript(script,null);
+            }
+          });
+        }catch(Exception e){
+          notifyCloudBackupStatus(false,"Googleドライブから読み込めませんでした: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()));
+        }
+      }).start();
+    }
     @JavascriptInterface public void saveJson(String json,String filename){
       if(json==null || json.length()>8*1024*1024){notifyCloudBackupStatus(false,"同期データが8MBを超えています。写真はクラウド同期対象外です。");return;}
       String raw=getSharedPreferences(PREFS,MODE_PRIVATE).getString(KEY_CLOUD_FOLDER_URI,null);
