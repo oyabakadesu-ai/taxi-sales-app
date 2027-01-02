@@ -1,0 +1,29 @@
+name: Google Drive v2 restore checks
+
+on:
+  push:
+    branches:
+      - feature/drive-v2-restore
+    paths:
+      - 'android/app/src/main/assets/www/index.html'
+      - 'scripts/test_cloud_backup_v2_restore.js'
+      - '.github/workflows/drive-v2-restore-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  restore-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test Google Drive v2 restore safety
+        run: |
+          node scripts/test_cloud_backup_v2_restore.js
+          node scripts/test_cloud_backup_roundtrip.js
+          node scripts/test_cloud_backup_contract.js
+          node scripts/test_daily_report_manual_edit_persistence.js
