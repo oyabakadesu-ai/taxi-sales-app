@@ -32,6 +32,7 @@ import jp.co.tsubame.taxi.ppocr.PpOcrv5Word;
 import android.view.*;
 import android.widget.Toast;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
