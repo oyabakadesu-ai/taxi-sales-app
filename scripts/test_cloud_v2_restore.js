@@ -61,7 +61,8 @@ function buildCloud(n){
  assert.equal(saved[0].rows[0].card,0);
  assert.equal(saved[0].rows[n-1].cash,null);
  assert.equal(saved[0].rawText,undefined,'raw OCR text must not leave device');
- assert.equal(parsed.photos,undefined);\n assert.equal(JSON.parse(parsed.localStorage[KEY])[0].memo,undefined,'personal memo must not leave device');
+ assert.equal(parsed.photos,undefined);
+ assert.equal(JSON.parse(parsed.localStorage[KEY])[0].memo,undefined,'personal memo must not leave device');
  return json;
 }
 function runtime(existingDocs=[],existingRecords=[],confirmResult=true){
@@ -79,7 +80,8 @@ function runtime(existingDocs=[],existingRecords=[],confirmResult=true){
  return {store,el,importer,get refreshCount(){return refreshCount},get renderCount(){return renderCount}};
 }
 async function checkRoundTrip(n){
- const old={id:'legacy-doc',type:'detail',date:'2026-11-26',rows:[{rowNo:1,cash:500}]};\n const stale={id:'detail-'+n,type:'detail',date:'2026-11-27',rows:[{rowNo:1,cash:1}]};
+ const old={id:'legacy-doc',type:'detail',date:'2026-11-26',rows:[{rowNo:1,cash:500}]};
+ const stale={id:'detail-'+n,type:'detail',date:'2026-11-27',rows:[{rowNo:1,cash:1}]};
  const oldRecord={date:'2026-11-26',sales:9000,shift:'夜勤'};
  const rt=runtime([old,stale],[oldRecord]);
  const json=buildCloud(n);
