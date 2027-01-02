@@ -7717,9 +7717,9 @@ async function importCloudBackupV2(file){
   const parsedRecords=incoming[KEY]!==undefined?JSON.parse(incoming[KEY]):[];
   const parsedDocs=incoming[DOCUMENT_KEY]!==undefined?JSON.parse(incoming[DOCUMENT_KEY]):[];
   if(!Array.isArray(parsedRecords)||!Array.isArray(parsedDocs))throw new Error('日報または帳票データの形式が正しくありません');
-  const validTime=v=>v===undefined||v===''||(typeof v==='string'&&/^([01]?\\d|2[0-3]):[0-5]\\d$/.test(v));
+  const validTime=v=>v===undefined||v===''||(typeof v==='string'&&/^([01]?\d|2[0-3]):[0-5]\d$/.test(v));
   for(const r of parsedRecords){
-   if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date)||
+   if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||
       (r.shift!==undefined&&!['日勤','夜勤'].includes(r.shift))||!validTime(r.startTime)||!validTime(r.endTime)||
       ['sales','operatingCount','dispatch'].some(k=>r[k]!==undefined&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)))
     throw new Error('日報データに不正な項目があります');
@@ -7751,7 +7751,7 @@ async function importCloudBackupV2(file){
    '日報：'+parsedRecords.length+'件（同じ日付 '+recordConflicts+'件）',
    '帳票：'+parsedDocs.length+'件（同じID '+docConflicts+'件）',
    '写真・個人メモは含まれません。',
-   '同じ日付・IDは同期データで更新し、それ以外の既存データは残します。'].join('\\n');
+   '同じ日付・IDは同期データで更新し、それ以外の既存データは残します。'].join('\n');
   if(!confirm(preview)){status.textContent='復元をキャンセルしました。保存済みデータは変更していません。';return;}
   const staged={};
   if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(currentRecords,parsedRecords,x=>x.date||x.id));
