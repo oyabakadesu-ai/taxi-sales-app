@@ -116,6 +116,10 @@ async function checkRejected(){
  const invalid=JSON.parse(buildCloud(24));invalid.localStorage['unexpected']='[]';
  await rt.importer(JSON.stringify(invalid));
  assert.equal(JSON.stringify(rt.store),before,'unknown keys must not mutate data');
+ const tooMany=JSON.parse(buildCloud(30));const tooManyDocs=JSON.parse(tooMany.localStorage[DOC]);tooManyDocs[0].rows.push({rowNo:31,cash:100});tooMany.localStorage[DOC]=JSON.stringify(tooManyDocs);
+ await rt.importer(JSON.stringify(tooMany));assert.equal(JSON.stringify(rt.store),before,'row 31 must be rejected without mutation');
+ const duplicate=JSON.parse(buildCloud(24));const duplicateDocs=JSON.parse(duplicate.localStorage[DOC]);duplicateDocs[0].rows[1].rowNo=1;duplicate.localStorage[DOC]=JSON.stringify(duplicateDocs);
+ await rt.importer(JSON.stringify(duplicate));assert.equal(JSON.stringify(rt.store),before,'duplicate row numbers must be rejected without mutation');
  const cancelled=runtime(beforeDocs,[{date:'2026-11-26',sales:9}],false);
  const cancelBefore=JSON.stringify(cancelled.store);
  await cancelled.importer(buildCloud(24));
