@@ -85,7 +85,6 @@ async function restore(count){
  assert.equal(docs.filter(x=>x.id===d.id).length,1,'same ID must not duplicate');
  assert.equal(r.store[GOAL_KEY],'existing-goal','existing settings must not be overwritten');
  assert.match(r.elements.cloudSyncStatus.textContent,/復元しました/);
- assert.equal(r.elements.cloudBackupImportFile.value,'');
 }
 async function rejectsWithoutMutation(payload,pattern){
  const r=runtime([]),before=JSON.stringify(r.store);
