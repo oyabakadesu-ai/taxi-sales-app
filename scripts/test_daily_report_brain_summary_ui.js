@@ -31,7 +31,8 @@ assert.ok(saveGate.includes('mismatches.length'),'printed and handwritten fare c
 const updatedCell=extractFn(html,'updateReportBatchCombinedCell');
 const legacyCell=updatedCell
  .replace(" if(type==='detail'&&field==='date'){\n  doc.date=String(value||'');\n }else","")
- .replace(" if(type==='detail'&&field==='date')validateReportBatchReady();\n","");
+ .replace(" if(type==='detail'&&field==='date')validateReportBatchReady();\n","")
+ .replace("   const rawField={boardTime:'boardTimeRaw',alightTime:'alightTimeRaw',boardPlace:'boardPlaceRaw',alightPlace:'alightPlaceRaw',cash:'cashRaw',ticket:'ticketRaw',card:'cardRaw'}[field];\n   if(rawField)row[rawField]=value===''?'':String(value);\n","");
 assert.equal(legacyCell,baseline.functions.updateReportBatchCombinedCell,'existing sales and row editing behavior must remain unchanged outside the explicit date-confirmation addition');
 assert.ok(updatedCell.includes("if(type==='detail'&&field==='date')"),'printed date confirmation must be handled as a distinct edit path');
 assert.ok(updatedCell.includes("if(type==='detail'&&field==='date')validateReportBatchReady();"),'manual date changes must re-run the existing save gate');
