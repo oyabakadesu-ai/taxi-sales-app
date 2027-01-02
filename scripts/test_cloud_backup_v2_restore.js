@@ -59,7 +59,7 @@ function runtime(existingDocs=[]){
  const context={
   KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY,CLOUD_BACKUP_KEYS,
   localStorage,document:{getElementById:id=>elements[id]||null},
-  console,JSON,Date,confirm:()=>true,load:()=>JSON.parse(localStorage.getItem(KEY)||'[]'),
+  console:{error:()=>{}},JSON,Date,confirm:()=>true,load:()=>JSON.parse(localStorage.getItem(KEY)||'[]'),
   getSavedDocuments:()=>JSON.parse(localStorage.getItem(DOCUMENT_KEY)||'[]'),
   mergeBackupArray:(a,b,keyFn)=>{const m=new Map();[...a,...b].forEach((x,i)=>m.set(String(keyFn(x,i)),x));return [...m.values()]},
   refresh:()=>{},restoreEntryDraft:()=>{},renderSavedDocuments:()=>{}
@@ -101,6 +101,8 @@ async function rejectsWithoutMutation(payload,pattern){
  await rejectsWithoutMutation(v1,/v2バックアップ/);
  const withPhotos=makeV2(24);withPhotos.photos=[];
  await rejectsWithoutMutation(withPhotos,/写真を含む/);
+ const overflow=makeV2(24);const overflowDocs=JSON.parse(overflow.localStorage[DOCUMENT_KEY]);overflowDocs[0].rows.push({rowNo:31,cash:1});overflow.localStorage[DOCUMENT_KEY]=JSON.stringify(overflowDocs);
+ await rejectsWithoutMutation(overflow,/30行まで/);
  const cancelled=runtime([]);cancelled.context.confirm=()=>false;
  const before=JSON.stringify(cancelled.store),b=makeV2(24);
  await cancelled.context.importCloudBackupV2({size:JSON.stringify(b).length,text:async()=>JSON.stringify(b)});
