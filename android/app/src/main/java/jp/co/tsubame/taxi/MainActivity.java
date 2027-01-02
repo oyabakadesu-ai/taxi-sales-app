@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
   private static final int PICK_FILE = 42;
   private static final int CREATE_BACKUP_FILE = 43;
   private static final int PICK_CLOUD_FOLDER = 44;
+  private static final int PICK_CLOUD_BACKUP_FILE = 45;
+  private String pendingCloudBackupCallbackId;
   private static final String KEY_CLOUD_FOLDER_URI = "cloud_backup_tree_uri";
   private String pendingBackupJson;
   private String pendingBackupName;
@@ -627,6 +629,33 @@ public class MainActivity extends Activity {
       }
       upload.onReceiveValue(selected);
       upload=null;
+    }
+    if(req==PICK_CLOUD_BACKUP_FILE){
+      final String callbackId=pendingCloudBackupCallbackId;
+      pendingCloudBackupCallbackId=null;
+      if(result!=RESULT_OK || data==null || data.getData()==null){
+        deliverCloudBackupFile(callbackId,"","ファイル選択をキャンセルしました");
+        return;
+      }
+      final Uri source=data.getData();
+      new Thread(() -> {
+        try(InputStream in=getContentResolver().openInputStream(source);
+            ByteArrayOutputStream out=new ByteArrayOutputStream()){
+          if(in==null)throw new IOException("選択したファイルを開けません");
+          byte[] buffer=new byte[8192];int read;long total=0;
+          while((read=in.read(buffer))!=-1){
+            total+=read;
+            if(total>8L*1024L*1024L)throw new IOException("同期ファイルが8MBを超えています");
+            out.write(buffer,0,read);
+          }
+          String json=new String(out.toByteArray(),StandardCharsets.UTF_8);
+          deliverCloudBackupFile(callbackId,json,null);
+        }catch(Exception e){
+          String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+          deliverCloudBackupFile(callbackId,"","ファイルを読み込めませんでした: "+reason);
+        }
+      }).start();
+      return;
     }
     if(req==PICK_CLOUD_FOLDER){
       if(result==RESULT_OK && data!=null && data.getData()!=null){
@@ -2024,6 +2053,24 @@ public class MainActivity extends Activity {
   }
 
   private class CloudBackupBridge {
+    @JavascriptInterface public void chooseBackupFile(String callbackId){
+      if(callbackId==null || !callbackId.matches("[0-9]{1,20}"))return;
+      runOnUiThread(() -> {
+        try{
+          if(pendingCloudBackupCallbackId!=null)
+            deliverCloudBackupFile(pendingCloudBackupCallbackId,"","別のファイル選択に切り替わりました");
+          pendingCloudBackupCallbackId=callbackId;
+          Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+          pick.addCategory(Intent.CATEGORY_OPENABLE);
+          pick.setType("application/json");
+          pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain"});
+          startActivityForResult(pick,PICK_CLOUD_BACKUP_FILE);
+        }catch(Exception e){
+          pendingCloudBackupCallbackId=null;
+          deliverCloudBackupFile(callbackId,"","ファイル選択画面を開けませんでした: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()));
+        }
+      });
+    }
     @JavascriptInterface public boolean hasFolder(){
       return getSharedPreferences(PREFS,MODE_PRIVATE).contains(KEY_CLOUD_FOLDER_URI);
     }
@@ -2086,6 +2133,15 @@ public class MainActivity extends Activity {
         }catch(Exception e){notifyCloudBackupStatus(false,"クラウド同期に失敗しました: "+e.getMessage());}
       }).start();
     }
+  }
+
+  private void deliverCloudBackupFile(String callbackId,String json,String error){
+    if(callbackId==null || !callbackId.matches("[0-9]{1,20}"))return;
+    String script="if(typeof receiveCloudBackupFile==='function')receiveCloudBackupFile("
+        +org.json.JSONObject.quote(callbackId)+","
+        +org.json.JSONObject.quote(json==null?"":json)+","
+        +(error==null?"null":org.json.JSONObject.quote(error))+");";
+    runOnUiThread(() -> {if(web!=null)web.evaluateJavascript(script,null);});
   }
 
   private void syncLatestCloudBackup(){
