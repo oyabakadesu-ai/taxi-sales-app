@@ -267,6 +267,10 @@ details.analysis-inline-detail:not([open]){display:none!important}
   <button type="button" class="secondary" onclick="syncCloudBackupNow()">今すぐ同期</button>
  </div>
  <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">同期解除</button></div>
+ <div class="row" style="margin-top:8px">
+  <label for="cloudBackupImportFile" style="display:block;width:100%">Googleドライブのバックアップから復元（v2）</label>
+  <input id="cloudBackupImportFile" type="file" accept="application/json,.json" onchange="importCloudBackupV2(this.files&&this.files[0])">
+ </div>
  <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
 </section>
 <div class="period" id="period"></div>
@@ -7694,6 +7698,77 @@ function buildCloudBackupJson(){
   catch(e){local[k]=v;}
  });
  return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:2,dataType:'structured-only-no-photos-or-memos',updatedAt:new Date().toISOString(),localStorage:local});
+}
+async function importCloudBackupV2(file){
+ if(!file)return;
+ const status=document.getElementById('cloudSyncStatus');
+ const previous={},changed=[];
+ try{
+  status.textContent='Googleドライブのバックアップを確認しています…';
+  if(file.size>8*1024*1024)throw new Error('同期ファイルが8MBを超えています');
+  const b=JSON.parse(await file.text());
+  if(!b||b.app!=='tsubame-taxi-sales'||b.formatVersion!==2||b.dataType!=='structured-only-no-photos-or-memos'||!b.localStorage||typeof b.localStorage!=='object'||Array.isArray(b.localStorage))
+   throw new Error('Googleドライブ用v2バックアップではありません');
+  if(Object.prototype.hasOwnProperty.call(b,'photos'))throw new Error('写真を含むファイルはこの復元画面では扱えません');
+  const incoming=b.localStorage,allowed=new Set(CLOUD_BACKUP_KEYS);
+  for(const [key,value] of Object.entries(incoming)){
+   if(!allowed.has(key)||typeof value!=='string')throw new Error('未対応の保存項目が含まれています');
+  }
+  const parsedRecords=incoming[KEY]!==undefined?JSON.parse(incoming[KEY]):[];
+  const parsedDocs=incoming[DOCUMENT_KEY]!==undefined?JSON.parse(incoming[DOCUMENT_KEY]):[];
+  if(!Array.isArray(parsedRecords)||!Array.isArray(parsedDocs))throw new Error('日報または帳票データの形式が正しくありません');
+  const validTime=v=>v===undefined||v===''||(typeof v==='string'&&/^([01]?\\d|2[0-3]):[0-5]\\d$/.test(v));
+  for(const r of parsedRecords){
+   if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.date)||
+      (r.shift!==undefined&&!['日勤','夜勤'].includes(r.shift))||!validTime(r.startTime)||!validTime(r.endTime)||
+      ['sales','operatingCount','dispatch'].some(k=>r[k]!==undefined&&(!Number.isFinite(Number(r[k]))||Number(r[k])<0)))
+    throw new Error('日報データに不正な項目があります');
+  }
+  const allowedDocTypes=['sales','detail','driver','handwritten'];
+  for(const d of parsedDocs){
+   if(!d||typeof d!=='object'||Array.isArray(d)||!allowedDocTypes.includes(d.type)||
+      (d.id===undefined&&d.savedAt===undefined))throw new Error('帳票データに不正な項目があります');
+   if(d.type==='detail'&&d.rows!==undefined){
+    if(!Array.isArray(d.rows)||d.rows.length>30)throw new Error('明細は30行までです。データを変更せず復元を中止しました');
+    const seen=new Set();
+    for(const row of d.rows){
+     const n=Number(row&& (row.rowNo??row.lineNo));
+     if(!Number.isInteger(n)||n<1||n>30||seen.has(n))throw new Error('明細行番号が不正または重複しています');
+     seen.add(n);
+    }
+   }
+  }
+  if(incoming[WORK_GOALS_KEY]!==undefined){
+   const g=JSON.parse(incoming[WORK_GOALS_KEY]);
+   if(!g||typeof g!=='object'||Array.isArray(g)||Object.values(g).some(v=>!Number.isFinite(Number(v))||Number(v)<0))
+    throw new Error('勤務目標データの形式が正しくありません');
+  }
+  const currentRecords=load(),currentDocs=getSavedDocuments();
+  const recordConflicts=parsedRecords.filter(x=>currentRecords.some(y=>String(y.date||y.id)===String(x.date||x.id))).length;
+  const docConflicts=parsedDocs.filter(x=>currentDocs.some(y=>String(y.id||y.savedAt)===String(x.id||x.savedAt))).length;
+  const preview=['Googleドライブの同期データを復元しますか？','',
+   '更新日時：'+(b.updatedAt||'不明'),
+   '日報：'+parsedRecords.length+'件（同じ日付 '+recordConflicts+'件）',
+   '帳票：'+parsedDocs.length+'件（同じID '+docConflicts+'件）',
+   '写真・個人メモは含まれません。',
+   '同じ日付・IDは同期データで更新し、それ以外の既存データは残します。'].join('\\n');
+  if(!confirm(preview)){status.textContent='復元をキャンセルしました。保存済みデータは変更していません。';return;}
+  const staged={};
+  if(incoming[KEY]!==undefined)staged[KEY]=JSON.stringify(mergeBackupArray(currentRecords,parsedRecords,x=>x.date||x.id));
+  if(incoming[DOCUMENT_KEY]!==undefined)staged[DOCUMENT_KEY]=JSON.stringify(mergeBackupArray(currentDocs,parsedDocs,x=>x.id||x.savedAt));
+  [GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY].forEach(k=>{if(incoming[k]!==undefined&&localStorage.getItem(k)===null)staged[k]=incoming[k]});
+  Object.keys(staged).forEach(k=>{previous[k]=localStorage.getItem(k)});
+  try{
+   Object.keys(staged).forEach(k=>{localStorage.setItem(k,staged[k]);changed.push(k)});
+  }catch(writeError){
+   changed.forEach(k=>{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])});
+   changed.length=0;throw writeError;
+  }
+  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();
+  if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  status.textContent='Googleドライブのデータを復元しました。写真は対象外です。';
+ }catch(e){console.error(e);status.textContent='復元失敗：'+(e.message||e)+'。既存データは変更していません。';}
+ finally{const picker=document.getElementById('cloudBackupImportFile');if(picker)picker.value='';}
 }
 function cloudBackupStatus(ok,message){
  const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
