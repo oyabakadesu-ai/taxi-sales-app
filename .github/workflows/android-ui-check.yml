@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
       - 'android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'
       - 'android/app/src/main/assets/www/daily-report-field-validation.js'
       - 'scripts/test_daily_report_field_validation.js'
