@@ -7732,10 +7732,12 @@ async function importCloudBackupJson(jsonText){
   for(const d of parsedDocs){
    if(!d||typeof d!=='object'||Array.isArray(d)||!allowedTypes.includes(d.type)||
       (d.id===undefined&&d.savedAt===undefined))throw new Error('帳票データに不正な項目があります');
-   if(d.type==='detail'&&Array.isArray(d.rows)){
+   if(d.type==='detail'&&d.rows!==undefined){
+    if(!Array.isArray(d.rows))throw new Error('明細データの形式が正しくありません');
     if(d.rows.length>30)throw new Error('明細が30行を超えています');
-    const rowNos=d.rows.map(x=>Number(x&&x.rowNo)).filter(Number.isFinite);
-    if(new Set(rowNos).size!==rowNos.length||rowNos.some(n=>n<1||n>30))throw new Error('明細の行番号が重複または範囲外です');
+    if(d.rows.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new Error('明細行の形式が正しくありません');
+    const rowNos=d.rows.filter(x=>x.rowNo!==undefined).map(x=>Number(x.rowNo));
+    if(rowNos.some(n=>!Number.isInteger(n)||n<1||n>30)||new Set(rowNos).size!==rowNos.length)throw new Error('明細の行番号が重複または範囲外です');
    }
   }
   if(incoming[WORK_GOALS_KEY]!==undefined){
