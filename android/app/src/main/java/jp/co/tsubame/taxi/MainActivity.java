@@ -2062,7 +2062,7 @@ public class MainActivity extends Activity {
           pendingCloudBackupCallbackId=callbackId;
           Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
           pick.addCategory(Intent.CATEGORY_OPENABLE);
-          pick.setType("application/json");
+          pick.setType("*/*");
           pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain"});
           startActivityForResult(pick,PICK_CLOUD_BACKUP_FILE);
         }catch(Exception e){
