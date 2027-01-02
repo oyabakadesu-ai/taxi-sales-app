@@ -6,7 +6,9 @@ on:
       - feature/drive-v2-restore
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/test_cloud_backup_v2_restore.js'
+      - 'scripts/test_cloud_backup_v2_picker_safety.js'
       - '.github/workflows/drive-v2-restore-check.yml'
 
 permissions:
@@ -24,6 +26,7 @@ jobs:
       - name: Test Google Drive v2 restore safety
         run: |
           node scripts/test_cloud_backup_v2_restore.js
+          node scripts/test_cloud_backup_v2_picker_safety.js
           node scripts/test_cloud_backup_roundtrip.js
           node scripts/test_cloud_backup_contract.js
           node scripts/test_daily_report_manual_edit_persistence.js
