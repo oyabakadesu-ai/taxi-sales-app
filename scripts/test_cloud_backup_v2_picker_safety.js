@@ -46,6 +46,7 @@ function runtime({failOnceKey=null}={}){
  const context={
   KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY,CLOUD_BACKUP_KEYS,
   localStorage,document:{getElementById:id=>elements[id]||null},
+  cloudBackupFileCallbackId:0,cloudBackupFileCallbacks:Object.create(null),
   console:{error:()=>{}},JSON,Date,TextEncoder,confirm:()=>true,records:[],
   window:{AndroidCloudBackupBridge:{}},
   AndroidCloudBackupBridge:{chooseBackupFile:id=>{chosenId=id}},
