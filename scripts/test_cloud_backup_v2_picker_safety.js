@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
+const crypto=require('node:crypto');
 const html=fs.readFileSync('android/app/src/main/assets/www/index.html','utf8');
 const java=fs.readFileSync('android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java','utf8');
 function extract(name,asyncMode=false){
@@ -19,6 +20,8 @@ function extract(name,asyncMode=false){
 }
 const keys=html.match(/const KEY='([^']+)';[\s\S]*?const GOAL_KEY='([^']+)';[\s\S]*?const WORK_GOALS_KEY='([^']+)';[\s\S]*?const CLOSE_DAY_KEY='([^']+)';[\s\S]*?const DOCUMENT_KEY='([^']+)'/);
 assert.ok(keys);const [KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY]=keys.slice(1);
+const manifest=JSON.parse(fs.readFileSync('android/app/src/main/assets/www/version.json','utf8'));
+assert.equal(manifest.htmlSha256,crypto.createHash('sha256').update(html,'utf8').digest('hex'),'bundled HTML integrity hash must match');
 const CLOUD_BACKUP_KEYS=[KEY,GOAL_KEY,WORK_GOALS_KEY,CLOSE_DAY_KEY,DOCUMENT_KEY];
 function makeV2(){
  const rows=Array.from({length:24},(_,i)=>({rowNo:i+1,boardTime:'06:05',boardPlace:'名古屋駅',
