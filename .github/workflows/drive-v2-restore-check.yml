@@ -6,6 +6,7 @@ on:
       - feature/drive-v2-restore
     paths:
       - 'android/app/src/main/assets/www/index.html'
+      - 'android/app/src/main/assets/www/version.json'
       - 'android/app/src/main/java/jp/co/tsubame/taxi/MainActivity.java'
       - 'scripts/test_cloud_backup_v2_restore.js'
       - 'scripts/test_cloud_backup_v2_picker_safety.js'
