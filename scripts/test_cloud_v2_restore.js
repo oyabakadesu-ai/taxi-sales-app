@@ -71,11 +71,11 @@ function runtime(existingDocs=[],existingRecords=[],confirmResult=true){
  const document={getElementById:id=>el[id]||null};
  let records=existingRecords.slice(),refreshCount=0,renderCount=0;
  const confirm=()=>confirmResult;
- const factory=new Function('KEY','GOAL_KEY','WORK_GOALS_KEY','CLOSE_DAY_KEY','DOCUMENT_KEY','CLOUD_BACKUP_KEYS','localStorage','document','load','getSavedDocuments','mergeBackupArray','confirm','refresh','renderSavedDocuments','console','return ('+extract('importCloudBackupJson')+')');
+ const factory=new Function('KEY','GOAL_KEY','WORK_GOALS_KEY','CLOSE_DAY_KEY','DOCUMENT_KEY','CLOUD_BACKUP_KEYS','localStorage','document','load','getSavedDocuments','mergeBackupArray','confirm','refresh','renderSavedDocuments','cloudBackupStatus','console','return ('+extract('importCloudBackupJson')+')');
  const merge=new Function('return ('+extract('mergeBackupArray')+')')();
  const importer=factory(KEY,GOAL,WORK,CLOSE,DOC,keys,ls,document,
   ()=>JSON.parse(ls.getItem(KEY)||'[]'),()=>JSON.parse(ls.getItem(DOC)||'[]'),
-  merge,confirm,()=>{refreshCount++},()=>{renderCount++},{error:()=>{}});
+  merge,confirm,()=>{refreshCount++},()=>{renderCount++},(ok,message)=>{el.cloudSyncStatus.textContent=message},{error:()=>{}});
  return {store,el,importer,get refreshCount(){return refreshCount},get renderCount(){return renderCount}};
 }
 async function checkRoundTrip(n){
