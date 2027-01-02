@@ -268,8 +268,7 @@ details.analysis-inline-detail:not([open]){display:none!important}
  </div>
  <div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="disconnectCloudBackup()">同期解除</button></div>
  <div class="row" style="margin-top:8px">
-  <label for="cloudBackupImportFile" style="display:block;width:100%">Googleドライブのバックアップから復元（v2）</label>
-  <input id="cloudBackupImportFile" type="file" accept="application/json,.json" onchange="importCloudBackupV2(this.files&&this.files[0])">
+  <button type="button" class="secondary" onclick="chooseCloudBackupFile()">Googleドライブのバックアップから復元（v2）</button>
  </div>
  <p id="cloudSyncStatus" class="muted" role="status" aria-live="polite" style="margin-top:9px">保存先が未選択の場合は「Googleドライブの保存先を選ぶ」から設定してください。</p>
 </section>
@@ -7699,6 +7698,36 @@ function buildCloudBackupJson(){
  });
  return JSON.stringify({app:'tsubame-taxi-sales',formatVersion:2,dataType:'structured-only-no-photos-or-memos',updatedAt:new Date().toISOString(),localStorage:local});
 }
+let cloudBackupFileCallbackId=0;
+const cloudBackupFileCallbacks=Object.create(null);
+function receiveCloudBackupFile(callbackId,json,error){
+ const callback=cloudBackupFileCallbacks[String(callbackId)];
+ if(!callback)return;
+ delete cloudBackupFileCallbacks[String(callbackId)];
+ if(error)callback.reject(new Error(error));
+ else callback.resolve(String(json||''));
+}
+function chooseCloudBackupFile(){
+ const status=document.getElementById('cloudSyncStatus');
+ if(!window.AndroidCloudBackupBridge||typeof AndroidCloudBackupBridge.chooseBackupFile!=='function'){
+  if(status)status.textContent='Androidのファイル選択機能を利用できません。アプリを再起動してください。';
+  return;
+ }
+ const callbackId=String(Date.now())+String(++cloudBackupFileCallbackId);
+ if(status)status.textContent='バックアップファイルを選択してください…';
+ new Promise((resolve,reject)=>{
+  cloudBackupFileCallbacks[callbackId]={resolve,reject};
+  try{AndroidCloudBackupBridge.chooseBackupFile(callbackId);}
+  catch(e){delete cloudBackupFileCallbacks[callbackId];reject(e);}
+ }).then(json=>{
+  const file={size:new TextEncoder().encode(json).length,text:async()=>json};
+  return importCloudBackupV2(file);
+ }).catch(error=>{
+  if(status)status.textContent=(error&&error.message==='ファイル選択をキャンセルしました')
+   ?'ファイル選択をキャンセルしました。保存済みデータは変更していません。'
+   :'ファイル選択失敗：'+(error&&error.message?error.message:'不明なエラー')+'。保存済みデータは変更していません。';
+ });
+}
 async function importCloudBackupV2(file){
  if(!file)return;
  const status=document.getElementById('cloudSyncStatus');
@@ -7761,14 +7790,21 @@ async function importCloudBackupV2(file){
   try{
    Object.keys(staged).forEach(k=>{localStorage.setItem(k,staged[k]);changed.push(k)});
   }catch(writeError){
-   changed.forEach(k=>{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k])});
-   changed.length=0;throw writeError;
+   const rollbackErrors=[];
+   changed.slice().reverse().forEach(k=>{
+    try{if(previous[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,previous[k]);}
+    catch(rollbackError){rollbackErrors.push(k+': '+(rollbackError.message||rollbackError));}
+   });
+   changed.length=0;
+   if(rollbackErrors.length)throw new Error('保存に失敗し、復元前データへの巻き戻しも一部失敗しました（'+rollbackErrors.join('、')+'）。端末の空き容量を確保するまでアプリを終了しないでください。');
+   throw new Error((writeError.message||writeError)+'。復元前のデータに戻しました。');
   }
-  records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();
-  if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  try{
+   records=load();if(typeof restoreEntryDraft==='function')restoreEntryDraft();refresh();
+   if(typeof renderSavedDocuments==='function')renderSavedDocuments();
+  }catch(renderError){console.error(renderError);}
   status.textContent='Googleドライブのデータを復元しました。写真は対象外です。';
- }catch(e){console.error(e);status.textContent='復元失敗：'+(e.message||e)+'。既存データは変更していません。';}
- finally{const picker=document.getElementById('cloudBackupImportFile');if(picker)picker.value='';}
+ }catch(e){console.error(e);status.textContent='復元失敗：'+(e.message||e);}
 }
 function cloudBackupStatus(ok,message){
  const el=document.getElementById('cloudSyncStatus');if(el)el.textContent=message;
