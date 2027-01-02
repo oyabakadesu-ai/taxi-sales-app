@@ -7,6 +7,7 @@ on:
       - 'android/app/src/main/assets/www/daily-report-accuracy-evaluation.js'
       - 'android/app/src/main/assets/www/daily-report-field-validation.js'
       - 'scripts/test_daily_report_field_validation.js'
+      - 'scripts/test_cloud_backup_v2_restore.js' # Google Drive v2 restore regression
       - 'scripts/test_daily_report_manual_edit_persistence.js'
       - 'scripts/test_cloud_backup_contract.js'
       - 'scripts/test_cloud_backup_roundtrip.js'
