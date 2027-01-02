@@ -44,7 +44,7 @@ function makeDocs(n){
 function buildCloud(n){
  const docs=makeDocs(n);
  const values={
-  [KEY]:JSON.stringify([{date:'2026-11-27',sales:14500,shift:'日勤'}]),
+  [KEY]:JSON.stringify([{date:'2026-11-27',sales:14500,shift:'日勤',memo:'private note'}]),
   [GOAL]:'500000',[WORK]:JSON.stringify({day:12,night:10}),[CLOSE]:'15',[DOC]:JSON.stringify(docs)
  };
  const build=new Function('CLOUD_BACKUP_KEYS','localStorage','Date','return ('+extract('buildCloudBackupJson')+')')(
@@ -61,7 +61,7 @@ function buildCloud(n){
  assert.equal(saved[0].rows[0].card,0);
  assert.equal(saved[0].rows[n-1].cash,null);
  assert.equal(saved[0].rawText,undefined,'raw OCR text must not leave device');
- assert.equal(parsed.photos,undefined);
+ assert.equal(parsed.photos,undefined);\n assert.equal(JSON.parse(parsed.localStorage[KEY])[0].memo,undefined,'personal memo must not leave device');
  return json;
 }
 function runtime(existingDocs=[],existingRecords=[],confirmResult=true){
@@ -79,9 +79,9 @@ function runtime(existingDocs=[],existingRecords=[],confirmResult=true){
  return {store,el,importer,get refreshCount(){return refreshCount},get renderCount(){return renderCount}};
 }
 async function checkRoundTrip(n){
- const old={id:'legacy-doc',type:'detail',date:'2026-11-26',rows:[{rowNo:1,cash:500}]};
+ const old={id:'legacy-doc',type:'detail',date:'2026-11-26',rows:[{rowNo:1,cash:500}]};\n const stale={id:'detail-'+n,type:'detail',date:'2026-11-27',rows:[{rowNo:1,cash:1}]};
  const oldRecord={date:'2026-11-26',sales:9000,shift:'夜勤'};
- const rt=runtime([old],[oldRecord]);
+ const rt=runtime([old,stale],[oldRecord]);
  const json=buildCloud(n);
  await rt.importer(json);
  const docs=JSON.parse(rt.store[DOC]),records=JSON.parse(rt.store[KEY]);
